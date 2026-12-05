@@ -3,6 +3,11 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-05 — charger, remote commands, horn
+
+- `catalogue/signals.yaml`: new `ac_charge_power` (`1650:EE1C`, C), `horn_sounding` (`1A01:41F2`, C), `charger_dc_voltage` (`1650:EE00`, P); `charge_cable_present` replaced by `charge_state` (`1650:EE31`, values `00`-`03`, C); `front_door_lock`, `rear_door_lock`, `tailgate_position`, `rear_window_stops` P -> C (`rear_window_stops` renamed closed-stop counter); `welcome_lamp` decodes bytes 3-5 of its 6-byte payload and gains `ffff00`; rear window switch down codes on `403B` and `4035`.
+- `docs/findings.md`: `1650` charger stop/start and current steps, `1A01` remote commands, `1A15`, `1A12`, `1A21`, `1A11` (wheel heat from the app still not found; windows not possible remotely).
+
 ## 2026-11-25 (3) — evidence audit
 
 - `catalogue/signals.yaml`: 15 signals P -> C after checking recorded sessions against the C rule; `ac_plug_status` labels no longer claim `201` = charging.

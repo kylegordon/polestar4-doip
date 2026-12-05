@@ -124,11 +124,11 @@
    examples: [{raw: "010000", value: deployed}]}
 - {id: front_window_stops, module: "1A12,1A13", did: "42C5", name: Front window end-stop counter, type: u, confidence: C,
    examples: [{raw: "0aef", value: 2799}]}
-- {id: rear_window_stops, module: "1A21,1A22", did: "42C6", name: Rear window end-stop counter, type: u, confidence: P,
+- {id: rear_window_stops, module: "1A21,1A22", did: "42C6", name: Rear window closed-stop counter (+1 each time the window reaches fully closed), type: u, confidence: C,
    examples: [{raw: "01a9", value: 425}]}
 
 # -- tailgate (POT 1A15) ---------------------------------------------------
-- {id: tailgate_position, module: "1A15", did: "D906", name: "Tailgate position (0 closed, ~3198 open)", offset: 1, len: 2, type: u, confidence: P,
+- {id: tailgate_position, module: "1A15", did: "D906", name: "Tailgate position (0 closed, ~3198 open)", offset: 1, len: 2, type: u, confidence: C,
    examples: [{raw: "010c7e0d34", value: 3198}, {raw: "0100000d34", value: 0}]}
 
 # -- passenger seat (SMP 1A28) ---------------------------------------------
@@ -290,8 +290,12 @@
    examples: [{raw: "11000000", value: home_safe}, {raw: "00000020", value: approach}]}
 # Welcome lights: 000000 -> ffff01 on walking up with the key (2026-11-20 walk-ups: 18:41 the owner saw the front badge light, 18:47 the
 # rear lights, on and off in step with 4222, ~30 s each); also on ~90 s after locking and at unlock.
-- {id: welcome_lamp, module: "1A01", did: "4222", name: Welcome lights (front badge and rear lamps), values: {"000000": "off", "ffff01": on}, confidence: C,
-   examples: [{raw: "000000", value: "off"}, {raw: "ffff01", value: on}]}
+# The payload is 6 bytes; bytes 3-5 carry the state (2026-12-05): ffff01 after an unlock or key approach, ffff00 after a
+# remote light flash (x2) and while the tailgate was opened by hand; 656501 once on the way up to ffff01 (a ramp?).
+# Bytes 0-2 read 0000ff for under a second with each hazard blink of a remote tailgate unlock (not decoded).
+- {id: welcome_lamp, module: "1A01", did: "4222", name: Welcome lights (front badge and rear lamps), offset: 3, len: 3,
+   values: {"000000": "off", "ffff01": "on (unlock or key approach)", "ffff00": "on (light flash, tailgate opening)"}, confidence: C,
+   examples: [{raw: "000000000000", value: "off"}, {raw: "000000ffff01", value: "on (unlock or key approach)"}, {raw: "000000ffff00", value: "on (light flash, tailgate opening)"}]}
 # Ambient light sensor (findings.md 1A01 leads): byte 0 = state, bytes 1-2 = a 16-bit level (about 2,800-10,000 in daylight).
 - {id: ambient_light_state, module: "1A01", did: "410B", offset: 0, len: 1, name: Ambient light sensor state, values: {"01": dark, "02": daylight}, confidence: P,
    examples: [{raw: "010000", value: dark}]}
@@ -341,9 +345,9 @@
    examples: [{raw: "4e5c6200", value: 98}]}
 - {id: rear_air_distribution_target, module: "1A11", did: "980A", name: Rear air distribution flap target, offset: 3, len: 1, type: u, confidence: P,
    examples: [{raw: "101c0023", value: 35}]}
-- {id: front_door_lock, module: "1A12,1A13", did: "4054", name: Door lock (front doors), values: {"02": unlocked, "01": locked}, confidence: P,
+- {id: front_door_lock, module: "1A12,1A13", did: "4054", name: Door lock (front doors), values: {"02": unlocked, "01": locked}, confidence: C,
    examples: [{raw: "02", value: unlocked}, {raw: "01", value: locked}]}
-- {id: rear_door_lock, module: "1A21,1A22", did: "4056", name: Door lock (rear doors), values: {"02": unlocked, "01": locked}, confidence: P,
+- {id: rear_door_lock, module: "1A21,1A22", did: "4056", name: Door lock (rear doors), values: {"02": unlocked, "01": locked}, confidence: C,
    examples: [{raw: "02", value: unlocked}, {raw: "01", value: locked}]}
 - {id: seat_heat_level, module: "1A27,1A28", did: "983E", name: Front seat heating level, values: {"00": "off", "20": "1", "40": "2", "60": "3"}, confidence: P,
    examples: [{raw: "60", value: "3"}, {raw: "40", value: "2"}, {raw: "20", value: "1"}, {raw: "00", value: "off"}]}
@@ -365,9 +369,10 @@
    examples: [{raw: "01", value: "on"}, {raw: "02", value: "off"}]}
 - {id: window_switch_own, module: "1A13", did: "4036", name: "Own-door window switch (passenger door)", values: {"00": rest, "01": step 1 up, "02": step 1 down, "03": step 2 up}, confidence: P,
    examples: [{raw: "03", value: step 2 up}, {raw: "01", value: step 1 up}, {raw: "02", value: step 1 down}, {raw: "00", value: rest}]}
-- {id: rear_window_switch_own, module: "1A21,1A22", did: "403B", name: Own-door window switch (rear doors), values: {"00": rest, "01": step 1 up, "03": step 2 up}, confidence: C,
-   examples: [{raw: "01", value: step 1 up}, {raw: "03", value: step 2 up}, {raw: "00", value: rest}]}
-- {id: driver_door_window_switches, module: "1A12", did: "4035", name: "Driver-door window switch bits (driver 0x24/0x6c up, 0x48/0x90 down; rear left 008000/018000; rear right 001000/003000)", encoding: raw, confidence: P,
+# Down codes 02/04 seen once on each rear door (2026-12-05); the up codes carry the C rating.
+- {id: rear_window_switch_own, module: "1A21,1A22", did: "403B", name: Own-door window switch (rear doors), values: {"00": rest, "01": step 1 up, "03": step 2 up, "02": step 1 down, "04": step 2 down}, confidence: C,
+   examples: [{raw: "01", value: step 1 up}, {raw: "03", value: step 2 up}, {raw: "04", value: step 2 down}, {raw: "00", value: rest}]}
+- {id: driver_door_window_switches, module: "1A12", did: "4035", name: "Driver-door window switch bits (driver 0x24/0x6c up, 0x48/0x90 down; rear left 008000/018000 up, 010000/020000 down; rear right 001000/003000 up, 002000/004000 down)", encoding: raw, confidence: P,
    examples: [{raw: "6c0000", value: "6c0000"}]}
 - {id: rear_fog, module: "1A01", did: "421C", name: Rear fog lamps, values: {"00000000": "off", "0000ffff": "on"}, confidence: C,
    examples: [{raw: "0000ffff", value: "on"}, {raw: "00000000", value: "off"}]}
@@ -377,8 +382,18 @@
    examples: [{raw: "32", value: "lit (dark)"}, {raw: "64", value: "lit (daylight)"}, {raw: "00", value: "off"}]}
 - {id: blind_spot_light_right, module: "1A12", did: "4003", name: Blind-spot warning light (right mirror), values: {"00": "off", "32": "lit (dark)", "64": "lit (daylight)"}, confidence: C,
    examples: [{raw: "32", value: "lit (dark)"}, {raw: "64", value: "lit (daylight)"}, {raw: "00", value: "off"}]}
-- {id: charge_cable_present, module: "1650", did: "EE31", name: Charge cable present, values: {"00": "no", "01": "yes"}, confidence: P,
-   examples: [{raw: "01", value: "yes"}, {raw: "00", value: "no"}]}
+# EE31 was published as "charge cable present" (00 no / 01 yes). 2026-12-05, cable in throughout: two charger stops and
+# resumes gave 03 -> 01 at each stop and 01 -> 02 -> 03 at each resume; two remote unlocks paused the charge (EE1C 0 W)
+# with 03 -> 02 until the car relocked ~47 s later, then 02 -> 03. All in step with the pack current.
+- {id: charge_state, module: "1650", did: "EE31", name: "AC charge state (00 seen with no cable)", len: 1,
+   values: {"00": "no cable", "01": "stopped by the charger", "02": "paused (car unlocked; also briefly on resume)", "03": "charging"}, confidence: C,
+   examples: [{raw: "03", value: "charging"}, {raw: "01", value: "stopped by the charger"}, {raw: "02", value: "paused (car unlocked; also briefly on resume)"}, {raw: "00", value: "no cable"}]}
+- {id: ac_charge_power, module: "1650", did: "EE1C", name: AC charge power, len: 2, type: u, unit: " W", confidence: C,
+   examples: [{raw: "1ac6", value: 6854}, {raw: "0000", value: 0}]}
+- {id: charger_dc_voltage, module: "1650", did: "EE00", name: "Charger DC voltage (reads ~1 % above the 1635 pack voltage)", len: 2, type: u, scale: 0.1, unit: " V", confidence: P,
+   examples: [{raw: "112b", value: 439.5}]}
+- {id: horn_sounding, module: "1A01", did: "41F2", name: Horn sounding, values: {"00": "off", "80": "sounding"}, confidence: C,
+   examples: [{raw: "80", value: "sounding"}, {raw: "00", value: "off"}]}
 - {id: mobileye_uptime, module: "1301", did: "EE04", name: Mobileye unit uptime, type: u, scale: 0.001, unit: " s", confidence: P,
    examples: [{raw: "0000e050", value: 57.424}]}
 - {id: park_dist_b112, module: "1015", did: "B112", name: "Parking sensor distance, rear left corner (cm; 511 = nothing seen)", type: u, unit: " cm", confidence: P,

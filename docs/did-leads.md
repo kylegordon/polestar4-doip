@@ -20,7 +20,7 @@ Decode established; what may be missing is only an example raw. "Raw" = quoted i
 | `1A01` | `410B` | `ambient_light_state` | byte 0: values `01` dark, `02` daylight | `01 0000` (evening; full payload) | findings.md:193; DISCOVERIES.md:32 |
 | `1A01` | `410B` | `ambient_light_level` | offset 1, len 2, type u (counts, no scale yet) | same payload (level 0); daylight ~2,800-10,000 given only as decimal | findings.md:193 |
 | `1BB3,1BB4` | `4368` | `headlamp_scene` | whole-payload values: `11000000` home-safe (~90 s after locking), `00000020` approach | `11000000`, `00000020` | findings.md:259, 268; DISCOVERIES.md:141 |
-| `1A01` | `4222` | `welcome_lamp` | values: `000000` off, `ffff01` approach/welcome on | `000000`, `ffff01` | findings.md:191 |
+| `1A01` | `4222` | `welcome_lamp` | offset 3, len 3 (6-byte payload); values: `000000` off, `ffff01` on after unlock or key approach, `ffff00` on after a light flash or while the tailgate opens | `000000000000`, `000000ffff01`, `000000ffff00` | findings.md `1A01` section |
 | `1675` | `F40D` | `obd_speed_1675` | type u, km/h (OBD PID 0D) | `00` parked; moves with the car (r 0.999 against `1631:D003`, 2026-11-16) | findings.md `1675` section; modules.md:32 |
 | `1633` | `D914`,`D915`,`D919`,`D920` | `stalk_push_*` (one entry per DID) | values: `01` idle, `04` pushed (self-releases ~2 s) | `01`/`04` (byte values; width unstated) | findings.md:121 |
 | `1633` | `DA02`,`DA03` | `stalk_hold_*` (one entry per DID) | values: `01` idle, `03` held (the N gesture) | `01`/`03` (byte values; width unstated) | findings.md:121 |

@@ -6,6 +6,35 @@ Confidence follows `catalogue/signals.yaml`: **C** = the same change seen at lea
 
 <!-- New entries go directly below this line, newest first. The heading must be "## <version> - <title>". -->
 
+## 2026.12.05 - Charger stop/start and current steps, remote commands, horn
+
+A parked session on car release 4.3.0 (checked first; a whole-car snapshot against the 4.3.0 one showed no software changes). Most of it was run remotely: the wallbox stopped, resumed and changed its current limit, and the app sent unlock, lock, light flash, honk, tailgate unlock and climate commands while the car was watched. The owner then opened and closed the tailgate and cycled the rear windows.
+
+**New, Confirmed**
+- AC charge power in watts (`1650:EE1C`): followed the wallbox's current limit at 6, 12, 20 and 32 A in two rounds (the second in a different order); the two rounds agree within 0.3 % and each step is within 1-10 % of the wallbox's own power reading.
+- Horn sounding (`1A01:41F2`): `00` -> `80` -> `00` at each of two remote honks.
+
+**Now Confirmed**
+- Door locks (`4054` front, `4056` rear): two remote unlocks, a remote lock, the car's own relock about 47 s after an unlock with no door opened, and a key unlock and lock.
+- Tailgate position (`1A15:D906`): a second open and close.
+- Rear window closed-stop counter (`42C6`): +1 each time a rear window reached fully closed (four times), never at fully open; renamed from "end-stop counter".
+
+**Corrections**
+- `1650:EE31` is the AC charge state (`01` stopped by the charger, `02` paused, `03` charging), not "charge cable present": with the cable in throughout it went `03` -> `01` at each charger stop and back through `02` at each resume. Confirmed (`00`, read with no cable on an earlier day, stays from that one reading).
+- Welcome lights (`1A01:4222`) are 6 bytes with the state in bytes 3-5; the old decode compared the whole payload and never matched. A remote light flash (and the tailgate being opened) reads `ffff00`, an unlock or key approach `ffff01`.
+
+**New behaviour**
+- Unlocking the car pauses an AC charge: at each of two remote unlocks the charge power (`1650:EE1C`) dropped to 0 W and `EE31` held `02` until the car was locked again (its own relock after about 47 s once, a remote lock once), when charging resumed on its own.
+
+**New detail**
+- Rear window switches: `403B` down codes (`02` step 1, `04` step 2; once on each rear door); driver-door panel `4035` rear-window down codes. The rear windows are frameless and drop a little when their door opens (`4048` `2e00` -> `0f00`).
+- Charger DC voltage (`1650:EE00`, 0.1 V): reads about 1 % above the pack voltage (P).
+
+**Looked for, not found**
+- Remote window control: the app service says it is not supported on this car.
+- Steering wheel heat set from the app: three more remote climate starts; `1A01:EE71` did not differ between them in the before/after snapshots.
+- A remote tailgate unlock only unlocks it; nothing moves until it is opened by hand.
+
 ## 2026.11.25.2 - Evidence audit: 15 signals now Confirmed
 
 Every Provisional signal was checked against the recorded sessions for evidence that already meets the Confirmed rule (the same change at least twice, in both directions, with the action written down). No new car sessions.
