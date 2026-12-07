@@ -113,3 +113,114 @@ def test_numeric_skips_not_available_and_reads_only_the_first_signal():
     assert server.numeric("015d7fff", "349; brake_pressure_1675_b=not available") == 349.0
     assert server.numeric("0f7a", "55.715625 km/h") == 55.715625
     assert server.numeric("42", "pressed") == 66.0
+
+
+def test_scanner_state_follows_the_last_gateway_event_and_current_task():
+    asleep = ["2026-12-07 12:00:00 gateway answers", "2026-12-07 12:05:00 waiting for the gateway at 169.254.19.1"]
+    assert server.scanner_state(asleep, "idle: all scans done")[0] == "asleep"
+    up = asleep + ["2026-12-07 12:10:00 gateway answers"]
+    assert server.scanner_state(up, "watch charge (120s)") == ("charging", "Charging: charge watch")
+    assert server.scanner_state(up, "watch drive (300s)") == ("watching", "Watching: drive (300s)")
+    assert server.scanner_state(up, "scan 1601:2800-28FF") == ("scanning", "Scanning 1601:2800-28FF")
+    assert server.scanner_state(up, "idle: all scans done, parked")[0] == "idle"
+    assert server.scanner_state(up + ["2026-12-07 12:20:00 stopped"], "idle")[0] == "stopped"
+    # A new run.sh start clears an old stop; the waiting progress line alone also means asleep.
+    restarted = ["2026-12-07 12:20:00 stopped", "2026-12-07 12:21:00 start (pid 1, gateway x, state y)"]
+    assert server.scanner_state(restarted, "waiting for the car (adaptor unplugged or car asleep)")[0] == "asleep"
+    assert server.scanner_state([], "") == ("unknown", "No scanner status yet")
+
+
+def test_now_signals_picks_the_newest_candidate_and_suffix_matches():
+    z = "+00:00"
+    keys = {"1631:D003": {"value": "0d44", "decoded": "47.8 km/h", "t": "23:59:50", "day": "2026-12-06", "off": z},
+            "1601:E36E": {"value": "3000", "decoded": "", "t": "00:00:05", "day": "2026-12-07", "off": z},  # after midnight
+            "1201:DD0A": {"value": "02", "decoded": "awake", "t": "09:00:00", "day": "2026-12-06", "off": z},
+            "1A01:DD0A": {"value": "0d", "decoded": "on", "t": "09:30:00", "day": "2026-12-06", "off": z}}
+    now = server.datetime.datetime.fromisoformat("2026-12-07T00:01:05+00:00").timestamp()
+    got = {s["label"]: s for s in server.now_signals(keys, now)}
+    assert got["Speed"]["key"] == "1601:E36E" and got["Speed"]["age"] == 60  # read later than D003, across midnight
+    assert got["Power mode"]["key"] == "1A01:DD0A" and got["Power mode"]["decoded"] == "on"
+    assert "Battery" not in got  # never read: no tile
+
+
+def test_update_takes_the_date_and_offset_from_each_line(tmp_path, monkeypatch):
+    monkeypatch.setattr(server, "W", str(tmp_path))
+    server.state.update(file=None, pos=0, keys={}, events=[])
+    day = tmp_path / "runs" / "2026-12-06"  # the watch started before midnight
+    day.mkdir(parents=True)
+    (day / "watch-x.log").write_text("2026-12-07T00:30:00+00:00 1635:4801 3455  [hv_soc=26.794%]\n10:00:00 1635:4802 405f\n")
+    server.update()
+    assert server.state["keys"]["1635:4801"]["day"] == "2026-12-07" and server.state["keys"]["1635:4801"]["off"] == "+00:00"
+    assert server.state["keys"]["1635:4802"]["day"] == "2026-12-06" and server.state["keys"]["1635:4802"]["off"] == ""
+
+
+def test_scanner_state_flags_a_scanner_past_its_own_time_limit():
+    up = ["2026-12-07 12:10:00 gateway answers"]
+    assert server.scanner_state(up, "watch drive (300s)", 300 + server.NOW_GRACE - 1)[0] == "watching"
+    st, label = server.scanner_state(up, "watch drive (300s)", 300 + server.NOW_GRACE + 1)
+    assert st == "silent" and label.startswith("Scanner overdue: watch drive (300s)")
+    assert server.scanner_state(up, "scan 1601:2800-28FF", 3600)[0] == "scanning"
+    assert server.scanner_state(up, "scan 1601:2800-28FF", server.NOW_SCAN_MAX + server.NOW_GRACE + 1)[0] == "silent"
+    assert server.scanner_state(up, "idle: all scans done", server.NOW_IDLE_MAX + 1)[0] == "silent"
+    down = ["2026-12-07 12:10:00 waiting for the gateway at 169.254.19.1"]
+    assert server.scanner_state(down, "waiting for the car", 9999, 299)[0] == "asleep"  # "still waiting" keeps the log fresh
+    assert server.scanner_state(down, "waiting for the car", 9999, server.NOW_ASLEEP_MAX + 1)[0] == "silent"
+    assert server.scanner_state(up + ["2026-12-07 12:20:00 stopped"], "idle", 99999)[0] == "stopped"
+    # Only run.sh's own "stopped" line counts, not tool output ending in the word.
+    assert server.scanner_state(up + ["  module 1601 stopped"], "idle: x", 10)[0] == "idle"
+    # The gateway answering overrides a progress line still saying it is waiting; a finished slot is labelled as such.
+    assert server.scanner_state(up, "waiting for the car (adaptor unplugged or car asleep)", 9999, 30) == ("idle", "Connected")
+    assert server.scanner_state(up, "waiting for the car (adaptor unplugged or car asleep)", 9999,
+                                server.NOW_IDLE_MAX + server.NOW_GRACE + 1)[0] == "silent"
+    assert server.scanner_state(up, "scan 1601:2800-28FF finished")[1] == "Finished scan 1601:2800-28FF"
+
+
+def test_now_status_survives_a_watch_log_vanishing(tmp_path, monkeypatch):
+    monkeypatch.setattr(server, "W", str(tmp_path))
+    day = tmp_path / "runs" / "2026-12-07"
+    day.mkdir(parents=True)
+    gone = str(day / "watch-gone.log")
+    server.state.update(file=gone, pos=0, keys={}, events=[])  # the server still points at a deleted log
+    (day / "unattended.log").write_text("2026-12-07 10:00:00 gateway answers\n")
+    j = server.now_status()
+    assert j["watch"] == "2026-12-07/watch-gone.log" and j["watch_age"] is None
+
+
+def test_now_status_reads_progress_log_and_watch(tmp_path, monkeypatch):
+    monkeypatch.setattr(server, "W", str(tmp_path))
+    server.state.update(file=None, pos=0, keys={}, events=[])
+    day = tmp_path / "runs" / "2026-12-07"
+    day.mkdir(parents=True)
+    (day / "unattended.progress.json").write_text('{"current": "watch drive (300s)", "since": %d, "total": 10, "remaining": ["a", "b"]}'
+                                                  % server.time.time())
+    (day / "unattended.log").write_text("".join("2026-12-07 10:%02d:00 line %d\n" % (i, i) for i in range(12))
+                                        + "2026-12-07 10:13:00 gateway answers\n")
+    (day / "watch-unattended-drive-101300.log").write_text("2026-12-07T10:13:05+00:00 1635:4801 3455  [hv_soc=26.794%]\n")
+    j = server.now_status()
+    assert j["state"] == "watching" and j["scans_done"] == 8 and j["scans_total"] == 10
+    assert len(j["log"]) == server.NOW_LOG_LINES and j["log"][-1].endswith("gateway answers")
+    assert j["watch"] == "2026-12-07/watch-unattended-drive-101300.log"
+    assert [s["label"] for s in j["signals"]] == ["Battery"] and j["signals"][0]["decoded"] == "26.794%"
+    assert j["disk_free_gb"] is not None
+
+
+def test_now_status_with_nothing_recorded(tmp_path, monkeypatch):
+    monkeypatch.setattr(server, "W", str(tmp_path))
+    server.state.update(file=None, pos=0, keys={}, events=[])
+    (tmp_path / "runs").mkdir()
+    (tmp_path / "runs" / "2026-12-07").mkdir()
+    (tmp_path / "runs" / "2026-12-07" / "unattended.progress.json").write_text("not json")
+    j = server.now_status()
+    assert j["state"] == "unknown" and j["log"] == [] and j["signals"] == [] and j["watch"] is None
+    assert j["errors"] and j["errors"][0].startswith("progress file unreadable")
+
+
+def test_now_status_reports_an_undecodable_watch_log(tmp_path, monkeypatch):
+    monkeypatch.setattr(server, "W", str(tmp_path))
+    server.state.update(file=None, pos=0, keys={}, events=[])
+    day = tmp_path / "runs" / "2026-12-07"
+    day.mkdir(parents=True)
+    (day / "watch-bad.log").write_bytes(b"\xff\xfe\x00 not text\n")
+    monkeypatch.setattr(server, "update", lambda: (_ for _ in ()).throw(UnicodeDecodeError("utf-8", b"", 0, 1, "bad")))
+    j = server.now_status()
+    assert any(e.startswith("watch log unreadable") for e in j["errors"])

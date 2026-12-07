@@ -6,6 +6,7 @@ import os
 import re
 import threading
 import time
+import traceback
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 W = os.environ.get("P4_WEB_W", "/w")
@@ -13,7 +14,7 @@ SRV = os.environ.get("P4_WEB_OUT", "/srv")
 HOST = os.environ.get("P4_WEB_HOST", "127.0.0.1")  # localhost by default: the pages hold car data
 PORT = int(os.environ.get("P4_WEB_PORT", "8088"))
 HIST = 600  # points kept per DID
-LINE = re.compile(r"(?:\d{4}-\d\d-\d\dT)?(\d\d:\d\d:\d\d)(?:[+-]\d\d:\d\d)? ([0-9A-F]{4}:[0-9A-F]{4}) (.*)")
+LINE = re.compile(r"(?:(\d{4}-\d\d-\d\d)T)?(\d\d:\d\d:\d\d)([+-]\d\d:\d\d)? ([0-9A-F]{4}:[0-9A-F]{4}) (.*)")
 EXTRA = re.compile(r"\[([^\]=]+)=([^\]]*)\]")
 NUM = re.compile(r"-?\d+(?:\.\d+)?")
 
@@ -178,6 +179,172 @@ def numeric(val, extra):
     return None
 
 
+# Glance page (now.html): what the unattended scanner is doing, plus a few headline values.
+NOW_SIGNALS = (("Speed", ("1631:D003", "1601:E36E")), ("Park", ("1201:D938",)), ("Power mode", (":DD0A",)),
+               ("Battery", ("1635:4801",)), ("Pack current", ("1635:4802",)), ("12 V", ("1635:4947", "1656:4947")),
+               ("AC charge", ("1650:EE1C",)))
+NOW_LOG_LINES = 8
+# How long each run.sh state may go without a fresh progress or log write before the page calls the scanner overdue
+# (run.sh may have been killed without logging "stopped"). Only run.sh's unattended.* files are read, not p4 sweep's.
+NOW_GRACE = 120
+NOW_SCAN_MAX = 5400  # run.sh SCAN_MAX_SECS
+NOW_IDLE_MAX = 300  # idle rewrites progress every ~60 s
+NOW_ASLEEP_MAX = 660  # "still waiting for the gateway" every 300 s
+STOPPED = re.compile(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d stopped$")
+WATCH_SECS = re.compile(r"\((\d+)s\)$")
+
+
+def mtime(path):
+    """File mtime, or None if the file vanished between the glob and the stat."""
+    try:
+        return os.path.getmtime(path)
+    except OSError:
+        return None
+
+
+def newest_run_file(pattern):
+    """(path, mtime) of the newest runs/<day>/<pattern> file, or (None, None)."""
+    found = [(m, f) for f in glob.glob(W + "/runs/*/" + pattern) for m in [mtime(f)] if m is not None]
+    if not found:
+        return None, None
+    m, f = max(found)
+    return f, m
+
+
+def tail(path, n):
+    """Last n lines of a text file (reads at most the last 64 KiB)."""
+    with open(path, "rb") as f:
+        f.seek(0, os.SEEK_END)
+        f.seek(max(0, f.tell() - 65536))
+        return f.read().decode(errors="replace").splitlines()[-n:]
+
+
+def overdue(secs, limit):
+    return secs is not None and secs > limit
+
+
+def scanner_state(lines, current, since_age=None, log_age=None):
+    """(state, label) from the scanner log's last gateway event and the progress file's current task.
+
+    since_age: seconds since run.sh wrote the current task; log_age: seconds since its log changed. A task that has
+    run past its own time limit means run.sh probably died without logging "stopped"."""
+    gw = None
+    for ln in lines:
+        if "waiting for the gateway" in ln:
+            gw = "down"
+        elif "gateway answers" in ln:
+            gw = "up"
+        elif " start (pid" in ln:
+            gw = None
+        elif STOPPED.match(ln):
+            gw = "stopped"
+    if gw == "stopped":
+        return "stopped", "Scanner stopped"
+    mins = lambda x: "%d min" % (x // 60) if x is not None else "?"
+    if gw == "down" or (gw is None and current.startswith("waiting for the car")):
+        if overdue(log_age, NOW_ASLEEP_MAX):
+            return "silent", "Scanner silent for %s" % mins(log_age)
+        return "asleep", "Car asleep or not connected"
+    m = WATCH_SECS.search(current)
+    if current.startswith("watch "):
+        if m and overdue(since_age, int(m.group(1)) + NOW_GRACE):
+            return "silent", "Scanner overdue: %s started %s ago" % (current, mins(since_age))
+        if current.startswith("watch charge"):
+            return "charging", "Charging: charge watch"
+        return "watching", "Watching: " + current[6:]
+    if current.startswith("scan "):
+        slot = current[5:]
+        if slot.endswith(" finished"):
+            if overdue(since_age, NOW_IDLE_MAX):
+                return "silent", "Scanner silent for %s" % mins(since_age)
+            return "scanning", "Finished scan " + slot[:-len(" finished")]
+        if overdue(since_age, NOW_SCAN_MAX + NOW_GRACE):
+            return "silent", "Scanner overdue: %s started %s ago" % (current, mins(since_age))
+        return "scanning", "Scanning " + slot
+    if current.startswith("idle"):
+        if overdue(since_age, NOW_IDLE_MAX):
+            return "silent", "Scanner silent for %s" % mins(since_age)
+        return "idle", "Connected, parked: idle"
+    if gw == "up":  # gateway answered, progress not rewritten yet (seconds normally)
+        if overdue(log_age, NOW_IDLE_MAX + NOW_GRACE):
+            return "silent", "Scanner silent for %s" % mins(log_age)
+        return "idle", "Connected"
+    return "unknown", current or "No scanner status yet"
+
+
+def read_age(day, t, off, now):
+    """Seconds since a watch read: the line's own date and UTC offset when it has them, else local time."""
+    try:
+        if off:
+            return now - datetime.datetime.fromisoformat("%sT%s%s" % (day, t, off)).timestamp()
+        return now - time.mktime(time.strptime("%s %s" % (day, t), "%Y-%m-%d %H:%M:%S"))
+    except (ValueError, OverflowError):
+        return None
+
+
+def now_signals(keys, now):
+    """Headline values from the newest watch log: the newest-read candidate key for each label."""
+    out = []
+    for label, cands in NOW_SIGNALS:
+        hit = None
+        for c in cands:
+            for k in (sorted(x for x in keys if x.endswith(c)) if c.startswith(":") else [c]):
+                v = keys.get(k)
+                age = read_age(v.get("day", ""), v.get("t", ""), v.get("off", ""), now) if v else None
+                if v and (hit is None or (age is not None and (hit[2] is None or age < hit[2]))):
+                    hit = (k, v, age)
+        if hit:
+            k, v, age = hit
+            out.append({"label": label, "key": k, "value": v.get("value", ""), "decoded": v.get("decoded", ""), "age": age})
+    return out
+
+
+def now_status():
+    """Everything the glance page shows. Each part fails on its own and says why in errors."""
+    now = time.time()
+    out = {"now": now, "state": "unknown", "label": "No scanner status yet", "current": "", "since_age": None,
+           "scans_done": None, "scans_total": None, "log": [], "log_age": None,
+           "watch": None, "watch_age": None, "signals": [], "disk_free_gb": None, "errors": []}
+    p, pm = newest_run_file("unattended.progress.json")
+    if p:
+        try:
+            with open(p) as f:
+                j = json.load(f)
+            out["current"] = str(j.get("current", ""))
+            since = j.get("since")
+            out["since_age"] = now - since if isinstance(since, (int, float)) else now - pm
+            if j.get("total"):
+                out.update(scans_total=j["total"], scans_done=j["total"] - len(j.get("remaining", [])))
+        except Exception as ex:  # noqa: BLE001 - shown on the page, never swallowed
+            out["errors"].append("progress file unreadable: %s" % ex)
+    lines = []
+    lg, lm = newest_run_file("unattended.log")
+    if lg:
+        try:
+            lines = tail(lg, 400)
+            out["log_age"] = now - lm
+        except Exception as ex:  # noqa: BLE001
+            out["errors"].append("scanner log unreadable: %s" % ex)
+    out["state"], out["label"] = scanner_state(lines, out["current"], out["since_age"], out["log_age"])
+    out["log"] = lines[-NOW_LOG_LINES:]
+    with lock:
+        try:
+            update()
+        except Exception as ex:  # noqa: BLE001
+            out["errors"].append("watch log unreadable: %s" % ex)
+        f = state["file"]
+        if f:
+            m = mtime(f)
+            out.update(watch="%s/%s" % (f.split("/")[-2], os.path.basename(f)), watch_age=now - m if m else None)
+        out["signals"] = now_signals(state["keys"], now)
+    try:
+        st = os.statvfs(W + "/runs")
+        out["disk_free_gb"] = round(st.f_bavail * st.f_frsize / 1e9, 1)
+    except OSError as ex:
+        out["errors"].append("disk: %s" % ex)
+    return out
+
+
 def update():
     logs = glob.glob(W + "/runs/*/watch-*.log")
     if not logs:
@@ -196,7 +363,7 @@ def update():
             if " connected" in ln or "ERROR" in ln or "baseline" in ln:
                 state["events"] = (state["events"] + [ln])[-20:]
             continue
-        t, key, rest = m.groups()
+        lday, t, off, key, rest = m.groups()  # older logs: time only (date from the runs/<day> folder, local time)
         parts = rest.split()
         kind = parts[0]
         if kind in ("CHANGE", "noisy", "baseline-noise", "MUTED") and "->" in parts:
@@ -208,7 +375,7 @@ def update():
         k = state["keys"].setdefault(key, {"name": "", "hist": [], "changes": 0})
         if name:
             k["name"] = name
-        k.update(value=val, decoded=dec, t=t, day=day)
+        k.update(value=val, decoded=dec, t=t, day=lday or day, off=off or "")
         if kind in ("CHANGE", "noisy", "baseline-noise", "MUTED"):
             k["changes"] += 1
         n = numeric(val, dec)
@@ -240,7 +407,14 @@ class H(SimpleHTTPRequestHandler):
             with matrix_lock:
                 body = json.dumps({"sessions": charge_sessions()}).encode()
             return self.send_body(body, "application/json")
-        if self.path.split("?")[0] in ("/matrix.html", "/charge.html"):
+        if self.path.split("?")[0] == "/now.json":
+            try:
+                body = json.dumps(now_status()).encode()
+            except Exception as ex:  # noqa: BLE001 - the page shows it rather than "unreachable"
+                traceback.print_exc()
+                body = json.dumps({"fatal": repr(ex)}).encode()
+            return self.send_body(body, "application/json")
+        if self.path.split("?")[0] in ("/matrix.html", "/charge.html", "/now.html"):
             try:
                 with open(W + "/web" + self.path.split("?")[0], "rb") as f:
                     return self.send_body(f.read(), "text/html; charset=utf-8")

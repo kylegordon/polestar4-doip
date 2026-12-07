@@ -28,7 +28,7 @@ from p4doip.render import CSS, DID_SPACE, coverage_bar, e  # noqa: E402
 
 
 def page(name, title, body, refresh=30):
-    nav = '<nav><a href="index.html">Overview</a><a href="live.html">Live</a><a href="battery.html">Battery</a><a href="matrix.html">Matrix</a><a href="charge.html">Charge</a><a href="findings.html">Findings</a><a href="signals.html">Signals</a><a href="research.html">Research</a><a href="text.html">Text</a><a href="marks.html">Timeline</a><a href="logs.html">Watch logs</a></nav>'
+    nav = '<nav><a href="now.html">Now</a><a href="index.html">Overview</a><a href="live.html">Live</a><a href="battery.html">Battery</a><a href="matrix.html">Matrix</a><a href="charge.html">Charge</a><a href="findings.html">Findings</a><a href="signals.html">Signals</a><a href="research.html">Research</a><a href="text.html">Text</a><a href="marks.html">Timeline</a><a href="logs.html">Watch logs</a></nav>'
     doc = ('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
            '<meta http-equiv="refresh" content="%d"><title>%s</title><style>%s</style></head><body>%s<h1>%s</h1>%s'
            '<p class="mut">Generated %s; refreshes every %ds. Private: raw car data including GPS, VIN-bearing records and TPMS IDs. Trusted local network only; never expose to the internet.</p></body></html>') % (

@@ -1,0 +1,91 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scanner now</title>
+<style>
+/* Glance page for the in-car 7in screen (800x480): dark always, large text, no scrolling needed. */
+:root{--bg:#101418;--fg:#e8ecf0;--mut:#8f9aa5;--card:#1a2027;--line:#2a323a;--acc:#5aa9ff;
+  --ok:#3ccf7a;--busy:#5aa9ff;--warm:#f0b35a;--off:#6b7680;--bad:#ff6b6b}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.35 system-ui,sans-serif;margin:0;padding:12px 16px}
+a{color:var(--acc)}nav{font-size:13px;margin-bottom:6px}nav a{margin-right:12px}
+#head{display:flex;align-items:center;gap:12px}
+#dot{width:22px;height:22px;border-radius:50%;background:var(--off);flex:none}
+#label{font-size:28px;font-weight:650;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#clock{font-size:26px;font-variant-numeric:tabular-nums;color:var(--mut)}
+#sub{color:var(--mut);margin:2px 0 10px 34px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+.tile{background:var(--card);border-radius:8px;padding:6px 10px}
+.l{font-size:12px;color:var(--mut)}.v{font-size:24px;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.a{font-size:11px;color:var(--mut)}.old .v{color:var(--mut)}
+#log{background:var(--card);border-radius:8px;padding:6px 10px;margin-top:10px;font:12px/1.45 ui-monospace,Menlo,monospace;white-space:pre;overflow:hidden}
+#foot{font-size:12px;color:var(--mut);margin-top:8px}
+.stale{color:var(--warm);font-weight:600}
+#err{color:var(--bad);font-size:13px;margin:4px 0 0 34px}
+body.down .grid,body.down #log,body.down #foot{opacity:.35}
+</style></head><body>
+<nav><a href="now.html">Now</a><a href="index.html">Overview</a><a href="live.html">Live</a><a href="charge.html">Charge</a><a href="matrix.html">Matrix</a></nav>
+<div id="head"><div id="dot"></div><div id="label">Connecting…</div><div id="clock"></div></div>
+<div id="sub"></div>
+<div id="err"></div>
+<div class="grid" id="tiles"></div>
+<div id="log"></div>
+<div id="foot"></div>
+<script>
+const $ = id => document.getElementById(id);
+const COLOUR = {asleep: '--off', stopped: '--bad', silent: '--bad', charging: '--warm', watching: '--ok', scanning: '--busy', idle: '--ok', unknown: '--off'};
+function ago(s) {
+  if (s == null || s < -60) return '?';  // unknown, or a clock/zone mismatch: never show it as fresh
+  s = Math.max(0, Math.round(s));
+  if (s < 90) return s + ' s ago';
+  if (s < 5400) return Math.round(s / 60) + ' min ago';
+  if (s < 172800) return Math.round(s / 3600) + ' h ago';
+  return Math.round(s / 86400) + ' days ago';
+}
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; return e; }
+let busy = false, lastOk = null;
+function colour(v) { return getComputedStyle(document.documentElement).getPropertyValue(v); }
+async function tick() {
+  if (busy) return;
+  busy = true;
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 4000);
+  try {
+    let j;
+    try {
+      const r = await fetch('now.json', {cache: 'no-store', signal: ctl.signal});
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      j = await r.json();
+    } catch (e) { throw new Error('status page unreachable (' + (e.name === 'AbortError' ? 'timed out' : e.message) + ')'); }
+    if (j.fatal) throw new Error('status page error: ' + j.fatal);
+    document.body.classList.remove('down'); lastOk = Date.now();
+    $('dot').style.background = colour(COLOUR[j.state] || '--off');
+    $('err').textContent = (j.errors || []).join(' · ');
+    $('label').textContent = j.label;
+    $('clock').textContent = new Date(j.now * 1000).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'});
+    $('sub').textContent = (j.current ? j.current + ' · ' : '') + 'scanner log ' + ago(j.log_age);
+    const tiles = $('tiles'); tiles.replaceChildren();
+    for (const s of j.signals) {
+      const t = el('div', 'tile' + (s.age == null || s.age > 600 ? ' old' : ''), '');
+      t.append(el('div', 'l', s.label), el('div', 'v', s.decoded || s.value || '–'), el('div', 'a', s.key + ' · ' + ago(s.age)));
+      tiles.append(t);
+    }
+    if (!j.signals.length) tiles.append(el('div', 'tile', 'No watch values yet'));
+    $('log').textContent = j.log.join('\n') || 'No scanner log yet';
+    $('foot').textContent = [
+      j.scans_total ? 'scans ' + j.scans_done + ' / ' + j.scans_total : null,
+      j.watch ? 'watch ' + j.watch + ' (' + ago(j.watch_age) + ')' : null,
+      j.disk_free_gb != null ? j.disk_free_gb + ' GB free' : null,
+    ].filter(Boolean).join(' · ');
+  } catch (e) {
+    console.error(e);
+    document.body.classList.add('down');
+    $('label').replaceChildren(el('span', 'stale', e.message));
+    $('sub').textContent = lastOk ? 'last good update ' + ago((Date.now() - lastOk) / 1000) + '; values below are old' : '';
+    $('dot').style.background = colour('--bad');
+  } finally {
+    clearTimeout(timer);
+    busy = false;
+  }
+}
+tick(); setInterval(tick, 5000);
+</script>
+</body></html>

@@ -77,9 +77,9 @@ def test_server_is_importable_and_localhost_by_default(tmp_path, monkeypatch):
     srv = load("web/server.py", "p4_server_test", {}, monkeypatch, tmp_path)
     assert srv.HOST == "127.0.0.1" and srv.PORT == 8088
     m = srv.LINE.match("2026-01-01T10:00:00+01:00 1601:E37B CHANGE 03 -> 05")
-    assert m and m.group(1) == "10:00:00" and m.group(2) == "1601:E37B"
+    assert m and m.groups()[:4] == ("2026-01-01", "10:00:00", "+01:00", "1601:E37B")
     m = srv.LINE.match("10:00:00 1601:E37B CHANGE 03 -> 05")  # old logs still parse
-    assert m and m.group(2) == "1601:E37B"
+    assert m and m.group(1) is None and m.group(2) == "10:00:00" and m.group(4) == "1601:E37B"
 
 
 def test_container_files_exist():
