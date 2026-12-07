@@ -4,10 +4,10 @@ All 45 modules that answer on this car, with the answering DIDs listed in `did-m
 
 | Address | Module | Basis |
 |---|---|---|
-| `1001` | Gateway (DoIP entity) | addressing |
+| `1001` | Gateway (DoIP entity), VGM | addressing; own `FD03` build string starts `GEA2VGMP` |
 | `1011` | Telematics | SIM and modem IDs, assistance phone numbers in DIDs |
 | `1012` | Driver monitoring | guess |
-| `1015` | 360 camera / park assist, most likely (label WAM: Volvo's Wide Angle vision Module) | four surround-view camera entries (`E30D`-`E310`, OmniVision `OX03C10`); parking sensor distances `B112`-`B121`; software `PAS_V2.8.2` |
+| `1015` | Park assist / 360 camera (label WAM: Volvo's Wide Angle vision Module) | four surround-view camera entries (`E30D`-`E310`, OmniVision `OX03C10`); parking sensor distances `B112`-`B121`; software `PAS_V2.8.2` |
 | `1023` | Key system control module (BNCM), Marquardt | reports `BNCM` and `MARQUARDT`, matching the manual's key system certification (BNCM model GE1; the FCC label drawing is headed Lotus, see [siblings](siblings.md)); the phone charger is a separate Changzhou Tenglong part |
 | `1201` | Infotainment | park signal `D938` |
 | `1202` | Camera / vision | guess; a second address on the infotainment unit (same core part and serial as `1201`) |
@@ -21,14 +21,14 @@ All 45 modules that answer on this car, with the answering DIDs listed in `did-m
 | `1601` | Vehicle dynamics / parking brake | EPB signals |
 | `1614` | Suspension | chassis mode `D90F` |
 | `1615` | Steering column lock | guess |
-| `1631` | Front drive motor controller (probable) | speed `D003`; `E307`/`E303` active only when the front motor drives (pull-aways); a US owner reads F80A `DMC2` (drive motor controller 2) |
+| `1631` | Front drive motor controller | `E303` = `0x4000` + motor speed in bursts while driving (scale of `1601:E3E8`; tracks `1637:E303`); speed `D003`; brake/parking-brake DIDs refuse; a US owner reads F80A `DMC2` (drive motor controller 2) |
 | `1633` | Gear stalk | stalk movement only |
 | `1635` | HV battery | SOC, pack V/I, cells |
 | `1637` | Rear inverter / e-machine | drive engaged `E307`, torque direction `E319`; `EEC4` rose 0x3A → 0x3E on a drive (temperature?) |
 | `1650` | Charger / inlet | charge signals |
 | `1656` | Unknown, charging-related (the bulletins put the DC-DC converter in the CDD, see `1650`) | since 4.3.0 `F80A` reads `BCC1-B+ChargerCtrl1`; `4947`/`D110` read 14.0–14.2 V (12 V rail, as on `1635`); hardware `HX1100` |
 | `1670` | Power steering, first channel | steering angle `3019` (= `0x3853` - 0.5614 x `1672:3019`: 0.1 °/count, right positive?) |
-| `1672` | Steering angle sensor? | `3019` (also answers on `1670`/`1676`); a US owner reads F80A `CHCM` (chassis controller): unverified here; one unit with the gear stalk `1633` (same core part and serial) |
+| `1672` | Steering angle | `3019` (also answers on `1670`/`1676`); a US owner reads F80A `CHCM` (chassis controller): unverified here; one unit with the gear stalk `1633` (same core part and serial) |
 | `1675` | Bosch chassis sensor? | its part number is sold used as a Bosch sensor from a Polestar 4 and a Zeekr 001 ([siblings](siblings.md)); config string `GE60_P03_M10_…`; OBD speed `F40D` tracks `D003`; `FE08` follows `1701:FE08` channel 1 (brake pressure), so it looks like a received signal |
 | `1676` | Power steering, second channel | same 50 DIDs as `1670`, sibling (not identical) part numbers; `3019`/`D900` read the same angle as `1670` within 0-2 counts (up to 4 while turning); `D901` assist load peaks at full lock on both |
 | `1691` | Second address for `1601` | answers 701 of `1601`'s 702 DIDs (`F13F` refuses here, response too long), same parts and software; first seen after the 4.3.0 update |
@@ -55,7 +55,7 @@ The short names in the table above are the usual Volvo/Geely labels for these ad
 
 | Label | Meaning (per the bulletin) | Bulletin | Link |
 |---|---|---|---|
-| VGM | Vehicle Gateway Module (the Polestar 4 gateway; the bulletin gives no address, so our `1001` label VCM may be wrong) | Polestar TJ 37280, Polestar 4 | [NHTSA](https://static.nhtsa.gov/odi/tsbs/2025/MC-11021908-0001.pdf) |
+| VGM | Vehicle Gateway Module (the Polestar 4 gateway; the bulletin gives no address, our `1001` label, from its own `FD03` string) | Polestar TJ 37280, Polestar 4 | [NHTSA](https://static.nhtsa.gov/odi/tsbs/2025/MC-11021908-0001.pdf) |
 | VCM | Vehicle Connectivity Module (connectivity certificates) | Polestar TJ 36628, Polestar 2/3 | [NHTSA](https://static.nhtsa.gov/odi/tsbs/2026/MC-11031084-0001.pdf) |
 | WAM | Wide-Angle Vision Module (driver support, parking assistance) (`1015`) | Polestar TJ 37493, Polestar 4 | [NHTSA](https://static.nhtsa.gov/odi/tsbs/2026/MC-11029161-0001.pdf) |
 | WAM | a WAM fault can make a full software download fail; it gets its own fix first | Polestar TJ 37940, Polestar 4 | [NHTSA](https://static.nhtsa.gov/odi/tsbs/2026/MC-11037952-0001.pdf) |

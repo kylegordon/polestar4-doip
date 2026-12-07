@@ -6,6 +6,22 @@ Confidence follows `catalogue/signals.yaml`: **C** = the same change seen at lea
 
 <!-- New entries go directly below this line, newest first. The heading must be "## <version> - <title>". -->
 
+## 2026.12.07 - Module roles brought up to date with the evidence
+
+An audit of every module's role, label and status against all recorded runs (2026-11-10 to today's drive logs), after some role text had fallen behind what the drives and tests showed. The 1631/1637 `E303` ratios come from the leads watches on 2026-11-23 and 2026-12-07 (`1631:E303` and `1637:E303` read in the same pass).
+
+**Modules identified**
+- `1631` is the front drive motor controller. `E303` carries motor speed (`0x4000` + about 83 counts per km/h, the scale of the front motor speed `1601:E3E8`) in bursts while driving, and on the 2026-11-23 and 2026-12-07 drives it tracks the rear inverter's `1637:E303` at a ratio of about 1.0. Brake and parking-brake DIDs refuse here. The BCM label stays as the related-car guess, with a note.
+- `1001` is now labelled VGM, Vehicle Gateway Module: its own `FD03` build string starts `GEA2VGMP`, and Polestar TJ 37280 uses VGM for the Polestar 4 gateway. Status confirmed (it is the DoIP entity).
+- `1015` is the park assist module (parking sensor distances, `B117` C); the surround-view cameras rest on its own strings and are still untested.
+
+**Corrections**
+- `1631:E307` (P) is not simply "front motor turning": it also reads `02` at a standstill in Range with no motor speed (2026-11-11, about 110 s stopped; 2026-11-14 in R), while a 2026-11-11 snapshot in R read `01`. Renamed to "front drive unit active" with values inactive/active; what sets it at a standstill is not known.
+
+**Checked, unchanged**
+- `1633` (gear stalk) stays unverified: its stalk channels changed in one test only (P).
+- `1011`, `1023` and `1301` roles come from their own strings; their status stays unverified until a behaviour test.
+
 ## 2026.12.05 - Charger stop/start and current steps, remote commands, horn
 
 A parked session on car release 4.3.0 (checked first; a whole-car snapshot against the 4.3.0 one showed no software changes). Most of it was run remotely: the wallbox stopped, resumed and changed its current limit, and the app sent unlock, lock, light flash, honk, tailgate unlock and climate commands while the car was watched. The owner then opened and closed the tailgate and cycled the rear windows.

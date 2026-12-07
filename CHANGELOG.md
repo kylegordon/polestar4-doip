@@ -3,6 +3,13 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-07 — module role audit
+
+- `catalogue/modules.yaml`: `1001` label VCM -> VGM (own `FD03` string, Polestar TJ 37280), status confirmed; `1015` and `1631` roles rewritten to match the evidence; header notes the `1001` label exception.
+- `catalogue/hardware.yaml`: `1001` label VGM (mirrors modules.yaml).
+- `catalogue/signals.yaml`: `front_drive_engaged` (`1631:E307`, P) renamed "Front drive unit active", values inactive/active.
+- `docs/findings.md`, `docs/modules.md`: `1001`, `1015`, `1631` (and `1672` in the module map) to match.
+
 ## 2026-12-05 — charger, remote commands, horn
 
 - `catalogue/signals.yaml`: new `ac_charge_power` (`1650:EE1C`, C), `horn_sounding` (`1A01:41F2`, C), `charger_dc_voltage` (`1650:EE00`, P); `charge_cable_present` replaced by `charge_state` (`1650:EE31`, values `00`-`03`, C); `front_door_lock`, `rear_door_lock`, `tailgate_position`, `rear_window_stops` P -> C (`rear_window_stops` renamed closed-stop counter); `welcome_lamp` decodes bytes 3-5 of its 6-byte payload and gains `ffff00`; rear window switch down codes on `403B` and `4035`.

@@ -49,7 +49,9 @@ the left-mirror repeat (`FE0D` -> `1A13`, T34).
 
 `1631` is probably the front drive motor controller, `1637` the rear (`docs/findings.md:114`). `E307`/`E303`
 on `1631` are active only when the front motor drives (`docs/modules.md:24`), so the transferred label there
-is per-motor engagement, not gear engagement.
+is per-motor engagement, not gear engagement. (Superseded 2026-12-07: `1631` is the front drive motor
+controller, and `E307` also reads `02` at a standstill with no motor speed, so it is not simply "front motor
+drives"; see `docs/findings.md` `1631`.)
 
 ### T01 — `D003` -> `1637` (vehicle_speed, C on `1631`)
 
@@ -65,7 +67,8 @@ Entry: [did-entries.md](did-entries.md) T01 (AFTER-SESSION).
 
 Family: drive unit. Verdict: **integrated** 2026-11-13 as `front_drive_engaged` (P, separate entry — on
 1631 the meaning is per-motor engagement, dropping out in Range cruising, not 1637's gear engagement;
-the C-extension draft in did-entries.md is superseded).
+the C-extension draft in did-entries.md is superseded). 2026-12-07: renamed "Front drive unit active"
+(inactive/active) after `02` was found at a standstill; the per-motor reading below is superseded.
 Evidence: decode `signals.yaml:178-179`; `findings.md:114`: goes `01` -> `02` only in pull-away bursts on
 the 2026-11-13 drives (`DISCOVERIES.md:11`, `:27`) — `01` is the rest state, so both directions are on
 record; 1 B (`did-map.csv:1887`); amendment pending `did-leads.md:26`. Raws: `01` = no (P/N), `02` = yes

@@ -79,6 +79,7 @@ Comment for `signals.yaml`:
 
     # E307 on 1631 goes 01 -> 02 only in pull-away bursts (findings.md:114): per-motor engagement, active
     # only when the front motor drives (modules.md:24); 1601 has no behaviour seen yet (docs/did-ledger.md T02/T03).
+    # Superseded 2026-12-07: 1631:E307 also reads 02 at a standstill with no motor speed (docs/findings.md 1631).
 
 Replace the existing `drive_engaged` entry with:
 

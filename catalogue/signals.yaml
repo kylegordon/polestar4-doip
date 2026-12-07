@@ -301,10 +301,10 @@
    examples: [{raw: "010000", value: dark}]}
 - {id: ambient_light_level, module: "1A01", did: "410B", offset: 1, len: 2, name: "Ambient light level (counts; scale not established)", type: u, confidence: P,
    examples: [{raw: "010000", value: 0}]}
-# E307 on 1631 goes 01 -> 02 in pull-away bursts in Range, and stays 02 in Performance even stationary (2026-11-14), so it is per-motor engagement
-# (front motor drives, drops out in Range cruising), not 1637's gear engagement: a separate entry, P.
-- {id: front_drive_engaged, module: "1631", did: "E307", name: Front motor drive engaged (same DID as 1637 drive_engaged), values: {"01": "no", "02": "yes"}, confidence: P,
-   examples: [{raw: "01", value: "no"}, {raw: "02", value: "yes"}]}
+# E307 on 1631 goes 01 -> 02 in pull-away bursts in Range and reads 02 with Performance in D (2026-11-14), but also 02 at a standstill in Range
+# with no motor speed (2026-11-11, 2026-11-14 in R), so it is not simply the front motor turning; cause at a standstill unknown. A separate entry from 1637's, P.
+- {id: front_drive_engaged, module: "1631", did: "E307", name: "Front drive unit active (02 on pull-aways and with Performance in D; also seen at a standstill in Range, cause unknown)", values: {"01": inactive, "02": active}, confidence: P,
+   examples: [{raw: "01", value: inactive}, {raw: "02", value: active}]}
 
 # -- added 2026-11-14 (docs/did-leads.md §1; each DID's full answer is 1 byte per docs/did-map.csv) ----
 - {id: window_direction, module: "1A12,1A13", did: "D008", name: Window motor request, values: {"00": stopped, "01": manual up, "02": manual down, "03": auto up, "04": auto down}, confidence: C,

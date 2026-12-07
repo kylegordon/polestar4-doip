@@ -13,7 +13,7 @@
 # The F1AA/F1AB/F12A names are the ones used on related Volvo/Geely cars; the 10-digit format matches
 # part 6608017285 (in 1023's F1BB), which a parts shop sells as "control unit for wireless charging".
 modules:
-  - {addr: "1001", label: "VCM", core: "6608286997 A", delivery: "6608288544 A", core_80: "80034546 AA"}
+  - {addr: "1001", label: "VGM", core: "6608286997 A", delivery: "6608288544 A", core_80: "80034546 AA"}
   - {addr: "1011", label: "TEM", core: "6608141149 A", delivery: "6608226966 A", core_80: "80016544 AA", f18a: "111003"}
   - {addr: "1012", label: "DMM", core: "6608078471 A", delivery: "6608030450 A", core_80: "80012032 AA"}
   - {addr: "1015", label: "WAM", core: "6608172950 A", delivery: "6608253939 A", core_80: "80018877 AA", f18a: "210309"}
@@ -65,8 +65,8 @@ components:
   - {name: "Rear drive motor", detail: "TZ220XSA02, permanent-magnet synchronous, 200 kW, 343 Nm; the same motor code as the Zeekr 001 RWD; the smart #1 uses the same family, TZ220XSA01/02 (docs/siblings.md)", conf: doc, source: "Polestar 4 UK owner's manual"}
   - {name: "Front drive motor", detail: "Dual-motor car; disconnects and stops about 9 s after selecting Range, turns all the time in Performance (1601:E3E8)", conf: C, source: "2026-11-15 drive"}
   - {name: "Motor speed limit", detail: "16,500 rpm for TZ220XSA02 in the Smart #1 manual; this car reaches about 82.8 rpm per km/h, so about 11.6-11.9:1 overall", conf: P, source: "Smart #1 manual; 2026-11-15 drive"}
-  - {name: "Front motor controller", detail: "1631 (probable): vehicle speed, active only when the front motor drives", conf: P, source: "docs/findings.md"}
-  - {name: "Rear inverter / e-machine", detail: "1637", conf: P, source: "docs/findings.md"}
+  - {name: "Front motor controller", detail: "1631: motor speed in E303 bursts while driving (tracks the rear inverter's 1637:E303), vehicle speed D003", conf: C, source: "docs/findings.md"}
+  - {name: "Rear inverter / e-machine", detail: "1637: drive engaged E307, torque direction E319", conf: C, source: "docs/findings.md"}
   - {name: "HV battery", detail: "110 cell-group voltages (1635:DA31, EE19 = 110), 28 temperature sensors (EE83, EE20 = 28); 242.73 Ah rated (DA06), 241.4 Ah per 100 % SoC measured", conf: C, source: "2026-11-15 DC charge"}
   - {name: "12 V supply", detail: "14.0-14.2 V with the car awake (1656:4947, D110); 1656 may be the DC-DC converter (guess, hardware string HX1100)", conf: P, source: "docs/findings.md"}
   - {name: "Charge inlet", detail: "1650: inlet LEDs and lid (EE32)", conf: C, source: "docs/findings.md"}
