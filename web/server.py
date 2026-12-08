@@ -240,7 +240,9 @@ def scanner_state(lines, current, since_age=None, log_age=None):
             gw = "stopped"
     if gw == "stopped":
         return "stopped", "Scanner stopped"
-    mins = lambda x: "%d min" % (x // 60) if x is not None else "?"
+    def mins(x):
+        return "%d min" % (x // 60) if x is not None else "?"
+
     if gw == "down" or (gw is None and current.startswith("waiting for the car")):
         if overdue(log_age, NOW_ASLEEP_MAX):
             return "silent", "Scanner silent for %s" % mins(log_age)
