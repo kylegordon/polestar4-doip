@@ -57,7 +57,7 @@ modules:
   - {addr: "1B61", label: "?", core: "6608099800 A", delivery: "6608100879 A", core_80: "80011945 AA"}
   - {addr: "1BB3", label: "HCML", core: "8897232850 A", delivery: "8897232820 C", core_80: "31345594 AA"}
   - {addr: "1BB4", label: "HCMR", core: "8897232850 A", delivery: "8897232820 C", core_80: "31345594 AA"}
-  - {addr: "1C01", label: "SRS", core: "6608106198 A", delivery: "6608089887 A", core_80: "80012364 AA"}
+  - {addr: "1C01", label: "SRS", core: "6608106198 A", delivery: "6608089887 A", core_80: "80012364 AA", f18a: "512013", note: "F18A answers since 4.3.0"}
 
 # components: physical parts known from reads, behaviour and published sources.
 #   conf: C/P as in signals.yaml for what was seen on this car; "doc" = from a published source only; "owner" = told by the owner.
@@ -65,16 +65,20 @@ components:
   - {name: "Rear drive motor", detail: "TZ220XSA02, permanent-magnet synchronous, 200 kW, 343 Nm; the same motor code as the Zeekr 001 RWD; the smart #1 uses the same family, TZ220XSA01/02 (docs/siblings.md)", conf: doc, source: "Polestar 4 UK owner's manual"}
   - {name: "Front drive motor", detail: "Dual-motor car; disconnects and stops about 9 s after selecting Range, turns all the time in Performance (1601:E3E8)", conf: C, source: "2026-11-15 drive"}
   - {name: "Motor speed limit", detail: "16,500 rpm for TZ220XSA02 in the Smart #1 manual; this car reaches about 82.8 rpm per km/h, so about 11.6-11.9:1 overall", conf: P, source: "Smart #1 manual; 2026-11-15 drive"}
-  - {name: "Front motor controller", detail: "1631: motor speed in E303 bursts while driving (tracks the rear inverter's 1637:E303), vehicle speed D003", conf: C, source: "docs/findings.md"}
+  - {name: "Front motor controller", detail: "1631: motor speed in E303 while driving (P; tracks the rear inverter's 1637:E303), vehicle speed D003 (C)", conf: P, source: "docs/findings.md"}
   - {name: "Rear inverter / e-machine", detail: "1637: drive engaged E307, torque direction E319", conf: C, source: "docs/findings.md"}
   - {name: "HV battery", detail: "110 cell-group voltages (1635:DA31, EE19 = 110), 28 temperature sensors (EE83, EE20 = 28); 242.73 Ah rated (DA06), 241.4 Ah per 100 % SoC measured", conf: C, source: "2026-11-15 DC charge"}
-  - {name: "12 V supply", detail: "14.0-14.2 V with the car awake (1656:4947, D110); 1656 may be the DC-DC converter (guess, hardware string HX1100)", conf: P, source: "docs/findings.md"}
-  - {name: "Charge inlet", detail: "1650: inlet LEDs and lid (EE32)", conf: C, source: "docs/findings.md"}
+  - {name: "12 V supply", detail: "14.0-14.2 V with the car awake (1635:4947, EE02; 1656:4947, D110); per Polestar TJ 37772 the DC-DC converter is in the CDD (1650)", conf: P, source: "docs/findings.md"}
+  - {name: "Charge inlet", detail: "inlet LEDs 1650:EE32; lid 1A01:EFF5", conf: C, source: "docs/findings.md"}
+  - {name: "On-board charger", detail: "1650 (CDD): AC charge power EE1C, charge state EE31, charge pilot EE13; single-phase 7 kW here", conf: C, source: "2026-12-05 charger test"}
+  - {name: "Suspension", detail: "1614: three chassis modes (D90F Standard, Firm, Nimble), per-corner damper command bytes D93A and corner motion D902 (P); yaw rate D92D (C)", conf: P, source: "docs/findings.md"}
+  - {name: "Power steering", detail: "two channels, 1670 and 1676 (sibling parts, same 50 DIDs); both read the steering angle (3019) and a load (D901) that changes with steering direction", conf: C, source: "2026-11-20 full-lock test"}
+  - {name: "Brake system", detail: "1701 BSCM: four pressure channels (FE08), two pedal sensors (D905/D906), pedal switch (2B00)", conf: C, source: "docs/findings.md"}
   - {name: "Driver-assistance computer", detail: "1301, firmware names P417_EU and GAS52; seven camera entries (D921-D927), four camera types", conf: P, source: "docs/findings.md"}
   - {name: "Front radar", detail: "F5CP12 front-centre radar, 76-77 GHz, FCC ID NF3-F5CP12 (maker Bosch, from the FCC grantee code NF3, not named in the manual; the FCC filing calls it Front Radar Gen5 Car Plus and its label reads BOSCH ACC); the only radar the manual certifies. Its address is probably 1344 (label only)", conf: doc, source: "https://www.polestar.com/uk/manual/polestar-4/2026/article/d8eb41f1d4b91c11c0a8cc3748b783e2-9bc02397d4b9ca5fc0a8cc37097af9c5-8664b2fa77a7e089c0a8296870d1a409/; docs/siblings.md"}
   - {name: "Corner units 1316/1317", detail: "same hardware part 6608445312 as a left/right pair; radar guess weakened, since the manual certifies only one radar. A used part with this hardware and delivery part number is a Polestar-branded box with a wire antenna and CE, RCM and FCC marks but no FCC ID, listed by a dismantler as a tailgate control unit", conf: P, source: "docs/findings.md; docs/siblings.md"}
   - {name: "Chassis sensor 1675", detail: "the part number in 1675:D901 is sold used from a Polestar 4 AWD and a Zeekr 001 as a Bosch sensor (Bosch label, two-hole mount, orientation arrow, four-pin plug), called an acceleration or speed sensor; probably an inertial sensor (inference)", conf: doc, source: "docs/siblings.md"}
-  - {name: "Parking sensors", detail: "10 distance channels on 1015 (B112-B121, cm), one per sensor: 4 front, 6 rear", conf: P, source: "2026-11-14 parked tests"}
+  - {name: "Parking sensors", detail: "10 distance channels on 1015 (B112-B121, cm), one per sensor: 4 front, 6 rear; B113 and B117 C, B120/B121 never triggered", conf: P, source: "2026-11-14 parked tests"}
   - {name: "Blind-spot lights", detail: "in the door mirrors, driven by 1A13 (left) and 1A12 (right), DID 4003", conf: C, source: "2026-11-15 drive"}
   - {name: "Headlamps", detail: "1BB3 left, 1BB4 right, same part; 32 individually controlled pixel LEDs per lamp; 1BB3:7022 holds 32 segment brightness bytes", conf: doc, source: "Polestar safety page; docs/findings.md"}
   - {name: "Rear-view camera mirror", detail: "Coupe body with no rear window", conf: owner, source: "docs/findings.md"}

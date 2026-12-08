@@ -63,4 +63,5 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
 - Scan before testing: before a hands-on test for a feature, check that every candidate module has had its
   full 0000-FFFF scan (`docs/coverage.csv`) and look the feature up in the name catalogues under `local/`
   (if present; leads only, see Evidence). If a module's full scan is missing, scan it first (gated modules in Park only). The 2026-11-20 airbag module
-  scan found per-seat belt readings in 5000-5FFF after three belt tests had watched only its default ranges.
+  scan found new DIDs in 5000-5FFF that the default ranges missed (not yet tested against belts); three belt tests
+  had watched only the default ranges.

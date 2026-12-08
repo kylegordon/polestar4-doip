@@ -20,17 +20,21 @@
    examples: [{raw: "0003aa1673", value: 61.478515}]}
 - {id: cell_soc_min, module: "1635", did: "DA18", name: Min cell SOC, offset: 1, len: 4, type: u, scale: 0.000001, unit: "%", confidence: C,
    examples: [{raw: "0003a19fb4", value: 60.923828}]}
-- {id: charging_flag, module: "1635", did: "49EF", name: Charging flag, values: {"01": idle, "00": charging}, confidence: P,
+# 49EF/49E5/49DD (2026-12-05, C): 49EF and 49E5 went 00 -> 01 and 49DD 24 -> 00 within one or two watch passes (5-10 s) of each of two
+# logged charger stops, and back within 5-10 s of each of two logged resumes (local/session-log.md, 2026-12-05 backfill). 49E5 equals 49EF
+# except for a one-pass (3 s) lag at changes.
+- {id: charging_flag, module: "1635", did: "49EF", name: Charging flag, values: {"01": idle, "00": charging}, confidence: C,
    examples: [{raw: "00", value: charging}]}
-- {id: charge_request_flag, module: "1635", did: "49E5", name: Charge request flag, values: {"01": idle, "00": charging}, confidence: P,
+- {id: charging_flag_copy, module: "1635", did: "49E5", name: "Charging flag, second copy (same as 49EF except for a one-pass lag at changes)", values: {"01": idle, "00": charging}, confidence: C,
    examples: [{raw: "01", value: idle}]}
-- {id: charge_power_limit, module: "1635", did: "49DD", name: Charge power limit (unit unknown), type: u, confidence: P,
+# 49DD did not follow the 6/12/20/32 A steps on 2026-12-05 (36 throughout) and read 23 on 2026-11-22: not a limit. C covers zero/nonzero only.
+- {id: ac_charging_nonzero_49dd, module: "1635", did: "49DD", name: "Nonzero while AC charging (36 at 6-32 A on 2026-12-05, 23 on 2026-11-22; meaning unknown)", type: u, confidence: C,
    examples: [{raw: "24", value: 36}]}
 # EE14 unit (2026-11-15 DC charge, one charge): +130,836 over 26.79 -> 81.00 % 4801, while integrating 4802 over the same span gives
 # 130.8 Ah, so it counts mAh like EE13. 241.4 Ah per 100 % of 4801 (the BMS's own capacity view, rated 242.73 Ah).
 - {id: charge_counter, module: "1635", did: "EE14", name: Accumulated charge counter (mAh), type: u, unit: " mAh", confidence: C,
    examples: [{raw: "009e5d88", value: 10378632}]}
-- {id: discharge_counter, module: "1635", did: "EE13", name: Accumulated discharge counter (mAh; per a US owner, issue 2, and our parked current), type: u, unit: " mAh", confidence: C,
+- {id: discharge_counter, module: "1635", did: "EE13", name: "Accumulated discharge counter (mAh, gross: regen not netted off)", type: u, unit: " mAh", confidence: C,
    examples: [{raw: "00d3cf44", value: 13881156}]}
 
 # -- charger / inlet (CDD 1650) --------------------------------------------
@@ -38,9 +42,9 @@
    examples: [{raw: "196a", value: 6506}]}
 - {id: last_charge_energy, module: "1650", did: "EE74", name: Energy of last charge, type: u, unit: Wh, confidence: P,
    examples: [{raw: "000123", value: 291}]}
-- {id: charge_energy_counter, module: "1650", did: "EE71", name: Lifetime AC charge energy (4.5 MWh here; not per charge), type: u, scale: 0.1, unit: kWh, confidence: P,
-   examples: [{raw: "00b083", value: 4518.7}]}
-- {id: ac_plug_status, module: "1650", did: "EE24", name: AC charge state (does not change on cable insertion; 201 also read plugged in but not charging, and during a DC charge), values: {"00000202": "202 (seen when not charging)", "00000201": "201 (seen while charging, also at other times)"}, confidence: P,
+- {id: charge_energy_counter, module: "1650", did: "EE71", name: "Lifetime AC charge energy (about 4.9 MWh by 2026-12; not per charge; holds during DC charging)", type: u, scale: 0.1, unit: kWh, confidence: P,
+   examples: [{raw: "00b082", value: 4518.6}]}
+- {id: ac_plug_status, module: "1650", did: "EE24", name: "AC charge state (does not change on cable insertion; 201 also read plugged in but not charging, and during a DC charge)", values: {"00000202": "202 (seen when not charging)", "00000201": "201 (seen while charging, also at other times)", "00000101": "101 (brief, at an AC charge start)", "00000002": "002 (brief, at an AC charge stop)"}, confidence: P,
    examples: [{raw: "00000201", value: "201 (seen while charging, also at other times)"}]}
 - {id: inlet_leds, module: "1650", did: "EE32", name: Charge inlet LEDs, values: {"00000000": "off", "01010100": lid open, "00010000": charging pulse}, confidence: C,
    examples: [{raw: "01010100", value: lid open}]}
@@ -77,13 +81,17 @@
    examples: [{raw: "02", value: "on"}, {raw: "01", value: "off"}]}
 - {id: mirror_heat_left, module: "1A13", did: "4051", name: Left mirror heating, values: {"01": "off", "02": "on"}, confidence: C,
    examples: [{raw: "02", value: "on"}, {raw: "01", value: "off"}]}
-- {id: mirror_fold_current_right, module: "1A12", did: "FE0D", name: Right mirror fold motor current (raw; 1-2 at rest, about 0x40-0x4b moving), type: u, confidence: C,
+- {id: mirror_fold_current_right, module: "1A12", did: "FE0D", name: "Right mirror fold motor current (raw; 1-2 at rest, about 0x40-0x4b moving)", type: u, confidence: C,
    examples: [{raw: "0049", value: 73}]}
+# Left side: same watch (runs/2026-11-12/watch-mirrors.log), a burst at each of two folds and two unfolds with 1A13:4052 moving.
+- {id: mirror_fold_current_left, module: "1A13", did: "FE0D", name: "Left mirror fold motor current (raw; 1-2 at rest, about 0x36-0x4e moving)", type: u, confidence: C,
+   examples: [{raw: "0048", value: 72}]}
 
 # -- chassis (VDDM 1601) ---------------------------------------------------
 # C: E36E/256 over 1631 D003 has a median ratio of 0.994-1.002 over 943 paired reads on five drives (2026-11-12/13).
 - {id: vddm_speed, module: "1601", did: "E36E", name: "Vehicle speed per the brake controller", type: u, scale: 0.00390625, unit: " km/h", confidence: C,
    examples: [{raw: "2138", value: 33.21875}, {raw: "0000", value: 0}]}
+# Transient states (releasing/applying/moving) seen once each (2026-11-11, 11-12); applied/released are C.
 - {id: epb_state, module: "1601", did: "E37B", name: Parking brake state, values: {"03": applied, "05": moving, "09": released}, confidence: C,
    examples: [{raw: "09", value: released}]}
 - {id: epb_position, module: "1601", did: "2B1A", name: Parking brake position,
@@ -100,16 +108,17 @@
 
 # -- headlamps (HCML 1BB3 left, HCMR 1BB4 right) ---------------------------
 # Byte 0 is a bitfield (other bytes vary and are not decoded): 01 lamp active, 10 dipped, 40 main, 04 indicating; dipped and main can be set together.
-- {id: headlamp_status, module: "1BB3,1BB4", did: "4368", name: Headlamp status (byte 0), len: 1,
+# Names below say only what the tests showed (renamed 2026-12-07; ids changed from borrowed channel numbers).
+- {id: headlamp_mode_bits, module: "1BB3,1BB4", did: "4368", name: Headlamp mode bits (byte 0), len: 1,
    bits: {"01": lamp active, "04": indicating, "10": dipped, "40": main or flash}, confidence: C,
-   examples: [{raw: "51001000", value: [dipped, lamp active, main or flash]}, {raw: "15001400", value: [dipped, indicating, lamp active]}, {raw: "00000000", value: []}]}
-- {id: main_beam_ch3_duty, module: "1BB3,1BB4", did: "435C", name: Main-beam LED channel 3 duty, len: 1, type: u, unit: "%", confidence: C,
-   examples: [{raw: "643f2005b012900000086b", value: 100}, {raw: "000640000000000000086a", value: 0}]}
-- {id: main_beam_ch4_duty, module: "1BB3,1BB4", did: "435D", name: Main-beam LED channel 4 duty, len: 1, type: u, unit: "%", confidence: C,
-   examples: [{raw: "000640000000000000066a", value: 0}]}
-- {id: indicator_ch11_duty, module: "1BB3,1BB4", did: "4364", name: Indicator LED channel 11 duty, len: 1, type: u, unit: "%", confidence: C,
-   examples: [{raw: "6428500d5012d00000404b", value: 100}]}
-- {id: indicator_ch12_duty, module: "1BB3,1BB4", did: "4367", name: Indicator LED channel 12 duty, len: 1, type: u, unit: "%", confidence: C,
+   examples: [{raw: "51001000", value: [dipped, lamp active, main or flash]}, {raw: "15005400", value: [dipped, indicating, lamp active]}, {raw: "00000000", value: []}]}
+- {id: main_beam_a_level, module: "1BB3,1BB4", did: "435C", name: "Main-beam output A level (100 with main beam on, 0 off)", len: 1, type: u, unit: "%", confidence: C,
+   examples: [{raw: "643f2005b0129000000865", value: 100}, {raw: "0006400000000000000859", value: 0}]}
+- {id: main_beam_b_level, module: "1BB3,1BB4", did: "435D", name: "Main-beam output B level (100 with main beam on, 0 off)", len: 1, type: u, unit: "%", confidence: C,
+   examples: [{raw: "0006400000000000000659", value: 0}]}
+- {id: indicator_a_level, module: "1BB3,1BB4", did: "4364", name: "Indicator output A level (100 while indicating)", len: 1, type: u, unit: "%", confidence: C,
+   examples: [{raw: "642b20063012d000004045", value: 100}]}
+- {id: indicator_b_level, module: "1BB3,1BB4", did: "4367", name: "Indicator output B level (100 while indicating)", len: 1, type: u, unit: "%", confidence: C,
    examples: [{raw: "000640002012d00000404b", value: 0}]}
 
 # -- doors (DDM 1A12 right front, PDM 1A13 left front, RLDM 1A21, RRDM 1A22) -
@@ -119,11 +128,13 @@
 - {id: rear_window, module: "1A21,1A22", did: "4048", name: Rear window status,
    values: {"2e00": closed, "1f00": fully open, "0e00": moving or short-drop, "0f00": moving or short-drop}, confidence: C,
    examples: [{raw: "0f00", value: moving or short-drop}]}
-- {id: door_handle, module: "1A12,1A13,1A21,1A22", did: "D90C", name: Door handle, len: 1,
-   values: {"01": deployed, "00": retracted, "03": unknown (driver door), "ff": unknown (seen on driver door after lock)}, confidence: P,
-   examples: [{raw: "010000", value: deployed}]}
-- {id: front_window_stops, module: "1A12,1A13", did: "42C5", name: Front window end-stop counter, type: u, confidence: C,
-   examples: [{raw: "0aef", value: 2799}]}
+# Follows every lock and unlock, but the codes differ by door: 1A13 read 02 after the 2026-12-05 remote unlocks and 01 after the locks;
+# ff after locking on several doors (1A12, 1A21, 1A22); 03 only on 1A12 on 2026-11-11.
+- {id: door_handle, module: "1A12,1A13,1A21,1A22", did: "D90C", name: "Door handle (follows lock and unlock; codes differ by door)", len: 1,
+   values: {"01": "deployed (but 1A13 read 01 after locks on 2026-12-05)", "00": retracted, "02": "unknown (1A13 after unlocks)", "03": "unknown (1A12, 2026-11-11)", "ff": "unknown (after locking, several doors)"}, confidence: P,
+   examples: [{raw: "010000", value: "deployed (but 1A13 read 01 after locks on 2026-12-05)"}]}
+- {id: front_window_stops, module: "1A12,1A13", did: "42C5", name: "Front window end-stop counter (counted at fully closed; fully open not checked)", type: u, confidence: C,
+   examples: [{raw: "0aee", value: 2798}]}
 - {id: rear_window_stops, module: "1A21,1A22", did: "42C6", name: Rear window closed-stop counter (+1 each time the window reaches fully closed), type: u, confidence: C,
    examples: [{raw: "01a9", value: 425}]}
 
@@ -133,9 +144,10 @@
 
 # -- passenger seat (SMP 1A28) ---------------------------------------------
 - {id: pass_seat_slide, module: "1A28", did: "40A3", name: Passenger seat slide position (rises moving forward), offset: 6, len: 2, type: u, confidence: P,
-   examples: [{raw: "00110000ffff02470670ffffffff", value: 583}]}
+   examples: [{raw: "00110151ffff025e04caffffffff", value: 606}]}
+# The forward bit (40) was read only before runs/ was kept (no recorded raw), so the example shows the idle value only.
 - {id: pass_seat_switches, module: "1A28", did: "40A8", name: Passenger seat switches, offset: 1, len: 1, bits: {"40": forward}, confidence: P,
-   examples: [{raw: "c043fc", value: [forward]}, {raw: "c003fc", value: []}]}
+   examples: [{raw: "c003fc", value: []}]}
 
 # -- climate (CCM 1A11) ----------------------------------------------------
 - {id: temp_flap_fl, module: "1A11", did: "D927", name: Front-left (passenger) temperature flap position (actual), offset: 1, len: 1, type: u, confidence: C,
@@ -146,15 +158,18 @@
 # -- added 2026-11-11 (drives + full scan; evidence in local/references.md) ------------------
 - {id: vehicle_speed, module: "1631", did: "D003", name: Vehicle speed, type: u, scale: 0.0140625, unit: " km/h", confidence: C,
    examples: [{raw: "1544", value: 76.55625}, {raw: "0000", value: 0}]}
-- {id: chassis_mode, module: "1614", did: "D90F", name: Chassis mode, values: {"00": Standard, "40": Firm, "30": Nimble}, confidence: C,
+# One noted round each for Firm and Nimble (2026-11-11 drive 2); a second cycle at 22:09 that day in watch-live-test has no note, so P (2026-12-07 audit).
+- {id: chassis_mode, module: "1614", did: "D90F", name: Chassis mode, values: {"00": Standard, "40": Firm, "30": Nimble}, confidence: P,
    examples: [{raw: "40", value: Firm}, {raw: "30", value: Nimble}]}
-- {id: power_mode, module: "1001,1011,1012,1015,1023,1201,1212,1213,1301,1314,1316,1317,1344,1601,1614,1615,1631,1633,1635,1637,1650,1670,1672,1675,1676,1701,1A01,1A11,1A12,1A13,1A15,1A21,1A22,1A27,1A28,1A29,1A30,1BB3,1BB4,1C01", did: "DD0A", name: Power mode (same DID on every module), values: {"01": parked, "02": awake, "0d": "on (P, R, N, D or moving; not specific to driving)"}, confidence: P,
+- {id: power_mode, module: "1001,1011,1012,1015,1023,1201,1212,1213,1301,1314,1316,1317,1344,1601,1614,1615,1631,1633,1635,1637,1650,1670,1672,1675,1676,1691,1701,1A01,1A11,1A12,1A13,1A15,1A21,1A22,1A27,1A28,1A29,1A30,1BB3,1BB4,1C01", did: "DD0A", name: Power mode (same DID on every module), values: {"01": parked, "02": awake, "0d": "on (P, R, N, D or moving; not specific to driving)"}, confidence: P,
    examples: [{raw: "0d", value: "on (P, R, N, D or moving; not specific to driving)"}]}
-- {id: odometer, module: "1001,1011,1012,1015,1023,1201,1212,1213,1301,1314,1316,1317,1344,1601,1614,1615,1631,1633,1635,1637,1650,1670,1672,1675,1676,1701,1A01,1A11,1A12,1A13,1A15,1A21,1A22,1A27,1A28,1A29,1A30,1BB3,1BB4,1C01", did: "DD01", name: Odometer (same DID on every module), type: u, unit: " km", confidence: P,
+# DD01 is not the odometer on 1213 (reads 000000), 1615 (ffffff) or 1635 (a different counter that rises while parked); 1691 answers it (2026-12-07 audit).
+- {id: odometer, module: "1001,1011,1012,1015,1023,1201,1212,1301,1314,1316,1317,1344,1601,1614,1631,1633,1637,1650,1670,1672,1675,1676,1691,1701,1A01,1A11,1A12,1A13,1A15,1A21,1A22,1A27,1A28,1A29,1A30,1BB3,1BB4,1C01", did: "DD01", name: Odometer (same DID on every module), type: u, unit: " km", confidence: P,
    examples: [{raw: "004254", value: 16980}]}
 - {id: pack_current, module: "1635", did: "4802", name: HV pack current (+ = discharge), type: u, scale: 0.1, add: -1638.4, unit: " A", confidence: C,
    examples: [{raw: "4000", value: 0}]}
-- {id: pack_voltage, module: "1635", did: "497C", name: HV pack voltage, type: u, scale: 0.01, unit: " V", confidence: P,
+# 497C C (2026-12-05): fell 0.6-0.9 V 2-6 s after each of two charger stops and rose at each of two resumes, in step with 4802.
+- {id: pack_voltage, module: "1635", did: "497C", name: HV pack voltage, type: u, scale: 0.01, unit: " V", confidence: C,
    examples: [{raw: "a83e", value: 430.7}]}
 - {id: cell_v_mean, module: "1635", did: "DA1D", name: Mean cell voltage, type: u, scale: 0.000001, unit: " V", confidence: P,
    examples: [{raw: "003bb140", value: 3.912}]}
@@ -199,7 +214,8 @@
 - {id: brake_pedal_sensor_b, module: "1701", did: "D906", name: "Brake pedal travel or force? sensor B", type: s, confidence: C,
    examples: [{raw: "0406", value: 1030}]}
 # OBD-on-UDS on the brake system (F80A reads "BSCM-BrakeSystem"); same PIDs as a US car (issue #2).
-- {id: obd_speed_bscm, module: "1701", did: "F40D", name: "Vehicle speed (OBD PID 0D)", type: u, unit: " km/h", confidence: P,
+# F40D C: ratio 0.997 to 1631 D003 over 1,429 paired reads on five drive days (2026-11-13 to 12-07), the basis used for vddm_speed.
+- {id: obd_speed_bscm, module: "1701", did: "F40D", name: "Vehicle speed (OBD PID 0D)", type: u, unit: " km/h", confidence: C,
    examples: [{raw: "00", value: 0}]}
 - {id: bscm_supply_v, module: "1701", did: "F442", name: "Module supply voltage (OBD PID 42)", type: u, scale: 0.001, unit: " V", confidence: P,
    examples: [{raw: "37b5", value: 14.261}]}
@@ -252,9 +268,10 @@
 # Unit rpm is P (the motor behaviour above is C): 82.85 counts per km/h gives about 16,570 at the 200 km/h published top speed, within 0.5 % of
 # the 16,500 rpm maximum the Smart #1 manual (HX11, Malaysia, 2024-06, Technical data) gives for motor TZ220XSA01/02; Polestar's UK manual names
 # the Polestar 4 rear motor TZ220XSA02. With 255/50 R20 tyres that is an overall reduction of about 11.6-11.9:1 (inference).
-- {id: motor_speed_front, module: "1601", did: "E3E8", name: "Front motor speed (0 = stopped or disconnected, as when cruising in Range; unit rpm is provisional)", type: u, add: -20000, unit: " rpm", confidence: C,
-   examples: [{raw: "4e20", value: 0}, {raw: "5dd6", value: 4022}]}
-- {id: motor_speed_rear, module: "1601", did: "E3E9", name: "Rear motor speed? (0 = stopped; unit rpm is provisional)", type: u, add: -20000, unit: " rpm", confidence: P,
+- {id: motor_speed_front, module: "1601", did: "E3E8", name: "Front motor speed (about 0, within 2, when stopped or disconnected, as when cruising in Range; unit rpm is provisional)", type: u, add: -20000, unit: " rpm", confidence: C,
+   examples: [{raw: "4e20", value: 0}, {raw: "5dd6", value: 4022}, {raw: "4e1e", value: -2}]}
+# E3E9: 82.8 counts per km/h of the rear-axle wheel speeds (n 5,409, sd 0.41); in turns it follows the rear axle, not the front. P: no action changes it on its own.
+- {id: motor_speed_rear, module: "1601", did: "E3E9", name: "Rear motor speed (0 = stopped; unit rpm is provisional)", type: u, add: -20000, unit: " rpm", confidence: P,
    examples: [{raw: "4e20", value: 0}, {raw: "5e56", value: 4150}]}
 # Longitudinal acceleration: about 128 counts per m/s2 against the derivative of D003 (r 0.75-0.84). SIGN CORRECTED 2026-11-15: + = speeding up
 # (r with dv/dt +0.44 on 11-12, +0.82 on 11-13 for both modules, +0.76/+0.74 on 11-15, n up to 7,033). Parked it reads a fixed
@@ -279,15 +296,17 @@
 - {id: driver_occupied, module: "1A01", did: "20A8", name: Driver seat occupied, values: {"00": occupied, "80": empty}, confidence: P,
    examples: [{raw: "00", value: occupied}, {raw: "80", value: empty}]}
 # 1C01 D112 was published as a driver-belt bit (2026-11-12). It is the module supply voltage: x 0.08 V tracks 1701 F442 at r 0.98-1.00
-# whenever the 12 V rail swings. The same DID behaves the same way on 1316, 1317, 1344 and 1672.
+# whenever the 12 V rail swings. The same DID reads the supply on 1316, 1317, 1344 and 1672; 1316/1317 update in coarse steps (af parked, bb on).
 - {id: srs_supply_v, module: "1C01,1316,1317,1344,1672", did: "D112", name: "Module supply voltage", type: u, scale: 0.08, unit: " V", confidence: P,
    examples: [{raw: "b2", value: 14.24}]}
 
 # -- added 2026-11-13 (offline integration: decodes established in docs/findings.md, raws quoted there) ------------------
-# Headlamp scene: whole 4-byte value seen ~90 s after locking and on approach with the key (findings.md 1BB3/1BB4).
-# Byte 0 alone is decoded by headlamp_status above; the other bytes are part of the scene state.
-- {id: headlamp_scene, module: "1BB3,1BB4", did: "4368", name: Headlamp scene (home-safe / approach), values: {"11000000": home_safe, "00000020": approach}, confidence: P,
-   examples: [{raw: "11000000", value: home_safe}, {raw: "00000020", value: approach}]}
+# Approach lights: byte 3 20 on approach with the key, on and off with the action noted twice (2026-11-11 20:00-20:01, 2026-11-20 18:47-18:48): C.
+# Byte 3 30 is seen around unlocks and approaches (2026-11-11, 11-20, 12-05; meaning not tested); the 2026-12-05 remote unlocks add two
+# more 00 -> 20 -> 00 cycles. Home-safe (dipped beam for ~90 s after locking)
+# shows in byte 0 (headlamp_mode_bits: dipped + lamp active), not here. Decoded the whole value before 2026-12-07, which missed 11000030.
+- {id: headlamp_scene, module: "1BB3,1BB4", did: "4368", name: "Approach lights (byte 3)", offset: 3, len: 1, values: {"00": none, "20": approach, "30": "seen around unlock and approach (meaning not tested)"}, confidence: C,
+   examples: [{raw: "00000020", value: approach}, {raw: "11000030", value: "seen around unlock and approach (meaning not tested)"}, {raw: "11000000", value: none}]}
 # Welcome lights: 000000 -> ffff01 on walking up with the key (2026-11-20 walk-ups: 18:41 the owner saw the front badge light, 18:47 the
 # rear lights, on and off in step with 4222, ~30 s each); also on ~90 s after locking and at unlock.
 # The payload is 6 bytes; bytes 3-5 carry the state (2026-12-05): ffff01 after an unlock or key approach, ffff00 after a
@@ -296,13 +315,16 @@
 - {id: welcome_lamp, module: "1A01", did: "4222", name: Welcome lights (front badge and rear lamps), offset: 3, len: 3,
    values: {"000000": "off", "ffff01": "on (unlock or key approach)", "ffff00": "on (light flash, tailgate opening)"}, confidence: C,
    examples: [{raw: "000000000000", value: "off"}, {raw: "000000ffff01", value: "on (unlock or key approach)"}, {raw: "000000ffff00", value: "on (light flash, tailgate opening)"}]}
-# Ambient light sensor (findings.md 1A01 leads): byte 0 = state, bytes 1-2 = a 16-bit level (about 2,800-10,000 in daylight).
+# Ambient light sensor (findings.md 1A01 leads): byte 0 = state, bytes 1-2 = a 16-bit level (0-10,000). Byte 0 switched 02 -> 01 twice at dusk
+# on 2026-11-15: at 15:15:56 with the level near 1,560, and at 15:28:05 as the level fell from 1,380 to 160, after an uncaptured flip back to 02
+# in a gap between logs; 02 was read down to 40 and 01 up to 1,580 (hysteresis). The dawn change has not been caught.
 - {id: ambient_light_state, module: "1A01", did: "410B", offset: 0, len: 1, name: Ambient light sensor state, values: {"01": dark, "02": daylight}, confidence: P,
    examples: [{raw: "010000", value: dark}]}
 - {id: ambient_light_level, module: "1A01", did: "410B", offset: 1, len: 2, name: "Ambient light level (counts; scale not established)", type: u, confidence: P,
    examples: [{raw: "010000", value: 0}]}
-# E307 on 1631 goes 01 -> 02 in pull-away bursts in Range and reads 02 with Performance in D (2026-11-14), but also 02 at a standstill in Range
-# with no motor speed (2026-11-11, 2026-11-14 in R), so it is not simply the front motor turning; cause at a standstill unknown. A separate entry from 1637's, P.
+# E307 on 1631 reads 02 on pull-aways and low-speed spells after slowing (12-140 s on the 2026-11-11 drives) and with Performance in D (2026-11-14),
+# and sometimes at a standstill (2026-11-11 19:36:50-19:38:40 just after stopping; 2026-11-14 in R). At a standstill all motors read 0x4000 on E303, so that
+# does not show the front unit is off. 01 at a standstill in R on 2026-11-11 and for 11 min in D in Range on 2026-11-20. A separate entry from 1637's, P.
 - {id: front_drive_engaged, module: "1631", did: "E307", name: "Front drive unit active (02 on pull-aways and with Performance in D; also seen at a standstill in Range, cause unknown)", values: {"01": inactive, "02": active}, confidence: P,
    examples: [{raw: "01", value: inactive}, {raw: "02", value: active}]}
 
@@ -321,12 +343,13 @@
    examples: [{raw: "01", value: idle}, {raw: "03", value: held}]}
 - {id: stalk_hold_da03, module: "1633", did: "DA03", name: Gear stalk hold (N gesture) 2, values: {"01": idle, "03": held}, confidence: P,
    examples: [{raw: "01", value: idle}, {raw: "03", value: held}]}
-- {id: obd_speed_1675, module: "1675", did: "F40D", name: OBD PID 0D vehicle speed, type: u, unit: " km/h", confidence: P,
+# C: ratio 0.997 to 1631 D003 over 1,483 paired reads on the same five drive days.
+- {id: obd_speed_1675, module: "1675", did: "F40D", name: OBD PID 0D vehicle speed, type: u, unit: " km/h", confidence: C,
    examples: [{raw: "00", value: 0}]}
 
 # -- battery arrays (array decoding from PR #3), checked against this car --------------------------
 # DA31: 130 u16 slots, the first 110 = cell groups in mV (EE19 = 110), 0xFFFF padding after. Their sum matches 497C
-# within 0.03 V in all nine 2026-11-11 snapshots; the 4907/4908 max/min equal its extremes. Example: 2026-11-11 22:25, 66 %.
+# within 0.05 V in all nine 2026-11-11 snapshots; the 4907/4908 max/min equal its extremes. Example: 2026-11-11 22:25, 66 %.
 - {id: cell_group_voltages, module: "1635", did: "DA31", name: "Cell-group voltages, groups 1-110", repeat: {count: 110, len: 2, type: u, scale: 0.001, unit: " V"}, confidence: P,
    examples: [{raw: "0f460f480f480f480f480f480f470f450f450f450f460f460f470f450f480f450f480f480f460f460f470f450f450f470f4a0f480f480f490f490f470f480f470f490f480f490f480f4a0f470f480f480f470f490f470f480f470f470f480f460f460f470f470f480f460f470f480f460f450f460f460f470f450f470f460f490f480f480f480f490f470f470f4b0f470f4a0f480f4a0f4a0f450f470f460f480f480f490f4b0f490f490f4a0f4b0f4a0f480f480f490f490f480f4a0f480f480f4b0f480f470f490f470f490f470f460f480f470f4a0f4a0f480f46ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
      value: [3.91, 3.912, 3.912, 3.912, 3.912, 3.912, 3.911, 3.909, 3.909, 3.909, 3.91, 3.91, 3.911, 3.909, 3.912, 3.909, 3.912, 3.912, 3.91, 3.91, 3.911, 3.909, 3.909, 3.911, 3.914, 3.912, 3.912, 3.913, 3.913, 3.911, 3.912, 3.911, 3.913, 3.912, 3.913, 3.912, 3.914, 3.911, 3.912, 3.912, 3.911, 3.913, 3.911, 3.912, 3.911, 3.911, 3.912, 3.91, 3.91, 3.911, 3.911, 3.912, 3.91, 3.911, 3.912, 3.91, 3.909, 3.91, 3.91, 3.911, 3.909, 3.911, 3.91, 3.913, 3.912, 3.912, 3.912, 3.913, 3.911, 3.911, 3.915, 3.911, 3.914, 3.912, 3.914, 3.914, 3.909, 3.911, 3.91, 3.912, 3.912, 3.913, 3.915, 3.913, 3.913, 3.914, 3.915, 3.914, 3.912, 3.912, 3.913, 3.913, 3.912, 3.914, 3.912, 3.912, 3.915, 3.912, 3.911, 3.913, 3.911, 3.913, 3.911, 3.91, 3.912, 3.911, 3.914, 3.914, 3.912, 3.91]}]}
@@ -341,15 +364,18 @@
    examples: [{raw: "646221", value: 98}]}
 - {id: rear_air_distribution, module: "1A11", did: "D92F", name: "Rear air distribution flap (low = floor, high = B-pillar vents)", offset: 1, len: 1, type: u, confidence: C,
    examples: [{raw: "232321", value: 35}, {raw: "605f21", value: 95}]}
-- {id: rear_temp_flap_target, module: "1A11", did: "9809", name: Rear temperature blend flap target, offset: 2, len: 1, type: u, confidence: P,
+# 9809 C (2026-11-22): steps to 98 at climate start with a 28 C target and to 2 with 16 C (twice each), about 1 s ahead of D92D.
+- {id: rear_temp_flap_target, module: "1A11", did: "9809", name: Rear temperature blend flap target, offset: 2, len: 1, type: u, confidence: C,
    examples: [{raw: "4e5c6200", value: 98}]}
 - {id: rear_air_distribution_target, module: "1A11", did: "980A", name: Rear air distribution flap target, offset: 3, len: 1, type: u, confidence: P,
    examples: [{raw: "101c0023", value: 35}]}
-- {id: front_door_lock, module: "1A12,1A13", did: "4054", name: Door lock (front doors), values: {"02": unlocked, "01": locked}, confidence: C,
+# 03 seen once (2026-12-07, after a key card lock; remote locks give 01), P; 01/02 carry the C rating. Same on 4056.
+- {id: front_door_lock, module: "1A12,1A13", did: "4054", name: Door lock (front doors), values: {"02": unlocked, "01": locked, "03": "locked (seen once, after a key card lock)"}, confidence: C,
    examples: [{raw: "02", value: unlocked}, {raw: "01", value: locked}]}
-- {id: rear_door_lock, module: "1A21,1A22", did: "4056", name: Door lock (rear doors), values: {"02": unlocked, "01": locked}, confidence: C,
+- {id: rear_door_lock, module: "1A21,1A22", did: "4056", name: Door lock (rear doors), values: {"02": unlocked, "01": locked, "03": "locked (seen once, after a key card lock)"}, confidence: C,
    examples: [{raw: "02", value: unlocked}, {raw: "01", value: locked}]}
-- {id: seat_heat_level, module: "1A27,1A28", did: "983E", name: Front seat heating level, values: {"00": "off", "20": "1", "40": "2", "60": "3"}, confidence: P,
+# off/3 seen three times each way on both seats (2026-11-14 buttons, 2026-11-22 app x2); levels 1 (20) and 2 (40) once (passenger, 2026-11-14).
+- {id: seat_heat_level, module: "1A27,1A28", did: "983E", name: Front seat heating level, values: {"00": "off", "20": "1", "40": "2", "60": "3"}, confidence: C,
    examples: [{raw: "60", value: "3"}, {raw: "40", value: "2"}, {raw: "20", value: "1"}, {raw: "00", value: "off"}]}
 - {id: rear_seat_heat_levels, module: "1A29", did: "983E", name: "Rear seat heating levels: bits 5-6 = left level, bits 2-3 = right level (0-3)", encoding: raw, confidence: P,
    examples: [{raw: "6c", value: "6c"}]}
@@ -362,17 +388,18 @@
 - {id: rear_recline_right, module: "1A29", did: "40A3", name: "Rear right backrest recline (0x0013 upright, about 0x0213 fully back)", offset: 8, len: 2, type: u, confidence: P,
    examples: [{raw: "ffff0013ffffffff0212ffffffffffff", value: 530}]}
 - {id: steering_wheel_heat, module: "1A01", did: "EE71", name: Steering wheel heating on, offset: 1, len: 1, values: {"00": "off", "02": "on"}, confidence: C,
-   examples: [{raw: "0002", value: "on"}, {raw: "0000", value: "off"}]}  # first 2 of 200 bytes
+   examples: [{raw: "0002000000000100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000", value: "on"}, {raw: "0400004040100100000000000100000100000000000000000000010000010000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000", value: "off"}]}  # 200 bytes; byte 1 decoded
 - {id: drive_mode, module: "1601", did: "E450", name: Drive mode (power delivery), values: {"01": Range, "04": Performance}, confidence: C,
    examples: [{raw: "01", value: Range}, {raw: "04", value: Performance}]}
-- {id: creep, module: "1601", did: "E3B5", name: "Creep setting (in P: 02 off, 01 on; 03 seen in D)", values: {"02": "off", "01": "on", "03": "unknown (seen in D)"}, confidence: P,
-   examples: [{raw: "01", value: "on"}, {raw: "02", value: "off"}]}
-- {id: window_switch_own, module: "1A13", did: "4036", name: "Own-door window switch (passenger door)", values: {"00": rest, "01": step 1 up, "02": step 1 down, "03": step 2 up}, confidence: P,
+- {id: creep, module: "1601", did: "E3B5", name: "Creep setting in P (02 off, 01 on); in D it reads 03 standing still and moves between 02 and 03 while driving, meaning unknown", values: {"02": "off (in P)", "01": "on (in P)", "03": "unknown (seen only in D)"}, confidence: P,
+   examples: [{raw: "01", value: "on (in P)"}, {raw: "02", value: "off (in P)"}]}
+# Up codes 01/03 seen twice each with logged actions (2026-11-14 14:39, 14:43); down code 02 seen once. The up codes carry the C rating.
+- {id: window_switch_own, module: "1A13", did: "4036", name: "Own-door window switch (passenger door)", values: {"00": rest, "01": step 1 up, "02": step 1 down, "03": step 2 up}, confidence: C,
    examples: [{raw: "03", value: step 2 up}, {raw: "01", value: step 1 up}, {raw: "02", value: step 1 down}, {raw: "00", value: rest}]}
 # Down codes 02/04 seen once on each rear door (2026-12-05); the up codes carry the C rating.
 - {id: rear_window_switch_own, module: "1A21,1A22", did: "403B", name: Own-door window switch (rear doors), values: {"00": rest, "01": step 1 up, "03": step 2 up, "02": step 1 down, "04": step 2 down}, confidence: C,
    examples: [{raw: "01", value: step 1 up}, {raw: "03", value: step 2 up}, {raw: "04", value: step 2 down}, {raw: "00", value: rest}]}
-- {id: driver_door_window_switches, module: "1A12", did: "4035", name: "Driver-door window switch bits (driver 0x24/0x6c up, 0x48/0x90 down; rear left 008000/018000 up, 010000/020000 down; rear right 001000/003000 up, 002000/004000 down)", encoding: raw, confidence: P,
+- {id: driver_door_window_switches, module: "1A12", did: "4035", name: "Driver-door window switch bits (driver 0x24/0x6c up, 0x48/0x90 down; rear left 008000/018000 up, 010000/020000 down; rear right 001000/003000 up, 002000/004000 down; 000030 pulses at a lock and an unlock by the owner at the car (2026-12-05), held after a card unlock; 000a00 held after a card lock)", encoding: raw, confidence: P,
    examples: [{raw: "6c0000", value: "6c0000"}]}
 - {id: rear_fog, module: "1A01", did: "421C", name: Rear fog lamps, values: {"00000000": "off", "0000ffff": "on"}, confidence: C,
    examples: [{raw: "0000ffff", value: "on"}, {raw: "00000000", value: "off"}]}
@@ -385,9 +412,11 @@
 # EE31 was published as "charge cable present" (00 no / 01 yes). 2026-12-05, cable in throughout: two charger stops and
 # resumes gave 03 -> 01 at each stop and 01 -> 02 -> 03 at each resume; two remote unlocks paused the charge (EE1C 0 W)
 # with 03 -> 02 until the car relocked ~47 s later, then 02 -> 03. All in step with the pack current.
-- {id: charge_state, module: "1650", did: "EE31", name: "AC charge state (00 seen with no cable)", len: 1,
-   values: {"00": "no cable", "01": "stopped by the charger", "02": "paused (car unlocked; also briefly on resume)", "03": "charging"}, confidence: C,
-   examples: [{raw: "03", value: "charging"}, {raw: "01", value: "stopped by the charger"}, {raw: "02", value: "paused (car unlocked; also briefly on resume)"}, {raw: "00", value: "no cable"}]}
+# 01 is also read plugged in before a charge starts (2026-11-20), through a whole DC charge (2026-11-15) and after a charge ends on its own (2026-11-21).
+# 00 with no cable: two unplugs (2026-11-14, 11-15) and two plug-ins (2026-11-14, 11-20), noted.
+- {id: charge_state, module: "1650", did: "EE31", name: "AC charge state (00 no cable)", len: 1,
+   values: {"00": "no cable", "01": "cable in, not AC charging (charger stopped, not yet started, charge finished, or a DC charge)", "02": "paused (car unlocked; also briefly on resume)", "03": "charging"}, confidence: C,
+   examples: [{raw: "03", value: "charging"}, {raw: "01", value: "cable in, not AC charging (charger stopped, not yet started, charge finished, or a DC charge)"}, {raw: "02", value: "paused (car unlocked; also briefly on resume)"}, {raw: "00", value: "no cable"}]}
 - {id: ac_charge_power, module: "1650", did: "EE1C", name: AC charge power, len: 2, type: u, unit: " W", confidence: C,
    examples: [{raw: "1ac6", value: 6854}, {raw: "0000", value: 0}]}
 - {id: charger_dc_voltage, module: "1650", did: "EE00", name: "Charger DC voltage (reads ~1 % above the 1635 pack voltage)", len: 2, type: u, scale: 0.1, unit: " V", confidence: P,
@@ -395,10 +424,11 @@
 - {id: horn_sounding, module: "1A01", did: "41F2", name: Horn sounding, values: {"00": "off", "80": "sounding"}, confidence: C,
    examples: [{raw: "80", value: "sounding"}, {raw: "00", value: "off"}]}
 - {id: mobileye_uptime, module: "1301", did: "EE04", name: Mobileye unit uptime, type: u, scale: 0.001, unit: " s", confidence: P,
-   examples: [{raw: "0000e050", value: 57.424}]}
+   examples: [{raw: "0000a248", value: 41.544}]}
 - {id: park_dist_b112, module: "1015", did: "B112", name: "Parking sensor distance, rear left corner (cm; 511 = nothing seen)", type: u, unit: " cm", confidence: P,
    examples: [{raw: "0059", value: 89}]}
-- {id: park_dist_b113, module: "1015", did: "B113", name: "Parking sensor distance, rear right corner (cm; 511 = nothing seen)", type: u, unit: " cm", confidence: P,
+# B113 C: 01ff -> 0059/005a -> 01ff at marked rear-right objects (2026-11-14 16:10, 16:20-16:22) and 01ff -> 002b -> 01ff at the canister (2026-11-20 19:17-19:18).
+- {id: park_dist_b113, module: "1015", did: "B113", name: "Parking sensor distance, rear right corner (cm; 511 = nothing seen)", type: u, unit: " cm", confidence: C,
    examples: [{raw: "005a", value: 90}]}
 - {id: park_dist_b114, module: "1015", did: "B114", name: "Parking sensor distance, rear left inner (cm; 511 = nothing seen)", type: u, unit: " cm", confidence: P,
    examples: [{raw: "0027", value: 39}]}
@@ -420,7 +450,7 @@
 # -- added 2026-11-15 (long drive, ~600 km with a DC charge; turns watch at the end) ------------------
 # 1614 D92D, 3 bytes. Byte 0 = road speed in m/s (r 0.99 with 1631 D003, x 0.964: truncated). Byte 2 (signed) against yaw from the rear
 # wheel speeds ((E3E7 - E3E6) / 1.713 m rear track, Polestar 4 manual, + = left): slope 1.05 above 8 m/s (n=1102), 0.81 at 2-8 m/s; + = turning left.
-# One drive: P. Byte 1 unknown.
+# Byte 0 one drive: P. Byte 2 C since the 2026.11.25.2 audit (five noted turns on 2026-11-15, both directions). Byte 1 unknown.
 - {id: speed_ms_sum, module: "1614", did: "D92D", name: "Road speed (whole m/s)", offset: 0, len: 1, type: u, unit: " m/s", confidence: P,
    examples: [{raw: "090400", value: 9}]}
 - {id: yaw_rate_sum, module: "1614", did: "D92D", name: "Yaw rate (+ = turning left)", offset: 2, len: 1, type: s, unit: " deg/s", confidence: C,
@@ -431,10 +461,18 @@
 # stop-lamp episodes (4223 on, pedal released), so it is the pedal, not the lamps. 19 snapshots that hold both agree.
 - {id: brake_pedal_cem, module: "1A01", did: "42F6", name: "Brake pedal pressed (not lit by regen, unlike the stop lamps)", values: {"00": released, "01": pressed}, confidence: C,
    examples: [{raw: "01", value: pressed}, {raw: "00", value: released}]}
-# 1675 D941: 256 counts per m/s against 1601 E36E on two drives (r 0.9995 over 989 changes; r 0.966 over 136), the same scale as 1631 D003.
-# In 1675's second state (docs/findings.md) it reads ffff.
-- {id: vehicle_speed_1675, module: "1675", did: "D941", name: Vehicle speed, len: 2, type: u, scale: 0.0140625, unit: " km/h", unavailable: ["ffff"], confidence: P,
+# 1675 D941-D944: four speeds at the scale of 1631 D003 (D941 ratio 0.997 to 1601 E36E over 1,891 pairs on four drive days, 2026-11-19 to 12-07).
+# In tight turns they split like the wheel speeds 1601 E3E4-E3E7 (43 turning passes, 2026-11-21/23 and 12-07 fast watches): D941 and D943 rise with
+# the left wheels, D942 and D944 with the right. Front/rear is not settled (reads ~1 s apart). D941 was published as vehicle speed; id kept.
+# In 1675's second state (docs/findings.md) they read ffff.
+- {id: vehicle_speed_1675, module: "1675", did: "D941", name: "Wheel speed, left side (front?)", len: 2, type: u, scale: 0.0140625, unit: " km/h", unavailable: ["ffff"], confidence: P,
    examples: [{raw: "0f7a", value: 55.715625}, {raw: "0000", value: 0}, {raw: "ffff", value: "not available"}]}
+- {id: wheel_speed_1675_2, module: "1675", did: "D942", name: "Wheel speed, right side (front?)", len: 2, type: u, scale: 0.0140625, unit: " km/h", unavailable: ["ffff"], confidence: P,
+   examples: [{raw: "0c1b", value: 43.5796875}]}
+- {id: wheel_speed_1675_3, module: "1675", did: "D943", name: "Wheel speed, left side (rear?)", len: 2, type: u, scale: 0.0140625, unit: " km/h", unavailable: ["ffff"], confidence: P,
+   examples: [{raw: "0c05", value: 43.2703125}]}
+- {id: wheel_speed_1675_4, module: "1675", did: "D944", name: "Wheel speed, right side (rear?)", len: 2, type: u, scale: 0.0140625, unit: " km/h", unavailable: ["ffff"], confidence: P,
+   examples: [{raw: "0c34", value: 43.93125}]}
 # 1675 FE08: both words track 1701 FE08 channel 1 on a drive (r 0.988 each, ratio 0.97 above 50 counts, 1,101 changes); 7fff in the second state.
 - {id: brake_pressure_1675_a, module: "1675", did: "FE08", offset: 0, len: 2, name: "Brake pressure? word A (tracks 1701 FE08 channel 1)", type: s, unavailable: ["7fff"], confidence: C,
    examples: [{raw: "fff3fffc", value: -13}, {raw: "015d0165", value: 349}, {raw: "7fff7fff", value: "not available"}]}
@@ -445,12 +483,12 @@
    examples: [{raw: "39", value: 14.25}]}
 
 # -- added 2026-11-22 ----------------------------------------------------------------------------------------------------
-# Key card reader log (2026-11-20 18:29-18:32): each card placement on the phone pad AND each removal adds one 04+05 pair
-# (04 then 05 ~1 s later, each with a 0.1 s DD00 stamp) at the front of the list; 2 placements + 2 removals, nothing on a
-# no-touch control. Direction is not encoded: C covers "an event is logged", not on vs off. D218 holds the same list.
-# 5-byte entries: type byte (04/05), then a 4-byte DD00-style 0.1 s stamp.
-- {id: key_card_log, module: "1A01", did: "D214", name: "Key card reader event log (one 04+05 pair per card on or off)", encoding: raw, confidence: C,
-   examples: [{raw: "051767e7b8041767e7ae", value: "051767e7b8041767e7ae"}]}
+# 5-byte entries, newest first: type byte (04/05; 02/06/07 also seen), then a 4-byte DD00 0.1 s stamp. 2026-11-20: one 04+05 pair per card
+# placement and removal on the pad (snapshots 30-45 s apart). 2026-12-07: pairs about once a minute for hours with nobody at the car (car locked
+# and unlocked), six pairs for one card unlock and lock, repeats with the card left in place; a 7-min evening control added none. Cause of the extra
+# pairs unknown, so P (was C as a key card log; id kept). D218 holds a similar list but skips some entries (two of six on 2026-12-07).
+- {id: key_card_log, module: "1A01", did: "D214", name: "1A01 event log (04+05 entry pairs: added at key card use and at remote locks, but also with nobody at the car; cause unknown)", encoding: raw, confidence: P,
+   examples: [{raw: "051767e7b8041767e7ae051767e534041767e520051767e312041767e308051767e02d041767e023051767dcd0041767dcc6", value: "051767e7b8041767e7ae051767e534041767e520051767e312041767e308051767e02d041767e023051767dcd0041767dcc6"}]}
 # Displayed state of charge: E4A1 holds tenths (0226 = 55.0); /10 matches the Polestar app's battery level (logged by Home Assistant; 45 readings, 34 values, 2026-11-11..20, r 0.9994).
 - {id: displayed_soc, module: "1601", did: "E4A1", name: Displayed state of charge (1 % steps), type: u, scale: 0.1, unit: "%", confidence: P,
    examples: [{raw: "0226", value: 55.0}]}
@@ -458,8 +496,8 @@
 - {id: displayed_soc_fine, module: "1601", did: "E37A", name: Displayed state of charge (fine steps), type: u, scale: 0.0513, add: 0.48, unit: "%", confidence: P,
    examples: [{raw: "0427", value: 55.0119}]}
 # AC supply voltage while charging (2026-11-21/22 overnight AC charge): 232-237 vs the app's charging voltage 225-233 (r 0.74, ~6 V
-# higher); ffff with no cable (2026-11-14).
-- {id: ac_supply_voltage, module: "1650", did: "EE12", len: 2, name: AC supply voltage while charging, type: u, unit: " V", unavailable: ["ffff"], confidence: P,
+# higher); ffff with no cable (2026-11-14); 1527-1539 through the 2026-11-15 DC charge (not a voltage then).
+- {id: ac_supply_voltage, module: "1650", did: "EE12", len: 2, name: "AC supply voltage while charging (about 1530 through a DC charge, meaning unknown)", type: u, unit: " V", unavailable: ["ffff"], confidence: P,
    examples: [{raw: "00e8", value: 232}, {raw: "ffff", value: "not available"}]}
 # Climate on/off via the app (2026-11-22 10:43-10:53, two on and two off, nobody in the car; later starts in the setpoint and seat tests agree): 9804 byte 3 and 980E byte 3 go
 # 00 -> 01 with climate on and back with off; 980E byte 0 (00 off, 0x17-0x56 while on) may be the blower level.
@@ -467,8 +505,58 @@
    examples: [{raw: "6b1400000000", value: "off"}, {raw: "6b0000010000", value: "on"}]}
 - {id: blower_level, module: "1A11", did: "980E", offset: 0, len: 1, name: "Blower level? (0 off)", type: u, confidence: P,
    examples: [{raw: "3700000100", value: 55}]}
-# 1A11 D214 is a log of 5-byte entries (type byte, 4-byte DD00-style 0.1 s stamp), newest first, like the 1A01 key card log. A type-05
+# 1A11 D214 is a log of 5-byte entries (type byte, 4-byte DD00-style 0.1 s stamp), newest first, like 1A01:D214 (key_card_log). A type-05
 # entry appears at climate start (the 2 on/off starts and the 4 setpoint starts, 2026-11-22); while climate is off 04/06 pairs are added every ~9 s (cause unknown,
 # possibly the watch's own reads). So P, and only the start entry is understood.
 - {id: climate_event_log, module: "1A11", did: "D214", name: "Climate module event log (type 05 entry at climate start)", encoding: raw, confidence: P,
    examples: [{raw: "04177dfed406177d715104177d70fb06177d0e44040000000002177c74f207177c74f206177c70da04177c70c70617775892", value: "04177dfed406177d715104177d70fb06177d0e44040000000002177c74f207177c74f206177c70da04177c70c70617775892"}]}
+
+# -- added 2026-12-07 (audit of every recorded run; no new car session) ------------------------------------------------
+# Charge pilot (2026-12-05 wallbox stops, resumes and current steps; actions in local/session-log.md): byte 0 follows the wallbox current limit
+# as a duty cycle in % (about A / 0.6): 52/19/9/32 on 1650 and 53/19/9/33 on 1656 at 32/12/6/20 A (1650 polled from 12:17:24, so its round-1
+# 32 A step is the first read, not a change); 100 at each charger stop on 1656; 4 through the 2026-11-15 DC charge on 1650. Byte 1 in 0.1 V: about 9 plugged in idle, 6 while charging, near 0 with no cable. Bytes 2-3 about 1000 (Hz?)
+# while the pilot oscillates, 0 otherwise. 1656 stays P while its module status is unknown.
+- {id: pilot_duty, module: "1650", did: "EE13", offset: 0, len: 1, name: "Charge pilot duty cycle (%; about the charger's current limit / 0.6)", type: u, unit: " %", confidence: C,
+   examples: [{raw: "343b03e7", value: 52}, {raw: "093b03e7", value: 9}]}
+- {id: pilot_duty_1656, module: "1656", did: "EE13", offset: 0, len: 1, name: "Charge pilot duty cycle (%; about the charger's current limit / 0.6; 100 with the charger stopped)", type: u, unit: " %", confidence: P,
+   examples: [{raw: "353c03ee00", value: 53}, {raw: "645a000000", value: 100}]}
+- {id: pilot_level, module: "1650,1656", did: "EE13", offset: 1, len: 1, name: "Charge pilot level (about 9 V plugged in idle, 6 V charging, near 0 with no cable)", type: u, scale: 0.1, unit: " V", confidence: P,
+   examples: [{raw: "343b03e7", value: 5.9}, {raw: "005a0000", value: 9.0}]}
+- {id: pilot_frequency, module: "1650,1656", did: "EE13", offset: 2, len: 2, name: "Charge pilot frequency? (about 1000 while the pilot oscillates, 0 otherwise)", type: u, unit: " Hz", confidence: P,
+   examples: [{raw: "343b03e7", value: 999}, {raw: "353c03ee00", value: 1006}, {raw: "005a0000", value: 0}]}
+# 2026-12-05 current steps (32/12/6/20 A, then 6/12/32/20 A): EE17 read 29.8-31.1 / 10.8-11.6 / 6.1-6.3 / 19.1-19.7 at 32 / 12 / 6 / 20 A in both
+# rounds; EE19 (two equal words) read 0.4-0.9 A above the charge current into the pack (1635:4802).
+- {id: charge_current_ee17, module: "1650", did: "EE17", len: 2, name: "Current that steps with the wallbox limit (0.1 A; what it measures not tested)", type: u, scale: 0.1, unit: " A", confidence: P,
+   examples: [{raw: "013000000000", value: 30.4}]}
+- {id: charge_current_ee19, module: "1650", did: "EE19", len: 2, name: "Current about 0.4-0.9 A above the pack charge current (0.1 A; what it measures not tested)", type: u, scale: 0.1, unit: " A", confidence: P,
+   examples: [{raw: "0060005f00000000", value: 9.6}]}
+# 1631 E303: 0x4000 + motor speed, about 83 counts per km/h against D003 (2026-11-11 drives); tracks 1637:E303 at median ratios 0.998, 1.000 and 0.99
+# (2026-11-23 and 2026-12-07 leads watches, pairs within 5 s). No noted action ties it to the front motor yet: C needs a Range/Performance switch
+# while cruising with it watched.
+- {id: front_motor_speed_1631, module: "1631", did: "E303", name: "Front motor speed (0 = stopped or disconnected; about 83 counts per km/h)", type: u, add: -16384, confidence: P,
+   examples: [{raw: "4000", value: 0}, {raw: "4c79", value: 3193}]}
+# Power steering, both channels (2026-11-20 T2, parked: full lock left and right twice each, centre between; runs/2026-11-20/watch-steer-t2.log).
+# 3019 = 0x3853 - 0.5614 x 1672:3019 on drives; at the locks 1670 read about 10045 (left) and 18740 (right), 1676 within 0-2 counts. Scale not measured.
+- {id: steering_angle_raw_psc, module: "1670,1676", did: "3019", name: "Steering angle, raw counts (about 0x3853 centre, lower = left; scale not measured)", type: u, add: -14419, confidence: C,
+   examples: [{raw: "3832", value: -33}, {raw: "273d", value: -4374}, {raw: "4937", value: 4324}]}
+# D901 rose to 0x7c-0xb4 at both right-lock holds and fell to 0x1c-0x52 at both left-lock holds, back to about 0x60 at centre, on both channels.
+- {id: steer_load_psc, module: "1670,1676", did: "D901", name: "Steering load? (raw, one byte; about 0x60 centred, higher at right lock, lower at left lock)", type: u, confidence: C,
+   examples: [{raw: "63", value: 99}, {raw: "a9", value: 169}, {raw: "1d", value: 29}]}
+# 1601 4A29 (2026-11-22 T-A, remote climate on/off twice, noted): 361 -> 666 within ~80 s of the first start, back to 360 within ~20 s of the stop;
+# 806 after the second start, 375 after the second stop. Meaning and unit unknown.
+- {id: climate_follow_4a29, module: "1601", did: "4A29", name: "Rises within about a minute of a climate start and falls back within about 20 s of a stop (meaning and unit unknown)", type: u, confidence: C,
+   examples: [{raw: "0000016a", value: 362}, {raw: "00000326", value: 806}]}
+# Matrix segments: 32 bytes of segment brightness, then ff padding (84 bytes). Parked 2026-11-14 (main beam on/off twice, dipped twice, noted):
+# dipped lights the first 8 segments of row 2, main beam both rows peaking mid-row (which end faces the car centre is not established). Shading in traffic is P (findings.md).
+- {id: matrix_segments, module: "1BB3,1BB4", did: "7022", name: "Matrix headlamp segment brightness (2 rows of 16)", len: 32, repeat: {count: 32, len: 1, type: u}, confidence: C,
+   examples: [{raw: "0f141e28323232325050323228281e140f141e28323232324141322828281e14ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+     value: [15, 20, 30, 40, 50, 50, 50, 50, 80, 80, 50, 50, 40, 40, 30, 20, 15, 20, 30, 40, 50, 50, 50, 50, 65, 65, 50, 40, 40, 40, 30, 20]}]}
+# DD02 is a 12 V supply reading on most modules, as on 1212 (supply_v_1212): 3c (15.0 V at 0.25 V) on these modules in the 2026-11-14 wide_rear36
+# snapshot (1701:F442 15.1 V), 30-39 in the 2026-11-22 post-update snapshot (12.8 V); 1301 reads 38 and 1691 30/38. 1213 reads 00 and 1615 ff
+# (not a supply there).
+- {id: supply_v_dd02, module: "1001,1012,1015,1201,1301,1314,1316,1317,1344,1601,1614,1631,1633,1635,1637,1650,1670,1672,1675,1676,1691,1701,1A12,1A13,1A15,1A21,1A22,1A27,1A28,1A29,1A30,1BB3,1BB4,1C01", did: "DD02", name: 12 V supply (0.25 V steps), type: u, scale: 0.25, unit: " V", confidence: P,
+   examples: [{raw: "3c", value: 15.0}]}
+# On 1011, 1023, 1A01 and 1A11 the same DID is in 0.1 V steps: 96 (15.0 V) in the same 2026-11-14 snapshot. After the update the agreement is
+# loose: 1A01/1A11 read 7d (12.5 V) and 1011/1023 8e (14.2 V) while F442 read 12.8 V and the 0.25 V group spread over 12.0-14.25 V.
+- {id: supply_v_dd02_tenths, module: "1011,1023,1A01,1A11", did: "DD02", name: 12 V supply (0.1 V steps), type: u, scale: 0.1, unit: " V", confidence: P,
+   examples: [{raw: "96", value: 15.0}]}

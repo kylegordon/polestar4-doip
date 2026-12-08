@@ -23,6 +23,8 @@ Read-only mapping of a Polestar 4's diagnostic data over DoIP (ISO 13400) throug
 >
 > `1601:D928`-`D92C` are recorded as **caution**: the module stopped answering once after one of them, 3 s after the car woke (probably a start-up race). Ordinary scans skip them; `--allow-caution` or a `--paced` scan is needed to test one.
 >
+> `1251` (head-up display) `D110`, `D904`, `D905`, `D992`, `D993` and `D995`-`D998` are **caution**: continuous polling while driving made Pilot Assist show unavailable until the reads stopped. Keep them out of drive watches.
+>
 > Read-only does not mean risk-free. Use this parked, with the car's 12 V battery in good health, and never while driving except for a passive `watch` of known DIDs. You use it at your own risk.
 
 ## What's here

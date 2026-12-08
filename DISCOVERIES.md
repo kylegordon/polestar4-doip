@@ -8,14 +8,49 @@ Confidence follows `catalogue/signals.yaml`: **C** = the same change seen at lea
 
 ## 2026.12.07 - Module roles brought up to date with the evidence
 
-An audit of every module's role, label and status against all recorded runs (2026-11-10 to today's drive logs), after some role text had fallen behind what the drives and tests showed. The 1631/1637 `E303` ratios come from the leads watches on 2026-11-23 and 2026-12-07 (`1631:E303` and `1637:E303` read in the same pass).
+An audit of every module's role, label and status against all recorded runs (2026-11-10 to today's drive logs), after some role text had fallen behind what the drives and tests showed. The 1631/1637 `E303` ratios come from the leads watches on 2026-11-23 and 2026-12-07 (`1631:E303` and `1637:E303` read in the same pass). A second pass checked every catalogue entry and doc against the recorded runs and the session log; the 2026-12-05 actions were backfilled into the session log from that session's own record (the remote actions and the owner's window test at the car), so its Confirmed entries stand. The DID-transfer ledger was settled from recorded data (`docs/did-ledger.md`) with no car session: it now stands at 8 integrated, 16 ruled out, 3 superseded and 9 needing a session.
 
 **Modules identified**
-- `1631` is the front drive motor controller. `E303` carries motor speed (`0x4000` + about 83 counts per km/h, the scale of the front motor speed `1601:E3E8`) in bursts while driving, and on the 2026-11-23 and 2026-12-07 drives it tracks the rear inverter's `1637:E303` at a ratio of about 1.0. Brake and parking-brake DIDs refuse here. The BCM label stays as the related-car guess, with a note.
+- `1631` is the front drive motor controller. `E303` carries motor speed (`0x4000` + about 83 counts per km/h, the scale of the front motor speed `1601:E3E8`) in bursts while driving, and on the 2026-11-23 and 2026-12-07 drives it tracks the rear inverter's `1637:E303` at a ratio of about 1.0 (medians 0.998 and 1.000 on the two longer logs, 0.99 on a short one). Catalogued as `front_motor_speed_1631` (P). Brake and parking-brake DIDs refuse here. The BCM label stays as the related-car guess, with a note.
 - `1001` is now labelled VGM, Vehicle Gateway Module: its own `FD03` build string starts `GEA2VGMP`, and Polestar TJ 37280 uses VGM for the Polestar 4 gateway. Status confirmed (it is the DoIP entity).
 - `1015` is the park assist module (parking sensor distances, `B117` C); the surround-view cameras rest on its own strings and are still untested.
 
+**New, Confirmed**
+- Charge pilot duty cycle (`1650:EE13` byte 0): follows the wallbox current limit (about limit / 0.6) through both 2026-12-05 current-step rounds.
+- Steering angle on the power-steering units (`1670`/`1676:3019`, raw counts, about `0x3853` centred, lower = left) and a steering-load byte (`D901`, about `0x60` centred, higher at right lock, lower at left lock): two lock-to-lock rounds each way on 2026-11-20, parked.
+- `1601:4A29` rises within about a minute of each remote climate start and falls back within about 20 s of each stop (meaning unknown).
+- Matrix headlamp segment brightness (`1BB3`/`1BB4:7022`, 2 rows of 16 bytes): main beam on and off twice and dipped twice on 2026-11-14.
+- Left mirror fold motor current (`1A13:FE0D`), like the right mirror's.
+
+**New, Provisional**
+- Front motor speed on `1631` (`E303`), above.
+- Charge pilot level and frequency (`EE13` bytes 1-3, on `1650` and `1656`); `1656`'s pilot duty.
+- Two charge currents on `1650`, both 0.1 A: `EE17` steps with the wallbox limit; `EE19` reads 0.4-0.9 A above the pack charge current (what each measures is not tested).
+- `1675:D942`-`D944`: wheel speeds, with `D941`.
+- `DD02` is a 12 V supply reading on most modules (0.25 V steps; 0.1 V on `1011`, `1023`, `1A01`, `1A11`).
+- `1023` leads: log DIDs that changed in the watch pass after each lock and unlock (`docs/findings.md` 1023).
+
+**Now Confirmed**
+- Charging flag `1635:49EF` and its second copy `49E5` (ids now `charging_flag`, `charging_flag_copy`), and `49DD` (nonzero while AC charging; id now `ac_charging_nonzero_49dd`); HV pack voltage `1635:497C`.
+- Own-door window switch (`1A13:4036`), front seat heating level (`983E`), rear temperature flap target (`1A11:9809`).
+- OBD speed `F40D` on `1701` and `1675`.
+- Rear-right corner parking sensor distance (`1015:B113`), 2026-11-14 and 11-20.
+- Approach lights (`1BB3`/`1BB4:4368` byte 3, `20` approach).
+
 **Corrections**
+- `1A01:D214`, published as a key card log, is a `1A01` event log: entry pairs are added at key card use and remote locks but also with nobody at the car. Provisional, cause unknown.
+- `1670`/`1676:D901` does not peak at every full-lock hold: it rises at right lock and falls at left lock (the 2026-11-20 notes took the right-lock value for both).
+- `1675:D941`-`D944` are per-wheel speeds, not a single vehicle speed.
+- `1614:D90F` chassis mode is Provisional, not Confirmed.
+- `1650:EE31` `01` means cable in but not AC charging (charger stopped, not yet started, charge finished, or a DC charge); `00` no cable is now Confirmed.
+- `1301:D910` (Mobileye package name) ends `GAS52_231231_v25h` in every read but one; it changed only with the 4.3.0 install.
+- Headlamp output names were reworded in our own words and their ids renamed (`headlamp_mode_bits`, `main_beam_a_level`, `main_beam_b_level`, `indicator_a_level`, `indicator_b_level`); `headlamp_scene` now decodes byte 3 only.
+- Odometer `DD01` is not the same on every module: `1213` reads `000000`, `1615` `ffffff`, and `1635` carries a different counter. `1691` answers `DD01` and `DD0A`.
+- `1637:EEC4` follows the power state (`3a` parked awake, `3d` car on, `3e` driving), not temperature.
+- `1656:D110` is not a plain copy of the 12 V rail: it moves with HV current. The bulletins put the DC-DC converter in the CDD (`1650`).
+- `EE13` on `1650` and `1656` is the charge pilot, not a discharge counter like `1635:EE13`.
+- 2026.11.14 entry: the driver-door window switch bits in `1A12:4035` are Provisional.
+- The `1C01` full scan was on 2026-11-20, not 11-21.
 - `1631:E307` (P) is not simply "front motor turning": it also reads `02` at a standstill in Range with no motor speed (2026-11-11, about 110 s stopped; 2026-11-14 in R), while a 2026-11-11 snapshot in R read `01`. Renamed to "front drive unit active" with values inactive/active; what sets it at a standstill is not known.
 
 **Checked, unchanged**

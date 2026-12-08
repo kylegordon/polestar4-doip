@@ -19,26 +19,26 @@ All 45 modules that answer on this car, with the answering DIDs listed in `did-m
 | `1316` / `1317` | Unknown left/right pair | same hardware and delivery parts, different software parts, serials 7 apart, same DID set, very few live values (`D237` is a heartbeat log); corner sensors? (the manual certifies only one radar, so probably not radars). A used part with the same part numbers is a Polestar-branded box with a wire antenna ([siblings](siblings.md)) |
 | `1344` | Front radar | label guess; the manual certifies one radar, the F5CP12 front-centre unit (FCC grantee NF3 = Bosch) |
 | `1601` | Vehicle dynamics / parking brake | EPB signals |
-| `1614` | Suspension | chassis mode `D90F` |
+| `1614` | Suspension | chassis mode `D90F` (P), yaw rate `D92D` (C) |
 | `1615` | Steering column lock | guess |
 | `1631` | Front drive motor controller | `E303` = `0x4000` + motor speed in bursts while driving (scale of `1601:E3E8`; tracks `1637:E303`); speed `D003`; brake/parking-brake DIDs refuse; a US owner reads F80A `DMC2` (drive motor controller 2) |
 | `1633` | Gear stalk | stalk movement only |
 | `1635` | HV battery | SOC, pack V/I, cells |
-| `1637` | Rear inverter / e-machine | drive engaged `E307`, torque direction `E319`; `EEC4` rose 0x3A → 0x3E on a drive (temperature?) |
+| `1637` | Rear inverter / e-machine | drive engaged `E307`, torque direction `E319`; `EEC4` follows power state |
 | `1650` | Charger / inlet | charge signals |
-| `1656` | Unknown, charging-related (the bulletins put the DC-DC converter in the CDD, see `1650`) | since 4.3.0 `F80A` reads `BCC1-B+ChargerCtrl1`; `4947`/`D110` read 14.0–14.2 V (12 V rail, as on `1635`); hardware `HX1100` |
-| `1670` | Power steering, first channel | steering angle `3019` (= `0x3853` - 0.5614 x `1672:3019`: 0.1 °/count, right positive?) |
+| `1656` | Unknown, charging-related (the bulletins put the DC-DC converter in the CDD, see `1650`) | since 4.3.0 `F80A` reads `BCC1-B+ChargerCtrl1`; `EE13` reads the AC charge pilot (duty follows the charger's current limit); `4947` reads the 12 V rail in mV (as on `1635`); hardware `HX1100` |
+| `1670` | Power steering, first channel | steering angle `3019` (= `0x3853` - 0.5614 x `1672:3019`: 0.1 °/count, right positive?); `D901` load rises at right lock, falls at left lock (C) |
 | `1672` | Steering angle | `3019` (also answers on `1670`/`1676`); a US owner reads F80A `CHCM` (chassis controller): unverified here; one unit with the gear stalk `1633` (same core part and serial) |
-| `1675` | Bosch chassis sensor? | its part number is sold used as a Bosch sensor from a Polestar 4 and a Zeekr 001 ([siblings](siblings.md)); config string `GE60_P03_M10_…`; OBD speed `F40D` tracks `D003`; `FE08` follows `1701:FE08` channel 1 (brake pressure), so it looks like a received signal |
-| `1676` | Power steering, second channel | same 50 DIDs as `1670`, sibling (not identical) part numbers; `3019`/`D900` read the same angle as `1670` within 0-2 counts (up to 4 while turning); `D901` assist load peaks at full lock on both |
+| `1675` | Bosch chassis sensor? | its part number is sold used as a Bosch sensor from a Polestar 4 and a Zeekr 001 ([siblings](siblings.md)); config string `GE60_P03_M10_…`; OBD speed `F40D` tracks `D003`; `D941`-`D944` four wheel speeds; `FE08` follows `1701:FE08` channel 1 (brake pressure), so it looks like a received signal |
+| `1676` | Power steering, second channel | same 50 DIDs as `1670`, sibling (not identical) part numbers; `3019`/`D900` read the same angle as `1670` within 0-2 counts (up to 4 while turning); `D901` load rises at right lock and falls at left lock on both |
 | `1691` | Second address for `1601` | answers 701 of `1601`'s 702 DIDs (`F13F` refuses here, response too long), same parts and software; first seen after the 4.3.0 update |
-| `1701` | Brake system (BSCM) | `F80A` reads `BSCM-BrakeSystem` (2026-11-12); config `BRP417EA`; shares 29 DIDs with `1631`; brake pressure/pedal candidates `FE08`, `D905`/`D906` |
+| `1701` | Brake system (BSCM) | `F80A` reads `BSCM-BrakeSystem` (2026-11-12); config `BRP417EA`; shares 29 DIDs with `1631`; brake pressure `FE08` (four channels), pedal sensors `D905`/`D906` and pedal switch `2B00` (all C) |
 | `1A01` | Body / central electronics | lamps, doors |
 | `1A11` | Climate | flap positions |
-| `1A12` / `1A13` | Driver / passenger door | windows, handles |
+| `1A12` / `1A13` | Driver / passenger door | windows, mirrors, locks (`4054`), blind-spot lights |
 | `1A15` | Tailgate | position |
-| `1A21` / `1A22` | Rear doors | windows |
-| `1A27` / `1A28` / `1A29` | Seats: driver / passenger / rear | seat position |
+| `1A21` / `1A22` | Rear doors | windows, locks (`4056`) |
+| `1A27` / `1A28` / `1A29` | Seats: driver / passenger / rear | seat heating on all three (`983E`, `FD03`); slide on `1A28`, backrest recline on `1A29` |
 | `1A30` | Interior lighting | guess |
 | `1B61` | Unknown | 29 DIDs, its own part numbers, `F120` = `14TR AA`; first seen after the 4.3.0 update |
 | `1BB3` / `1BB4` | Headlamps L/R | matrix segments |
