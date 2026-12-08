@@ -2,7 +2,9 @@
 
 Pure functions over snapshot dicts ({"MOD:DID": hex}) and watch-log lines; cli.py does the file lookup and printing.
 Nothing here touches the car."""
+import datetime
 import re
+from typing import NamedTuple
 
 # DIDs that tick on their own: clocks and counters (DD00-DD02), the rolling logs (D200-D2FF) and 9007.
 NOISE_DIDS = {0xDD00, 0xDD01, 0xDD02, 0x9007}
@@ -35,6 +37,99 @@ def flips(snaps: list[dict], include_noise: bool = False, stats: dict | None = N
             if include_noise or not is_noise(key):
                 out.append((key, vals))
     return out
+
+
+# -- watch logs: one parser for every reading line ---------------------------
+# New logs start each line with an ISO timestamp and offset; old ones (and hand-written test logs) with HH:MM:SS.
+CLOCK = re.compile(r"^(?:(\d{4}-\d\d-\d\d)T)?(\d\d):(\d\d):(\d\d)(?:Z|[+-]\d\d:\d\d)? ")
+READING = re.compile(r"^(?:\d{4}-\d\d-\d\dT)?\d\d:\d\d:\d\d(?:Z|[+-]\d\d:\d\d)? ([0-9A-F]{4}:[0-9A-F]{4}) (.*)$")
+# The watch writes "KEY CHANGE|noisy|baseline-noise|MUTED after old -> new" for a change, "KEY value" on the first pass.
+# Values can hold one space ("NRC 22", "no response", "NACK 06"); a decode follows after two spaces.
+TRANSITION = re.compile(r"^(CHANGE|noisy|baseline-noise|MUTED after) (.+?) -> (.+?)(?: \(changing more than .*\))?$")
+
+
+class Clock:
+    """Turns a watch log's line stamps into naive local datetimes. Old logs carry only the clock time, so the date
+    comes from the run directory and rolls over when the clock goes backwards by more than 12 h; new lines carry
+    their own date and need no guess."""
+
+    def __init__(self, day: datetime.date):
+        self.day = day
+        self.prev: datetime.datetime | None = None
+
+    def __call__(self, line: str) -> datetime.datetime | None:
+        m = CLOCK.match(line)
+        if not m:
+            return None
+        clock = datetime.time(int(m.group(2)), int(m.group(3)), int(m.group(4)))
+        if m.group(1):
+            t = datetime.datetime.combine(datetime.date.fromisoformat(m.group(1)), clock)
+        else:
+            t = datetime.datetime.combine(self.day, clock)
+            while self.prev is not None and t < self.prev - datetime.timedelta(hours=12):
+                t += datetime.timedelta(days=1)
+        self.prev = t
+        return t
+
+
+class Reading(NamedTuple):
+    t: datetime.datetime
+    key: str    # "1601:E3E8"
+    value: str  # hex payload, or a failure text ("NRC 22", "no response", "NACK 06")
+    kind: str   # "first", "CHANGE", "noisy", "baseline-noise" or "MUTED after"
+
+
+HEADER = re.compile(r"^(connected: |baseline|ERROR )")
+# A logged value: hex bytes, or one of the failure texts client.Result writes ("NRC 22", "NACK 06", "no response").
+VALUE = re.compile(r"^(?:(?:[0-9a-fA-F]{2})+|(?:NRC|NACK) [0-9a-fA-F]{2}|no response)$")
+
+
+def readings(lines, day: datetime.date, stats: dict | None = None) -> list[Reading]:
+    """Every reading line of one watch log in file order: first-pass values and CHANGE, noisy, baseline-noise and
+    MUTED lines (each carries the value read), failures included. `connected:`, `baseline` and `ERROR` lines are
+    skipped. A watch logs a DID only when its value differs from the previous pass, so between two of its lines
+    the DID was read on every pass with the earlier value.
+    `stats`, if given, gets "unparsed" (lines that are neither a reading nor a known header, so a format change
+    cannot pass unnoticed; also reading lines whose value is neither hex nor a failure text the client writes, and
+    lines with an unknown keyword before "->") and "breaks" (times of `connected:` and `ERROR` lines: the polling stopped there)."""
+    clock = Clock(day)
+    out = []
+    st = stats if stats is not None else {}
+    st.setdefault("unparsed", 0)
+    st.setdefault("breaks", [])
+    for line in lines:
+        line = line.rstrip("\n")
+        if not line.strip():
+            continue
+        t = clock(line)
+        m = READING.match(line) if t else None
+        if t is None or not m:
+            body = CLOCK.sub("", line, count=1) if t else line
+            if t is not None and HEADER.match(body):
+                if not body.startswith("baseline"):
+                    st["breaks"].append(t)
+            else:
+                st["unparsed"] += 1
+            continue
+        rest = m.group(2).split("  [", 1)[0].rstrip()
+        tr = TRANSITION.match(rest)
+        if tr:
+            value, kind = tr.group(3), tr.group(1)
+        elif " -> " not in rest and rest.split(" ", 1)[0] not in ("CHANGE", "noisy", "baseline-noise", "MUTED"):
+            value, kind = rest, "first"
+        else:  # an unknown keyword with "->", or a keyword without one: a format this reader does not know
+            st["unparsed"] += 1
+            continue
+        if not VALUE.match(value):  # neither hex nor a failure text the client writes: not a car failure
+            st["unparsed"] += 1
+            continue
+        out.append(Reading(t, m.group(1), value, kind))
+    return out
+
+
+def payload(value: str) -> bytes | None:
+    """The bytes of a reading, or None for a failure (NRC, no response, NACK) or anything that is not hex."""
+    return _hex_bytes(value) if value and " " not in value else None
 
 
 CHANGE_LINE = re.compile(r"^(?:\d{4}-\d\d-\d\dT)?(\d\d:\d\d:\d\d)(?:Z|[+-]\d\d:\d\d)? (\S+) CHANGE (.+?) -> (.*?)(?:  \[(.*)\])?$")

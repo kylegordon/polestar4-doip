@@ -10,6 +10,7 @@ Read-only mapping of a Polestar 4's diagnostic data over DoIP (ISO 13400) throug
 - [`catalogue/dids.yaml`](catalogue/dids.yaml): DID names and families (ISO 14229 identity names, common blocks)
 - [`catalogue/hazards.yaml`](catalogue/hazards.yaml): reads that upset a module, as `block` or `caution`, with the evidence
 - [`catalogue/dtc.yaml`](catalogue/dtc.yaml): named diagnostic trouble codes (empty until one is established)
+- [`catalogue/checks.yaml`](catalogue/checks.yaml): open questions that new watch logs can answer (one DID against another), with the bar each must meet; `./p4 crosscheck` evaluates them
 - [`docs/did-map.csv`](docs/did-map.csv): every DID that answered on each module (or exists but refused), with status and response length; most are not decoded yet
 - [`docs/modules.md`](docs/modules.md): what each module is and the evidence
 - [`docs/findings.md`](docs/findings.md): everything learned so far, module by module, including unconfirmed leads and open questions
@@ -37,6 +38,7 @@ Read-only mapping of a Polestar 4's diagnostic data over DoIP (ISO 13400) throug
 | `catalogue/hardware.yaml` | Hardware: core and delivery part numbers per module, which addresses share a unit, physical components with sources |
 | `catalogue/dids.yaml` | DID registry: names, families, which values are per-car (masked) |
 | `catalogue/dtc.yaml` | DTC code to name mappings (empty until established) |
+| `catalogue/checks.yaml` | Queued pairwise checks (linear or zero-together) with their bars; read by `./p4 crosscheck` |
 | `docs/modules.md` | Module map: what each module is and the evidence |
 | `docs/siblings.md` | Sibling cars and shared parts, FCC filings, help wanted from their owners |
 | `docs/coverage.csv` | Per module: DIDs tried, answering, refused. Counts only, feeds the public site's Modules page. Written by `./p4 didmap` |
@@ -110,6 +112,7 @@ Unknown plan keys are an error (a typo cannot silently become a default). `--dry
 | `./p4 did E37B` / `./p4 did speed` | Look up a DID: registry name, matching signals, modules that answer |
 | `./p4 signals` | List and validate the signal catalogue |
 | `./p4 correlate 2026-11-11` | For each `mark` that day, the watch `CHANGE` lines from 2 s before to 15 s after (`--before`, `--after`) |
+| `./p4 crosscheck --date DAY` | New runs against every earlier run and `catalogue/checks.yaml`: a table of proposed catalogue changes (bar met, contradicts C, new enum value, new lead), per-check results per day and overall, what is new per DID (values, ranges, failures; GPS, TPMS IDs and masked DIDs left out) and gaps such as "not read together". Pairs count polling passes, not seconds. `--since DAY` takes every day from DAY on as new; `--write` saves `runs/<day>/crosscheck.md` (stays out of git). Never edits `catalogue/` or `docs/`, and never says a signal is C: that stays the owner's call |
 | `./p4 strings 1316` | Readable text anywhere in the answered DIDs (plain, UTF-16, hex-wrapped), with VIN, SIM/IMEI, email and phone values masked (`--names` labels) |
 | `./p4 flips A B C` | Values equal in snapshots A and C but different in B (`--snap-d D` confirms A==C!=B==D; `--all` keeps clocks/counters; `--short N`) |
 | `./p4 changes watch-x.log` | `time key new-value` from a watch log's CHANGE lines (`--since`, `--until`, `--keys MOD:DID,..`, `--width N`, `--significant N` drops changes of N counts or fewer) |
@@ -127,7 +130,7 @@ Unknown plan keys are an error (a typo cannot silently become a default). `--dry
 
 `--json` is available on `hazards`, `did`, `read`, `known`, `strings`, `signals`, `whois`, `dtc`, `diff`, `similar`, `ranges`, `scandiff`, `dtcdiff`, `runs`, `tree`, `doctor` and `export`.
 
-The tool can only send UDS reads (0x22, 0x19, 0x3E). Anything else, and any blocked or (without `--allow-caution`) caution read, is refused in `tool/p4doip/client.py` before it reaches the socket, and the tests cover that. Every command except the offline ones shares the container name `p4-live`, so a second one fails instead of knocking the first off; `docker stop p4-live` frees the gateway. Disconnect any other diagnostic tool first.
+The tool can only send UDS reads (0x22, 0x19, 0x3E). Anything else, and any blocked or (without `--allow-caution`) caution read, is refused in `tool/p4doip/client.py` before it reaches the socket, and the tests cover that. Every command except the offline ones shares the container name `p4-live`, so a second one fails instead of knocking the first off; `docker stop p4-live` frees the gateway. The offline ones listed in `./p4` run with no network at all (`--network none`). Disconnect any other diagnostic tool first.
 
 ## Status site
 

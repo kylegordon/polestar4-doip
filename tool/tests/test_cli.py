@@ -636,7 +636,8 @@ def test_strings_reads_utf16_and_hexwrapped_and_identity_dids(root, capsys):
     (["similar", "1316"], False), (["scandiff", "1601"], False), (["dtcdiff"], False), (["ranges", "--all"], False),
     (["whois", "1316"], True), (["sweep", "--plan", "plan.yaml"], True), (["read", "1601:E37B"], True),
     (["doctor"], True), (["hazards"], False), (["did", "E37B"], False), (["runs"], False), (["tree"], False),
-    (["export"], False), (["report"], False),
+    (["export"], False), (["report"], False), (["crosscheck"], False), (["crosscheck", "--write"], False),
+    (["import-legacy"], False), (["didmap"], False),
 ])
 def test_wrapper_lock(tmp_path, argv, locked):
     import subprocess
@@ -647,6 +648,8 @@ def test_wrapper_lock(tmp_path, argv, locked):
     env = dict(os.environ, PATH="%s:%s" % (tmp_path, os.environ["PATH"]))
     out = subprocess.run(["sh", os.path.join(REPO, "p4"), *argv], env=env, capture_output=True, text=True, check=True).stdout
     assert ("--name p4-live" in out) == locked
+    # Offline commands get no network at all; car-facing ones need the host's (the adaptor's link-local route).
+    assert ("--network none" in out) == (not locked) and ("--network host" in out) == locked
 
 
 # -- paced scan (careful mode for modules like 1301) --------------------------

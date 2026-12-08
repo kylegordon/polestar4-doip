@@ -60,11 +60,14 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   when it last ran and what it found; a test that found nothing is a retest, not new. One simple step at a
   time; if the car cuts a test short (auto-P, sleep), offer to redo it at once. When a candidate is one or
   two passes from C, go straight into the extra passes. Never suggest ending the session.
-- New runs (a drive, a parked test, a pull from the in-car laptop): without being asked, (1) analyse them against the
-  checks queued in `NEXT.md`; (2) compare every DID they touch with all earlier `runs/` that read it; (3) re-check
+- New runs (a drive, a parked test, a pull from the in-car laptop): without being asked, (1) run
+  `./p4 crosscheck --date <day> --write` (it evaluates the checks queued in `catalogue/checks.yaml`, the home of
+  pairwise open questions, and writes `runs/<day>/crosscheck.md`); (2) compare every DID they touch with all earlier
+  `runs/` that read it (the report's per-DID section; go further by hand where it stops); (3) re-check
   every P signal and lead those DIDs bear on, plus any C signal the new data contradicts; (4) report the proposed
   catalogue changes (upgrades, downgrades, corrections, new entries) with counts and the logs behind them, ready to
-  apply. The owner approves before anything is committed. Keep the scripts in `local/analysis/<run>/`.
+  apply. The owner approves before anything is committed. Queue a new pairwise question in `catalogue/checks.yaml`
+  (our own wording, no confidence field) rather than in notes; keep extra scripts in `local/analysis/<run>/`.
 - Scan before testing: before a hands-on test for a feature, check that every candidate module has had its
   full 0000-FFFF scan (`docs/coverage.csv`) and look the feature up in the name catalogues under `local/`
   (if present; leads only, see Evidence). If a module's full scan is missing, scan it first (gated modules in Park only). The 2026-11-20 airbag module

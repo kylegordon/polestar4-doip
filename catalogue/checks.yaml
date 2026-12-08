@@ -1,0 +1,85 @@
+# Queued pairwise checks: open questions that new watch logs can answer. `./p4 crosscheck` evaluates every entry
+# against all runs (per day and overall) and reports whether its bar is met; it never changes a confidence.
+# C still needs the same change twice, both directions, with the action in local/session-log.md (AGENTS.md).
+# Our own plain wording only: no borrowed names, here or in hypotheses.
+#
+# Required keys:
+#   id          short unique slug
+#   signal      a signals.yaml id, or lead:<MOD:DID> for a DID not yet in the catalogue (must be a or b)
+#   hypothesis  one sentence: what the check expects to see
+#   kind        linear         a = slope * b + intercept: reports r, slope, intercept and paired reads
+#               zero_together  crosstab of a at zero against b at zero (each within its dead band)
+#   a, b        {did: "MOD:DID", scale?, add?, signed?}: value = whole payload as a big-endian integer
+#               (two's complement if signed) * scale + add. a is the DID under test, b the reference.
+#   bar         thresholds; a day meets the bar only with at least min_pairs paired reads on that day
+#               linear:        min_days, min_pairs, r_min; optional slope: [low, high]
+#               zero_together: min_days, min_pairs, max_mismatch (share of pairs where only one side is zero),
+#                              dead_band_a, dead_band_b (|value| at or below this counts as zero);
+#                              optional min_each (pairs needed in both-zero and in both-non-zero, default 1)
+#               The bar is met when min_days days meet it, no day with enough pairs fails, and the overall does.
+#               Every paired read (a polling pass where either DID logged a change) weighs the same, however long
+#               that state lasted: busy stretches count for more than long steady ones.
+#   opened      month the question was queued (YYYY-MM; month only, as on the public site)
+# Optional keys:
+#   max_age      upper limit, seconds, for a's and b's lines to count as one polling pass (default 3; the gap
+#                between their first-pass lines plus 1 s is used when smaller)
+#   active_above keep only pairs where |a| or |b| is above this (drops parked stretches from a linear fit)
+#   note         what else C needs beyond the numbers (an action, a switch)
+
+- id: front-motor-1631-zero
+  signal: front_motor_speed_1631
+  hypothesis: 1631:E303 reads zero exactly when the front motor speed 1601:E3E8 is zero, and non-zero when it turns.
+  kind: zero_together
+  a: {did: "1631:E303", add: -16384}
+  b: {did: "1601:E3E8", add: -20000}
+  bar: {min_days: 2, min_pairs: 10, max_mismatch: 0.15, dead_band_a: 0, dead_band_b: 3, min_each: 3}
+  opened: 2026-12
+  note: C also needs a Range/Performance switch while cruising, with 1631:E303 and 1601:E3E8 in the same watch.
+
+- id: rear-motor-1637-speed
+  signal: rear_motor_speed_1637
+  hypothesis: 1637:E303 minus 0x4000 equals the rear motor speed 1601:E3E9 minus 20000.
+  kind: linear
+  a: {did: "1637:E303", add: -16384}
+  b: {did: "1601:E3E9", add: -20000}
+  active_above: 50
+  bar: {min_days: 2, min_pairs: 30, r_min: 0.98, slope: [0.98, 1.02]}
+  opened: 2026-12
+
+- id: e312-1631-rear-speed
+  signal: lead:1631:E312
+  hypothesis: 1631:E312 minus 0x4000 rises and falls in proportion to the rear motor speed 1601:E3E9.
+  kind: linear
+  a: {did: "1631:E312", add: -16384}
+  b: {did: "1601:E3E9", add: -20000}
+  active_above: 50
+  bar: {min_days: 2, min_pairs: 30, r_min: 0.98}
+  opened: 2026-12
+
+- id: e312-1637-rear-speed
+  signal: lead:1637:E312
+  hypothesis: 1637:E312 minus 0x4000 rises and falls in proportion to the rear motor speed 1601:E3E9.
+  kind: linear
+  a: {did: "1637:E312", add: -16384}
+  b: {did: "1601:E3E9", add: -20000}
+  active_above: 50
+  bar: {min_days: 2, min_pairs: 30, r_min: 0.98}
+  opened: 2026-12
+
+- id: e301-1637-pack-current
+  signal: lead:1637:E301
+  hypothesis: 1637:E301 moves with the HV pack current 1635:4802 (raw counts; scale and offset unknown).
+  kind: linear
+  a: {did: "1637:E301"}
+  b: {did: "1635:4802", scale: 0.1, add: -1638.4}
+  bar: {min_days: 3, min_pairs: 30, r_min: 0.6}
+  opened: 2026-12
+
+- id: e308-1637-pack-current
+  signal: lead:1637:E308
+  hypothesis: 1637:E308 moves with the HV pack current 1635:4802 (raw counts; scale and offset unknown).
+  kind: linear
+  a: {did: "1637:E308"}
+  b: {did: "1635:4802", scale: 0.1, add: -1638.4}
+  bar: {min_days: 3, min_pairs: 30, r_min: 0.6}
+  opened: 2026-12

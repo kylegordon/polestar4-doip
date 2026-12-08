@@ -9,6 +9,15 @@ import re
 # DIDs whose value identifies this car (docs/did-identity.md): recorded as zeros, never printed.
 # The machine-readable twin is catalogue/dids.yaml (`masked: true`); a test keeps them in step.
 MASKED_DIDS = {0xF190, 0xF18C, 0xF192, 0xF198}
+# Readings whose values offline reports never print: the GPS position (1011:FD50) and the TPMS sensor IDs
+# (1A01:281F), plus every masked DID on any module.
+PRIVATE_KEYS = {"1011:FD50", "1A01:281F"}
+
+
+def private_key(key: str) -> bool:
+    """True for a "MOD:DID" whose values must never be printed (position, TPMS IDs, masked identity DIDs)."""
+    key = key.upper()
+    return key in PRIVATE_KEYS or int(key.split(":")[1], 16) in MASKED_DIDS
 
 VIN_LIKE = re.compile(r"(?:YSM|LPS|LRW|YV1)[A-HJ-NPR-Z0-9]{14}", re.I)  # Polestar/Volvo/Geely WMIs
 LONG_NUMBER = re.compile(r"\d(?:[ .-]?\d){9,}")  # ICCID, IMEI, phone numbers, serials; separators allowed

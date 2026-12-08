@@ -1335,27 +1335,20 @@ def cmd_strings(args):
 # New logs start with a full ISO timestamp; old ones (and hand-written test logs) with HH:MM:SS. Both parse.
 WATCH_LINE = re.compile(r"^(?:\d{4}-\d\d-\d\dT)?\d\d:\d\d:\d\d(?:[+-]\d\d:\d\d)? (\S+) "
                         r"(CHANGE|MUTED after|noisy|baseline-noise) (.*)$")
-CLOCK = re.compile(r"^(?:(\d{4}-\d\d-\d\d)T)?(\d\d):(\d\d):(\d\d)(?:[+-]\d\d:\d\d)? ")
 
 
 def watch_changes(path: str, day: datetime.date):
     """(changes, first, last) of a watch log: changes are (local time, text) for every line that records a
-    value change; first/last are the log's time span. Log lines carry only the clock time, so the date
-    comes from the run directory and rolls over when the clock goes backwards by more than 12 h."""
+    value change; first/last are the log's time span. Dates as analysis.Clock (run directory plus midnight
+    rollover for old HH:MM:SS lines)."""
     out = []
     first = prev = None
+    clock = analysis.Clock(day)
     with open(path) as f:
         for line in f:
-            m = CLOCK.match(line)
-            if not m:
+            t = clock(line)
+            if t is None:
                 continue
-            clock = datetime.time(int(m.group(2)), int(m.group(3)), int(m.group(4)))
-            if m.group(1):  # new log: the date is in the line, so no rollover heuristic
-                t = datetime.datetime.combine(datetime.date.fromisoformat(m.group(1)), clock)
-            else:
-                t = datetime.datetime.combine(day, clock)
-                while prev is not None and t < prev - datetime.timedelta(hours=12):
-                    t += datetime.timedelta(days=1)
             first = first or t
             prev = t
             c = WATCH_LINE.match(line.rstrip("\n"))
@@ -1887,6 +1880,21 @@ def cmd_report(args):
         print(text, end="")
 
 
+def cmd_crosscheck(args):
+    """New runs against all earlier runs and catalogue/checks.yaml (offline; never edits catalogue/ or docs/)."""
+    from . import crosscheck
+    root = store.root()
+    days = crosscheck.pick_days(root, args.date, args.since)
+    text = crosscheck.report(root, days, crosscheck.load_checks(), decode.load())
+    if args.write:
+        path = os.path.join(root, "runs", days[-1], "crosscheck.md")
+        with open(path, "w") as f:
+            f.write(text)
+        print("crosscheck -> %s" % os.path.relpath(path, root))
+    else:
+        print(text, end="")
+
+
 def main(argv=None):
     # allow_abbrev=False: `--ho X` must not stand in for `--host X` (the ./p4 wrapper only knows the full names).
     p = argparse.ArgumentParser(prog="p4", description=__doc__, allow_abbrev=False)
@@ -2058,6 +2066,13 @@ def main(argv=None):
     s.add_argument("--before", type=float, default=2.0, help="seconds before a mark to include")
     s.add_argument("--after", type=float, default=15.0, help="seconds after a mark to include")
     s.set_defaults(fn=cmd_correlate)
+
+    s = sub.add_parser("crosscheck", help="new runs against earlier runs and catalogue/checks.yaml: proposed changes (offline)")
+    g = s.add_mutually_exclusive_group()
+    g.add_argument("--date", metavar="YYYY-MM-DD", help="the new run day (default: the latest)")
+    g.add_argument("--since", metavar="YYYY-MM-DD", help="every run day from this one on is new")
+    s.add_argument("--write", action="store_true", help="save the report as runs/<latest new day>/crosscheck.md")
+    s.set_defaults(fn=cmd_crosscheck)
 
     s = sub.add_parser("similar", help="modules whose answered DIDs look most like a target's (offline)")
     s.add_argument("target", type=hexint, nargs="?", help="module to match (not needed with --families)")

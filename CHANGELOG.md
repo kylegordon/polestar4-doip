@@ -3,6 +3,14 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-08 — crosscheck
+
+- `./p4 crosscheck [--date DAY | --since DAY] [--write]` (offline, `tool/p4doip/crosscheck.py`): new runs against every earlier run and the queued checks; proposed catalogue changes, per-check results per day and overall, per-DID novelties, gaps. Paired reads are polling passes, never forward-filled seconds, and never cross a log file. Output is masked; GPS, TPMS IDs and masked DIDs are left out (`privacy.PRIVATE_KEYS`, `private_key`).
+- `catalogue/checks.yaml`: new; the six open pairwise questions from the latest drive (`1631:E303` zero with `1601:E3E8`, `1637:E303` against `1601:E3E9`, `E312` on `1631`/`1637`, `1637:E301`/`E308` against `1635:4802`).
+- `tool/p4doip/analysis.py`: one watch-log reader (`readings`, `Clock`) for first-pass, CHANGE, noisy, baseline-noise and MUTED lines and failures; `cli.watch_changes` uses its clock.
+- `./p4`: `crosscheck` is offline (no gateway lock); offline commands run with `--network none`.
+- `README.md`, `AGENTS.md`: the command, `catalogue/checks.yaml`, and the new-runs routine starts with `./p4 crosscheck --date <day> --write`.
+
 ## 2026-12-08 — wheel corners, rear motor speed
 
 - `catalogue/signals.yaml`: `1675:D941`-`D944` P -> C, named left front / right front / left rear / right rear; new `rear_motor_speed_1637` (`1637:E303`, P); `front_motor_speed_1631` evidence note extended (still P).
