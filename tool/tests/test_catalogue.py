@@ -289,3 +289,62 @@ def test_software_timeline_is_ordered_and_gapless():
         datetime.date.fromisoformat(e["to"])
         assert e["from"] <= e["to"] == nxt["from"], (e, nxt)
     assert not timeline[-1].get("to"), "the last entry is the current release"
+
+
+# -- catalogue vs docs/did-map.csv (the recorded answer length of every module/DID) ------------------------
+import csv  # noqa: E402
+
+with open(os.path.join(REPO, "docs", "did-map.csv"), newline="") as f:
+    DIDMAP = {(r["module"], r["did"]): r for r in csv.DictReader(f)}
+
+# Modules that answer DD01 with something other than the shared odometer: 1213 reads 000000, 1615 ffffff,
+# and 1635 carries its own counter that runs ahead and rises while parked (docs/findings.md, common block).
+ODOMETER_EXCLUDED = {"1213", "1615", "1635"}
+
+
+def _span(sig):
+    """Bytes the decode needs from the payload: offset + len, or offset + count x element len for a repeat."""
+    need = sig.get("offset", 0) + sig.get("len", 0)
+    r = sig.get("repeat")
+    if r and "count" in r:
+        need = max(need, sig.get("offset", 0) + r["count"] * r["len"])
+    return need
+
+
+SIG_MODULES = [(s, m) for s in SIGNALS for m in s["module"].split(",")]
+
+
+@pytest.mark.parametrize("sig,mod", SIG_MODULES, ids=["%s@%s" % (s["id"], m) for s, m in SIG_MODULES])
+def test_signal_did_answers_on_each_listed_module_and_fits(sig, mod):
+    row = DIDMAP.get((mod, sig["did"]))
+    assert row is not None and row["status"] == "ok", "%s:%s not an ok row in did-map.csv" % (mod, sig["did"])
+    assert _span(sig) <= int(row["length_bytes"])
+
+
+def test_whole_payload_examples_match_a_recorded_length():
+    bad = []
+    for s, ex in EXAMPLES:
+        if "len" in s:
+            continue
+        lengths = {int(DIDMAP[(m, s["did"])]["length_bytes"]) for m in s["module"].split(",")
+                   if (m, s["did"]) in DIDMAP}
+        if len(ex["raw"]) // 2 not in lengths:
+            bad.append((s["id"], ex["raw"][:20], sorted(lengths)))
+    assert bad == []
+
+
+def _answering(did):
+    return {m for (m, d), r in DIDMAP.items() if d == did and r["status"] == "ok"}
+
+
+def _modules_of(sig_id):
+    return set(next(s for s in SIGNALS if s["id"] == sig_id)["module"].split(","))
+
+
+def test_power_mode_lists_every_module_that_answers_dd0a():
+    assert _modules_of("power_mode") == _answering("DD0A")
+
+
+def test_odometer_lists_every_dd01_module_except_the_known_odd_ones():
+    assert ODOMETER_EXCLUDED <= _answering("DD01")
+    assert _modules_of("odometer") == _answering("DD01") - ODOMETER_EXCLUDED

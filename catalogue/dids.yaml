@@ -10,14 +10,14 @@
 - {did: "F184", name: application software fingerprint (ISO 14229-1:2020), family: identity, note: edition-sensitive name; answers on 1023}
 - {did: "F18E", name: vehicle manufacturer kit assembly part number, family: identity, note: probe; not observed yet}
 - {did: "F18F", name: manufacturer identification (probe), family: identity, note: no standard name; not observed yet}
-- {did: "F186", name: active diagnostic session, family: identity, note: CONFIRMED-FIT, 1 byte on all 43 modules}
+- {did: "F186", name: active diagnostic session, family: identity, note: CONFIRMED-FIT, 1 byte on all 45 modules}
 - {did: "F187", name: vehicle manufacturer spare part number, family: identity, note: not observed}
 - {did: "F188", name: vehicle manufacturer ECU software number, family: identity, note: not observed}
 - {did: "F189", name: vehicle manufacturer ECU software version number, family: identity, note: not observed}
 - {did: "F18A", name: system supplier identifier, family: identity, note: hardware-part-number-like on related cars; both fit}
 - {did: "F18B", name: ECU manufacturing date, family: identity, note: not observed}
 - {did: "F18C", name: ECU serial number (ISO reading), family: identity, masked: true, note: values are per-car if the ISO name holds; never print or store them}
-- {did: "F190", name: vehicle VIN, family: identity, masked: true, note: 17 bytes on the 11 modules that serve it}
+- {did: "F190", name: vehicle VIN, family: identity, masked: true, note: 17 bytes on the 12 modules that serve it}
 - {did: "F191", name: vehicle manufacturer ECU hardware number, family: identity}
 - {did: "F192", name: system supplier ECU hardware number, family: identity, masked: true, note: may carry per-car identifiers}
 - {did: "F193", name: system supplier ECU hardware version number, family: identity}
@@ -42,9 +42,9 @@
 - {did: "F1AE", name: manufacturer-specific record (coupled to F12E), family: identity, note: F1AE = F12E + 1 + (F12E-8)/7 on every module}
 - {did: "DD00", name: "clock, 0.1 s, shared by all modules", family: common}
 - {did: "DD01", name: odometer, family: common, note: km, every answering module}
-- {did: "DD02", name: unknown flag, family: common, note: 1 byte, undecoded}
+- {did: "DD02", name: supply voltage, family: common, note: "1 byte; on 1212 a 12 V supply reading (supply_v_1212, P); on most other modules a supply voltage (supply_v_dd02, P)"}
 - {did: "DD0A", name: power mode, family: common, note: recorded with scan runs so car states stay comparable}
 - {did: "D134", name: unknown flag, family: common, note: 1 byte, undecoded}
 - {did: "E103", name: traceability string, family: identity, note: 31 bytes; production date and P417 model code}
-- {did: "D0B5", name: unknown identification-adjacent, family: identity, note: 3 bytes on 28 modules}
+- {did: "D0B5", name: unknown identification-adjacent, family: identity, note: 3 bytes on 29 modules}
 - {did: "D03A", name: unknown 32-byte value, family: common, note: hash-like; static-vs-live not yet settled}

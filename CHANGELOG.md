@@ -3,6 +3,21 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-07 — module role audit
+
+- `catalogue/modules.yaml`: `1001` label VCM -> VGM (own `FD03` string, Polestar TJ 37280), status confirmed; `1015` and `1631` roles rewritten to match the evidence; header notes the `1001` label exception.
+- `catalogue/hardware.yaml`: `1001` label VGM (mirrors modules.yaml).
+- `catalogue/signals.yaml`: `front_drive_engaged` (`1631:E307`, P) renamed "Front drive unit active", values inactive/active.
+- `docs/findings.md`, `docs/modules.md`: `1001`, `1015`, `1631` (and `1672` in the module map) to match.
+- `catalogue/signals.yaml` (audit against recorded runs): 17 new entries (`pilot_duty`, `pilot_duty_1656`, `pilot_level`, `pilot_frequency`, `charge_current_ee17`, `charge_current_ee19`, `front_motor_speed_1631`, `steering_angle_raw_psc`, `steer_load_psc`, `climate_follow_4a29`, `matrix_segments`, `supply_v_dd02`, `supply_v_dd02_tenths`, `mirror_fold_current_left`, `wheel_speed_1675_2`-`_4`); P -> C for the charging flags, `49DD`, `pack_voltage`, OBD speeds, `window_switch_own`, `seat_heat_level`, `rear_temp_flap_target`, `park_dist_b113`, `headlamp_scene`; `chassis_mode` and `key_card_log` -> P; renamed ids `charging_flag_copy` (was `charge_request_flag`), `ac_charging_nonzero_49dd` (was `charge_power_limit`), `headlamp_mode_bits`, `main_beam_a_level`, `main_beam_b_level`, `indicator_a_level`, `indicator_b_level` (borrowed names reworded); `power_mode`/`odometer` module lists corrected (`1691` added; `1213`, `1615`, `1635` off `odometer`); names containing commas quoted; label and example fixes (`charge_state`, `key_card_log`, `vehicle_speed_1675`, locks `03`).
+- `catalogue/modules.yaml`, `catalogue/hardware.yaml`: roles for `1656`, `1670`, `1675`, `1676`; new hardware components (on-board charger, suspension, power steering, brake system); front motor controller P.
+- `catalogue/dids.yaml`, `docs/did-identity.md`: module counts refreshed (45 modules, `1691`, `1B61`); `DD02` described as a supply voltage.
+- `catalogue/hazards.yaml`: wording and evidence citations only (`1301:EE13`/`EE14`); `catalogue/software.yaml`: 4.3.0 evidence.
+- `docs/did*.md`: `file:N` line citations replaced with stable anchors (module sections, signal ids, `MOD,DID` keys); ledger verdicts from Session D over `runs/`; watch commands use one module per spec; `EE14` added to the `1301` rule; divergence lists extended (`EE13`, `E307`, `EE71`, `40A3`).
+- `README.md`: `1251` head-up display caution DIDs in the warning block; `AGENTS.md`: the `1C01` 5000-5FFF scan note no longer claims belt readings.
+- `docs/findings.md`, `docs/modules.md`: matching role, signal and correction text across the modules above.
+- `web/`: Now page (`/now.html`, `/now.json`) for an in-car screen: scanner state, headline values with ages, log tail; watch lines keep their own date (backfill: committed in dbb370e).
+
 ## 2026-12-05 — charger, remote commands, horn
 
 - `catalogue/signals.yaml`: new `ac_charge_power` (`1650:EE1C`, C), `horn_sounding` (`1A01:41F2`, C), `charger_dc_voltage` (`1650:EE00`, P); `charge_cable_present` replaced by `charge_state` (`1650:EE31`, values `00`-`03`, C); `front_door_lock`, `rear_door_lock`, `tailgate_position`, `rear_window_stops` P -> C (`rear_window_stops` renamed closed-stop counter); `welcome_lamp` decodes bytes 3-5 of its 6-byte payload and gains `ffff00`; rear window switch down codes on `403B` and `4035`.

@@ -5,15 +5,15 @@ minimum set of car sessions plus the offline work over already-recorded `runs/` 
 session, each a step-by-step runbook for one person, ordered by candidates unlocked per car-minute. Letters
 are fixed labels; run in the table's order. Nothing here is in the catalogue yet — a transfer stays at most
 P until its own test passes on that module, and C needs the same change seen twice in both directions with
-the action noted (`catalogue/signals.yaml:5`; one pass is not confirmation, `docs/findings.md:91`), so every
+the action noted (`catalogue/signals.yaml header`; one pass is not confirmation, `docs/findings.md § 1601`), so every
 session works each stimulus twice each way. After a session, finalise the drafts named in its Follow-up and
 paste them into [did-entries.md](did-entries.md), then log the session in `DISCOVERIES.md`.
 
-House rules, every session ([README.md:15-17](../README.md), [AGENTS.md](../AGENTS.md)):
+House rules, every session ([README.md WARNING block](../README.md), [AGENTS.md](../AGENTS.md)):
 
 - Read-only tool only; one tester at the gateway (`docker stop p4-live` frees it). Disconnect any other diagnostic tool first.
-- **Never read `EE13` on `1301`** — it knocked the Mobileye ECU off the network twice. The tool refuses it
-  (`BLOCKED_READS`, `tool/p4doip/client.py:20`), and no command below schedules it: every watch names its
+- **Never read `EE13` or `EE14` on `1301`** — `EE13` knocked the Mobileye ECU off the network twice. The tool refuses both
+  (`BLOCKED_READS`, `tool/p4doip/client.py BLOCKED_READS`), and no command below schedules it: every watch names its
   DIDs explicitly, and `snapshot 1301` is safe because `1301`'s scan stopped before `EE13` on purpose, so it
   is not in the known-OK set the snapshot reads. Watch specs must not include blocked DIDs; none below do.
 - Parked sessions: car in P, ignition on as noted, 12 V battery in good health, laptop on charger. The drive
@@ -21,7 +21,7 @@ House rules, every session ([README.md:15-17](../README.md), [AGENTS.md](../AGEN
 - Watch syntax: one module per spec — `1631:D003 1637:D003`, not `1631:D003,1637:D003`. The comma form across
   modules is rejected with a clear error by `parse_watch_specs`; the confirming commands in the old transfer
   tables (now folded into [did-ledger.md](did-ledger.md)) predate this correction and are corrected here.
-- Hazards: `1301:EE13` is blocked; `1601:D928`-`D92C` are caution in `catalogue/hazards.yaml`. A normal scan
+- Hazards: `1301:EE13` and `EE14` are blocked; `1601:D928`-`D92C` are caution in `catalogue/hazards.yaml`. A normal scan
   skips caution rows; this runbook's paced/one-at-a-time steps may use `--allow-caution` when it needs them.
 - `./p4 mark` is offline and works while a watch runs. `./p4 correlate <date>` afterwards prints each mark's
   watch CHANGE lines (-2/+15 s by default).
@@ -30,10 +30,10 @@ House rules, every session ([README.md:15-17](../README.md), [AGENTS.md](../AGEN
 
 | # | Session | Candidate rows | Car time | Rate |
 |---|---|---|---|---|
-| 1 | Session D — diffs over already-recorded `runs/` | 7 (T20-T23, T31-T33) + the DD01/DD0A widening (T35/T36, already applied); offline first-pass checks for T01-T07, T12, T19, T24, T27, T28, T30, T34; no-recorded-stimulus verdicts for T13-T18 | 0 min | highest by far |
-| 2 | Session B — parked: EPB, seats, mirror, rail swing | 13 (T08-T19, T34; T08-T11 already integrated, re-verified) | ~28 min | ~0.46/min |
-| 3 | Session A — drive: drive units + steering | 7 (T01-T07; T02 may already be landed at P, T04 may settle offline first) | ~26 min | ~0.27/min |
-| 4 | Session C — charge + temperature | 7 (T24, T27-T30; T25/T26/T29 expected ruled out) | ~30 min (+5 min next morning) | ~0.23/min |
+| 1 | Session D — diffs over already-recorded `runs/` | done 2026-12-07: ruled out T03, T05, T20-T22, T24, T27, T28, T30-T32 from data; T35/T36 applied (with exclusions); T14 superseded; T34 integrated. Verdicts per row in [did-ledger.md](did-ledger.md) | 0 min | done |
+| 2 | Session B — parked: EPB, seats, mirror, rail swing | T12, T13, T15-T19 still need it (T08-T11, T34 integrated; T14 superseded) | ~28 min | — |
+| 3 | Session A — drive: drive units + steering | T01, T04 still need it (T02 integrated; T03/T05 ruled out; T06/T07 superseded) | ~26 min | — |
+| 4 | Session C — charge + temperature | none left (T24, T27, T28, T30 ruled out from data; T25/T26/T29 by length) | — | not needed |
 
 ---
 
@@ -44,8 +44,8 @@ holding `runs/`; `diff` and `grep` never touch the car. This session also carrie
 settling procedures for the capture machine: first-pass checks for the car-session rows (T01-T07, T12, T19,
 T24, T27, T28, T30, T34) and the no-recorded-stimulus verdicts (T13-T18).
 
-**Every command here is offline and runs on the capture machine where `runs/` lives** (git-ignored; this
-analysis repo cannot see it). `known`, `diff`, `mark`, `signals`, `strings` and `correlate` never talk to the
+**Every command here is offline and reads `runs/`** (git-ignored, local to this checkout; Session D results
+are in the ledger, 2026-12-07). `known`, `diff`, `mark`, `signals`, `strings` and `correlate` never talk to the
 car (README: tool table); jq/python here only read `runs/`. No container, no gateway, no car time.
 
 Markers (what the recorded data can do with a row): **CONFIRM** = recorded data confirms it; **RULE-OUT** =
@@ -54,22 +54,20 @@ recorded data kills it (length rows are already settled); **BOTH** = recorded da
 recorded stimulus, needs the session as written in the runbooks below.
 
 House rules that apply here too: a snapshot-sourced pass is at most P unless the change is seen twice each
-way with the action noted (`catalogue/signals.yaml:8`); for a monotonic counter, equal deltas on two
-separate occasions are the equivalent; never read `EE13` on `1301` — nothing below does, and `snapshot`
-only ever polls known-OK DIDs with blocked reads excluded (`tool/p4doip/store.py:76`). Do not paste
+way with the action noted (`catalogue/signals.yaml header`); for a monotonic counter, equal deltas on two
+separate occasions are the equivalent; never read `EE13` or `EE14` on `1301` — nothing below does, and `snapshot`
+only ever polls known-OK DIDs with blocked reads excluded (`tool/p4doip/store.py known_ok`). Do not paste
 identity DIDs (part numbers, serials, VIN) into findings; the commands read value DIDs only.
 
 ### Records on the capture machine
 
 - `runs/<date>/scan-<TGT>.jsonl` — one record per DID per scan run: `{t, tgt, did, status, data}` with the
-  stored payload hex (`tool/p4doip/cli.py:317`). `./p4 known <addr> --list` prints the latest value per DID.
+  stored payload hex (`tool/p4doip/cli.py paced_scan`). `./p4 known <addr> --list` prints the latest value per DID.
 - `runs/<date>/snap-<name>.json` — `{t, values: {"TGT:DID": hex}}`; the VIN is stored as zeros
-  (`cli.py:29`). Nine snapshots hold `1635` (the DA31 sums, `docs/findings.md:129`), eleven hold `1A01`
-  on 2026-11-13 (`docs/findings.md:188`), across parked and other states and several days.
-- `runs/<date>/watch-<name>.log` — `HH:MM:SS TGT:DID [CHANGE] old -> new` lines; drive watches exist for
-  2026-11-12/13. The drive list (`scripts/drive-watch.sh:6-12`) polls `1631:D003` and `1672:3019` but none
+  (`cli.py stored_value`). runs/ is local; Session D results are in the ledger (2026-12-07).
+- `runs/<date>/watch-<name>.log` — `HH:MM:SS TGT:DID [CHANGE] old -> new` lines. The drive list (`scripts/drive-watch.sh`) polls `1631:D003` and `1672:3019` but none
   of the other candidate keys, so most drive rows below hinge on whether a custom watch covered them.
-- `./p4 diff a b` resolves a bare name to its most recent day (`cli.py:377`); pass explicit paths when a
+- `./p4 diff a b` resolves a bare name to its most recent day (`cli.py find_snapshot`); pass explicit paths when a
   name exists on several days: `./p4 diff runs/2026-11-13/snap-a.json runs/2026-11-13/snap-b.json`.
 
 ### D0 — inventory (run once, then work from its output)
@@ -96,7 +94,7 @@ A row below needs both sides present in at least two snapshots (or a snapshot pl
 same non-charging day). Keys absent everywhere move their row to the grep tests in D10 or to NOTHING.
 
 Diff with explicit paths. Bare names resolve per name to the most recent day (`find_snapshot`,
-`tool/p4doip/cli.py:377`), which can mix days when a name was reused:
+`tool/p4doip/cli.py find_snapshot`), which can mix days when a name was reused:
 
 - `./p4 diff runs/<day>/snap-d0.json runs/<day>/snap-d1.json`
 - `./p4 diff runs/<day>/snap-a.json runs/<day>/snap-b.json` (and the second pair)
@@ -116,14 +114,14 @@ jq -r '.values as $v | .t as $t |
 
 Quick check, one snapshot at a time: `grep -h ':DD01"' runs/<day>/snap-<name>.json | sort -u` (one line =
 pass; repeat for `DD0A`; if `DD0A` shows several power states, try another snapshot). If it holds, widen
-both signals' `module` field from `1A01` to all 40 modules — 78 labels, no car session.
+both signals' `module` field from `1A01` to the modules that agree — no car session.
 
 Pass: no output across all snapshots — every module agreed at every recorded moment. Fail: each line names
 the day and the odd values; exclude those modules. Record in `docs/findings.md` ("Common to every module"
-paragraph) and widen the `module:` lists at `catalogue/signals.yaml:150-153`; `DD00` has no decode, nothing
+paragraph) and widen the `module:` lists at `catalogue/signals.yaml ids power_mode and odometer`; `DD00` has no decode, nothing
 to widen. No per-module test beyond this trivial check is claimed.
 
-Status: already in place — `catalogue/signals.yaml:150-153` list all 40 addresses; kept for the record.
+Status: applied 2026-12-07 — `catalogue/signals.yaml ids power_mode and odometer` list the agreeing modules plus `1691`; `odometer` excludes `1213`, `1615` and `1635` (ledger T36). Kept for the record.
 
 ### D2 — length rule-outs (T23, T25, T26, T29, T33) — RULE-OUT (5 rows, already settled)
 
@@ -171,7 +169,7 @@ on each candidate; two pairs spanning separate drives = the C bar for a counter.
 `1635` rose and the candidate rose by a different amount or not at all — a trap, ruled out. A pair with
 zero delta on both sides proves nothing (no discharge between them); skip it. Record: on pass, `EE13`
 joins the catalogue on `1650` (4 B) and `1656` (offset 0, len 4 of 5 B), confidence per the rule above,
-citing the snapshot names; `1656`'s DC-DC guess (`docs/findings.md:153`) gains its first shared quantity
+citing the snapshot names; `1656`'s DC-DC guess (`docs/findings.md § 1656`) gains its first shared quantity
 with the BECM. The `grep` lines are extra points (1635/1650 data = 4 B, 1656 = 5 B).
 
 ### D4 — `EE71` lifetime AC charge energy `1650` -> `1635`, `1A01` (T27/T28) — BOTH
@@ -220,11 +218,11 @@ for f in sorted(glob.glob("runs/*/snap-*.json")):
 ```
 
 Pass: at every moment each candidate's u16 x 0.001 V sits within a few tens of mV of `1635:EE02` (the
-catalogue already accepts 40 mV against `4947`, `catalogue/signals.yaml:161`), and the pair moves in step
+catalogue already accepts 40 mV against `4947`, `catalogue/signals.yaml id cell_max_v`), and the pair moves in step
 across snapshots with different rails — a down and an up swing across the set is the "twice each way"
 (dips with loads on, recovers off). Fail: static while the rail moves, or drifting away — different
 content, ruled out. `EE02` -> `1601` (T23): 1 B — passes only if it tracks the rail in ~0.1 V steps (the
-`D904` lead pattern, `docs/findings.md:12`); expected ruled out. Record: widen `low_volt_rail_bms` per
+`D904` lead pattern, `docs/findings.md § intro`); expected ruled out. Record: widen `low_volt_rail_bms` per
 module citing snapshots; for `1C01`/`1301` say "first two bytes only".
 
 ### D6 — `EE07` outside temperature `1635` -> `1301` (T24) — BOTH
@@ -266,7 +264,7 @@ for f in sorted(glob.glob("runs/*/snap-*.json")):
 ```
 
 Pass: equal at every recorded moment. Fail: differs — ruled out. On a pass the candidate is still only a
-lead: `EE72`/`EE74` are themselves weak (`docs/findings.md:149`). Record accordingly.
+lead: `EE72`/`EE74` are themselves weak (`docs/findings.md § 1650`). Record accordingly.
 
 ### D8 — `D112` supply voltage `1C01` -> `1301` (T12) — BOTH\*
 
@@ -290,7 +288,7 @@ grep -l "1301:D112" runs/*/watch-*.log
 
 Pass: `1301:D112` x 0.08 agrees with `1701:F442` and `1C01:D112` within a few hundredths at every moment,
 including lower-rail (standby) and higher-rail (car on) snapshots — a down and an up swing with the rail.
-Fail: not the rail — ruled out. Record: on pass, add `1301` to `srs_supply_v` (`catalogue/signals.yaml:269`)
+Fail: not the rail — ruled out. Record: on pass, add `1301` to `srs_supply_v` (`catalogue/signals.yaml id srs_supply_v`)
 as P citing the snapshots; the watched loads-on/off pass (Session B3) remains the C route.
 
 ### D9 — `2B20` EPB operation counter `1601` -> `1701` (T19) — BOTH\*
@@ -330,11 +328,11 @@ lines and score against the criteria — timestamps let both sides be lined up p
 | Candidate | Command on a hit | Pass / fail |
 |---|---|---|
 | `D003` -> `1637` (T01) | `grep -h -e 1631:D003 -e 1637:D003 runs/<date>/watch-<name>.log` | `1637` raw equals `1631` raw (x 0.0140625 km/h) at every speed, 0 parked, up and back; a whole drive both ways = C bar; a mismatch = ruled out |
-| `E307` -> `1631` (T02) | `grep -h -e 1631:E307 -e 1637:E307 runs/<date>/watch-<name>.log` | `1631` `02` on each pull-away burst and `01` again while cruising (Range) while `1637` stays `02` through R/D (`docs/findings.md:114` already shows the pull-away half from recorded drives); cruise half missing = still P |
-| `E319` -> `1631` (T04) | `grep -h -e 1631:E319 -e 1637:E319 -e 1635:4802 runs/<date>/watch-<name>.log` | `1631:E319` flips `00`/`01` in step with `1637`'s 25 flips and the pack-current sign (`docs/findings.md:141`); two mismatches = ruled out |
+| `E307` -> `1631` (T02) | `grep -h -e 1631:E307 -e 1637:E307 runs/<date>/watch-<name>.log` | `1631` `02` on each pull-away burst and `01` again while cruising (Range) while `1637` stays `02` through R/D (`docs/findings.md § 1631` already shows the pull-away half from recorded drives); cruise half missing = still P |
+| `E319` -> `1631` (T04) | `grep -h -e 1631:E319 -e 1637:E319 -e 1635:4802 runs/<date>/watch-<name>.log` | `1631:E319` flips `00`/`01` in step with `1637`'s 25 flips and the pack-current sign (`docs/findings.md § 1637`); two mismatches = ruled out |
 | `E307`, `E319` -> `1601` (T03/T05) | `grep -h -e 1601:E307 -e 1601:E319 runs/<date>/watch-<name>.log` | Only parked-cycle consistency can come from logs; drives decide — expect no hit, NOTHING |
 | `3019` -> `1670`, `1676` (T06/T07) | `grep -h -e 1670:3019 -e 1672:3019 -e 1676:3019 runs/<date>/watch-<name>.log` | `1670` = `0x3853` - 0.5614 x `1672` (opposite sign) and `1676` within 1 count of `1670`, through a full lock-to-lock sweep both ways; without a sweep in the log, snapshot equality below can rule out but not confirm |
-| `FE0D` -> `1A13` (T34) | `grep -h -e 1A12:FE0D -e 1A13:FE0D runs/2026-11-12/watch-mirrors.log` | Left raw 1-2 at rest, about `0x40`-`0x4b` while moving, on both fold and unfold — the same evidence the right side got (`catalogue/signals.yaml:77`); no hit = NOTHING (repeat the left fold test) |
+| `FE0D` -> `1A13` (T34) | `grep -h -e 1A12:FE0D -e 1A13:FE0D runs/2026-11-12/watch-mirrors.log` | Left raw 1-2 at rest, about `0x40`-`0x4b` while moving, on both fold and unfold — the same evidence the right side got (`catalogue/signals.yaml id mirror_fold_current_right`); no hit = NOTHING (repeat the left fold test) |
 
 Snapshot fallback for the steering rows (partial: equal raws at shared moments rule out; confirm still
 needs the drive):
@@ -355,7 +353,7 @@ for f in sorted(glob.glob("runs/*/snap-*.json")):
 
 `1670` and `1676` agree within 1 count at every moment (`docs/findings.md`, `1676` section), and `1670` =
 `0x3853` - 0.5614 x `1672` (opposite sign, `docs/findings.md`, `1670` section); any `1670` vs `1676` disagreement kills one of them as the angle. `1672`'s own decode is P
-with an approximate scale (`catalogue/signals.yaml:95`), so a pass lands as P and names the offset.
+with an approximate scale (`catalogue/signals.yaml id steering_angle`), so a pass lands as P and names the offset.
 
 ### D11 — NOTHING from recorded data (T13-T16 seats, T17/T18 EPB — 6 rows)
 
@@ -385,7 +383,7 @@ A missing pair (e.g. nothing brackets a drive) is not doable offline: record it 
 next car session — `./p4 snapshot d0 1635 1650 1656 1601` before setting off, `./p4 snapshot d1 1635 1650 1656 1601`
 after — then rerun the diff (D3).
 
-Never attempt `EE13` on `1301` anywhere. No snapshot in this section reads `1301` for `EE13`; its `EE02` read is a different DID and safe.
+Never attempt `EE13` or `EE14` on `1301` anywhere. No snapshot in this section reads `1301` for `EE13`; its `EE02` read is a different DID and safe.
 
 **Follow-up**: finalise and paste into [did-entries.md](did-entries.md) the drafts for the EE13 rows
 (`1635`->`1650` T31, `1635`->`1656` T32, `1635`->`1601` T33) and the EE02 rows (`1635`->`1650` T20,
@@ -402,14 +400,14 @@ Never attempt `EE13` on `1301` anywhere. No snapshot in this section reads `1301
 
 1. `./p4 watch 1601:2B1A,2B15,2B20 1701:2B1A,2B15,2B20 --interval 0.2 --baseline 0 --name epb-transfer`
 2. Foot on brake. Five full P<->D cycles, the automatic EPB release on shifting out of P and apply on
-   returning to P (`docs/findings.md:89`). Mark each shift: `./p4 mark "P>D 1"`, `./p4 mark "D>P 1"`, ... through `5`.
+   returning to P (`docs/findings.md § 1601`). Mark each shift: `./p4 mark "P>D 1"`, `./p4 mark "D>P 1"`, ... through `5`.
 3. Ctrl-C.
 
 Pass criteria:
 
 - T17 `1701:2B1A` steps through the same four states in step with `1601:2B1A` on all five shifts. `1601`'s
   value map: `00000100` applied, `00000800` releasing, `00000200` applying, `00000400` released
-  (`catalogue/signals.yaml:83-85`). `1701` answers 2 B against `1601`'s 4 B: expect the low two bytes
+  (`catalogue/signals.yaml id epb_position`). `1701` answers 2 B against `1601`'s 4 B: expect the low two bytes
   (`0100`/`0800`/`0200`/`0400`), but any constant-per-state 2 B that follows the same sequence passes. Five
   releases and five applies = both directions, five times.
 - T18 `1701:2B15` reads `00` applied / `03` moving / `01` released in step with `1601:2B15` on every shift.
@@ -427,14 +425,14 @@ Pass criteria:
 Pass criteria:
 
 - T13 `1A27:40A3` (offset 6, len 2): steps with seat movement and rises moving forward — fore above aft, twice
-  each way, same decode as `1A28` (`catalogue/signals.yaml:129`).
+  each way, same decode as `1A28` (`catalogue/signals.yaml id pass_seat_slide`).
 - T15 `1A27:40A8` (offset 1, len 1): bit `40` of byte 1 set only while the forward switch is held — set on at
-  least two presses, clear on each release (`catalogue/signals.yaml:131`).
+  least two presses, clear on each release (`catalogue/signals.yaml id pass_seat_switches`).
 - T14/T16 `1A29:40A3`/`40A8`: any step while the passenger moves counts (`40A3` is 16 B here against `1A28`'s
   14 B — the offset may sit elsewhere; look for a 2-byte field that steps, rising forward). If the snapshot
   diff shows nothing either, leave unlabelled.
 - T34 `1A13:FE0D`: `0001`-`0002` at rest, `0040`-`004b` while `1A13:4052` reads `04` (folding) / `03` (unfolding)
-  — fold, unfold, fold, unfold (`catalogue/signals.yaml:74-75`).
+  — fold, unfold, fold, unfold (`catalogue/signals.yaml id mirror_fold_current_right`).
 
 ### B3 `D112` rail-swing pass (~6 min; 5 rows) — T12 (+ re-verified T08-T11)
 
@@ -444,8 +442,8 @@ Pass criteria:
 
 Pass criteria: every candidate (T08-T11 `1316`, `1317`, `1344`, `1672` re-verified, and T12 `1301`) tracks
 `1701:F442` x 0.08 through both swings — dips with loads on, recovers off, twice each way
-(`catalogue/signals.yaml:264-267`); `1C01:D112` (already P in the catalogue) is the cross-check. Safe on
-`1301`: this watch reads `D112` only, and only `EE13` is refused there (`docs/findings.md:65`).
+(`catalogue/signals.yaml id srs_supply_v`); `1C01:D112` (already P in the catalogue) is the cross-check. Safe on
+`1301`: this watch reads `D112` only, and only `EE13` and `EE14` are refused there (`docs/findings.md § 1301`).
 
 **Follow-up**: finalise and paste the drafts for `2B1A`/`2B15`/`2B20` -> `1701` (T17/T18/T19);
 `40A3`/`40A8` -> `1A27` (T13/T15); `40A3`/`40A8` -> `1A29` (T14/T16, or the note that it stays unlabelled);
@@ -486,7 +484,7 @@ Pass criteria (check the raw CHANGE lines; `./p4 correlate <date>` aligns marks 
   both directions twice — and the same logic through the drive; anything else is not the same signal.
 - T04 `1631:E319`: `00` under traction; flips to `01` on each lift-off regen while `1635:4802` < `0x4000`
   (negative = regen current), back to `00` on each traction resume — twice each way, in step with `1637:E319`
-  (which flipped with the current 22 of 25 times on the 2026-11-13 drive, `docs/findings.md:141`).
+  (which flipped with the current 22 of 25 times on the 2026-11-13 drive, `docs/findings.md § 1637`).
 - T05 `1601:E319`: flips with `1637:E319` on the same events, twice each way.
 - T06 `1670:3019`: follows `0x3853` - 0.5614 x `1672:3019` through both lock-to-lock sweeps, left and right; the
   sign of change is opposite throughout (`docs/findings.md`, `1670` section).
@@ -508,7 +506,7 @@ morning for the cold snapshot. Parked throughout; the charge is the wake-up.
 1. Plug in AC; when the charge starts, `./p4 mark "charge start"` and run:
    `./p4 watch 1650:EE71,EE72 1635:EE71,EE72 1A01:EE71,EE72 --interval 5 --baseline 0 --name charge-watch`
 2. After at least 20 min (about 20+ counts on `1650:EE71` at 7 kW — one count per ~55 s,
-   `docs/findings.md:149`), end the charge: unplug, `./p4 mark "charge end"`, keep the watch ~2 min more for
+   `docs/findings.md § 1650`), end the charge: unplug, `./p4 mark "charge end"`, keep the watch ~2 min more for
    the `EE72` updates.
 3. Ctrl-C.
 
@@ -534,7 +532,7 @@ Pass criteria:
      module-local temperature (trap pattern).
    - T25/T26 `1601:EE07` and `1650:EE07` (1 B each): cannot hold the u16 — expected ruled out.
 
-`snapshot 1301` is safe: only `EE13` is refused on `1301`, and it is not in the known-OK set the snapshot reads.
+`snapshot 1301` is safe: only `EE13` and `EE14` are refused on `1301`, and neither is in the known-OK set the snapshot reads.
 
 **Follow-up**: finalise and paste the drafts for `EE71` -> `1635` (T27); `EE71` -> `1A01` (T28); `EE72` -> `1635`
 (T29, expected ruled out); `EE72` -> `1A01` (T30); `EE07` -> `1301` (T24); `EE07` -> `1601` and `EE07` -> `1650`
