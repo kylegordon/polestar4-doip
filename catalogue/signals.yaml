@@ -325,7 +325,7 @@
 # E307 on 1631 reads 02 on pull-aways and low-speed spells after slowing (12-140 s on the 2026-11-11 drives) and with Performance in D (2026-11-14),
 # and sometimes at a standstill (2026-11-11 19:36:50-19:38:40 just after stopping; 2026-11-14 in R). At a standstill all motors read 0x4000 on E303, so that
 # does not show the front unit is off. 01 at a standstill in R on 2026-11-11 and for 11 min in D in Range on 2026-11-20. A separate entry from 1637's, P.
-- {id: front_drive_engaged, module: "1631", did: "E307", name: "Front drive unit active (02 on pull-aways and with Performance in D; also seen at a standstill in Range, cause unknown)", values: {"01": inactive, "02": active}, confidence: P,
+- {id: front_drive_engaged, module: "1631", did: "E307", name: "Front drive unit active (02 on pull-aways and with Performance in D; also seen at a standstill in Range, cause unknown)", values: {"01": inactive, "02": active, "09": "unknown (seen once, for about 2 s, between active and inactive)"}, confidence: P,
    examples: [{raw: "01", value: inactive}, {raw: "02", value: active}]}
 
 # -- added 2026-11-14 (docs/did-leads.md §1; each DID's full answer is 1 byte per docs/did-map.csv) ----
@@ -545,6 +545,11 @@
 # watch; the only log with both while moving). One drive, so P.
 - {id: rear_motor_speed_1637, module: "1637", did: "E303", name: "Rear motor speed (same value as 1601:E3E9; 0 = stopped)", type: u, add: -16384, confidence: P,
    examples: [{raw: "4000", value: 0}, {raw: "5003", value: 4099}]}
+# 1637 E301: about 0x2000 at zero pack current, rising about 5-8 counts per A of discharge (./p4 crosscheck, check e301-1637-pack-current:
+# r 0.66 / 0.74 / 0.69, slope 5.1 / 7.0 / 7.9, intercept 8255 / 8268 / 8154 over 175 / 359 / 138 paired reads on three drive days, 2026-11-23,
+# 12-07 and 12-08). Moderate fit; what it measures (torque, phase current, demand) is not known. P.
+- {id: pack_current_follow_1637, module: "1637", did: "E301", name: "Moves with the HV pack current (about 0x2000 at zero, 5-8 counts per A of discharge; what it measures not known)", type: u, add: -8192, confidence: P,
+   examples: [{raw: "2039", value: 57}, {raw: "1f51", value: -175}]}
 # Power steering, both channels (2026-11-20 T2, parked: full lock left and right twice each, centre between; runs/2026-11-20/watch-steer-t2.log).
 # 3019 = 0x3853 - 0.5614 x 1672:3019 on drives; at the locks 1670 read about 10045 (left) and 18740 (right), 1676 within 0-2 counts. Scale not measured.
 - {id: steering_angle_raw_psc, module: "1670,1676", did: "3019", name: "Steering angle, raw counts (about 0x3853 centre, lower = left; scale not measured)", type: u, add: -14419, confidence: C,

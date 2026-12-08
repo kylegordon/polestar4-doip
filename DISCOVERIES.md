@@ -15,6 +15,8 @@ From an unattended commute (December 2026) logged by the in-car laptop, checked 
 
 **New, Provisional**
 - Rear motor speed on the rear inverter (`1637:E303`, `0x4000` + speed): the same value as `1601:E3E9` on one drive.
+- `1637:E301` moves with the HV pack current on three drive days (about `0x2000` at zero, 5-8 counts per A; what it measures is not known).
+- `1631:E307` (front drive unit active) read a third value, `09`, once for about 2 s between active and inactive.
 
 **Stronger, still Provisional**
 - Front motor speed on `1631` (`E303`): on the first log with both while moving, it matched the rear inverter's `1637:E303` only while both motors turned and read 0 whenever the front motor speed `1601:E3E8` did and turned only in the one spell when `E3E8` turned. One spell; a Range/Performance switch with both watched would make it Confirmed.

@@ -13,6 +13,8 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 
 ## 2026-12-08 — wheel corners, rear motor speed
 
+- `catalogue/signals.yaml`: new `pack_current_follow_1637` (`1637:E301`, P); `front_drive_engaged` lists value `09`. `catalogue/checks.yaml`: the E301 check points at the new signal and its bar rises to r 0.9 (the C-level fit). `AGENTS.md`: new-runs step 4, the agent decides and applies catalogue grades and reports after. `docs/findings.md`, `DISCOVERIES.md`: matching text.
+
 - `catalogue/signals.yaml`: `1675:D941`-`D944` P -> C, named left front / right front / left rear / right rear; new `rear_motor_speed_1637` (`1637:E303`, P); `front_motor_speed_1631` evidence note extended (still P).
 - `catalogue/modules.yaml` (`1631`, `1637`, `1675` roles), `catalogue/hardware.yaml` (front motor controller), `docs/findings.md` (`1631`, `1637`, `1675`), `docs/modules.md` and `docs/did-leads.md` (`1631:E303`): matching text; `DISCOVERIES.md` entry 2026.12.08.
 

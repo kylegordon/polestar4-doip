@@ -64,9 +64,10 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   `./p4 crosscheck --date <day> --write` (it evaluates the checks queued in `catalogue/checks.yaml`, the home of
   pairwise open questions, and writes `runs/<day>/crosscheck.md`); (2) compare every DID they touch with all earlier
   `runs/` that read it (the report's per-DID section; go further by hand where it stops); (3) re-check
-  every P signal and lead those DIDs bear on, plus any C signal the new data contradicts; (4) report the proposed
-  catalogue changes (upgrades, downgrades, corrections, new entries) with counts and the logs behind them, ready to
-  apply. The owner approves before anything is committed. Queue a new pairwise question in `catalogue/checks.yaml`
+  every P signal and lead those DIDs bear on, plus any C signal the new data contradicts; (4) decide and apply the
+  catalogue changes yourself (new P entries, upgrades, downgrades, corrections) under the Evidence rules, then tell
+  the owner what changed with counts and logs. Do not ask the owner to make grading calls; ask only for actions at
+  the car or a C test that needs the owner. Queue a new pairwise question in `catalogue/checks.yaml`
   (our own wording, no confidence field) rather than in notes; keep extra scripts in `local/analysis/<run>/`.
 - Scan before testing: before a hands-on test for a feature, check that every candidate module has had its
   full 0000-FFFF scan (`docs/coverage.csv`) and look the feature up in the name catalogues under `local/`

@@ -67,12 +67,12 @@
   opened: 2026-12
 
 - id: e301-1637-pack-current
-  signal: lead:1637:E301
+  signal: pack_current_follow_1637
   hypothesis: 1637:E301 moves with the HV pack current 1635:4802 (raw counts; scale and offset unknown).
   kind: linear
   a: {did: "1637:E301"}
   b: {did: "1635:4802", scale: 0.1, add: -1638.4}
-  bar: {min_days: 3, min_pairs: 30, r_min: 0.6}
+  bar: {min_days: 3, min_pairs: 30, r_min: 0.9}  # P at r 0.66-0.74 (2026-12); C needs a tight fit as well as a marked test
   opened: 2026-12
 
 - id: e308-1637-pack-current
