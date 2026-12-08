@@ -21,7 +21,7 @@ All 45 modules that answer on this car, with the answering DIDs listed in `did-m
 | `1601` | Vehicle dynamics / parking brake | EPB signals |
 | `1614` | Suspension | chassis mode `D90F` (P), yaw rate `D92D` (C) |
 | `1615` | Steering column lock | guess |
-| `1631` | Front drive motor controller | `E303` = `0x4000` + motor speed in bursts while driving (scale of `1601:E3E8`; tracks `1637:E303`); speed `D003`; brake/parking-brake DIDs refuse; a US owner reads F80A `DMC2` (drive motor controller 2) |
+| `1631` | Front drive motor controller | `E303` = `0x4000` + motor speed in bursts while driving (scale of `1601:E3E8`; matches `1637:E303` when both motors turn, 0 when the front motor is off); speed `D003`; brake/parking-brake DIDs refuse; a US owner reads F80A `DMC2` (drive motor controller 2) |
 | `1633` | Gear stalk | stalk movement only |
 | `1635` | HV battery | SOC, pack V/I, cells |
 | `1637` | Rear inverter / e-machine | drive engaged `E307`, torque direction `E319`; `EEC4` follows power state |

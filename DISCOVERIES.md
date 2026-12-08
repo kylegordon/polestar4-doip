@@ -6,6 +6,19 @@ Confidence follows `catalogue/signals.yaml`: **C** = the same change seen at lea
 
 <!-- New entries go directly below this line, newest first. The heading must be "## <version> - <title>". -->
 
+## 2026.12.08 - Wheel corners on the chassis sensor, rear motor speed on the rear inverter
+
+From an unattended commute (December 2026) logged by the in-car laptop, checked against every earlier drive log.
+
+**Now Confirmed**
+- `1675:D941`-`D944` are the four wheel speeds left front, right front, left rear, right rear (the order of `1601:E3E4`-`E3E7`). In tight turns on four drive days, with left and right turns on each day, the slowest wheel is the inner rear and the fastest the outer front (110 of 141 one-second samples match both, 17 one of the two); the read order does not explain it.
+
+**New, Provisional**
+- Rear motor speed on the rear inverter (`1637:E303`, `0x4000` + speed): the same value as `1601:E3E9` on one drive.
+
+**Stronger, still Provisional**
+- Front motor speed on `1631` (`E303`): on the first log with both while moving, it matched the rear inverter's `1637:E303` only while both motors turned and read 0 whenever the front motor speed `1601:E3E8` did and turned only in the one spell when `E3E8` turned. One spell; a Range/Performance switch with both watched would make it Confirmed.
+
 ## 2026.12.07 - Module roles brought up to date with the evidence
 
 An audit of every module's role, label and status against all recorded runs (2026-11-10 to today's drive logs), after some role text had fallen behind what the drives and tests showed. The 1631/1637 `E303` ratios come from the leads watches on 2026-11-23 and 2026-12-07 (`1631:E303` and `1637:E303` read in the same pass). A second pass checked every catalogue entry and doc against the recorded runs and the session log; the 2026-12-05 actions were backfilled into the session log from that session's own record (the remote actions and the owner's window test at the car), so its Confirmed entries stand. The DID-transfer ledger was settled from recorded data (`docs/did-ledger.md`) with no car session: it now stands at 8 integrated, 16 ruled out, 3 superseded and 9 needing a session.

@@ -3,6 +3,11 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-08 — wheel corners, rear motor speed
+
+- `catalogue/signals.yaml`: `1675:D941`-`D944` P -> C, named left front / right front / left rear / right rear; new `rear_motor_speed_1637` (`1637:E303`, P); `front_motor_speed_1631` evidence note extended (still P).
+- `catalogue/modules.yaml` (`1631`, `1637`, `1675` roles), `catalogue/hardware.yaml` (front motor controller), `docs/findings.md` (`1631`, `1637`, `1675`), `docs/modules.md` and `docs/did-leads.md` (`1631:E303`): matching text; `DISCOVERIES.md` entry 2026.12.08.
+
 ## 2026-12-07 — module role audit
 
 - `catalogue/modules.yaml`: `1001` label VCM -> VGM (own `FD03` string, Polestar TJ 37280), status confirmed; `1015` and `1631` roles rewritten to match the evidence; header notes the `1001` label exception.

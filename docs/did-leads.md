@@ -45,7 +45,7 @@ Decode rests on values seen on the car; no full payload hex in the docs (or labe
 | `1011` | `FD50` | position: two s32 BE, longitude then latitude, deg = raw / 3,600,000; one parked read matched within ~100 m. Decoder-ready as two scalar entries; blocked only on a raw ("values never published") | findings.md § 1011; DISCOVERIES.md entry 2026.11.13 |
 | `1001` + several | `D904` byte 0 | supply voltage x 0.1 V (moves `0x96`/`0x97` with load; weak) | findings.md § intro; modules.md § Module map |
 | `1631` | `E312` | speed, offset-binary: raw - `0x4000`, about 70 counts per km/h (2026-11-16; not the `D003` scale, not the motor-speed scale) | findings.md § 1615; DISCOVERIES.md entry 2026.11.13 |
-| `1631` | `E303` | landed as `front_motor_speed_1631` (P): raw - `0x4000`, ~83 counts/km/h, in bursts while driving; tracks `1637:E303` at about 1.0 (2026-11-23, 12-07) | findings.md § 1631 |
+| `1631` | `E303` | landed as `front_motor_speed_1631` (P): raw - `0x4000`, ~83 counts/km/h, in bursts while driving; tracks `1637:E303` at about 1.0 (2026-11-23, 12-07); 0 whenever the front motor `1601:E3E8` is stopped (2026-12-08, one spell) | findings.md § 1631 |
 | `1631` | `E335`-`E338` | four near-equal per-wheel values (~`0x332c` parked); weak braking link | findings.md § 1631 |
 | `1601` | `E406` | vehicle speed in whole km/h | findings.md § 1601 |
 | `1601` | `E467`,`E468` | axle speeds?: pair at `0x7F80` at rest, ~128 counts/km/h | findings.md § 1601 |

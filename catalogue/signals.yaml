@@ -462,16 +462,20 @@
 - {id: brake_pedal_cem, module: "1A01", did: "42F6", name: "Brake pedal pressed (not lit by regen, unlike the stop lamps)", values: {"00": released, "01": pressed}, confidence: C,
    examples: [{raw: "01", value: pressed}, {raw: "00", value: released}]}
 # 1675 D941-D944: four speeds at the scale of 1631 D003 (D941 ratio 0.997 to 1601 E36E over 1,891 pairs on four drive days, 2026-11-19 to 12-07).
-# In tight turns they split like the wheel speeds 1601 E3E4-E3E7 (43 turning passes, 2026-11-21/23 and 12-07 fast watches): D941 and D943 rise with
-# the left wheels, D942 and D944 with the right. Front/rear is not settled (reads ~1 s apart). D941 was published as vehicle speed; id kept.
+# In tight turns they split like the wheel speeds 1601 E3E4-E3E7: with the wheel (1672:3019, C) past 150 deg at 2-25 km/h (1631:D003), 141 one-second
+# samples on 2026-11-21, 11-23, 12-07 and 12-08, left and right turns on each day, the slowest is the inner rear and the fastest the outer front:
+# left turns D943 slowest and D942 fastest, right turns D944 slowest and D941 fastest (both in 110 samples, one of the two in 17, neither in 14; each
+# day and direction mostly both). The read order (D941 first, D944 last) does not explain it: in left turns the slowest is D943, not the last-read
+# D944. So D941 left front, D942 right front, D943 left rear, D944 right rear, the order of E3E4-E3E7. C from turns read off the steering angle on
+# drives, like obd_speed_1675 from drives. D941 was published as vehicle speed; id kept.
 # In 1675's second state (docs/findings.md) they read ffff.
-- {id: vehicle_speed_1675, module: "1675", did: "D941", name: "Wheel speed, left side (front?)", len: 2, type: u, scale: 0.0140625, unit: " km/h", unavailable: ["ffff"], confidence: P,
+- {id: vehicle_speed_1675, module: "1675", did: "D941", name: "Wheel speed, left front", len: 2, type: u, scale: 0.0140625, unit: " km/h", unavailable: ["ffff"], confidence: C,
    examples: [{raw: "0f7a", value: 55.715625}, {raw: "0000", value: 0}, {raw: "ffff", value: "not available"}]}
-- {id: wheel_speed_1675_2, module: "1675", did: "D942", name: "Wheel speed, right side (front?)", len: 2, type: u, scale: 0.0140625, unit: " km/h", unavailable: ["ffff"], confidence: P,
+- {id: wheel_speed_1675_2, module: "1675", did: "D942", name: "Wheel speed, right front", len: 2, type: u, scale: 0.0140625, unit: " km/h", unavailable: ["ffff"], confidence: C,
    examples: [{raw: "0c1b", value: 43.5796875}]}
-- {id: wheel_speed_1675_3, module: "1675", did: "D943", name: "Wheel speed, left side (rear?)", len: 2, type: u, scale: 0.0140625, unit: " km/h", unavailable: ["ffff"], confidence: P,
+- {id: wheel_speed_1675_3, module: "1675", did: "D943", name: "Wheel speed, left rear", len: 2, type: u, scale: 0.0140625, unit: " km/h", unavailable: ["ffff"], confidence: C,
    examples: [{raw: "0c05", value: 43.2703125}]}
-- {id: wheel_speed_1675_4, module: "1675", did: "D944", name: "Wheel speed, right side (rear?)", len: 2, type: u, scale: 0.0140625, unit: " km/h", unavailable: ["ffff"], confidence: P,
+- {id: wheel_speed_1675_4, module: "1675", did: "D944", name: "Wheel speed, right rear", len: 2, type: u, scale: 0.0140625, unit: " km/h", unavailable: ["ffff"], confidence: C,
    examples: [{raw: "0c34", value: 43.93125}]}
 # 1675 FE08: both words track 1701 FE08 channel 1 on a drive (r 0.988 each, ratio 0.97 above 50 counts, 1,101 changes); 7fff in the second state.
 - {id: brake_pressure_1675_a, module: "1675", did: "FE08", offset: 0, len: 2, name: "Brake pressure? word A (tracks 1701 FE08 channel 1)", type: s, unavailable: ["7fff"], confidence: C,
@@ -531,10 +535,16 @@
 - {id: charge_current_ee19, module: "1650", did: "EE19", len: 2, name: "Current about 0.4-0.9 A above the pack charge current (0.1 A; what it measures not tested)", type: u, scale: 0.1, unit: " A", confidence: P,
    examples: [{raw: "0060005f00000000", value: 9.6}]}
 # 1631 E303: 0x4000 + motor speed, about 83 counts per km/h against D003 (2026-11-11 drives); tracks 1637:E303 at median ratios 0.998, 1.000 and 0.99
-# (2026-11-23 and 2026-12-07 leads watches, pairs within 5 s). No noted action ties it to the front motor yet: C needs a Range/Performance switch
-# while cruising with it watched.
+# (2026-11-23 and 2026-12-07 leads watches, pairs within 5 s with both above 100 counts, i.e. while both motors turn). 2026-12-08 leads watch, the first log with both it and 1601:E3E8 (C front motor) while moving:
+# 0 for all 275 s that E3E8 read 0 with E307 01, non-zero for the one 17 s spell that E3E8 turned with E307 02 (5 more
+# samples read 0 while E3E8 was not: 4 within E3E8's +-3 noise, 1 at the start of the spell). One spell, so still P: C needs a
+# Range/Performance switch while cruising with it and E3E8 watched (the 2026-11-15 switches did not read 1631:E303).
 - {id: front_motor_speed_1631, module: "1631", did: "E303", name: "Front motor speed (0 = stopped or disconnected; about 83 counts per km/h)", type: u, add: -16384, confidence: P,
    examples: [{raw: "4000", value: 0}, {raw: "4c79", value: 3193}]}
+# 1637 E303: 0x4000 + rear motor speed: equal to 1601:E3E9 - 20000 (slope 0.997, r 0.99, 199 one-second samples with either above 50 counts, 2026-12-08 leads
+# watch; the only log with both while moving). One drive, so P.
+- {id: rear_motor_speed_1637, module: "1637", did: "E303", name: "Rear motor speed (same value as 1601:E3E9; 0 = stopped)", type: u, add: -16384, confidence: P,
+   examples: [{raw: "4000", value: 0}, {raw: "5003", value: 4099}]}
 # Power steering, both channels (2026-11-20 T2, parked: full lock left and right twice each, centre between; runs/2026-11-20/watch-steer-t2.log).
 # 3019 = 0x3853 - 0.5614 x 1672:3019 on drives; at the locks 1670 read about 10045 (left) and 18740 (right), 1676 within 0-2 counts. Scale not measured.
 - {id: steering_angle_raw_psc, module: "1670,1676", did: "3019", name: "Steering angle, raw counts (about 0x3853 centre, lower = left; scale not measured)", type: u, add: -14419, confidence: C,
