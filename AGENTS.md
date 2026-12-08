@@ -69,8 +69,8 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   the owner what changed with counts and logs. Do not ask the owner to make grading calls; ask only for actions at
   the car or a C test that needs the owner. Then (5) prime the in-car laptop for the next drive (suites in
   its `local/unattended/run.sh` for the open checks and leads; diff both copies first, sync code with runs/ and local/
-  excluded, restart `p4-run`), and (6) tell the owner, after each run or at the end of the day, the findings and
-  what to do on the next drive. Queue a new pairwise question in `catalogue/checks.yaml`
+  excluded, restart `p4-run`), and (6) tell the owner, after each run or at the end of the day, the findings,
+  what to do on the next drive, and whether the unreleased changes are worth a release now (with the reason). Queue a new pairwise question in `catalogue/checks.yaml`
   (our own wording, no confidence field) rather than in notes; keep extra scripts in `local/analysis/<run>/`.
 - Scan before testing: before a hands-on test for a feature, check that every candidate module has had its
   full 0000-FFFF scan (`docs/coverage.csv`) and look the feature up in the name catalogues under `local/`
