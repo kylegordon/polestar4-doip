@@ -83,3 +83,19 @@
   b: {did: "1635:4802", scale: 0.1, add: -1638.4}
   bar: {min_days: 3, min_pairs: 30, r_min: 0.6}
   opened: 2026-12
+- id: f449-1701-accel-pedal
+  signal: lead:1701:F449
+  hypothesis: 1701:F449 (00 at rest, during regen and under the brake) rises with the HV pack current 1635:4802 when pulling away.
+  kind: linear
+  a: {did: "1701:F449"}
+  b: {did: "1635:4802", scale: 0.1, add: -1638.4}
+  bar: {min_days: 2, min_pairs: 30, r_min: 0.6}
+  opened: 2026-12
+- id: d946-1701-brake-force
+  signal: lead:1701:D946
+  hypothesis: 1701:D946 rises with brake pedal travel 1701:D905.
+  kind: linear
+  a: {did: "1701:D946", signed: true}
+  b: {did: "1701:D905", signed: true}
+  bar: {min_days: 2, min_pairs: 30, r_min: 0.6}
+  opened: 2026-12
