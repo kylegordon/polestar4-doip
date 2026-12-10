@@ -187,6 +187,8 @@
    examples: [{raw: "36ab", value: 13.995}]}
 - {id: charge_power_limit_kw, module: "1635", did: "489C", name: Charge power limit, type: u, scale: 0.000001, unit: " kW", confidence: P,
    examples: [{raw: "04f27ac0", value: 83.0}]}
+# 489E: 196.2 kW in a parked whole-car snapshot on 2026-12-10 at hv_soc 17.35 % with pack sensors at 8.5-11 °C, the lowest read so far (earlier
+# watch and snapshot minimum 299.7 kW). Low SoC and a cold pack both apply, so the cause of the drop is not separated.
 - {id: discharge_power_limit_kw, module: "1635", did: "489E", name: Discharge power limit, type: u, scale: 0.000001, unit: " kW", confidence: P,
    examples: [{raw: "1755d0e0", value: 391.5}]}
 - {id: low_volt_rail, module: "1635,1656", did: "4947", name: 12 V rail, type: u, scale: 0.001, unit: " V", confidence: P,
@@ -494,9 +496,11 @@
 - {id: key_card_log, module: "1A01", did: "D214", name: "1A01 event log (04+05 entry pairs: added at key card use and at remote locks, but also with nobody at the car; cause unknown)", encoding: raw, confidence: P,
    examples: [{raw: "051767e7b8041767e7ae051767e534041767e520051767e312041767e308051767e02d041767e023051767dcd0041767dcc6", value: "051767e7b8041767e7ae051767e534041767e520051767e312041767e308051767e02d041767e023051767dcd0041767dcc6"}]}
 # Displayed state of charge: E4A1 holds tenths (0226 = 55.0); /10 matches the Polestar app's battery level (logged by Home Assistant; 45 readings, 34 values, 2026-11-11..20, r 0.9994).
+# 2026-12-10 snapshot: 006e = 11.0 with the app at 11 % (hv_soc 4801 read 17.35 % in the same snapshot).
 - {id: displayed_soc, module: "1601", did: "E4A1", name: Displayed state of charge (1 % steps), type: u, scale: 0.1, unit: "%", confidence: P,
    examples: [{raw: "0226", value: 55.0}]}
 # E37A follows the same displayed SoC in finer steps (moves while E4A1 holds; 50 readings vs the app, r 0.9993). Scale from that fit.
+# 2026-12-10 snapshot: 00d9 = 11.6 with the app at 11 % and E4A1 at 11.0: within 1 % of the app near empty.
 - {id: displayed_soc_fine, module: "1601", did: "E37A", name: Displayed state of charge (fine steps), type: u, scale: 0.0513, add: 0.48, unit: "%", confidence: P,
    examples: [{raw: "0427", value: 55.0119}]}
 # AC supply voltage while charging (2026-11-21/22 overnight AC charge): 232-237 vs the app's charging voltage 225-233 (r 0.74, ~6 V

@@ -118,6 +118,7 @@ What has been learned about one car, module by module, including leads that are 
 - **Hazards**: possible, not repeated: one silence of about 10 s while reading `D928`-`D92C` (earlier releases said `D927`-`D92B`; `D927` answered normally), 3 s after the car had woken. Silences mid-scan have also happened on other modules with no special DID, so start-up is a likely cause. The tool records `D928`-`D92C` as **caution** in `catalogue/hazards.yaml`: ordinary scans skip them, and `--allow-caution` or a paced scan is needed to test one. `D92C` has since been read without trouble. On 2026-11-14 a paced read (one DID at a time, module checked after each, car awake in P) got NRC 31 (not supported) on `D928`-`D92B` with `1601` answering after every read: no repeat. They stay caution for now.
 - **Signals (2026-12-07)**: `climate_follow_4a29` (`4A29`): rises within about a minute of each remote climate start and falls back within about 20 s of each stop (2026-11-22, two rounds, noted; C). Meaning and unit unknown.
 - **Signals (2026-11-22)**: `displayed_soc` (`E4A1` / 10) matches the Polestar app's battery level (as logged by Home Assistant; 45 readings, 34 values over ten days, r 0.9994); `displayed_soc_fine` (`E37A`) follows it in finer steps, moving while `E4A1` holds (P, from the app history).
+- **Near empty (2026-12-10 snapshot)**: with the app at 11 %, `E4A1` read 11.0 and `E37A` 11.6, while `1635:4801` read 17.35 %.
 
 ## 1614 Suspension
 
@@ -158,6 +159,7 @@ What has been learned about one car, module by module, including leads that are 
   - `49F6` + `49F7` always add up to about 4460: an energy used/remaining pair.
   - `49EC` rose from 0 to 46-54 during a 7 kW AC charge (scale unknown).
   - `489C` charge limit here is 55-65 % below the US car's at the same SoC; `489E` within about 5 %.
+  - `489E` read 196 kW in a parked snapshot on 2026-12-10 at `4801` 17.35 % with the pack at 8.5-11 °C, the lowest so far (earlier lowest 299.7 kW); low charge and a cold pack both apply.
   - `496D` and `496B` read a constant 10000 (100.00 % with the Polestar 2 SOH scaling); nothing shows they track anything. `4898` = 100000 and `DA06` = 242,730,000 (nominal Wh and µAh per issue #2).
   - `4805` reads close to pack voltage (421 V at /100).
   - `DD01` here is not the odometer: it runs ahead of the other modules' `DD01` and rises while parked (not decoded).

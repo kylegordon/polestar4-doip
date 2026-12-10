@@ -8,13 +8,15 @@ Confidence follows `catalogue/signals.yaml`: **C** = the same change seen at lea
 
 ## 2026.12.10 - A third drive-unit speed value, and the front unit's change-over state
 
-From six unattended drives (December 2026) logged by the in-car laptop, checked against every earlier drive log with `./p4 crosscheck`.
+From six unattended drives (December 2026) logged by the in-car laptop, checked against every earlier drive log with `./p4 crosscheck`, and one parked whole-car snapshot at low charge, compared by hand with earlier reads.
 
 **New, Provisional**
 - `1631:E312` and `1637:E312` (`0x4000` + value) move in proportion to the rear motor speed `1601:E3E9`: about 0.86 x on `1631` and 0.89 x on `1637`, the same fit on two drive days (r 0.996-1.000). What the quantity is is not known.
 - `1631:E307` (front drive unit active) reads `09` for about 2 s each time it changes between inactive and active, in both directions (nine times on one day, once before).
 
 **Stronger, still Provisional**
+- Displayed state of charge (`1601:E4A1`, and the finer `1601:E37A`) was within 1 % of the app at 11 % in a parked snapshot (11.0 and 11.6 %), while the battery's own figure `1635:4801` read 17.35 %.
+- The discharge power limit (`1635:489E`) read 196 kW in that snapshot, the lowest yet (earlier lowest 300 kW); charge was low and the pack cold (8.5-11 °C), so which of the two lowered it is not known.
 - Front motor speed on `1631` (`E303`): switching from Performance to Range while cruising, twice, took it and the front motor speed `1601:E3E8` to 0 together within 8 s; over the day it read 0 exactly when `E3E8` did in 332 of 333 paired reads. Two switches back to Performance while cruising would make it Confirmed.
 - Rear motor speed on the rear inverter (`1637:E303`) equals `1601:E3E9` on a second drive day (slope 1.000, r 0.999, 733 pairs).
 
