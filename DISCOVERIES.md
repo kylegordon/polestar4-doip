@@ -12,14 +12,11 @@ From three unattended drives (December 2026) logged by the in-car laptop, checke
 
 **New, Provisional**
 - `1631:E312` and `1637:E312` (`0x4000` + value) move in proportion to the rear motor speed `1601:E3E9`: about 0.86 x on `1631` and 0.89 x on `1637`, the same fit on two drive days (r 0.996-1.000). What the quantity is is not known.
-- `1631:E307` (front drive unit active) reads `09` for about 2 s each time it changes between inactive and active, in both directions (ten times on one day, once before).
+- `1631:E307` (front drive unit active) reads `09` for about 2 s each time it changes between inactive and active, in both directions (nine times on one day, once before).
 
 **Stronger, still Provisional**
 - Front motor speed on `1631` (`E303`) read 0 whenever `1601:E3E8` did and non-zero whenever it turned on a second drive day (199 paired reads, none disagreeing, as the front unit came in and out many times). A Range/Performance switch with both watched is still the test for Confirmed.
 - Rear motor speed on the rear inverter (`1637:E303`) equals `1601:E3E9` on a second drive day (slope 1.001, r 0.999, 480 pairs).
-
-**Looked for, not found**
-- The brake-pedal lead `1701:D946` and the accelerator lead `1701:F449` do not follow their references on every day (`catalogue/checks.yaml`); both stay leads.
 
 ## 2026.12.08 - Wheel corners on the chassis sensor, rear motor speed on the rear inverter
 
