@@ -325,7 +325,7 @@
 # E307 on 1631 reads 02 on pull-aways and low-speed spells after slowing (12-140 s on the 2026-11-11 drives) and with Performance in D (2026-11-14),
 # and sometimes at a standstill (2026-11-11 19:36:50-19:38:40 just after stopping; 2026-11-14 in R). At a standstill all motors read 0x4000 on E303, so that
 # does not show the front unit is off. 01 at a standstill in R on 2026-11-11 and for 11 min in D in Range on 2026-11-20. A separate entry from 1637's, P.
-- {id: front_drive_engaged, module: "1631", did: "E307", name: "Front drive unit active (02 on pull-aways and with Performance in D; also seen at a standstill in Range, cause unknown)", values: {"01": inactive, "02": active, "09": "unknown (seen once, for about 2 s, between active and inactive)"}, confidence: P,
+- {id: front_drive_engaged, module: "1631", did: "E307", name: "Front drive unit active (02 on pull-aways and with Performance in D; also seen at a standstill in Range, cause unknown)", values: {"01": inactive, "02": active, "09": "changing over (about 2 s between inactive and active, both ways)"}, confidence: P,
    examples: [{raw: "01", value: inactive}, {raw: "02", value: active}]}
 
 # -- added 2026-11-14 (docs/did-leads.md §1; each DID's full answer is 1 byte per docs/did-map.csv) ----
@@ -539,12 +539,20 @@
 # 0 for all 275 s that E3E8 read 0 with E307 01, non-zero for the one 17 s spell that E3E8 turned with E307 02 (5 more
 # samples read 0 while E3E8 was not: 4 within E3E8's +-3 noise, 1 at the start of the spell). One spell, so still P: C needs a
 # Range/Performance switch while cruising with it and E3E8 watched (the 2026-11-15 switches did not read 1631:E303).
+# 2026-12-10 (three drives): 199 paired reads, 44 both zero and 155 both non-zero, none disagreeing, with E307 changing many times. No mode switch: still P.
 - {id: front_motor_speed_1631, module: "1631", did: "E303", name: "Front motor speed (0 = stopped or disconnected; about 83 counts per km/h)", type: u, add: -16384, confidence: P,
    examples: [{raw: "4000", value: 0}, {raw: "4c79", value: 3193}]}
 # 1637 E303: 0x4000 + rear motor speed: equal to 1601:E3E9 - 20000 (slope 0.997, r 0.99, 199 one-second samples with either above 50 counts, 2026-12-08 leads
-# watch; the only log with both while moving). One drive, so P.
+# watch). 2026-12-10: slope 1.001, r 0.999 over 480 pairs. P while 1601:E3E9 itself is P.
 - {id: rear_motor_speed_1637, module: "1637", did: "E303", name: "Rear motor speed (same value as 1601:E3E9; 0 = stopped)", type: u, add: -16384, confidence: P,
    examples: [{raw: "4000", value: 0}, {raw: "5003", value: 4099}]}
+# E312 on 1631 and 1637: 0x4000 + a value in proportion to the rear motor speed 1601:E3E9 (./p4 crosscheck, checks e312-1631-rear-speed and
+# e312-1637-rear-speed: 1631 slope 0.863 / 0.863, r 0.999 / 1.000 over 98 / 477 pairs; 1637 slope 0.882 / 0.888, r 0.996 / 0.998 over 99 / 480 pairs;
+# 2026-12-08 and 2026-12-10 drives, pairs with either side above 50). What the quantity is (a scaled speed, a reference) is not known. P.
+- {id: rear_speed_scaled_1631, module: "1631", did: "E312", name: "In proportion to the rear motor speed (about 0.86 x 1601:E3E9; what it is not known)", type: u, add: -16384, confidence: P,
+   examples: [{raw: "4000", value: 0}, {raw: "50cc", value: 4300}]}
+- {id: rear_speed_scaled_1637, module: "1637", did: "E312", name: "In proportion to the rear motor speed (about 0.89 x 1601:E3E9; what it is not known)", type: u, add: -16384, confidence: P,
+   examples: [{raw: "4000", value: 0}, {raw: "5137", value: 4407}]}
 # 1637 E301: about 0x2000 at zero pack current, rising about 5-8 counts per A of discharge (./p4 crosscheck, check e301-1637-pack-current:
 # r 0.66 / 0.74 / 0.69, slope 5.1 / 7.0 / 7.9, intercept 8255 / 8268 / 8154 over 175 / 359 / 138 paired reads on three drive days, 2026-11-23,
 # 12-07 and 12-08). Moderate fit; what it measures (torque, phase current, demand) is not known. P.

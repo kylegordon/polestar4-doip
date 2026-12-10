@@ -47,7 +47,7 @@
   opened: 2026-12
 
 - id: e312-1631-rear-speed
-  signal: lead:1631:E312
+  signal: rear_speed_scaled_1631
   hypothesis: 1631:E312 minus 0x4000 rises and falls in proportion to the rear motor speed 1601:E3E9.
   kind: linear
   a: {did: "1631:E312", add: -16384}
@@ -57,7 +57,7 @@
   opened: 2026-12
 
 - id: e312-1637-rear-speed
-  signal: lead:1637:E312
+  signal: rear_speed_scaled_1637
   hypothesis: 1637:E312 minus 0x4000 rises and falls in proportion to the rear motor speed 1601:E3E9.
   kind: linear
   a: {did: "1637:E312", add: -16384}

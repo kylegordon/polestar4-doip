@@ -3,6 +3,10 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-10 — E312, E307 change-over
+
+- `catalogue/signals.yaml`: new `rear_speed_scaled_1631` and `rear_speed_scaled_1637` (`E312`, P); `front_drive_engaged` value `09` = changing over. `catalogue/checks.yaml`: the E312 checks point at the new signals; new checks for `1701:F449` and `1701:D946`. `docs/findings.md` (`1631`, `1637`), `docs/did-leads.md` (`1631:E312` row removed, now catalogued), `DISCOVERIES.md`: matching text.
+
 ## 2026-12-08 — crosscheck
 
 - `./p4 crosscheck [--date DAY | --since DAY] [--write]` (offline, `tool/p4doip/crosscheck.py`): new runs against every earlier run and the queued checks; proposed catalogue changes, per-check results per day and overall, per-DID novelties, gaps. Paired reads are polling passes, never forward-filled seconds, and never cross a log file. Output is masked; GPS, TPMS IDs and masked DIDs are left out (`privacy.PRIVATE_KEYS`, `private_key`).
