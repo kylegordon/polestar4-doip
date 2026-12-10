@@ -5,6 +5,7 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 
 ## 2026-12-10 — E312, E307 change-over
 
+- `catalogue/signals.yaml`, `catalogue/checks.yaml`, `docs/findings.md`, `docs/did-leads.md`, `DISCOVERIES.md`: 2026-12-10 evening evidence for `front_motor_speed_1631` (two Performance-to-Range switches, still P) and full-day figures for the E312 and `1637:E303` checks.
 - `catalogue/signals.yaml`: new `rear_speed_scaled_1631` and `rear_speed_scaled_1637` (`E312`, P); `front_drive_engaged` value `09` = changing over. `catalogue/checks.yaml`: the E312 checks point at the new signals; new check for `1701:D946` against pedal travel (presses only). `docs/findings.md` (`1631`, `1637`), `docs/did-leads.md` (`1631:E312` row removed, now catalogued), `DISCOVERIES.md`: matching text.
 
 ## 2026-12-08 — crosscheck

@@ -539,15 +539,17 @@
 # 0 for all 275 s that E3E8 read 0 with E307 01, non-zero for the one 17 s spell that E3E8 turned with E307 02 (5 more
 # samples read 0 while E3E8 was not: 4 within E3E8's +-3 noise, 1 at the start of the spell). One spell, so still P: C needs a
 # Range/Performance switch while cruising with it and E3E8 watched (the 2026-11-15 switches did not read 1631:E303).
-# 2026-12-10 (three drives): 199 paired reads, 44 both zero and 155 both non-zero, none disagreeing, with E307 changing many times. No mode switch: still P.
+# 2026-12-10 (six drives): 333 paired reads, 58 both zero and 274 both non-zero, 1 disagreeing (E303 1 count, E3E8 0), with E307 changing many times.
+# Two Performance -> Range switches while cruising (18:25:38, 22:07:59, recorded by 1601:E450; local/session-log.md): E3E8 and E303 fell together and
+# reached 0 (E3E8 within its +-3 noise) within 8 s each time. No Range -> Performance switch by hand yet (1601:E3E8 itself went C on two switches each way): still P.
 - {id: front_motor_speed_1631, module: "1631", did: "E303", name: "Front motor speed (0 = stopped or disconnected; about 83 counts per km/h)", type: u, add: -16384, confidence: P,
    examples: [{raw: "4000", value: 0}, {raw: "4c79", value: 3193}]}
 # 1637 E303: 0x4000 + rear motor speed: equal to 1601:E3E9 - 20000 (slope 0.997, r 0.99, 199 one-second samples with either above 50 counts, 2026-12-08 leads
-# watch). 2026-12-10: slope 1.001, r 0.999 over 480 pairs. P while 1601:E3E9 itself is P.
+# watch). 2026-12-10: slope 1.000, r 0.999 over 733 pairs. P while 1601:E3E9 itself is P.
 - {id: rear_motor_speed_1637, module: "1637", did: "E303", name: "Rear motor speed (same value as 1601:E3E9; 0 = stopped)", type: u, add: -16384, confidence: P,
    examples: [{raw: "4000", value: 0}, {raw: "5003", value: 4099}]}
 # E312 on 1631 and 1637: 0x4000 + a value in proportion to the rear motor speed 1601:E3E9 (./p4 crosscheck, checks e312-1631-rear-speed and
-# e312-1637-rear-speed: 1631 slope 0.863 / 0.863, r 0.999 / 1.000 over 98 / 477 pairs; 1637 slope 0.882 / 0.888, r 0.996 / 0.998 over 99 / 480 pairs;
+# e312-1637-rear-speed: 1631 slope 0.863 / 0.863, r 0.999 / 1.000 over 98 / 729 pairs; 1637 slope 0.882 / 0.887, r 0.996 / 0.998 over 99 / 733 pairs;
 # 2026-12-08 and 2026-12-10 drives, pairs with either side above 50). What the quantity is (a scaled speed, a reference) is not known. P.
 - {id: rear_speed_scaled_1631, module: "1631", did: "E312", name: "In proportion to the rear motor speed (about 0.86 x 1601:E3E9; what it is not known)", type: u, add: -16384, confidence: P,
    examples: [{raw: "4000", value: 0}, {raw: "50cc", value: 4300}]}
