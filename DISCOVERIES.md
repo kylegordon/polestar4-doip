@@ -8,10 +8,20 @@ Confidence follows `catalogue/signals.yaml`: **C** = the same change seen at lea
 
 ## 2026.12.11 - The charge cable lock
 
-From a session at home with the cable in and out (remote locks and unlocks from Home Assistant, charger started and stopped from the wallbox), recorded by the in-car laptop.
+From a session at home with the cable in and out (remote locks and unlocks, wallbox starts and stops, and remote climate, from Home Assistant), recorded by the in-car laptop.
 
 **New, Confirmed**
 - `1650:EE24` is the charge cable lock: `00000201` with the cable locked in the inlet, `00000202` when it is not locked or there is no cable. With the cable in it changed at all three locks (one remote lock and two automatic relocks) and all three unlocks, each within 6 s of the door lock; two more lock and unlock cycles with no cable left it unchanged. It was published before as "AC charge state" (Provisional); the `201` read through earlier charges fits the cable being locked in.
+
+**Now Confirmed**
+- `1650:EE17` steps with the wallbox current limit and reads 0 when the wallbox stops (three stops and three starts on top of the earlier current-step rounds). What it measures is still not tested.
+
+**New, Provisional**
+- `1650:EE06`, `FD40` and `EE09` rose each time remote climate started and fell each time it stopped, twice, while charging, but their highest values came with no climate, so they follow some wider load. `EE06` times the 12 V rail tracks `EE09`, a lead for the DC-DC converter's 12 V current and power (the converter is in this module per Polestar's documentation).
+
+**Stronger, still Provisional**
+- Displayed state of charge (`1601:E4A1`) read 6.0 with the app at 6 % (battery's own figure 13.58 %). While charging it moves in tenths and drops back to the whole percent after a charge stop (three stops).
+- The discharge power limit (`1635:489E`) read 138.6 kW at 6 % with the pack at 4-5.5 °C, the lowest yet.
 
 **Leads (not in the catalogue)**
 - After an unplug the charge lid (`1A01:EFF5`) closed by itself (seen once; the car relocked around the same time, so it may close with the lock); the button at the lid opens and closes it.

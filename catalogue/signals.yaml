@@ -44,6 +44,19 @@
    examples: [{raw: "000123", value: 291}]}
 - {id: charge_energy_counter, module: "1650", did: "EE71", name: "Lifetime AC charge energy (about 4.9 MWh by 2026-12; not per charge; holds during DC charging)", type: u, scale: 0.1, unit: kWh, confidence: P,
    examples: [{raw: "00b082", value: 4518.6}]}
+# EE06, FD40 and EE09 (2026-12-11, local/session-log.md). While AC charging at 20 A with remote climate switched on and off twice from Home
+# Assistant (noted), EE06 rose at each climate start (265 -> 320 13 s after the first, 241 -> 310 within 20 s of the second) and fell at each
+# stop (330 -> 248 at the first; 299 -> 270 after the second, then 232 after a wallbox stop 13 s later). FD40 follows EE06 (r 0.95); EE09 moves
+# with it in steps of about 40 (314, 354, 393, 432, 472, 512 ...). Not specific to climate: the highest values of the day came with no
+# climate (EE06 405-599 and EE09 585-898 before the plug-in, EE06 633 and EE09 980 just after the unplug), and there were unexplained pulses
+# (12:07:14-12:07:44). EE09 is close to EE06 x 0.1 x the 12 V rail 1635:4947 (mean ratio about 1.03, r 0.99 over the session, but the rail is nearly constant): a lead
+# for a 12 V output current and power (1650 holds the DC-DC per Polestar TJ 37772), not tested.
+- {id: cdd_level_ee06, module: "1650", did: "EE06", name: "Level that rose at climate starts and fell at stops, highest with other loads (meaning and unit unknown)", type: u, confidence: P,
+   examples: [{raw: "0108", value: 264}, {raw: "0140", value: 320}]}
+- {id: cdd_level_fd40, module: "1650", did: "FD40", name: "Follows 1650 EE06 closely (meaning and unit unknown)", type: u, confidence: P,
+   examples: [{raw: "0153", value: 339}]}
+- {id: cdd_level_ee09, module: "1650", did: "EE09", name: "Moves with 1650 EE06 in steps of about 40 (meaning and unit unknown)", type: u, confidence: P,
+   examples: [{raw: "0162", value: 354}, {raw: "01b2", value: 434}]}
 # EE24 is the charge cable lock (2026-12-11, actions in local/session-log.md; detail in docs/findings.md 1650). Cable in:
 # 00000201 at each of three locks (one remote, two automatic relocks) and 00000202 at each of three unlocks (two remote, one at
 # the car before unplugging), each within 6 s of the door lock 1A12:4054. No cable: two unlock/relock cycles left it at 00000202. 101 and 002
@@ -191,8 +204,9 @@
    examples: [{raw: "36ab", value: 13.995}]}
 - {id: charge_power_limit_kw, module: "1635", did: "489C", name: Charge power limit, type: u, scale: 0.000001, unit: " kW", confidence: P,
    examples: [{raw: "04f27ac0", value: 83.0}]}
-# 489E: 196.2 kW in a parked whole-car snapshot on 2026-12-10 at hv_soc 17.35 % with pack sensors at 8.5-11 °C, the lowest read so far (earlier
-# watch and snapshot minimum 299.7 kW). Low SoC and a cold pack both apply, so the cause of the drop is not separated.
+# 489E: 196.2 kW in a parked whole-car snapshot on 2026-12-10 at hv_soc 17.35 % with pack sensors at 8.5-11 °C (earlier watch and snapshot
+# minimum 299.7 kW); 138.6 kW on 2026-12-11 at hv_soc 13.58 % (app 6 %) with the pack at 4.0-5.5 °C, the lowest so far. Low SoC and a cold
+# pack both apply, so the cause of the drop is not separated.
 - {id: discharge_power_limit_kw, module: "1635", did: "489E", name: Discharge power limit, type: u, scale: 0.000001, unit: " kW", confidence: P,
    examples: [{raw: "1755d0e0", value: 391.5}]}
 - {id: low_volt_rail, module: "1635,1656", did: "4947", name: 12 V rail, type: u, scale: 0.001, unit: " V", confidence: P,
@@ -501,7 +515,9 @@
    examples: [{raw: "051767e7b8041767e7ae051767e534041767e520051767e312041767e308051767e02d041767e023051767dcd0041767dcc6", value: "051767e7b8041767e7ae051767e534041767e520051767e312041767e308051767e02d041767e023051767dcd0041767dcc6"}]}
 # Displayed state of charge: E4A1 holds tenths (0226 = 55.0); /10 matches the Polestar app's battery level (logged by Home Assistant; 45 readings, 34 values, 2026-11-11..20, r 0.9994).
 # 2026-12-10 snapshot: 006e = 11.0 with the app at 11 % (hv_soc 4801 read 17.35 % in the same snapshot).
-- {id: displayed_soc, module: "1601", did: "E4A1", name: Displayed state of charge (1 % steps), type: u, scale: 0.1, unit: "%", confidence: P,
+# 2026-12-11: 003c = 6.0 with the app at 6 % (4801 13.58 %). While AC charging it moved in tenths (up to 7.5) and fell back to the whole
+# percent at each of three wallbox stops from Home Assistant (noted): within about 7 s at the first two, 1.5-3 min after the third (7.5 -> 7.0).
+- {id: displayed_soc, module: "1601", did: "E4A1", name: "Displayed state of charge (whole percent at rest, tenths while AC charging)", type: u, scale: 0.1, unit: "%", confidence: P,
    examples: [{raw: "0226", value: 55.0}]}
 # E37A follows the same displayed SoC in finer steps (moves while E4A1 holds; 50 readings vs the app, r 0.9993). Scale from that fit.
 # 2026-12-10 snapshot: 00d9 = 11.6 with the app at 11 % and E4A1 at 11.0: within 1 % of the app near empty.
@@ -538,8 +554,10 @@
    examples: [{raw: "343b03e7", value: 999}, {raw: "353c03ee00", value: 1006}, {raw: "005a0000", value: 0}]}
 # 2026-12-05 current steps (32/12/6/20 A, then 6/12/32/20 A): EE17 read 29.8-31.1 / 10.8-11.6 / 6.1-6.3 / 19.1-19.7 at 32 / 12 / 6 / 20 A in both
 # rounds; EE19 (two equal words) read 0.4-0.9 A above the charge current into the pack (1635:4802).
-- {id: charge_current_ee17, module: "1650", did: "EE17", len: 2, name: "Current that steps with the wallbox limit (0.1 A; what it measures not tested)", type: u, scale: 0.1, unit: " A", confidence: P,
-   examples: [{raw: "013000000000", value: 30.4}]}
+# C (2026-12-11): in the 12-05 rounds each limit level was reached twice, with four moves up and four down (actions noted). 2026-12-11, wallbox available current 20 A: 19.3-20.4 A
+# while charging, 0 at each of three stops from Home Assistant and back to about 19.7 A at each of three starts.
+- {id: charge_current_ee17, module: "1650", did: "EE17", len: 2, name: "Current that steps with the wallbox limit (0.1 A; 0 when not charging; what it measures not tested)", type: u, scale: 0.1, unit: " A", confidence: C,
+   examples: [{raw: "013000000000", value: 30.4}, {raw: "000000000000", value: 0.0}]}
 - {id: charge_current_ee19, module: "1650", did: "EE19", len: 2, name: "Current about 0.4-0.9 A above the pack charge current (0.1 A; what it measures not tested)", type: u, scale: 0.1, unit: " A", confidence: P,
    examples: [{raw: "0060005f00000000", value: 9.6}]}
 # 1631 E303: 0x4000 + motor speed, about 83 counts per km/h against D003 (2026-11-11 drives); tracks 1637:E303 at median ratios 0.998, 1.000 and 0.99

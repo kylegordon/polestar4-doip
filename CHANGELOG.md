@@ -3,8 +3,9 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
-## 2026-12-11 — charge cable lock
+## 2026-12-11 — charge cable lock, charger levels, EE17
 
+- `catalogue/signals.yaml`: new `cdd_level_ee06`, `cdd_level_fd40`, `cdd_level_ee09` (`1650`, P); `charge_current_ee17` P -> C; `displayed_soc` name and notes (tenths while charging), `discharge_power_limit_kw` notes (138.6 kW); `docs/findings.md` (`1601`, `1635`, `1650`), `DISCOVERIES.md`: matching text.
 - `catalogue/signals.yaml`: `1650:EE24` renamed `ac_plug_status` -> `charge_cable_lock`, values relabelled, P -> C with the 2026-12-11 evidence; `docs/findings.md` (`1650`, charge port cover; self-closing lid lead `1A01:EFF5`), `DISCOVERIES.md`: matching text.
 
 ## 2026-12-10 — E312, E307 change-over
