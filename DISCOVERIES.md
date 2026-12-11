@@ -6,6 +6,16 @@ Confidence follows `catalogue/signals.yaml`: **C** = the same change seen at lea
 
 <!-- New entries go directly below this line, newest first. The heading must be "## <version> - <title>". -->
 
+## 2026.12.11 - The charge cable lock
+
+From a session at home with the cable in and out (remote locks and unlocks from Home Assistant, charger started and stopped from the wallbox), recorded by the in-car laptop.
+
+**New, Confirmed**
+- `1650:EE24` is the charge cable lock: `00000201` with the cable locked in the inlet, `00000202` when it is not locked or there is no cable. With the cable in it changed at all three locks (one remote lock and two automatic relocks) and all three unlocks, each within 6 s of the door lock; two more lock and unlock cycles with no cable left it unchanged. It was published before as "AC charge state" (Provisional); the `201` read through earlier charges fits the cable being locked in.
+
+**Leads (not in the catalogue)**
+- After an unplug the charge lid (`1A01:EFF5`) closed by itself (seen once; the car relocked around the same time, so it may close with the lock); the button at the lid opens and closes it.
+
 ## 2026.12.10 - A third drive-unit speed value, and the front unit's change-over state
 
 From six unattended drives (December 2026) logged by the in-car laptop, checked against every earlier drive log with `./p4 crosscheck`, and one parked whole-car snapshot at low charge, compared by hand with earlier reads.

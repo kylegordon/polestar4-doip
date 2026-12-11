@@ -44,8 +44,12 @@
    examples: [{raw: "000123", value: 291}]}
 - {id: charge_energy_counter, module: "1650", did: "EE71", name: "Lifetime AC charge energy (about 4.9 MWh by 2026-12; not per charge; holds during DC charging)", type: u, scale: 0.1, unit: kWh, confidence: P,
    examples: [{raw: "00b082", value: 4518.6}]}
-- {id: ac_plug_status, module: "1650", did: "EE24", name: "AC charge state (does not change on cable insertion; 201 also read plugged in but not charging, and during a DC charge)", values: {"00000202": "202 (seen when not charging)", "00000201": "201 (seen while charging, also at other times)", "00000101": "101 (brief, at an AC charge start)", "00000002": "002 (brief, at an AC charge stop)"}, confidence: P,
-   examples: [{raw: "00000201", value: "201 (seen while charging, also at other times)"}]}
+# EE24 is the charge cable lock (2026-12-11, actions in local/session-log.md; detail in docs/findings.md 1650). Cable in:
+# 00000201 at each of three locks (one remote, two automatic relocks) and 00000202 at each of three unlocks (two remote, one at
+# the car before unplugging), each within 6 s of the door lock 1A12:4054. No cable: two unlock/relock cycles left it at 00000202. 101 and 002
+# were seen briefly at an AC charge start and stop on 2026-11-20, not on 2026-12-11. Published until then as "AC charge state" (P).
+- {id: charge_cable_lock, module: "1650", did: "EE24", name: "Charge cable lock", values: {"00000202": "not locked (or no cable)", "00000201": "locked (cable locked in the inlet)", "00000101": "101 (brief, at an AC charge start; meaning unknown)", "00000002": "002 (brief, at an AC charge stop; meaning unknown)"}, confidence: C,
+   examples: [{raw: "00000201", value: "locked (cable locked in the inlet)"}, {raw: "00000202", value: "not locked (or no cable)"}]}
 - {id: inlet_leds, module: "1650", did: "EE32", name: Charge inlet LEDs, values: {"00000000": "off", "01010100": lid open, "00010000": charging pulse}, confidence: C,
    examples: [{raw: "01010100", value: lid open}]}
 
