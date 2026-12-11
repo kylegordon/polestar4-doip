@@ -6,40 +6,29 @@ Confidence follows `catalogue/signals.yaml`: **C** = the same change seen at lea
 
 <!-- New entries go directly below this line, newest first. The heading must be "## <version> - <title>". -->
 
-## 2026.12.11 - The charge cable lock
+## 2026.12.11 - The charge cable lock, front motor speed confirmed, and a third drive-unit speed value
 
-From a session at home with the cable in and out (remote locks and unlocks, wallbox starts and stops, and remote climate, from Home Assistant), recorded by the in-car laptop.
+From unattended drives on 2026-12-08 to 2026-12-11 logged by the in-car laptop (including Range/Performance switches by hand), checked against every earlier drive log with `./p4 crosscheck`; a session at home with the cable in and out (remote locks and unlocks, wallbox starts and stops, and remote climate, from Home Assistant); and parked snapshots at low charge, compared by hand with earlier reads.
 
 **New, Confirmed**
 - `1650:EE24` is the charge cable lock: `00000201` with the cable locked in the inlet, `00000202` when it is not locked or there is no cable. With the cable in it changed at all three locks (one remote lock and two automatic relocks) and all three unlocks, each within 6 s of the door lock; two more lock and unlock cycles with no cable left it unchanged. It was published before as "AC charge state" (Provisional); the `201` read through earlier charges fits the cable being locked in.
 
 **Now Confirmed**
-- Front motor speed on `1631` (`E303`): on an evening drive, switching from Range to Performance while moving, twice, took it and the front motor speed `1601:E3E8` from 0 to turning within a second of each other. With the two switches the other way on 2026-12-10, that is both directions twice.
+- Front motor speed on `1631` (`E303`): switching from Performance to Range while cruising, twice, took it and the front motor speed `1601:E3E8` to 0 together within 8 s; switching from Range to Performance while moving, twice, took both from 0 to turning within a second of each other. Over the drives it read 0 exactly when `E3E8` did in 1,372 of 1,376 paired reads.
 - `1650:EE17` steps with the wallbox current limit and reads 0 when the wallbox stops (three stops and three starts on top of the earlier current-step rounds). What it measures is still not tested.
-
-**New, Provisional**
-- `1650:EE06`, `FD40` and `EE09` rose each time remote climate started and fell each time it stopped, twice, while charging, but their highest values came with no climate, so they follow some wider load. `EE06` times the 12 V rail tracks `EE09`, a lead for the DC-DC converter's 12 V current and power (the converter is in this module per Polestar's documentation).
-
-**Stronger, still Provisional**
-- Displayed state of charge (`1601:E4A1`) read 6.0 with the app at 6 % (battery's own figure 13.58 %). While charging it moves in tenths and drops back to the whole percent after a charge stop (three stops).
-- The discharge power limit (`1635:489E`) read 138.6 kW at 6 % with the pack at 4-5.5 °C, the lowest yet.
-
-**Leads (not in the catalogue)**
-- After an unplug the charge lid (`1A01:EFF5`) closed by itself (seen once; the car relocked around the same time, so it may close with the lock); the button at the lid opens and closes it.
-
-## 2026.12.10 - A third drive-unit speed value, and the front unit's change-over state
-
-From six unattended drives (December 2026) logged by the in-car laptop, checked against every earlier drive log with `./p4 crosscheck`, and one parked whole-car snapshot at low charge, compared by hand with earlier reads.
 
 **New, Provisional**
 - `1631:E312` and `1637:E312` (`0x4000` + value) move in proportion to the rear motor speed `1601:E3E9`: about 0.86 x on `1631` and 0.89 x on `1637`, the same fit on two drive days (r 0.996-1.000). What the quantity is is not known.
 - `1631:E307` (front drive unit active) reads `09` for about 2 s each time it changes between inactive and active, in both directions (nine times on one day, once before).
+- `1650:EE06`, `FD40` and `EE09` rose each time remote climate started and fell each time it stopped, twice, while charging, but their highest values came with no climate, so they follow some wider load. `EE06` times the 12 V rail tracks `EE09`, a lead for the DC-DC converter's 12 V current and power (the converter is in this module per Polestar's documentation).
 
 **Stronger, still Provisional**
-- Displayed state of charge (`1601:E4A1`, and the finer `1601:E37A`) was within 1 % of the app at 11 % in a parked snapshot (11.0 and 11.6 %), while the battery's own figure `1635:4801` read 17.35 %.
-- The discharge power limit (`1635:489E`) read 196 kW in that snapshot, the lowest yet (earlier lowest 300 kW); charge was low and the pack cold (8.5-11 °C), so which of the two lowered it is not known.
-- Front motor speed on `1631` (`E303`): switching from Performance to Range while cruising, twice, took it and the front motor speed `1601:E3E8` to 0 together within 8 s; over the day it read 0 exactly when `E3E8` did in 332 of 333 paired reads. Two switches back to Performance while cruising would make it Confirmed.
+- Displayed state of charge (`1601:E4A1`, and the finer `1601:E37A`) was within 1 % of the app at 11 % (11.0 and 11.6 %, battery's own figure `1635:4801` 17.35 %) and read 6.0 with the app at 6 % (battery's own figure 13.58 %). While charging it moves in tenths and drops back to the whole percent after a charge stop (three stops).
+- The discharge power limit (`1635:489E`) read 196 kW at 11 % with the pack at 8.5-11 °C, and 138.6 kW at 6 % with the pack at 4-5.5 °C, the lowest yet (earlier lowest 300 kW). Charge and temperature fell together, so which of the two lowers it is not known.
 - Rear motor speed on the rear inverter (`1637:E303`) equals `1601:E3E9` on a second drive day (slope 1.000, r 0.999, 733 pairs).
+
+**Leads (not in the catalogue)**
+- After an unplug the charge lid (`1A01:EFF5`) closed by itself (seen once; the car relocked around the same time, so it may close with the lock); the button at the lid opens and closes it.
 
 ## 2026.12.08 - Wheel corners on the chassis sensor, rear motor speed on the rear inverter
 
