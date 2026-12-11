@@ -249,9 +249,12 @@ def test_crosscheck_runs_offline_end_to_end(root, monkeypatch, capsys):
     assert capsys.readouterr().out == "crosscheck -> runs/2025-03-16/crosscheck.md\n"
     text = (root / "runs" / "2025-03-16" / "crosscheck.md").read_text()
     assert text.startswith("# Cross-check: 2025-03-16 against 1 earlier run day(s)")
-    row = [line for line in text.splitlines() if line.startswith("| front_motor_speed_1631 (P)")]
+    row = [line for line in text.splitlines() if line.startswith("| rear_motor_speed_1637 (P)")]
     assert row and "meets bar: ready for owner review for C" in row[0] and "2025-03-16/watch-leads.log" in row[0]
-    assert "rear_motor_speed_1637 (P) | meets bar" in text
+    # front_motor_speed_1631 is C in signals.yaml: its check still meets the bar and is reported, with no proposal row
+    assert "### front-motor-1631-zero: front_motor_speed_1631 (C)" in text
+    assert "bar met." in text.split("### front-motor-1631-zero")[1].split("\n### ")[0]
+    assert not any(line.startswith("| front_motor_speed_1631") for line in text.splitlines())
     assert "is C" not in text and "confirmed" not in text.lower()
     # leads whose DIDs this log does not hold are listed as gaps, not as "no correlation"
     assert "- e301-1637-pack-current: 1637:E301 and 1635:4802 not read in the new runs" in text

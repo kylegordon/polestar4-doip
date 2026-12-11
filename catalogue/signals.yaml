@@ -567,8 +567,11 @@
 # Range/Performance switch while cruising with it and E3E8 watched (the 2026-11-15 switches did not read 1631:E303).
 # 2026-12-10 (six drives): 333 paired reads, 58 both zero and 274 both non-zero, 1 disagreeing (E303 1 count, E3E8 0), with E307 changing many times.
 # Two Performance -> Range switches while cruising (18:25:38, 22:07:59, recorded by 1601:E450; local/session-log.md): E3E8 and E303 fell together and
-# reached 0 (E3E8 within its +-3 noise) within 8 s each time. No Range -> Performance switch by hand yet (1601:E3E8 itself went C on two switches each way): still P.
-- {id: front_motor_speed_1631, module: "1631", did: "E303", name: "Front motor speed (0 = stopped or disconnected; about 83 counts per km/h)", type: u, add: -16384, confidence: P,
+# reached 0 (E3E8 within its +-3 noise) within 8 s each time.
+# 2026-12-11 (owner's Range/Performance cycles on an evening drive, recorded by 1601:E450): two Range -> Performance switches while moving
+# (18:35:03 at about 55 km/h, 18:56:36) took E303 and E3E8 from 0 to turning within 1 s of each other; Performance -> Range at 18:36:53,
+# 19:08:41 and 19:51:47; a third Range -> Performance at 19:47:37 came while slowing to a stop (E303 tracked E3E8). Over the day 1027 paired reads, 0.3% mismatch (crosscheck front-motor-1631-zero). Two switches each way: C.
+- {id: front_motor_speed_1631, module: "1631", did: "E303", name: "Front motor speed (0 = stopped or disconnected; about 83 counts per km/h)", type: u, add: -16384, confidence: C,
    examples: [{raw: "4000", value: 0}, {raw: "4c79", value: 3193}]}
 # 1637 E303: 0x4000 + rear motor speed: equal to 1601:E3E9 - 20000 (slope 0.997, r 0.99, 199 one-second samples with either above 50 counts, 2026-12-08 leads
 # watch). 2026-12-10: slope 1.000, r 0.999 over 733 pairs. P while 1601:E3E9 itself is P.

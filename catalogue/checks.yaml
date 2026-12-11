@@ -34,7 +34,7 @@
   b: {did: "1601:E3E8", add: -20000}
   bar: {min_days: 2, min_pairs: 10, max_mismatch: 0.15, dead_band_a: 0, dead_band_b: 3, min_each: 3}
   opened: 2026-12
-  note: two Performance-to-Range switches while cruising seen on 2026-12-10; C still needs two Range-to-Performance switches by hand, with 1631:E303 and 1601:E3E8 in the same watch.
+  note: two Performance-to-Range switches while cruising on 2026-12-10 and two Range-to-Performance switches while moving on 2026-12-11 (18:35:03, 18:56:36), both DIDs in the same watch (signals.yaml has the grade).
 
 - id: rear-motor-1637-speed
   signal: rear_motor_speed_1637

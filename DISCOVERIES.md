@@ -14,6 +14,7 @@ From a session at home with the cable in and out (remote locks and unlocks, wall
 - `1650:EE24` is the charge cable lock: `00000201` with the cable locked in the inlet, `00000202` when it is not locked or there is no cable. With the cable in it changed at all three locks (one remote lock and two automatic relocks) and all three unlocks, each within 6 s of the door lock; two more lock and unlock cycles with no cable left it unchanged. It was published before as "AC charge state" (Provisional); the `201` read through earlier charges fits the cable being locked in.
 
 **Now Confirmed**
+- Front motor speed on `1631` (`E303`): on an evening drive, switching from Range to Performance while moving, twice, took it and the front motor speed `1601:E3E8` from 0 to turning within a second of each other. With the two switches the other way on 2026-12-10, that is both directions twice.
 - `1650:EE17` steps with the wallbox current limit and reads 0 when the wallbox stops (three stops and three starts on top of the earlier current-step rounds). What it measures is still not tested.
 
 **New, Provisional**
