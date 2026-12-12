@@ -4,19 +4,38 @@ One entry per release. A release marks the end of a session at the car (or a bat
 
 Confidence follows `catalogue/signals.yaml`: **C** = the same change seen at least twice in both directions; **P** = anything less.
 
-<!-- New entries go directly below this line, newest first. The heading must be "## <version> - <title>". -->
+<!-- New entries go directly below this line, newest first. The heading must be "## <version> - <title>".
+Layout (from 2026.12.12): an intro paragraph with no signal codes, then sections (Now Confirmed, New Confirmed,
+New Provisional, Stronger, still Provisional, Corrections, Leads, Not found). Each signal is one bullet,
+"`MODULE:DID` plain name", with the evidence as plain sub-bullets that name other signals in words, not codes. -->
 
 ## 2026.12.12 - Displayed state of charge and charge energy confirmed
 
 From the 2026-12-11 evening drive and the overnight AC charge, logged by the in-car laptop and checked against the app's battery level and the wallbox's meter, both as logged by Home Assistant.
 
 **Now Confirmed**
-- `1650:EE17` (C) is the AC current the car draws, not the wallbox limit: at the 32, 12, 6 and 20 A limits it matched the wallbox's own measured current (30.1-30.9, 10.2-11.3, 6.0-6.1 and 18.1-19.8 A), the ranges overlapping at every level.
-- Charge energy on the charging module (`1650`): `EE74` is the energy of the last AC charge and `EE72` its average power; both update when a charge ends. Over six charges `EE74` came to 0.93 x the energy the wallbox metered for its sessions, and `EE72` was `EE74` divided by the charge's length to within 1 %. The lifetime counter `EE71` rose at the same 0.93 x the wallbox meter, hour by hour through a 14-hour charge, and read the same either side of each pause. On the two longest charges `EE74` was about 3 % below the car's own AC input reading (`EE1C` summed) and about 9 % above the energy that reached the pack (`1635:EE14` x pack voltage, and voltage x current), a gap of about 350 W in both: it counts somewhere between the inlet and the battery, not the energy stored.
-- Displayed state of charge (`1601:E4A1`): on the drive it fell to 12 and 9 % within a second of the app's battery level (and to 15 % within 12 s); on the charge it reached nine whole percents between 8 and 22 %, each within 7 s of the app.
+- `1601:E4A1` displayed state of charge
+  - On the drive it fell to 12 and 9 % within a second of the app's battery level, and to 15 % within 12 s.
+  - On the charge it rose through nine whole percents between 8 and 22 %, each within 7 s of the app.
+- `1650:EE17` AC charge current
+  - The current the car draws, not the wallbox limit.
+  - At the 32, 12, 6 and 20 A limits the wallbox measured 30.1-30.9, 10.2-11.3, 6.0-6.1 and 18.1-19.8 A; this signal's ranges overlapped those at every level.
+- `1650:EE71` lifetime AC charge energy
+  - Rose at 0.93 x the wallbox meter, hour by hour through a 14-hour charge.
+  - Read the same either side of each pause.
+- `1650:EE72` average power of the last charge
+  - Updates when a charge ends.
+  - Equal to the last charge energy divided by the charge's length, within 1 %, over six charges.
+- `1650:EE74` energy of the last charge
+  - Updates when a charge ends; 0.93 x the energy the wallbox metered, over six charges.
+  - On the two longest charges: about 3 % below the car's own AC input power summed, and about 9 % above the energy that reached the pack, by the pack's charge counter x pack voltage and by pack voltage x current (a gap of about 350 W in both).
+  - So it counts energy somewhere between the inlet and the battery, not the energy stored.
 
 **Stronger, still Provisional**
-- `1650:EE19` fits the DC current the charge energy count is built from: `EE19` x pack voltage, summed over the two longest charges, came within 1 % of `EE74`. The 0.4-0.9 A by which it exceeds the pack current (`1635:4802`) is not seen there.
+- `1650:EE19` DC charge current (probable)
+  - Fits the DC current the charge energy count is built from.
+  - Multiplied by pack voltage and summed over the two longest charges, it came within 1 % of the last charge energy.
+  - It reads 0.4-0.9 A above the pack's own current reading; the logs cannot tell a DC load from a sensor offset; that needs a load change while charging.
 
 ## 2026.12.11 - The charge cable lock, front motor speed confirmed, and a third drive-unit speed value
 

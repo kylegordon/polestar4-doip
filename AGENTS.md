@@ -29,6 +29,15 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   (catalogue signals or confidence, hazards, findings, corrections) adds or updates the matching
   DISCOVERIES.md entry in the same commit. One entry per session or release; update today's entry
   rather than starting a second one.
+- DISCOVERIES.md layout (also the release notes): one bullet per signal, opening with `` `MODULE:DID` `` and its plain
+  name, the evidence as plain sub-bullets, grouped under Now Confirmed / New Confirmed / New Provisional / Stronger,
+  still Provisional / Corrections / Leads / Not found. No signal codes inside paragraphs; sub-bullets name other
+  signals in words. Every confirmed or changed signal in the release gets its own bullet.
+- Releases: one release covers every unreleased entry; merge them into one `## <version>` entry before
+  `scripts/release.sh` rather than publishing two. If the notes change after the tag (a fix or an answered caveat),
+  move the tag to the new HEAD and edit the release so the tagged code matches its notes. Before releasing, apply the
+  Open questions rule below to the new entry and to any older caveat met along the way: answer it from the data in the
+  same pass; never ship or report it as "not checked yet".
 - Before every push: `scripts/prepublish-check.sh` (run it after `git add`: it checks the index and
   history, not the working tree), the tests (`./p4 test`, or `pytest tool/tests` on a
   host) and, after code changes, `ruff check tool/p4doip web scripts`, `mypy tool/p4doip`,
@@ -77,6 +86,25 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   the owner's Home Assistant history) can answer it, and run that analysis first. Only questions that need the car stay open.
 - Waking the car: if the gateway does not answer and a read is needed, turn remote climate on from Home Assistant, turn it
   off once the gateway answers, and mark both. Do not ask the owner to open a door, unlock or press the key.
+- Load tests: to put a known load on the car (for example while charging), the agent may use Home Assistant's car
+  controls without asking: remote climate on, climate target temperature to its maximum, and the seat and
+  steering-wheel heaters to their highest level. Mark each change with `./p4 mark` (or in the session log), change one
+  thing at a time when the step itself is the evidence, and restore every setting afterwards.
+- Owner's time: hands-on tests are one stimulus per test (confirmation comes from later drive data); tests the agent
+  can run remotely (wallbox stop/start or current steps from Home Assistant, parked reads) get both passes, the second
+  in reverse order, in the same session, then settings restored and one report. Do not count on marks from the owner
+  while driving: put readable mode and setting DIDs in the drive watches so changes are dated by the data.
+- Sampling: state the sampling rate any test needs. The gateway gives about 24 reads/s shared over the watch list
+  (per-DID rate = 24 / N); plan a wide pass, then a narrow watch of 10 DIDs or fewer.
+- Before every unattended drive, pick the scan and watch candidates yourself: open checks and leads, P signals one
+  or two passes from C, and every open module-identity guess (poll the candidate's known DIDs next to the module it
+  should match). Keep the car awake during any scan (watch for "waiting for the gateway", wake as below).
+- New DIDs: research them when the scan reports them (past readings, neighbours, the same DID on other modules,
+  the session log), not in a later batch. Sweep readable strings across all modules after each scan batch and
+  research the non-identifier ones. Never put serials or VIN-like values into web searches.
+- Reporting: state C signals and confirmed modules as fact; hedge only P items and leads. Before saying what the
+  project has or has not found, search by meaning across `catalogue/`, `docs/findings.md`, `DISCOVERIES.md`, `NEXT.md`
+  and `local/analysis/`. Keep to the data; no wording or labelling suggestions unless asked.
 - Scan before testing: before a hands-on test for a feature, check that every candidate module has had its
   full 0000-FFFF scan (`docs/coverage.csv`) and look the feature up in the name catalogues under `local/`
   (if present; leads only, see Evidence). If a module's full scan is missing, scan it first (gated modules in Park only). The 2026-11-20 airbag module
