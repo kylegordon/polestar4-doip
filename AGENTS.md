@@ -96,6 +96,12 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   while driving: put readable mode and setting DIDs in the drive watches so changes are dated by the data.
 - Sampling: state the sampling rate any test needs. The gateway gives about 24 reads/s shared over the watch list
   (per-DID rate = 24 / N); plan a wide pass, then a narrow watch of 10 DIDs or fewer.
+- Priming the in-car laptop: after any edit to `local/unattended/run.sh`, trace which suite it will choose in each state
+  (parked, charging, each speed band and place in the suite-choice code) and confirm every new suite appears where it is
+  meant to run, before telling the owner it is ready: list drive suites in its `DRIVE_REQUIRED`, run `PLAN=1 bash
+  local/unattended/run.sh` on the laptop (it prints the suites chosen at 40 and 90 km/h and fails if a required one is
+  missing; the script also refuses to start then) and quote that line to the owner. A syntax check is not enough (2026-12-12: a drive probe was added only to
+  the parked rotation and never ran on the drive).
 - Before every unattended drive, pick the scan and watch candidates yourself: open checks and leads, P signals one
   or two passes from C, and every open module-identity guess (poll the candidate's known DIDs next to the module it
   should match). Keep the car awake during any scan (watch for "waiting for the gateway", wake as below).

@@ -54,8 +54,8 @@ From the 2026-12-11 evening drive, the overnight AC charge, load tests while cha
   - A fixed 0.863 and 0.887 x the rear motor speed at every speed, in Range and Performance, with the front drive on or off.
   - Not the front motor speed. The unit is not known.
 - `1637:E301` value that moves with the pack current
-  - Fits a current better than a torque: with the front motor stopped, about 0.074 A of pack current per count, and that ratio stays at 0.06-0.10 from low to high rear-motor speed.
-  - A torque would need the ratio to grow with speed. Queued for a fast drive watch.
+  - Fits a current or power (not told apart: pack voltage barely moves), not a torque: on the 2026-12-12 drive, with the front motor stopped, pack current rose about 0.09 A per count, the same in every speed band from 30 to 110 km/h (1052 reads).
+  - A torque would need that ratio to grow about 3x over that range.
 - `1635:49DD` value set at each AC charge start
   - Set within one pass of each charge start, 0 when not charging; it changed mid-charge twice, both at gaps in the reads.
   - Set values fall as the state of charge at the start rises (79-88 at 14-22 %, 36 at 60-68 %, 23 at 81 %): it fits about 100 minus the state of charge. A charge-limit change would test it.

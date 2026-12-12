@@ -623,8 +623,11 @@
    examples: [{raw: "4000", value: 0}, {raw: "5137", value: 4407}]}
 # 1637 E301: about 0x2000 at zero pack current, rising about 5-8 counts per A of discharge (./p4 crosscheck, check e301-1637-pack-current:
 # r 0.66 / 0.74 / 0.69, slope 5.1 / 7.0 / 7.9, intercept 8255 / 8268 / 8154 over 175 / 359 / 138 paired reads on three drive days, 2026-11-23,
-# 12-07 and 12-08). Moderate fit; what it measures (torque, phase current, demand) is not known. P.
-- {id: pack_current_follow_1637, module: "1637", did: "E301", name: "Moves with the HV pack current (about 0x2000 at zero, 5-8 counts per A of discharge; what it measures not known)", type: u, add: -8192, confidence: P,
+# 12-07 and 12-08). Moderate fit; then torque, phase current and demand were all open.
+# 2026-12-12 drive (6 leads watches, 1052 reads with the front motor stopped): pack current = 0.089 A per count x E301 + 6 A (r 0.89); by rear
+# speed 0.096 / 0.090 / 0.089 / 0.089 A per count at 30-50 / 50-70 / 70-90 / 90-110 km/h (0.066 below 30).
+# Torque would need about 3x from 35 to 109 km/h, so it fits a current (DC current or power not told apart: pack voltage barely moves). P (no action).
+- {id: pack_current_follow_1637, module: "1637", did: "E301", name: "Moves with the HV pack current (about 0x2000 at zero; about 0.09 A per count at 30-110 km/h: fits a current, not a torque)", type: u, add: -8192, confidence: P,
    examples: [{raw: "2039", value: 57}, {raw: "1f51", value: -175}]}
 # Power steering, both channels (2026-11-20 T2, parked: full lock left and right twice each, centre between; runs/2026-11-20/watch-steer-t2.log).
 # 3019 = 0x3853 - 0.5614 x 1672:3019 on drives; at the locks 1670 read about 10045 (left) and 18740 (right), 1676 within 0-2 counts. Scale not measured.
