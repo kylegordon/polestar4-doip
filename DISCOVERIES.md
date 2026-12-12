@@ -6,6 +6,13 @@ Confidence follows `catalogue/signals.yaml`: **C** = the same change seen at lea
 
 <!-- New entries go directly below this line, newest first. The heading must be "## <version> - <title>". -->
 
+## 2026.12.12 - Displayed state of charge confirmed
+
+From the 2026-12-11 evening drive and the overnight AC charge, logged by the in-car laptop and checked against the app's battery level as logged by Home Assistant.
+
+**Now Confirmed**
+- Displayed state of charge (`1601:E4A1`): on the drive it fell to 12 and 9 % within a second of the app's battery level (and to 15 % within 12 s); on the charge it reached nine whole percents between 8 and 22 %, each within 7 s of the app.
+
 ## 2026.12.11 - The charge cable lock, front motor speed confirmed, and a third drive-unit speed value
 
 From unattended drives on 2026-12-08 to 2026-12-11 logged by the in-car laptop (including Range/Performance switches by hand), checked against every earlier drive log with `./p4 crosscheck`; a session at home with the cable in and out (remote locks and unlocks, wallbox starts and stops, and remote climate, from Home Assistant); and parked snapshots at low charge, compared by hand with earlier reads.

@@ -517,7 +517,11 @@
 # 2026-12-10 snapshot: 006e = 11.0 with the app at 11 % (hv_soc 4801 read 17.35 % in the same snapshot).
 # 2026-12-11: 003c = 6.0 with the app at 6 % (4801 13.58 %). While AC charging it moved in tenths (up to 7.5) and fell back to the whole
 # percent at each of three wallbox stops from Home Assistant (noted): within about 7 s at the first two, 1.5-3 min after the third (7.5 -> 7.0).
-- {id: displayed_soc, module: "1601", did: "E4A1", name: "Displayed state of charge (whole percent at rest, tenths while AC charging)", type: u, scale: 0.1, unit: "%", confidence: P,
+# 2026-12-11 evening drive (falling) and overnight AC charge (rising), against the app's battery level logged by Home Assistant: falls to
+# 12 and 9 % within 1 s of the app and to 15 % within 12 s while driving (16.3 -> 16.0 at 18:25:31 was the charge-stop drop, within 1 s); rises to
+# 8, 9, 10, 11, 13, 15, 18, 19 and 22 % within 7 s. Both directions at least twice: C. The app's figure comes from the car, so this shows E4A1 is
+# the app's battery level, not what the in-car display shows.
+- {id: displayed_soc, module: "1601", did: "E4A1", name: "Displayed state of charge (whole percent at rest, tenths while AC charging)", type: u, scale: 0.1, unit: "%", confidence: C,
    examples: [{raw: "0226", value: 55.0}]}
 # E37A follows the same displayed SoC in finer steps (moves while E4A1 holds; 50 readings vs the app, r 0.9993). Scale from that fit.
 # 2026-12-10 snapshot: 00d9 = 11.6 with the app at 11 % and E4A1 at 11.0: within 1 % of the app near empty.
