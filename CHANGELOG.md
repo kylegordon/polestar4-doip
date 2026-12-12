@@ -5,7 +5,7 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 
 ## 2026-12-12 — displayed SoC and charge energy confirmed
 
-- `catalogue/signals.yaml`: `charge_current_ee17` named as the AC charge current, `charge_current_ee19` as a likely DC current behind `EE74` (stays P), from offline sums over the charge watch logs; `docs/findings.md`, `DISCOVERIES.md` 2026.12.12
+- `catalogue/signals.yaml`: `charge_current_ee17` named as the AC charge current, `charge_current_ee19` as the charger DC output current, P -> C after a climate load test while charging, from offline sums over the charge watch logs; `docs/findings.md`, `DISCOVERIES.md` 2026.12.12
 - `catalogue/signals.yaml`: `charge_energy_counter` (`EE71`), `last_charge_energy` (`EE74`), `last_charge_avg_power` (`EE72`) P -> C against the wallbox meter, then placed between the AC input (`EE1C`) and the pack (`EE14`) by offline sums over the charge watch logs; `docs/findings.md` (`1650`), `DISCOVERIES.md` 2026.12.12.
 - `catalogue/signals.yaml`: `displayed_soc` P -> C (falls on the 2026-12-11 drive, rises on the overnight charge); `docs/findings.md` (`1601`), `DISCOVERIES.md` 2026.12.12: matching text.
 

@@ -573,10 +573,12 @@
 # 18.1-19.8 A at the 32 / 12 / 6 / 20 A limits, matching EE17's 29.8-31.1 / 10.8-11.6 / 6.1-6.3 / 19.1-19.7 above, so EE17 is the drawn current.
 # 2026-12-12 07:05-10:19: EE17 averaged 19.66 A vs the wallbox's 19.68 A (07:05-08:40) and 19.69 vs 19.12 A (08:40-10:19).
 # summed over the two longest charges (00:30-07:00, 07:05-10:19) gives 27.40 / 13.63 kWh against EE74 27.49 / 13.73 kWh (within 1 %), which fits EE74
-# counting EE19 at pack voltage. The 0.4-0.9 A by which EE19 exceeds the pack current (1635:4802) is not seen there; load or sensor offset not told apart. EE19 stays P: its own starts and stops are not graded.
+# counting EE19 at pack voltage. The 0.4-0.9 A by which EE19 exceeds the pack current (1635:4802) is not seen there; load or sensor offset not told apart until the load test below.
+# Load test 2026-12-12 while charging (HA remote climate on/off twice, marked): EE19 stayed at 9.55-9.72 A while the pack current fell, so EE19 minus pack
+# current went 0.79 -> 2.19 -> 0.78 -> 3.54 -> 0.67 A; EE1C stayed 4363-4371 W. The gap rises with DC load: mostly load, not a fixed offset. Changes seen twice each way: C.
 - {id: charge_current_ee17, module: "1650", did: "EE17", len: 2, name: "AC charge current (0.1 A; 0 when not charging; follows the current the wallbox measures, below its limit)", type: u, scale: 0.1, unit: " A", confidence: C,
    examples: [{raw: "013000000000", value: 30.4}, {raw: "000000000000", value: 0.0}]}
-- {id: charge_current_ee19, module: "1650", did: "EE19", len: 2, name: "DC charge current? (fits the charge energy count; 0.1 A; 0.4-0.9 A above the pack charge current; x pack voltage sums to EE74)", type: u, scale: 0.1, unit: " A", confidence: P,
+- {id: charge_current_ee19, module: "1650", did: "EE19", len: 2, name: "Charger DC output current (0.1 A; the pack current plus the car's DC loads while charging; x pack voltage sums to EE74)", type: u, scale: 0.1, unit: " A", confidence: C,
    examples: [{raw: "0060005f00000000", value: 9.6}]}
 # 1631 E303: 0x4000 + motor speed, about 83 counts per km/h against D003 (2026-11-11 drives); tracks 1637:E303 at median ratios 0.998, 1.000 and 0.99
 # (2026-11-23 and 2026-12-07 leads watches, pairs within 5 s with both above 100 counts, i.e. while both motors turn). 2026-12-08 leads watch, the first log with both it and 1601:E3E8 (C front motor) while moving:
