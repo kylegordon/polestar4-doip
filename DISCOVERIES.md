@@ -6,24 +6,22 @@ Confidence follows `catalogue/signals.yaml`: **C** = the same change seen at lea
 
 <!-- New entries go directly below this line, newest first. The heading must be "## <version> - <title>".
 Layout (from 2026.12.12): an intro paragraph with no signal codes, then sections (Now Confirmed, New Confirmed,
-New Provisional, Stronger, still Provisional, Corrections, Leads, Not found). Each signal is one bullet,
-"`MODULE:DID` plain name", with the evidence as plain sub-bullets that name other signals in words, not codes. -->
+New Provisional, Stronger, still Provisional, Corrections, Leads, Not found). Within each section, a "#### <address> <name> (<label>)"
+heading per module from catalogue/modules.yaml (a short group name when one heading covers several modules), in address order. Each signal is one bullet, "`MODULE:DID` plain name", in DID order,
+with the evidence as plain sub-bullets that name other signals in words, not codes. -->
 
 ## 2026.12.12 - Displayed state of charge and charge energy confirmed
 
 From the 2026-12-11 evening drive, the overnight AC charge, load tests while charging on 2026-12-12 and a sweep of every open caveat against all earlier logs, logged by the in-car laptop and checked against the app's battery level and the wallbox's meter, both as logged by Home Assistant.
 
 **Now Confirmed**
+
+#### 1601 Vehicle dynamics / parking brake (VDDM)
 - `1601:E4A1` displayed state of charge
   - On the drive it fell to 12 and 9 % within a second of the app's battery level, and to 15 % within 12 s.
   - On the charge it rose through nine whole percents between 8 and 22 %, each within 7 s of the app.
-- `1650:EE17` AC charge current
-  - The current the car draws, not the wallbox limit.
-  - At the 32, 12, 6 and 20 A limits the wallbox measured 30.1-30.9, 10.2-11.3, 6.0-6.1 and 18.1-19.8 A; this signal's ranges overlapped those at every level.
-- `1650:EE19` charger DC output current
-  - Multiplied by pack voltage and summed over the two longest charges, it came within 1 % of the last charge energy.
-  - It reads 0.4-0.9 A above the pack's own current reading while charging with climate off.
-  - Load test while charging, remote climate on and off twice: it stayed at 9.55-9.72 A while the pack current fell; the difference went 0.79, 2.19, 0.78, 3.54 and 0.67 A. So the difference rises with the car's own DC load: it is mostly load, not a fixed offset.
+
+#### 1650 Charger and charge inlet (CDD)
 - `1650:EE06` 12 V output current (0.1 A)
   - Load tests while charging, marked: climate alone on and off twice moved it about 20 -> 25 -> 20 A, twice.
   - Climate with both front seat heaters and the wheel heater at maximum, twice: 20 -> 44 -> 22 -> 44 -> 21 A. Seat and wheel heaters are 12 V loads.
@@ -31,6 +29,13 @@ From the 2026-12-11 evening drive, the overnight AC charge, load tests while cha
   - Moved with the 12 V output current in every step above (279 -> 633 -> 312 -> 628 -> 294 W with the heaters).
   - Within 3 % of the 12 V output current x the 12 V rail voltage with the heaters on, 4-6 % below it with climate alone.
   - Climate alone added only about 75 W here, against 620-1220 W on the high-voltage side.
+- `1650:EE17` AC charge current
+  - The current the car draws, not the wallbox limit.
+  - At the 32, 12, 6 and 20 A limits the wallbox measured 30.1-30.9, 10.2-11.3, 6.0-6.1 and 18.1-19.8 A; this signal's ranges overlapped those at every level.
+- `1650:EE19` charger DC output current
+  - Multiplied by pack voltage and summed over the two longest charges, it came within 1 % of the last charge energy.
+  - It reads 0.4-0.9 A above the pack's own current reading while charging with climate off.
+  - Load test while charging, remote climate on and off twice: it stayed at 9.55-9.72 A while the pack current fell; the difference went 0.79, 2.19, 0.78, 3.54 and 0.67 A. So the difference rises with the car's own DC load: it is mostly load, not a fixed offset.
 - `1650:EE71` lifetime AC charge energy
   - Rose at 0.93 x the wallbox meter, hour by hour through a 14-hour charge.
   - Read the same either side of each pause.
@@ -43,43 +48,68 @@ From the 2026-12-11 evening drive, the overnight AC charge, load tests while cha
   - It matches the charger's DC output current x pack voltage within 1 %: the charger's output energy, before the car's own loads, not the energy stored.
 
 **New, Provisional**
+
+#### 1614 Suspension (SUM)
 - `1614:D92D` byte 1, longitudinal acceleration
   - Signed, + = speeding up; about 0.14 m/s² per count, scale approximate.
   - Against acceleration worked out from vehicle speed: r 0.80 at zero lag, over 3517 reads from 26 drive logs on 7 days.
 
 **Stronger, still Provisional**
-- `1650:FD40` follows the 12 V output current
-  - Moved with it through both load tests; unit not known.
-- `1631:E312` and `1637:E312` rear axle speed on another scale
-  - A fixed 0.863 and 0.887 x the rear motor speed at every speed, in Range and Performance, with the front drive on or off.
-  - Not the front motor speed. The unit is not known.
-- `1637:E301` value that moves with the pack current
-  - Fits a current or power (not told apart: pack voltage barely moves), not a torque: on the 2026-12-12 drive, with the front motor stopped, pack current rose about 0.09 A per count, the same in every speed band from 30 to 110 km/h (1052 reads).
-  - A torque would need that ratio to grow about 3x over that range.
-- `1635:49DD` value set at each AC charge start
-  - Set within one pass of each charge start, 0 when not charging; it changed mid-charge twice, both at gaps in the reads.
-  - Set values fall as the state of charge at the start rises (79-88 at 14-22 %, 36 at 60-68 %, 23 at 81 %): it fits about 100 minus the state of charge. A charge-limit change would test it.
-- `1650:EE12` AC supply voltage
-  - Reads 232-238 V plugged in, including while the wallbox pauses.
-  - Flat at about 1530 through a DC charge while pack voltage rose 415 to 460 V, so not a DC voltage.
+
+#### 1601 Vehicle dynamics / parking brake (VDDM)
 - `1601:E3B5` creep byte
   - In D at a standstill it follows the parking brake within 1 s: 03 released, 02 applied.
   - While driving, mostly 03 below 60 km/h and 02 above 80 km/h; meaning while driving not known.
+
+#### 1631 Front drive motor controller (BCM)
+- `1631:E312` rear axle speed on another scale
+  - A fixed 0.863 x the rear motor speed at every speed, in Range and Performance, with the front drive on or off.
+  - Not the front motor speed. The unit is not known.
+
+#### 1635 HV battery (BECM)
+- `1635:49DD` value set at each AC charge start
+  - Set within one pass of each charge start, 0 when not charging; it changed mid-charge twice, both at gaps in the reads.
+  - Set values fall as the state of charge at the start rises (79-88 at 14-22 %, 36 at 60-68 %, 23 at 81 %): it fits about 100 minus the state of charge. A charge-limit change would test it.
+
+#### 1637 Rear inverter / e-machine (IEM)
+- `1637:E301` value that moves with the pack current
+  - Fits a current or power (not told apart: pack voltage barely moves), not a torque: on the 2026-12-12 drive, with the front motor stopped, pack current rose about 0.09 A per count, the same in every speed band from 30 to 110 km/h (1052 reads).
+  - A torque would need that ratio to grow about 3x over that range.
+- `1637:E312` rear axle speed on another scale
+  - A fixed 0.887 x the rear motor speed at every speed, in Range and Performance, with the front drive on or off.
+  - Not the front motor speed. The unit is not known.
+
+#### 1650 Charger and charge inlet (CDD)
+- `1650:EE12` AC supply voltage
+  - Reads 232-238 V plugged in, including while the wallbox pauses.
+  - Flat at about 1530 through a DC charge while pack voltage rose 415 to 460 V, so not a DC voltage.
+- `1650:FD40` follows the 12 V output current
+  - Moved with it through both load tests; unit not known.
+
+#### 1A01 Central electronics / body (CEM)
 - `1A01:D214` event log
   - Each new diagnostic connection by our own tools adds a 04+05 pair, as do remote locks and key card use.
   - Polling inside one connection adds none. A few other pairs stay unexplained.
+
+#### 1A11 Climate (CCM)
 - `1A11:D214` climate module event log
   - The 04/06 entries seen while climate is off are our own reads waking the module: one per watch pass, none while climate is on.
-- `1BB3`/`1BB4:4368` approach lights, byte 3 = 30
-  - Set 1-3 s after each of three logged unlocks, never at three locks.
+
+#### 1A12, 1A13, 1A21, 1A22 Doors (DDM, PDM, RLDM, RRDM)
 - `1A12`/`1A13`/`1A21`/`1A22:D90C` door handle
   - ff is a second locked reading, seen only with a door locked.
   - 02 on the left front door is an unlocked state seen on two days; trigger not known.
 
+#### 1BB3, 1BB4 Headlamps (HCML, HCMR)
+- `1BB3`/`1BB4:4368` approach lights, byte 3 = 30
+  - Set 1-3 s after each of three logged unlocks, never at three locks.
+
 **Leads (not in the catalogue)**
+
+#### 1650 Charger and charge inlet (CDD)
+- `1650:EE18` bytes 0-1 move with AC charge power (about 0.54 x it; 0 on a DC charge).
 - `1650:EE1A` reads 10 x the pack voltage (r 1.00).
 - `1650:FD42` reads the same as `1650:EE00`.
-- `1650:EE18` bytes 0-1 move with AC charge power (about 0.54 x it; 0 on a DC charge).
 
 ## 2026.12.11 - The charge cable lock, front motor speed confirmed, and a third drive-unit speed value
 

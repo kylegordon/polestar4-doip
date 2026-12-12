@@ -31,7 +31,10 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   rather than starting a second one.
 - DISCOVERIES.md layout (also the release notes): one bullet per signal, opening with `` `MODULE:DID` `` and its plain
   name, the evidence as plain sub-bullets, grouped under Now Confirmed / New Confirmed / New Provisional / Stronger,
-  still Provisional / Corrections / Leads / Not found. No signal codes inside paragraphs; sub-bullets name other
+  still Provisional / Corrections / Leads / Not found, and within each section under a `#### <address> <name> (<label>)`
+  heading per module (names and labels from `catalogue/modules.yaml`; modules in address order, signals in DID order;
+  one combined heading with a short group name and all the labels when a signal spans several modules, e.g. the
+  four doors). No signal codes inside paragraphs; sub-bullets name other
   signals in words. Every confirmed or changed signal in the release gets its own bullet.
 - Releases: one release covers every unreleased entry; merge them into one `## <version>` entry before
   `scripts/release.sh` rather than publishing two. If the notes change after the tag (a fix or an answered caveat),
