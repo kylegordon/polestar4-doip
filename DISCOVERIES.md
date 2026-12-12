@@ -11,8 +11,12 @@ Confidence follows `catalogue/signals.yaml`: **C** = the same change seen at lea
 From the 2026-12-11 evening drive and the overnight AC charge, logged by the in-car laptop and checked against the app's battery level and the wallbox's meter, both as logged by Home Assistant.
 
 **Now Confirmed**
+- `1650:EE17` (C) is the AC current the car draws, not the wallbox limit: at the 32, 12, 6 and 20 A limits it matched the wallbox's own measured current (30.1-30.9, 10.2-11.3, 6.0-6.1 and 18.1-19.8 A), the ranges overlapping at every level.
 - Charge energy on the charging module (`1650`): `EE74` is the energy of the last AC charge and `EE72` its average power; both update when a charge ends. Over six charges `EE74` came to 0.93 x the energy the wallbox metered for its sessions, and `EE72` was `EE74` divided by the charge's length to within 1 %. The lifetime counter `EE71` rose at the same 0.93 x the wallbox meter, hour by hour through a 14-hour charge, and read the same either side of each pause. On the two longest charges `EE74` was about 3 % below the car's own AC input reading (`EE1C` summed) and about 9 % above the energy that reached the pack (`1635:EE14` x pack voltage, and voltage x current), a gap of about 350 W in both: it counts somewhere between the inlet and the battery, not the energy stored.
 - Displayed state of charge (`1601:E4A1`): on the drive it fell to 12 and 9 % within a second of the app's battery level (and to 15 % within 12 s); on the charge it reached nine whole percents between 8 and 22 %, each within 7 s of the app.
+
+**Stronger, still Provisional**
+- `1650:EE19` fits the DC current the charge energy count is built from: `EE19` x pack voltage, summed over the two longest charges, came within 1 % of `EE74`. The 0.4-0.9 A by which it exceeds the pack current (`1635:4802`) is not seen there.
 
 ## 2026.12.11 - The charge cable lock, front motor speed confirmed, and a third drive-unit speed value
 

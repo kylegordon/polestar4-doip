@@ -566,12 +566,17 @@
 - {id: pilot_frequency, module: "1650,1656", did: "EE13", offset: 2, len: 2, name: "Charge pilot frequency? (about 1000 while the pilot oscillates, 0 otherwise)", type: u, unit: " Hz", confidence: P,
    examples: [{raw: "343b03e7", value: 999}, {raw: "353c03ee00", value: 1006}, {raw: "005a0000", value: 0}]}
 # 2026-12-05 current steps (32/12/6/20 A, then 6/12/32/20 A): EE17 read 29.8-31.1 / 10.8-11.6 / 6.1-6.3 / 19.1-19.7 at 32 / 12 / 6 / 20 A in both
-# rounds; EE19 (two equal words) read 0.4-0.9 A above the charge current into the pack (1635:4802).
+# rounds; EE19 (two words, usually within 1-3 counts; the first is decoded) read 0.4-0.9 A above the charge current into the pack (1635:4802).
 # C (2026-12-11): in the 12-05 rounds each limit level was reached twice, with four moves up and four down (actions noted). 2026-12-11, wallbox available current 20 A: 19.3-20.4 A
 # while charging, 0 at each of three stops from Home Assistant and back to about 19.7 A at each of three starts.
-- {id: charge_current_ee17, module: "1650", did: "EE17", len: 2, name: "Current that steps with the wallbox limit (0.1 A; 0 when not charging; what it measures not tested)", type: u, scale: 0.1, unit: " A", confidence: C,
+# Against the wallbox's own measured phase current in Home Assistant, not its limit: on 2026-12-05 the wallbox read 30.1-30.9 / 10.2-11.3 / 6.0-6.1 /
+# 18.1-19.8 A at the 32 / 12 / 6 / 20 A limits, matching EE17's 29.8-31.1 / 10.8-11.6 / 6.1-6.3 / 19.1-19.7 above, so EE17 is the drawn current.
+# 2026-12-12 07:05-10:19: EE17 averaged 19.66 A vs the wallbox's 19.68 A (07:05-08:40) and 19.69 vs 19.12 A (08:40-10:19).
+# summed over the two longest charges (00:30-07:00, 07:05-10:19) gives 27.40 / 13.63 kWh against EE74 27.49 / 13.73 kWh (within 1 %), which fits EE74
+# counting EE19 at pack voltage. The 0.4-0.9 A by which EE19 exceeds the pack current (1635:4802) is not seen there; load or sensor offset not told apart. EE19 stays P: its own starts and stops are not graded.
+- {id: charge_current_ee17, module: "1650", did: "EE17", len: 2, name: "AC charge current (0.1 A; 0 when not charging; follows the current the wallbox measures, below its limit)", type: u, scale: 0.1, unit: " A", confidence: C,
    examples: [{raw: "013000000000", value: 30.4}, {raw: "000000000000", value: 0.0}]}
-- {id: charge_current_ee19, module: "1650", did: "EE19", len: 2, name: "Current about 0.4-0.9 A above the pack charge current (0.1 A; what it measures not tested)", type: u, scale: 0.1, unit: " A", confidence: P,
+- {id: charge_current_ee19, module: "1650", did: "EE19", len: 2, name: "DC charge current? (fits the charge energy count; 0.1 A; 0.4-0.9 A above the pack charge current; x pack voltage sums to EE74)", type: u, scale: 0.1, unit: " A", confidence: P,
    examples: [{raw: "0060005f00000000", value: 9.6}]}
 # 1631 E303: 0x4000 + motor speed, about 83 counts per km/h against D003 (2026-11-11 drives); tracks 1637:E303 at median ratios 0.998, 1.000 and 0.99
 # (2026-11-23 and 2026-12-07 leads watches, pairs within 5 s with both above 100 counts, i.e. while both motors turn). 2026-12-08 leads watch, the first log with both it and 1601:E3E8 (C front motor) while moving:
