@@ -38,11 +38,18 @@
    examples: [{raw: "00d3cf44", value: 13881156}]}
 
 # -- charger / inlet (CDD 1650) --------------------------------------------
-- {id: last_charge_avg_power, module: "1650", did: "EE72", name: Average power of last charge, type: u, unit: W, confidence: P,
+# EE72/EE74 update when an AC charge ends (2026-12-11/12, all six charge ends vs Home Assistant's Zaptec records): EE74 = energy of that charge. Against the
+# wallbox's completed sessions: 20:20-22:00 7009 Wh vs 7.515 kWh (0.93); 14:19-16:00 + 17:27-18:25 6902 + 3896 Wh vs 11.658 kWh (0.93); 22:04-00:02 +
+# 00:30-07:00 8101 + 27488 Wh vs 38.233 kWh (0.93); 07:05-10:19 13726 Wh vs 14.702 kWh (0.93). EE72 = EE74 / the charge's duration within 1 % each time
+# (4132, 4011, 4213, 4156, 4230, 4239 W). Whether the 7 % gap is charger loss is not tested. A per-charge value has no way back, so C rests
+# on each of the six charge ends giving the value the wallbox and the duration predict.
+- {id: last_charge_avg_power, module: "1650", did: "EE72", name: Average power of last charge, type: u, unit: W, confidence: C,
    examples: [{raw: "196a", value: 6506}]}
-- {id: last_charge_energy, module: "1650", did: "EE74", name: Energy of last charge, type: u, unit: Wh, confidence: P,
+- {id: last_charge_energy, module: "1650", did: "EE74", name: "Energy of last charge (about 0.93 x the wallbox meter)", type: u, unit: Wh, confidence: C,
    examples: [{raw: "000123", value: 291}]}
-- {id: charge_energy_counter, module: "1650", did: "EE71", name: "Lifetime AC charge energy (about 4.9 MWh by 2026-12; not per charge; holds during DC charging)", type: u, scale: 0.1, unit: kWh, confidence: P,
+# 2026-12-11/12 overnight AC charge: rose 4939.0 -> 4995.3 kWh while the wallbox meter rose 60.45 kWh (0.93 x; 0.92-0.95 in each of 13 whole hours),
+# and read the same either side of each pause (18:25-20:20, 22:00-22:05, 00:02-00:30; no reads during them); seen resuming at four starts. C.
+- {id: charge_energy_counter, module: "1650", did: "EE71", name: "Lifetime AC charge energy (about 4.9 MWh by 2026-12; about 0.93 x the wallbox meter; holds during DC charging)", type: u, scale: 0.1, unit: kWh, confidence: C,
    examples: [{raw: "00b082", value: 4518.6}]}
 # EE06, FD40 and EE09 (2026-12-11, local/session-log.md). While AC charging at 20 A with remote climate switched on and off twice from Home
 # Assistant (noted), EE06 rose at each climate start (265 -> 320 13 s after the first, 241 -> 310 within 20 s of the second) and fell at each

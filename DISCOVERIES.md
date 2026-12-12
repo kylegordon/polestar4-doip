@@ -6,11 +6,12 @@ Confidence follows `catalogue/signals.yaml`: **C** = the same change seen at lea
 
 <!-- New entries go directly below this line, newest first. The heading must be "## <version> - <title>". -->
 
-## 2026.12.12 - Displayed state of charge confirmed
+## 2026.12.12 - Displayed state of charge and charge energy confirmed
 
-From the 2026-12-11 evening drive and the overnight AC charge, logged by the in-car laptop and checked against the app's battery level as logged by Home Assistant.
+From the 2026-12-11 evening drive and the overnight AC charge, logged by the in-car laptop and checked against the app's battery level and the wallbox's meter, both as logged by Home Assistant.
 
 **Now Confirmed**
+- Charge energy on the charging module (`1650`): `EE74` is the energy of the last AC charge and `EE72` its average power; both update when a charge ends. Over six charges `EE74` came to 0.93 x the energy the wallbox metered for its sessions, and `EE72` was `EE74` divided by the charge's length to within 1 %. The lifetime counter `EE71` rose at the same 0.93 x the wallbox meter, hour by hour through a 14-hour charge, and read the same either side of each pause. Whether the 7 % is charger loss is not tested.
 - Displayed state of charge (`1601:E4A1`): on the drive it fell to 12 and 9 % within a second of the app's battery level (and to 15 % within 12 s); on the charge it reached nine whole percents between 8 and 22 %, each within 7 s of the app.
 
 ## 2026.12.11 - The charge cable lock, front motor speed confirmed, and a third drive-unit speed value

@@ -264,7 +264,7 @@ for f in sorted(glob.glob("runs/*/snap-*.json")):
 ```
 
 Pass: equal at every recorded moment. Fail: differs — ruled out. On a pass the candidate is still only a
-lead: `EE72`/`EE74` are themselves weak (`docs/findings.md § 1650`). Record accordingly.
+lead: `EE72`/`EE74` were weak then; C since 2026-12-12 (`docs/findings.md § 1650`). Record accordingly.
 
 ### D8 — `D112` supply voltage `1C01` -> `1301` (T12) — BOTH\*
 

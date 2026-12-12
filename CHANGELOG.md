@@ -3,8 +3,9 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
-## 2026-12-12 — displayed SoC confirmed
+## 2026-12-12 — displayed SoC and charge energy confirmed
 
+- `catalogue/signals.yaml`: `charge_energy_counter` (`EE71`), `last_charge_energy` (`EE74`), `last_charge_avg_power` (`EE72`) P -> C against the wallbox meter; `docs/findings.md` (`1650`), `DISCOVERIES.md` 2026.12.12.
 - `catalogue/signals.yaml`: `displayed_soc` P -> C (falls on the 2026-12-11 drive, rises on the overnight charge); `docs/findings.md` (`1601`), `DISCOVERIES.md` 2026.12.12: matching text.
 
 ## 2026-12-11 — charge cable lock, charger levels, EE17, front motor speed
