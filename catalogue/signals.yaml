@@ -41,7 +41,9 @@
 # EE72/EE74 update when an AC charge ends (2026-12-11/12, all six charge ends vs Home Assistant's Zaptec records): EE74 = energy of that charge. Against the
 # wallbox's completed sessions: 20:20-22:00 7009 Wh vs 7.515 kWh (0.93); 14:19-16:00 + 17:27-18:25 6902 + 3896 Wh vs 11.658 kWh (0.93); 22:04-00:02 +
 # 00:30-07:00 8101 + 27488 Wh vs 38.233 kWh (0.93); 07:05-10:19 13726 Wh vs 14.702 kWh (0.93). EE72 = EE74 / the charge's duration within 1 % each time
-# (4132, 4011, 4213, 4156, 4230, 4239 W). Whether the 7 % gap is charger loss is not tested. A per-charge value has no way back, so C rests
+# (4132, 4011, 4213, 4156, 4230, 4239 W). Where EE74 counts (offline sums over the charge watch logs, the two longest
+# charges): about 3 % below the car's own AC input EE1C summed (28.47 / 14.12 kWh) and about 9 % above the energy into the pack (EE14 x voltage and V x I:
+# 25.2-25.3 / 12.5-12.6 kWh), a gap of about 350 W in both (sample-and-hold sums of polled reads, so approximate). So it is neither the AC input nor the energy stored. A per-charge value has no way back, so C rests
 # on each of the six charge ends giving the value the wallbox and the duration predict.
 - {id: last_charge_avg_power, module: "1650", did: "EE72", name: Average power of last charge, type: u, unit: W, confidence: C,
    examples: [{raw: "196a", value: 6506}]}

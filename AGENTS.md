@@ -72,6 +72,11 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   excluded, restart `p4-run`), and (6) tell the owner, after each run or at the end of the day, the findings,
   what to do on the next drive, what the in-car laptop will scan and watch next (and why), and whether the unreleased changes are worth a release now (with the reason). Queue a new pairwise question in `catalogue/checks.yaml`
   (our own wording, no confidence field) rather than in notes; keep extra scripts in `local/analysis/<run>/`.
+- Open questions before grading or release: before writing "not tested", "unknown" or "whether ... is not known" into
+  `catalogue/`, `docs/` or `DISCOVERIES.md`, and again before `scripts/release.sh`, check whether DIDs already in `runs/` (or
+  the owner's Home Assistant history) can answer it, and run that analysis first. Only questions that need the car stay open.
+- Waking the car: if the gateway does not answer and a read is needed, turn remote climate on from Home Assistant, turn it
+  off once the gateway answers, and mark both. Do not ask the owner to open a door, unlock or press the key.
 - Scan before testing: before a hands-on test for a feature, check that every candidate module has had its
   full 0000-FFFF scan (`docs/coverage.csv`) and look the feature up in the name catalogues under `local/`
   (if present; leads only, see Evidence). If a module's full scan is missing, scan it first (gated modules in Park only). The 2026-11-20 airbag module
