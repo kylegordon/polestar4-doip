@@ -362,6 +362,10 @@
 # E307 on 1631 reads 02 on pull-aways and low-speed spells after slowing (12-140 s on the 2026-11-11 drives) and with Performance in D (2026-11-14),
 # and sometimes at a standstill (2026-11-11 19:36:50-19:38:40 just after stopping; 2026-11-14 in R). At a standstill all motors read 0x4000 on E303, so that
 # does not show the front unit is off. 01 at a standstill in R on 2026-11-11 and for 11 min in D in Range on 2026-11-20. A separate entry from 1637's, P.
+# 2026-12-13 probe watch, two stops in D in Range (48 s and 35 s, brake held, parking brake released): 02 while slowing, 01 4-6 s after stopping
+# with the brake still held, 09 within 1 s and 02 within 2 s of brake release at both pull-aways; 01 again 19 s after the first, about 75 s after the second.
+# All logged stops of 15 s or more: active on stopping at three (2026-12-12 once, 2026-12-13 twice), all three went 01 during the stop; already 01 at
+# three; at 2026-11-11 19:36:46 (109 s, about 19 s between reads, no brake or drive-mode reads) it went 02 after stopping and stayed. Still P.
 - {id: front_drive_engaged, module: "1631", did: "E307", name: "Front drive unit active (02 on pull-aways and with Performance in D; also seen at a standstill in Range, cause unknown)", values: {"01": inactive, "02": active, "09": "changing over (about 2 s between inactive and active, both ways)"}, confidence: P,
    examples: [{raw: "01", value: inactive}, {raw: "02", value: active}]}
 
@@ -627,8 +631,19 @@
 # 2026-12-12 drive (6 leads watches, 1052 reads with the front motor stopped): pack current = 0.089 A per count x E301 + 6 A (r 0.89); by rear
 # speed 0.096 / 0.090 / 0.089 / 0.089 A per count at 30-50 / 50-70 / 70-90 / 90-110 km/h (0.066 below 30).
 # Torque would need about 3x from 35 to 109 km/h, so it fits a current (DC current or power not told apart: pack voltage barely moves). P (no action).
+# 2026-12-13 drives (five probe watches, ~2 Hz, 3818 same-pass reads, pull-aways up to 655 A): pack voltage fell only 0.03-0.04 V per A (1635:497C,
+# two check watches, up to 969 A, rough fits), about 2-3 % at 300 A. With the front unit's E301 added (next entry), current and power models fit almost
+# equally (R2 0.990 / 0.989), but above 200 A the current model's median error is -0.6 A against -4 to -6 A for power (111 reads): leans to a current,
+# one day. Pack A per combined count 0.101 / 0.100 at 120-200 / over 200 A. P (no action).
 - {id: pack_current_follow_1637, module: "1637", did: "E301", name: "Moves with the HV pack current (about 0x2000 at zero; about 0.09 A per count at 30-110 km/h: fits a current, not a torque)", type: u, add: -8192, confidence: P,
    examples: [{raw: "2039", value: 57}, {raw: "1f51", value: -175}]}
+# 1631 E301: the front unit's counterpart of 1637:E301. About 0x2000 at rest; away from it (more than 20 counts) in about 13 % of drive reads, and
+# in the probe watches only while the front motor 1601:E3E8 turned (434 of 437 such reads; the other 3 while 1631:E307 read 09).
+# Same-pass pairs, 2026-12-13 probe watches: pack current = 0.100 x 1637:E301 + 0.097 x 1631:E301 + 4 A (3818 reads, R2 0.99; rear alone 0.90).
+# The front coefficient is about the rear one on every earlier drive day where it moved: 0.08-0.12 A per count (2026-11-23, 12-07, 12-10, 12-11,
+# 12-12; 12-08 not tested: 1631:E301 stayed at rest). P.
+- {id: pack_current_follow_1631, module: "1631", did: "E301", name: "Moves with the HV pack current alongside 1637:E301 while the front motor turns (about 0x2000 at zero; about 0.1 A per count)", type: u, add: -8192, confidence: P,
+   examples: [{raw: "1ffc", value: -4}]}
 # Power steering, both channels (2026-11-20 T2, parked: full lock left and right twice each, centre between; runs/2026-11-20/watch-steer-t2.log).
 # 3019 = 0x3853 - 0.5614 x 1672:3019 on drives; at the locks 1670 read about 10045 (left) and 18740 (right), 1676 within 0-2 counts. Scale not measured.
 - {id: steering_angle_raw_psc, module: "1670,1676", did: "3019", name: "Steering angle, raw counts (about 0x3853 centre, lower = left; scale not measured)", type: u, add: -14419, confidence: C,

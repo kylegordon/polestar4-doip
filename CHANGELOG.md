@@ -3,6 +3,10 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-13 — front drive unit's pack-current value
+
+- `catalogue/signals.yaml`: new `pack_current_follow_1631` (`1631:E301`, P); 2026-12-13 notes on `pack_current_follow_1637` (current or power still not told apart) and `front_drive_engaged` (Range stops); `docs/findings.md` (`1631`, `1637`), `DISCOVERIES.md` 2026.12.13.
+
 ## 2026-12-12 — displayed SoC and charge energy confirmed
 
 - `catalogue/signals.yaml`: `EE06`/`EE09` -> C as 12 V output current and power (seat/wheel-heater load test); open caveats on `49DD`, `EE12`, `E312` (1631, 1637), `E3B5`, `1A01:D214`, `1A11:D214`, `4368`, `D90C`, `1637:E301` (a current or power, not a torque, from the 2026-12-12 drive) answered or narrowed from the logs; 1650 leads `EE1A`, `FD42`, `EE18`; new `long_accel_d92d` (P); `docs/findings.md`, `DISCOVERIES.md` 2026.12.12

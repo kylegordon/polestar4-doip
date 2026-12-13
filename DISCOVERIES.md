@@ -10,6 +10,31 @@ New Provisional, Stronger, still Provisional, Corrections, Leads, Not found). Wi
 heading per module from catalogue/modules.yaml (a short group name when one heading covers several modules), in address order. Each signal is one bullet, "`MODULE:DID` plain name", in DID order,
 with the evidence as plain sub-bullets that name other signals in words, not codes. -->
 
+## 2026.12.13 - Front drive unit's pack-current value
+
+From two drives on 2026-12-13 logged by the in-car laptop, with a fast watch of the drive units' current values, pack current, speed, drive mode, brake and parking brake, checked against every earlier drive log.
+
+**New, Provisional**
+
+#### 1631 Front drive motor controller (BCM)
+- `1631:E301` value that moves with the pack current while the front motor turns
+  - About `0x2000` at rest; away from it in about 13 % of drive reads, and on the fast watches only while the front motor turned (434 of 437 such reads, the rest during change-over).
+  - Pack current fits about 0.1 A per count of this value plus about 0.1 A per count of the rear inverter's matching value: 99 % of the variation explained over 3818 reads on the fast watches, against 90 % with the rear alone.
+  - On five earlier drive days its share per count was near the rear one's, 0.08-0.12 A.
+
+**Stronger, still Provisional**
+
+#### 1631 Front drive motor controller (BCM)
+- `1631:E307` front drive unit active
+  - At two stops in D in Range (48 s and 35 s, brake held), it went inactive 4-6 s after stopping and active again within 2 s of brake release, at both pull-aways.
+  - It went inactive again 19 s after the first pull-away and about 75 s after the second.
+  - Over all logged stops of 15 s or more, it went inactive during the stop at all three where it was active on stopping. At one 2026-11-11 stop it went active after stopping and stayed (109 s), with reads about 19 s apart and no brake or drive-mode reads, so the logs cannot say why.
+
+#### 1637 Rear inverter / e-machine (IEM)
+- `1637:E301` value that moves with the pack current
+  - With the front unit's matching value added, pull-aways up to 655 A lean to a current over a power: above 200 A a current fit is off by 0.6 A at the median, a power fit by 4-6 A (111 reads, one day).
+  - Pack voltage falls only about 2-3 % at 300 A, so the two differ little; pack current per count held at about 0.10 A from 120 A to over 200 A.
+
 ## 2026.12.12 - Displayed state of charge and charge energy confirmed
 
 From the 2026-12-11 evening drive, the overnight AC charge, load tests while charging on 2026-12-12 and a sweep of every open caveat against all earlier logs, logged by the in-car laptop and checked against the app's battery level and the wallbox's meter, both as logged by Home Assistant.
