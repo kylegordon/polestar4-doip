@@ -111,6 +111,10 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
 - New DIDs: research them when the scan reports them (past readings, neighbours, the same DID on other modules,
   the session log), not in a later batch. Sweep readable strings across all modules after each scan batch and
   research the non-identifier ones. Never put serials or VIN-like values into web searches.
+- Searches in many languages (owner 2026-12-14: Polestar has left the US market, so English sources may dry up): every web
+  search for a module, part, string or signal is also run in Swedish, Chinese (Simplified and Traditional), German, Norwegian, Dutch and Korean, plus the
+  language of any market a first-round result points to. Translate descriptive words only (part codes stay as given); the
+  serial and VIN rule above applies to every translated query, and foreign-language results are leads like any other (Evidence).
 - Reporting: state C signals and confirmed modules as fact; hedge only P items and leads. Before saying what the
   project has or has not found, search by meaning across `catalogue/`, `docs/findings.md`, `DISCOVERIES.md`, `NEXT.md`
   and `local/analysis/`. Keep to the data; no wording or labelling suggestions unless asked.
