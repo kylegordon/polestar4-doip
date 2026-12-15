@@ -69,3 +69,22 @@ def test_coverage_bar_clamps_odd_counts():
     assert "width:100.0%" in gen.coverage_bar(70000)
     assert "width:0.0%" in gen.coverage_bar(-5)
     assert "width:0.0%" in gen.coverage_bar(3, total=0)
+
+
+def test_private_readings_keep_their_row_but_show_no_text(tmp_path, monkeypatch):
+    """1601:EFE8 holds the VIN after a copy of its start: the module page keeps the row, no page shows it as text."""
+    monkeypatch.setattr(gen, "W", str(tmp_path))
+    monkeypatch.setattr(gen, "OUT", str(tmp_path / "out"), raising=False)
+    (tmp_path / "catalogue").mkdir()
+    (tmp_path / "catalogue" / "modules.yaml").write_text('- {addr: "1601", label: X, role: r, status: confirmed}\n')
+    (tmp_path / "catalogue" / "signals.yaml").write_text("[]\n")
+    day = tmp_path / "runs" / "2026-11-12"
+    day.mkdir(parents=True)
+    with open(day / "scan-1601.jsonl", "w") as f:
+        for did, text in (("EFE8", "SECRETTAIL7"), ("E001", "BOOT v1.2.3")):
+            f.write(json.dumps({"t": "2026-11-12T10:00:00+00:00", "tgt": "1601", "did": did, "status": "ok", "data": text.encode().hex()}) + "\n")
+    gen.main()
+    pages = {p.name: p.read_text() for p in (tmp_path / "out").glob("*.html")}
+    assert "BOOT v1.2.3" in pages["text.html"] and "BOOT v1.2.3" in pages["m-1601.html"]
+    assert "EFE8" in pages["m-1601.html"]
+    assert not [n for n, body in pages.items() if "SECRETTAIL7" in body]

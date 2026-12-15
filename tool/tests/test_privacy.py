@@ -81,3 +81,20 @@ def test_text_of_prefers_whole_payload_then_falls_back():
 
 def test_readable_text_keeps_an_android_build_id():
     assert "AAG5.251031.001" in privacy.readable_text(b'{"build_fingerprint":"x:15/AAG5.251031.001/y"}'.hex())
+
+
+FAKE_VIN = "YSM" + "4ZPAA0TF012345"  # split so this file never holds a whole VIN
+
+
+@pytest.mark.parametrize("before", ["", FAKE_VIN[:7], FAKE_VIN[:3], "YSM4ZP", FAKE_VIN, "x " + FAKE_VIN[:7]])
+@pytest.mark.parametrize("after", ["", " rest", "AB12", "\x00"])
+def test_no_part_of_a_vin_survives_the_mask_next_to_a_copy_of_its_own_start(before, after):
+    out = privacy.mask(before + FAKE_VIN + after)
+    assert "[VIN hidden]" in out
+    assert not [i for i in range(len(FAKE_VIN) - 4) if FAKE_VIN[i:i + 5] in out]  # no five characters of it in a row
+
+
+def test_private_keys_cover_the_readings_that_hold_parts_of_the_vin():
+    for key in ("1601:EFE8", "1691:efe8", "1601:F802", "1691:F802", "1A01:F114", "1011:FD50", "1A01:281F", "1316:F190"):
+        assert privacy.private_key(key)
+    assert not privacy.private_key("1601:E37B") and not privacy.private_key("1635:EFE8")

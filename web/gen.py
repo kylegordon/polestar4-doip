@@ -23,7 +23,7 @@ for _p in (os.path.join(_REPO, "tool"), os.path.join(W, "tool")):
     if os.path.isdir(os.path.join(_p, "p4doip")):
         sys.path.insert(0, _p)
         break
-from p4doip.privacy import MASKED_DIDS, text_of  # noqa: E402
+from p4doip.privacy import private_key, text_of  # noqa: E402
 from p4doip.render import CSS, DID_SPACE, coverage_bar, e  # noqa: E402
 
 
@@ -391,11 +391,11 @@ def main():
         r = []
         for did in sorted(d):
             st, data, t = d[did]
-            if st != "ok" or did in MASKED_DIDS:
+            if st != "ok":
                 continue
             k = "%s:%s" % (a, did)
             w = wl.get(k)
-            txt = text_of(data)
+            txt = "" if private_key(k) else text_of(data)  # values holding parts of the VIN: no text, here or on the text page
             if txt:
                 texts.append((a, m.get("label", ""), did, txt))
             r.append('<tr><td class=mono>%s</td><td>%s</td><td class="v mono">%s</td><td class=mono><b>%s</b></td><td class="v mono">%s</td><td class=mut>%s</td></tr>' % (

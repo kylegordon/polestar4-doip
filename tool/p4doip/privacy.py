@@ -9,9 +9,12 @@ import re
 # DIDs whose value identifies this car (docs/did-identity.md): recorded as zeros, never printed.
 # The machine-readable twin is catalogue/dids.yaml (`masked: true`); a test keeps them in step.
 MASKED_DIDS = {0xF190, 0xF18C, 0xF192, 0xF198}
-# Readings whose values offline reports never print: the GPS position (1011:FD50) and the TPMS sensor IDs
-# (1A01:281F), plus every masked DID on any module.
-PRIVATE_KEYS = {"1011:FD50", "1A01:281F"}
+# Readings whose values offline reports never print: the GPS position (1011:FD50), the TPMS sensor IDs
+# (1A01:281F) and the values outside the masked DIDs that hold the VIN: 1601/1691 F802 (the VIN alone) and three
+# that hold it next to shorter copies of parts of it, which no pattern can catch (1601/1691 EFE8: its first seven
+# characters; 1A01:F114: its last six digits as a separate field), plus every masked DID on any module. They are
+# still recorded in runs/ as read; strings, export, known and the text of read leave them out.
+PRIVATE_KEYS = {"1011:FD50", "1A01:281F", "1601:EFE8", "1691:EFE8", "1601:F802", "1691:F802", "1A01:F114"}
 
 
 def private_key(key: str) -> bool:
@@ -19,7 +22,9 @@ def private_key(key: str) -> bool:
     key = key.upper()
     return key in PRIVATE_KEYS or int(key.split(":")[1], 16) in MASKED_DIDS
 
-VIN_LIKE = re.compile(r"(?:YSM|LPS|LRW|YV1)[A-HJ-NPR-Z0-9]{14}", re.I)  # Polestar/Volvo/Geely WMIs
+# Polestar/Volvo/Geely WMIs. The whole run of VIN characters goes, not just 17: a VIN straight after a copy of
+# its own first characters used to match from the copy and leave the last characters of the VIN in view.
+VIN_LIKE = re.compile(r"(?:YSM|LPS|LRW|YV1)[A-HJ-NPR-Z0-9]{14,}", re.I)
 LONG_NUMBER = re.compile(r"\d(?:[ .-]?\d){9,}")  # ICCID, IMEI, phone numbers, serials; separators allowed
 # Android build IDs (AAG5.251031.001, SAG3.230621.002): public release names, owner 2026-11-25; kept out of LONG_NUMBER
 # Not exempt when digits join it across a separator (the whole run is then masked as before).

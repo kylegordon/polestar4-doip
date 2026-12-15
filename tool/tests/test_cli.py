@@ -1394,3 +1394,52 @@ def test_a_broadcast_address_after_a_real_module_is_refused_before_any_read(p4, 
     with pytest.raises(SystemExit, match="broadcast address"):
         p4(*argv)
     assert sim.seen == [] and not list(root.glob("runs/*/watch-*.log"))
+
+
+def test_strings_leaves_out_private_readings(root, capsys):
+    tail = "123456"
+    store.append_jsonl(store.scan_path(0x1A01, "2026-11-11"), {"tgt": "1A01", "did": "F114", "status": "ok", "data": ("PART " + tail + " END").encode().hex()})
+    store.append_jsonl(store.scan_path(0x1A01, "2026-11-11"), {"tgt": "1A01", "did": "E003", "status": "ok", "data": b"BOOT v1.2.3".hex()})
+    store.append_jsonl(store.scan_path(0x1601, "2026-11-11"), {"tgt": "1601", "did": "EFE8", "status": "ok", "data": b"ABCDEFG text".hex()})
+    main(["strings", "1A01", "1601"])
+    out = capsys.readouterr().out
+    assert "BOOT v1.2.3" in out and "F114" not in out and tail not in out and "EFE8" not in out
+    main(["strings", "1A01", "--json"])
+    assert tail not in capsys.readouterr().out
+
+
+def test_export_writes_zeros_for_private_readings(p4, root):
+    for tgt, did in ((0x1601, "EFE8"), (0x1A01, "F114"), (0x1A01, "281F"), (0x1011, "FD50"), (0x1635, "EFE8")):
+        store.append_jsonl(store.scan_path(tgt, "2026-11-12"), {"tgt": "%04X" % tgt, "did": did, "status": "ok", "data": "4142" * 4})
+    rows = {(r["module"], r["did"]): r for r in json.loads(p4("export"))["rows"] if "data" in r}
+    for key in (("1601", "EFE8"), ("1A01", "F114"), ("1A01", "281F"), ("1011", "FD50")):
+        assert rows[key]["data"] == "00" * 8 and rows[key]["length_bytes"] == 8
+    assert rows[("1635", "EFE8")]["data"] == "4142" * 4  # the key is module and DID, not the DID on every module
+    assert "4142" not in p4("export", "--module", "1601", "--format", "csv")
+
+
+def test_known_list_and_json_hide_private_readings(p4, root):
+    store.append_jsonl(store.scan_path(0x1601, "2026-11-12"), {"tgt": "1601", "did": "EFE8", "status": "ok", "data": "4142" * 4})
+    store.append_jsonl(store.scan_path(0x1601, "2026-11-12"), {"tgt": "1601", "did": "E37B", "status": "ok", "data": "03"})
+    out = p4("known", "1601", "--list")
+    assert "EFE8 (private, 8 bytes)" in out and "4142" not in out and "E37B 03" in out
+    ok = {r["did"]: r["data"] for r in json.loads(p4("known", "1601", "--json"))["1601"]["ok"]}
+    assert ok == {"EFE8": "00" * 8, "E37B": "03"}
+
+
+def test_read_prints_no_text_for_a_private_reading(p4, sim):
+    sim.set(0x1601, 0xF802, b"ABCDEFGH123456789".hex())
+    sim.set(0x1601, 0xE001, b"BOOT v1.2.3".hex())
+    out = p4("read", "1601:F802,E001")
+    assert "BOOT v1.2.3" in out and "ABCDEFGH" not in out
+    assert "ABCDEFGH" not in p4("read", "1601:F802", "--json")
+
+
+def test_read_multi_prints_no_text_for_a_private_reading(p4, root, sim):
+    sim.set(0x1601, 0xF802, b"ABCDEFGH123456789".hex())
+    sim.set(0x1601, 0xE001, b"BOOT v1.2.3".hex())
+    (root / "docs").mkdir()
+    (root / "docs" / "did-map.csv").write_text("module,did,status,length_bytes,nrc\n1601,F802,ok,17,\n1601,E001,ok,11,\n")
+    out = p4("read", "1601:F802,E001", "--multi")
+    assert "BOOT v1.2.3" in out and "ABCDEFGH" not in out
+    assert "ABCDEFGH" not in p4("read", "1601:F802,E001", "--multi", "--json")

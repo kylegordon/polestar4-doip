@@ -16,7 +16,7 @@ import yaml
 from . import __version__, analysis, decode, hazards, store
 from .client import (NACK_UNKNOWN_TARGET, ActivationRefused, BlockedRead, CautionedRead, ConnectionLost, DoIP, FunctionalTarget,
                      Result, blocked_reason, caution_reason, is_functional, is_transient, nrc_name)
-from .privacy import MASKED_DIDS, readable_runs, readable_text, stored_value
+from .privacy import MASKED_DIDS, private_key, readable_runs, readable_text, stored_value
 
 IDENTITY_DIDS = [0xF180, 0xF181, 0xF182, 0xF183, 0xF184, 0xF186, 0xF187, 0xF188, 0xF189, 0xF18A, 0xF18B,
                  0xF18C, 0xF18E, 0xF18F, 0xF191, 0xF192, 0xF193, 0xF194, 0xF195, 0xF196, 0xF197, 0xF198,
@@ -1127,7 +1127,8 @@ def cmd_known(args):
         if getattr(args, "json", False):
             doc["%04X" % tgt] = {
                 "tried": len(scans),
-                "ok": [{"did": "%04X" % d, "data": scans[d].get("data", ""),
+                "ok": [{"did": "%04X" % d, "data": "00" * (len(scans[d].get("data", "")) // 2)
+                        if private_key("%04X:%04X" % (tgt, d)) else scans[d].get("data", ""),
                         "name": names.get(d, {}).get("name", "")} for d in ok],
                 "refused": [{"did": "%04X" % d, "code": scans[d]["code"],
                              "nrc": nrc_name(int(scans[d]["code"], 16))} for d in refused],
@@ -1138,7 +1139,8 @@ def cmd_known(args):
         print("%04X: %d tried, %d OK, %d refused (exist, but not readable in this state)" % (tgt, len(scans), len(ok), len(refused)))
         if args.list:
             for d in ok:
-                print("  %04X %s%s" % (d, scans[d].get("data", ""),
+                print("  %04X %s%s" % (d, "(private, %d bytes)" % (len(scans[d].get("data", "")) // 2)
+                                       if private_key("%04X:%04X" % (tgt, d)) else scans[d].get("data", ""),
                                        "  " + names[d].get("name", "") if d in names else ""))
             for d in refused:
                 print("  %04X NRC %s (%s)%s" % (d, scans[d]["code"], nrc_name(int(scans[d]["code"], 16)),
@@ -1263,7 +1265,7 @@ def cmd_read(args):
                         for did, payload in split:
                             rec = {"module": "%04X" % tgt, "did": "%04X" % did, "status": "ok",
                                    "data": stored_value(did, payload), "multi": True}
-                            rec["text"] = "" if did in MASKED_DIDS else printable(payload)
+                            rec["text"] = "" if private_key("%04X:%04X" % (tgt, did)) else printable(payload)
                             out.append(rec)
                             if not getattr(args, "json", False):
                                 print("%04X %04X OK %s%s" % (tgt, did, rec["data"],
@@ -1277,7 +1279,7 @@ def cmd_read(args):
                     rec = {"module": "%04X" % tgt, "did": "%04X" % did, "status": r.status}
                     if r.status == "ok":
                         rec["data"] = stored_value(did, r.payload)
-                        rec["text"] = "" if did in MASKED_DIDS else printable(r.payload)
+                        rec["text"] = "" if private_key("%04X:%04X" % (tgt, did)) else printable(r.payload)
                     elif r.code is not None:
                         rec["code"] = "%02X" % r.code
                         rec["nrc"] = nrc_name(r.code) if r.status == "nrc" else ""
@@ -1372,13 +1374,13 @@ def cmd_didmap(args):
 def cmd_strings(args):
     """Readable text in every answered DID of the given modules, identifiers masked.
 
-    Masked DIDs (VIN, serials: recorded as zeros) are left out; other identity DIDs (part numbers etc.)
-    are searched like any DID, relying on the masking."""
+    Masked DIDs (VIN, serials: recorded as zeros) and the private readings (privacy.PRIVATE_KEYS) are left out;
+    other identity DIDs (part numbers etc.) are searched like any DID, relying on the masking."""
     names = decode.load_dids() if getattr(args, "names", False) else {}
     rows = []
     for tgt in targets(args):
         for did, rec in sorted(store.load_scans(tgt).items()):
-            if rec["status"] != "ok" or did in MASKED_DIDS:
+            if rec["status"] != "ok" or private_key("%04X:%04X" % (tgt, did)):
                 continue
             raw = rec.get("data", "")
             text = readable_text(raw) or " | ".join(readable_runs(raw))
@@ -1836,7 +1838,8 @@ def stored_release() -> tuple[str | None, str | None]:
 
 
 def cmd_export(args):
-    """Export recorded DID facts as JSON or CSV (offline). Values for masked DIDs are always zeros.
+    """Export recorded DID facts as JSON or CSV (offline). Values for masked DIDs and the private readings
+    (privacy.PRIVATE_KEYS: position, tyre sensor IDs, values holding parts of the VIN) are always zeros.
 
     JSON is {"export_schema", "release", "release_read_on", "tool", "commit", "rows"}: release is the latest stored
     1001:D0D0 read (null when none is stored) and applies to the car at that day, not to every row (rows can span days). --no-data leaves out every DID value (module, DID, status and length only)."""
@@ -1860,7 +1863,7 @@ def cmd_export(args):
             if rec["status"] == "ok":
                 data = rec.get("data") or ""
                 if not args.no_data:
-                    row["data"] = "00" * (len(data) // 2) if did in MASKED_DIDS else data
+                    row["data"] = "00" * (len(data) // 2) if private_key("%04X:%04X" % (tgt, did)) else data
                 row["length_bytes"] = len(data) // 2
             elif rec["status"] == "nrc":
                 row["code"] = rec.get("code", "")
