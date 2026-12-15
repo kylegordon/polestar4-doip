@@ -29,8 +29,10 @@ def write_hazards(root, text):
 
 def test_repo_hazards_file_is_valid():
     hs = hazards.load(os.path.join(REPO, "catalogue", "hazards.yaml"))
-    assert {(h.module, h.did, h.action) for h in hs} >= {(0x1301, 0xEE13, "block"), (0x1301, 0xEE14, "block"), (0x1601, 0xD928, "caution")}
+    assert {(h.module, h.did, h.action) for h in hs} >= {(0x1301, 0xEE13, "block"), (0x1301, 0xEE14, "block"), (0x1251, 0xD110, "caution")}
     assert all(h.why for h in hs)
+    # removed 2026-12-15 after clean retests: must not come back without a new observation
+    assert not [h for h in hs if h.module in (0x1601, 0x1691) and 0xD928 <= h.did <= 0xD92C]
 
 
 def test_repo_hazards_keep_the_hud_polling_cautions():
@@ -81,10 +83,10 @@ def test_client_refuses_a_caution_read_unless_allowed(sim, monkeypatch):
     # one connection: the simulator, like the car, takes one tester, and a quick reconnect can race its release
     with DoIP("127.0.0.1", sim.port) as c:
         with pytest.raises(CautionedRead):
-            c.read_did(0x1601, 0xD928)
-        assert not [u for _, u in sim.seen if u == b"\x22\xd9\x28"]
+            c.read_did(0x1251, 0xD110)
+        assert not [u for _, u in sim.seen if u == b"\x22\xd1\x10"]
         c.allow_caution = True
-        assert c.read_did(0x1601, 0xD928).status in ("ok", "nrc")
+        assert c.read_did(0x1251, 0xD110).status in ("ok", "nrc")
 
 
 def test_ee14_is_built_in_so_a_missing_file_still_blocks_it(tmp_path):

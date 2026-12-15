@@ -35,6 +35,14 @@ From two drives on 2026-12-13 logged by the in-car laptop, with a fast watch of 
   - With the front unit's matching value added, pull-aways up to 655 A lean to a current over a power: above 200 A a current fit is off by 0.6 A at the median, a power fit by 4-6 A (111 reads, one day).
   - Pack voltage falls only about 2-3 % at 300 A, so the two differ little; pack current per count held at about 0.10 A from 120 A to over 200 A.
 
+**Corrections**
+
+#### 1601, 1691 Vehicle dynamics / parking brake (VDDM, ?)
+- `1601:D928`-`D92C` and `1691:D928`-`D92C` are no longer caution reads
+  - The cautions dated from one silence of the module 3 s after the car woke (2026.11.13).
+  - Every later read was refused cleanly as not supported, with the module still answering: the last of the five on 2026-11-12, the other four in a paced read on 2026-11-14, and all five at the second address in an ordinary scan on 2026-11-22.
+  - Removed by the owner on 2026-12-15; ordinary scans and watches no longer skip them.
+
 ## 2026.12.12 - Displayed state of charge and charge energy confirmed
 
 From the 2026-12-11 evening drive, the overnight AC charge, load tests while charging on 2026-12-12 and a sweep of every open caveat against all earlier logs, logged by the in-car laptop and checked against the app's battery level and the wallbox's meter, both as logged by Home Assistant.

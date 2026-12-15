@@ -5,8 +5,8 @@ guard survives a missing or damaged file. Two actions:
 
 - **block**: refused on the module and on any functional address. This is a hard, permanent stop.
 - **caution**: refused by default, allowed only with `--allow-caution` (or a paced scan, which is the
-  designed way to test one). For reads that upset a module once under specific conditions (e.g. first
-  seconds after wake) rather than for a specific DID.
+  designed way to test one). For reads that upset the car under specific conditions (e.g. continuous
+  polling while driving) rather than on every read.
 
 The file is validated strictly: an unknown action, a duplicate or a downgrade of a built-in block is an
 error, because silently losing a protection is worse than refusing to start.

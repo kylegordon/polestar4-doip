@@ -22,8 +22,6 @@ Read-only mapping of a Polestar 4's diagnostic data over DoIP (ISO 13400) throug
 > [!WARNING]
 > **Never read DIDs `EE13` or `EE14` on module `1301`** (the Mobileye driver assistance ECU). On this car `EE13` knocked that ECU off the network for about a minute, twice, while parked; `EE14` did the same on 2026-11-14, the passenger airbag lamp blinked, and the gateway refused diagnostic connections until the adaptor was replugged. A broadcast to `1FFF` or a range sweep that includes them also reaches `1301`. The tool refuses these reads from [`catalogue/hazards.yaml`](catalogue/hazards.yaml), on `1301` and on any functional address. `1635:EE13` and `1635:EE14` (HV discharge and charge counters) are a different module and are safe on a physical read; only functional (broadcast) reads of those DIDs are refused.
 >
-> `1601:D928`-`D92C` are recorded as **caution**: the module stopped answering once after one of them, 3 s after the car woke (probably a start-up race). Ordinary scans skip them; `--allow-caution` or a `--paced` scan is needed to test one.
->
 > `1251` (head-up display) `D110`, `D904`, `D905`, `D992`, `D993` and `D995`-`D998` are **caution**: continuous polling while driving made Pilot Assist show unavailable until the reads stopped. Keep them out of drive watches.
 >
 > Read-only does not mean risk-free. Use this parked, with the car's 12 V battery in good health, and never while driving except for a passive `watch` of known DIDs. You use it at your own risk.

@@ -21,7 +21,7 @@ House rules, every session ([README.md WARNING block](../README.md), [AGENTS.md]
 - Watch syntax: one module per spec — `1631:D003 1637:D003`, not `1631:D003,1637:D003`. The comma form across
   modules is rejected with a clear error by `parse_watch_specs`; the confirming commands in the old transfer
   tables (now folded into [did-ledger.md](did-ledger.md)) predate this correction and are corrected here.
-- Hazards: `1301:EE13` and `EE14` are blocked; `1601:D928`-`D92C` are caution in `catalogue/hazards.yaml`. A normal scan
+- Hazards: `1301:EE13` and `EE14` are blocked; the `1251` head-up display DIDs are caution in `catalogue/hazards.yaml`. A normal scan
   skips caution rows; this runbook's paced/one-at-a-time steps may use `--allow-caution` when it needs them.
 - `./p4 mark` is offline and works while a watch runs. `./p4 correlate <date>` afterwards prints each mark's
   watch CHANGE lines (-2/+15 s by default).

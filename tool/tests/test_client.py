@@ -209,9 +209,9 @@ def test_multi_did_read_including_a_blocked_did_is_refused(sim, c):
 
 
 def test_multi_did_read_including_a_caution_did_needs_allow_caution(sim, c):
-    assert client.caution_reason(0x1601, 0xD928), "test assumes 1601:D928 is a caution read in catalogue/hazards.yaml"
-    with pytest.raises(client.CautionedRead, match="1601:D928"):
-        c.read_dids(0x1601, [0xE37B, 0xD928])
+    assert client.caution_reason(0x1251, 0xD110), "test assumes 1251:D110 is a caution read in catalogue/hazards.yaml"
+    with pytest.raises(client.CautionedRead, match="1251:D110"):
+        c.read_dids(0x1251, [0xF18C, 0xD110])
     assert sim.seen == []
 
 

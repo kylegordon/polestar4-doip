@@ -986,27 +986,27 @@ def test_retryable_rows_are_not_map_facts(p4, root):
 def test_hazards_lists_block_and_caution(p4):
     out = p4("hazards")
     assert "1301:EE13" in out and "block" in out
-    assert "1601:D928" in out and "caution" in out and "start-up" in out.lower()
+    assert "1251:D110" in out and "caution" in out and "pilot assist" in out.lower()
 
 
 def test_scan_skips_caution_unless_allowed(p4, root, sim):
-    sim.set(0x1601, 0xD928, "01")
-    p4("scan", "1601", "--ranges", "D928", "--timeout", "0.05")
-    assert "22d928" not in reads_seen(sim)
-    p4("--allow-caution", "scan", "1601", "--ranges", "D928", "--timeout", "0.05")
-    assert "22d928" in reads_seen(sim)
+    sim.set(0x1251, 0xD110, "01")
+    p4("scan", "1251", "--ranges", "D110", "--timeout", "0.05")
+    assert "22d110" not in reads_seen(sim)
+    p4("--allow-caution", "scan", "1251", "--ranges", "D110", "--timeout", "0.05")
+    assert "22d110" in reads_seen(sim)
 
 
 def test_paced_scan_may_test_a_caution_did(p4, root, sim):
-    sim.set(0x1601, 0xD928, "01")
-    p4("scan", "1601", "--ranges", "D928", *PACED)
-    assert "22d928" in reads_seen(sim)
+    sim.set(0x1251, 0xD110, "01")
+    p4("scan", "1251", "--ranges", "D110", *PACED)
+    assert "22d110" in reads_seen(sim)
 
 
 def test_watch_refuses_a_caution_did_without_the_flag(p4, sim):
     with pytest.raises(SystemExit, match="nothing left to watch"):
-        p4("watch", "1601:D928", "--passes", "1")
-    out = p4("--allow-caution", "watch", "1601:D928", "--passes", "1")
+        p4("watch", "1251:D110", "--passes", "1")
+    out = p4("--allow-caution", "watch", "1251:D110", "--passes", "1")
     assert "1 reads per pass" in out  # the first value is quiet, but the watch ran
 
 
@@ -1102,8 +1102,8 @@ def test_read_refuses_blocked_and_cautioned(p4, sim):
     with pytest.raises(SystemExit, match="refusing"):
         p4("read", "1301:EE13")
     with pytest.raises(SystemExit, match="caution"):
-        p4("read", "1601:D928")
-    assert p4("--allow-caution", "read", "1601:D928").startswith("1601 D928")
+        p4("read", "1251:D110")
+    assert p4("--allow-caution", "read", "1251:D110").startswith("1251 D110")
 
 
 def test_read_repeat_and_json(p4, sim):

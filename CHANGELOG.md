@@ -3,6 +3,10 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-15 — 1601/1691 cautions removed
+
+- `catalogue/hazards.yaml`: the ten caution entries for `1601` and `1691` `D928`-`D92C` removed (owner decision; every retest was a clean NRC 31 with the module answering). `README.md`, `AGENTS.md`, `docs/did-sessions.md`, `docs/findings.md` (`1601`), `DISCOVERIES.md` 2026.12.13: matching text. Tests that used `1601:D928` as the catalogue's caution example now use `1251:D110`; `test_repo_hazards_file_is_valid` fails if a `1601`/`1691` entry returns.
+
 ## 2026-12-13 — front drive unit's pack-current value
 
 - `catalogue/signals.yaml`: new `pack_current_follow_1631` (`1631:E301`, P); 2026-12-13 notes on `pack_current_follow_1637` (current or power still not told apart) and `front_drive_engaged` (Range stops); `docs/findings.md` (`1631`, `1637`), `DISCOVERIES.md` 2026.12.13.

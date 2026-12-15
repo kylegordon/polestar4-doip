@@ -12,42 +12,10 @@
    why: "first DID of a paced probe after EE13: 1301 stopped answering TesterPresent; the passenger airbag lamp blinked off/on and the gateway refused DoIP until the adaptor was replugged (2026-11-14 16:32, parked)",
    evidence: "observed 2026-11-14 16:32 (paced probe, parked, first DID after EE13); recovered after the DoIP adaptor was replugged; DISCOVERIES.md 2026.11.14; runs/2026-11-14 scan-1301 (hazard 16:32:56)"}
 
-# 1601: reading these was followed by the module failing to answer TesterPresent, 3 s after the car woke.
-# The 2026-11-13 audit corrected the set from D927-D92B to D928-D92C and judged start-up the likely cause,
-# so these are caution, not block: paced mode may test them; ordinary scans skip them.
-- {module: "1601", did: "D928", action: caution, severity: high,
-   why: "module stopped answering after this read 3 s after wake; start-up race likely",
-   evidence: "DISCOVERIES.md 2026.11.13 correction"}
-- {module: "1601", did: "D929", action: caution, severity: high,
-   why: "module stopped answering after this read 3 s after wake; start-up race likely",
-   evidence: "DISCOVERIES.md 2026.11.13 correction"}
-- {module: "1601", did: "D92A", action: caution, severity: high,
-   why: "module stopped answering after this read 3 s after wake; start-up race likely",
-   evidence: "DISCOVERIES.md 2026.11.13 correction"}
-- {module: "1601", did: "D92B", action: caution, severity: high,
-   why: "module stopped answering after this read 3 s after wake; start-up race likely",
-   evidence: "DISCOVERIES.md 2026.11.13 correction"}
-- {module: "1601", did: "D92C", action: caution, severity: high,
-   why: "module stopped answering after this read 3 s after wake; start-up race likely",
-   evidence: "DISCOVERIES.md 2026.11.13 correction"}
-
-# 1691: a second address for 1601 (same parts, software and ECU serial, seen after the 4.3.0 update). The same
-# cautions apply until a paced test shows otherwise; on 2026-11-22 all five refused here (NRC 31) with no upset.
-- {module: "1691", did: "D928", action: caution, severity: high,
-   why: "second address of 1601, where this read was followed by the module going silent; mirrored as a precaution",
-   evidence: "DISCOVERIES.md 2026.11.13 correction (on 1601); 2026.11.25 (1691 = 1601)"}
-- {module: "1691", did: "D929", action: caution, severity: high,
-   why: "second address of 1601, where this read was followed by the module going silent; mirrored as a precaution",
-   evidence: "DISCOVERIES.md 2026.11.13 correction (on 1601); 2026.11.25 (1691 = 1601)"}
-- {module: "1691", did: "D92A", action: caution, severity: high,
-   why: "second address of 1601, where this read was followed by the module going silent; mirrored as a precaution",
-   evidence: "DISCOVERIES.md 2026.11.13 correction (on 1601); 2026.11.25 (1691 = 1601)"}
-- {module: "1691", did: "D92B", action: caution, severity: high,
-   why: "second address of 1601, where this read was followed by the module going silent; mirrored as a precaution",
-   evidence: "DISCOVERIES.md 2026.11.13 correction (on 1601); 2026.11.25 (1691 = 1601)"}
-- {module: "1691", did: "D92C", action: caution, severity: high,
-   why: "second address of 1601, where this read was followed by the module going silent; mirrored as a precaution",
-   evidence: "DISCOVERIES.md 2026.11.13 correction (on 1601); 2026.11.25 (1691 = 1601)"}
+# 1601 / 1691 D928-D92C were caution from 2026-11-13 to 2026-12-15 (1601 stopped answering once after them, 3 s after
+# the car woke). Removed by the owner on 2026-12-15: every later read was refused cleanly with the module still
+# answering (1601: D92C 2026-11-12 15:38, D928-D92B paced 2026-11-14 15:29; 1691: all five 2026-11-22 16:23, NRC 31).
+# Do not re-add without a new observation.
 
 # 1251 (head-up display): continuous polling while driving makes the car report Pilot Assist unavailable (2026-11-15, owner watching
 # the display, not unsafe; clears when the reads stop). Pass 1 17:48:12-17:48:51 (these nine + 1601:EE27), errors; all traffic stopped,

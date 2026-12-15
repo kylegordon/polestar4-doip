@@ -309,8 +309,8 @@ these reads are best avoided. The project's tool refuses them before anything is
 <ul>
 <li><span class="badge block">Never read</span> the read is refused, on that module and on any broadcast that would
 reach it. Seen to knock a module off the network.</li>
-<li><span class="badge caution">Caution</span> refused by default. The module stopped answering once after this read,
-probably because it was still starting up. The tool only allows it with <code>--allow-caution</code> or a
+<li><span class="badge caution">Caution</span> refused by default. The read upset the car once under particular conditions
+(see "What happened" for each); the tool only allows it with <code>--allow-caution</code> or a
 careful (<code>--paced</code>) scan.</li>
 </ul>
 <div class="warn"><h2>If a module stops answering</h2>
