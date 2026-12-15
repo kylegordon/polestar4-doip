@@ -72,6 +72,11 @@ class CautionedRead(ReadOnlyViolation):
     """Raised before anything is sent if a read is a caution and --allow-caution was not given."""
 
 
+class FunctionalTarget(ReadOnlyViolation):
+    """Raised before anything is sent if a one-module request names a broadcast address. A broadcast reaches every
+    module at once, so the per-module protections (careful pacing, hazard records in runs/) cannot apply to it."""
+
+
 def blocked_reason(target: int, did: int) -> str | None:
     """Why reading `did` from `target` is refused, or None if it is allowed."""
     return _hazard_blocked(target, did, is_functional(target))
@@ -276,7 +281,11 @@ class DoIP:
 
     # -- requests ---------------------------------------------------------
     def request(self, target: int, uds: bytes, timeout: float = 1.0, multi: bool = False) -> Result:
-        """Physical request: one answer expected from `target`. `multi` allows a 0x22 with several DIDs."""
+        """Physical request: one answer expected from `target`. `multi` allows a 0x22 with several DIDs.
+        A broadcast address is refused here, so every command built on this is covered; request_all is the only
+        broadcast path and no command uses it."""
+        if is_functional(target):
+            raise FunctionalTarget("refusing %04X: a broadcast address reaches every module at once; name one module" % target)
         self._send_diag(target, uds, multi)
         deadline = time.monotonic() + timeout
         pending = 0

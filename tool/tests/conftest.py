@@ -46,4 +46,7 @@ def p4(sim, root, capsys):
     def run(*argv):
         main(["--host", "127.0.0.1", "--port", str(sim.port), "--retries", "5", "--retry-wait", "0.05", *argv])
         return capsys.readouterr().out
-    return run
+    yield run
+    # Suite-wide invariant: no command ever sends to a broadcast address (the client offers request_all; the CLI must not use it).
+    from p4doip.client import is_functional
+    assert not [t for t, _ in sim.seen if is_functional(t)], "a command sent to a broadcast address"

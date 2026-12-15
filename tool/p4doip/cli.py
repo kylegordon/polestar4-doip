@@ -14,8 +14,8 @@ import time
 import yaml
 
 from . import __version__, analysis, decode, hazards, store
-from .client import (NACK_UNKNOWN_TARGET, ActivationRefused, BlockedRead, CautionedRead, ConnectionLost, DoIP,
-                     Result, blocked_reason, caution_reason, is_transient, nrc_name)
+from .client import (NACK_UNKNOWN_TARGET, ActivationRefused, BlockedRead, CautionedRead, ConnectionLost, DoIP, FunctionalTarget,
+                     Result, blocked_reason, caution_reason, is_functional, is_transient, nrc_name)
 from .privacy import MASKED_DIDS, readable_runs, readable_text, stored_value
 
 IDENTITY_DIDS = [0xF180, 0xF181, 0xF182, 0xF183, 0xF184, 0xF186, 0xF187, 0xF188, 0xF189, 0xF18A, 0xF18B,
@@ -111,7 +111,16 @@ def targets(args) -> list[int]:
         out += sorted(catalogue_modules()) if t.lower() == "all" else [int(t, 16)]
     if not out:
         raise SystemExit("no modules given (and catalogue/modules.yaml is empty)")
+    refuse_broadcast(out)
     return out
+
+
+def refuse_broadcast(addrs) -> None:
+    """Stop at the command line if any address is a broadcast one, before an earlier module in the list is read.
+    The client refuses it too (FunctionalTarget); this only makes the refusal come first."""
+    bad = [a for a in addrs if is_functional(a)]
+    if bad:
+        raise SystemExit("refusing %04X: a broadcast address reaches every module at once; name one module" % bad[0])
 
 
 def connect(args, forever: bool = False) -> DoIP:
@@ -162,13 +171,17 @@ def explain_nack(code: int, target: int) -> str:
 
 # -- commands -------------------------------------------------------------
 def cmd_discover(args):
-    """Physical TesterPresent to every address: finds modules the 1FFF broadcast misses."""
+    """Physical TesterPresent to every address (broadcast addresses are skipped): finds modules a 1FFF broadcast would miss."""
     out = os.path.join(store.run_dir(), "discover.jsonl")
     link = Link(args)
     store.append_jsonl(out, {"run": store.stamp(), "start": "%04X" % args.start, "end": "%04X" % args.end})
     present, silent = [], []
+    skipped = 0
     odd_nacks: dict[int, int] = {}
     for addr in range(args.start, args.end + 1):
+        if is_functional(addr):
+            skipped += 1  # a broadcast address is not a module; the client refuses it
+            continue
         r = link.do("tester_present", addr, args.timeout)
         if r.status in ("ok", "nrc"):
             present.append(addr)
@@ -182,6 +195,9 @@ def cmd_discover(args):
     link.close()
     known = catalogue_modules()
     print("answering: %d  silent (no NACK, no answer): %d" % (len(present), len(silent)))
+    if skipped:
+        print("skipped %d broadcast address(es) in the range (not modules; never sent to)" % skipped)
+        store.append_jsonl(out, {"t": store.stamp(), "skipped_broadcast": skipped})
     for addr in present:
         print("  %04X %s" % (addr, known.get(addr, "** not in catalogue/modules.yaml **")))
     for addr in silent:
@@ -562,6 +578,8 @@ def plan_slots(path: str, allow_caution: bool = False) -> tuple[list[dict], bool
             tgt = int(str(s["module"]), 16)
         except ValueError:
             raise SystemExit("plan slot %d: module %r is not a hex address" % (n, s["module"]))
+        if is_functional(tgt):
+            raise SystemExit("plan slot %d: %04X is a broadcast address, not a module" % (n, tgt))
         spec = s.get("ranges")
         if spec is None:
             spec = DEFAULT_RANGES
@@ -929,6 +947,7 @@ def parse_watch_specs(specs: list[str], allow_caution: bool = False) -> list[tup
             dids = [int(d, 16) for d in dids_s.split(",")] if dids_s else store.known_ok(tgt, allow_caution)
         except ValueError:
             raise SystemExit("bad watch spec %r: expected MODULE[:DID,DID] in hex (e.g. 1631:D003)" % spec)
+        refuse_broadcast([tgt])
         if not dids:
             raise SystemExit("%04X: no known OK DIDs; give %04X:DID,DID or run scan first" % (tgt, tgt))
         for d in list(dids):
@@ -2188,7 +2207,10 @@ def main(argv=None):
     s.set_defaults(fn=cmd_signals)
 
     args = p.parse_args(argv)
-    args.fn(args)
+    try:
+        args.fn(args)
+    except FunctionalTarget as e:
+        raise SystemExit(str(e))
 
 
 if __name__ == "__main__":

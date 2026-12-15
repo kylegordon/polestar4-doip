@@ -243,3 +243,12 @@ def test_multi_did_read_is_one_request_and_needs_the_flag(sim, c):
     assert sent == [b"\x22\xe3\x7b\x2b\x15"]
     with pytest.raises(ReadOnlyViolation):
         c.request(0x1601, b"\x22\xe3\x7b\x2b\x15")  # multi is opt-in, not implicit
+
+
+@pytest.mark.parametrize("target", [0x1FFF, 0xE400, 0xE000, 0xEFFF])
+def test_one_module_requests_refuse_a_broadcast_address(sim, c, target):
+    for call in (lambda: c.read_did(target, 0xE37B), lambda: c.read_dids(target, [0xE37B, 0xE37A]),
+                 lambda: c.tester_present(target), lambda: c.request(target, b"\x19\x02\x08")):
+        with pytest.raises(client.FunctionalTarget):
+            call()
+    assert sim.seen == []

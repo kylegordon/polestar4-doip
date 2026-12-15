@@ -1361,3 +1361,36 @@ def test_doctor_with_the_simulated_gateway(p4, root, sim):
     (root / "docs" / "did-map.csv").write_text("module,did,status,length_bytes,nrc\n")
     out = p4("doctor")
     assert "OK" in out and "gateway" in out and "informational" in out
+
+
+# -- broadcast addresses ---------------------------------------------------------
+@pytest.mark.parametrize("argv", [
+    ["scan", "1FFF", "--ranges", "E37A-E37C"], ["scan", "E400", "--ranges", "E37B"], ["watch", "1FFF:E37B", "--passes", "2", "--baseline", "0"],
+    ["read", "1FFF:E37B"], ["identify", "1FFF"], ["dtc", "1FFF"], ["whois", "1FFF"], ["scan", "1FFF", "--ranges", "E37B", "--paced", "0"],
+])
+def test_no_command_sends_to_a_broadcast_address(p4, root, sim, argv):
+    with pytest.raises(SystemExit, match="broadcast address"):
+        p4(*argv)
+    assert sim.seen == []  # refused before anything is sent
+
+
+def test_discover_skips_broadcast_addresses(p4, root, sim):
+    out = p4("discover", "--start", "1FFE", "--end", "2000", "--timeout", "0.05")
+    assert [t for t, _ in sim.seen] and 0x1FFF not in [t for t, _ in sim.seen]
+    assert "skipped 1 broadcast address" in out
+
+
+def test_a_sweep_plan_naming_a_broadcast_address_is_refused_when_parsed(p4, root, sim, tmp_path):
+    plan = tmp_path / "plan.yaml"
+    plan.write_text("- {module: '1601', ranges: E37B}\n- {module: '1FFF', ranges: E37B}\n")
+    with pytest.raises(SystemExit, match="broadcast address"):
+        p4("sweep", "--plan", str(plan))
+    assert sim.seen == [] and not list(root.glob("runs/*/sweep.progress.json"))  # before the first slot runs
+
+
+@pytest.mark.parametrize("argv", [["watch", "1601:E37B", "1FFF:E37B", "--passes", "1", "--baseline", "0"], ["dtc", "1601", "1FFF"],
+                                  ["identify", "1601", "1FFF"]])
+def test_a_broadcast_address_after_a_real_module_is_refused_before_any_read(p4, root, sim, argv):
+    with pytest.raises(SystemExit, match="broadcast address"):
+        p4(*argv)
+    assert sim.seen == [] and not list(root.glob("runs/*/watch-*.log"))
