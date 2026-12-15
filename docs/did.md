@@ -94,12 +94,12 @@ exists; cite them when rejecting a cross-family transfer.
   door modules); `D927` is additionally a camera entry on `1301` (`docs/findings.md § 1301`,
   `docs/did-map.csv 1301,D927`).
 - `E307` = drive engaged on `1637` (`01`/`02`) vs front drive unit active on `1631` vs a constant `80` on `1601`
-  (53 drive watches, 2026-11-12 to 11-21).
+  (53 drive watches, 2026-11-12 to 2026-11-21).
 - `EE71` = lifetime AC charge energy on `1650` vs a steering-wheel-heat flag block on `1A01` vs a constant `ffffff`
   on `1635`.
 - `40A3` = passenger seat slide on `1A28` (offset 6) vs rear backrest recline on `1A29` (offsets 2 and 8).
 - `EE02`, `EE07`, `EE13`: the `1635` battery values do not appear on `1650`, `1C01`, `1301` or `1656` in any paired
-  snapshot (2026-11-11 to 12-05); `EE13` is the charge pilot on `1650`/`1656`.
+  snapshot (2026-11-11 to 2026-12-05); `EE13` is the charge pilot on `1650`/`1656`.
 - Hard rule, not a divergence: `EE13` (and `EE14`) on `1301` knocks the Mobileye ECU off the network — never read it there,
   and no watch or sweep may reach it (`docs/findings.md § 1301`, `README.md WARNING block`).
 

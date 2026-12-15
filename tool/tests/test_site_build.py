@@ -191,6 +191,25 @@ def test_unknown_module_fails_the_build(tmp_path):
         site_build.build(Inputs(str(root), frozenset(INPUTS)), str(tmp_path / "out"))
 
 
+@pytest.mark.parametrize("line,rc", [
+    ("Seen on 2026-11-22 to 11-25 in the logs.", 1),
+    ("Seen on `2026-11-22` and `11-25`.", 1),  # split by markup: only the markup-removed view sees it
+    ("Seen on the 2026-11-12/13 drives.", 1),
+    ("Seen 2026-11-22, 10-20 A at the wallbox.", 0),
+])
+def test_a_short_date_after_a_full_one_fails_the_whole_build(tmp_path, capsys, line, rc):
+    root = tmp_path / "repo"
+    for rel in INPUTS:
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(os.path.join(REPO, rel), root / rel)
+    with open(root / "docs" / "findings.md", "a") as f:
+        f.write("\n" + line + "\n")
+    manifest = tmp_path / "manifest"
+    manifest.write_text("\n".join(INPUTS) + "\n")
+    assert main(["build", "--root", str(root), "--manifest", str(manifest), "--out", str(tmp_path / "out")]) == rc
+    assert ("exact date" in capsys.readouterr().err) == bool(rc)
+
+
 def _coverage_rows():
     with open(os.path.join(REPO, "docs", "coverage.csv")) as f:
         return list(csv.DictReader(f))

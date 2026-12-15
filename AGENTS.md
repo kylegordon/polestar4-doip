@@ -57,6 +57,8 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   - never publish GPS (`1011:FD50` or anything position-like), VIN or serials (`MASKED_DIDS` or embedded
     in other DIDs, plain, UTF-16 or hex-wrapped), ICCID/IMEI, TPMS sensor IDs (`1A01:281F`), home or
     destination, number plates, names, or exact session dates (month and year only on the site);
+  - write every date in tracked text in full (`2026-11-23, 2026-12-07 and 2026-12-08`, never `2026-11-23, 12-07 and 12-08`,
+    `2026-11-12/13` or "the 11-20 log"): the builder reduces only full dates. The build fails on a short form straight after a full date, but a short date standing alone is not detected;
   - the build fails if any rendered string would be changed by `privacy.mask`, or matches the shared
     pattern file used by `scripts/prepublish-check.sh`;
   - plain English for owners: Confirmed / Provisional / Unconfirmed labels, hazards with recovery steps,

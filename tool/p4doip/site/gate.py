@@ -40,7 +40,19 @@ _MONTH_NAMES = "|".join(MONTHS + tuple(m[:3] for m in MONTHS) + ("Sept",))
 _DAY = r"\d{1,2}(?:st|nd|rd|th)?"
 DAY_MONTH = re.compile(r"%s%s(?:\s+of)?[\s-]*(?:%s)\b|\b(?:%s)\.?[\s-]*%s(?!\d)"
                        % (_L, _DAY, _MONTH_NAMES, _MONTH_NAMES, _DAY), re.I)
-EXACT_DATES = (DATE, DATE_DMY, DATE_COMPACT, DAY_MONTH)
+# What is left of a date list once its first date is reduced: "November 2026 to 11-25", "November 2026, 11-23 and
+# 12-07", "November 2026/13". The short form still carries the day. It is not rewritten (an 11-12 after a date can
+# be a range of amps, and a silent rewrite would corrupt it): the build fails, and the source text is to give
+# every date in full. Anchored to a reduced date and not followed by a unit, to keep number ranges out.
+_REDUCED = r"(?:%s)\.? (?:19|20)\d{2}" % _MONTH_NAMES
+# Up to four non-word characters and up to two joining words: wide on purpose (a miss leaks, a false hit only fails the build).
+_JOIN = r"[^\w<>]{0,4}(?:(?:and|or|to|through|until|till|then|again|also|plus|the|vs|after|before|on|since|from|with)\b[^\w<>]{0,3}){0,2}"
+# Units only, case-sensitive and whole words: nouns that can follow a date ("reads", "passes") are not excluded.
+_UNIT = r"\s*(?-i:%|°|(?:[AVsmx]|k[mW]|mm|ms|min|deg|counts?|bytes?)\b)"
+_SHORT = r"(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?![0-9A-Za-z_-]|\.\d|%s)" % _UNIT
+SHORT_AFTER = re.compile(r"%s(?:%s%s)*%s(?<![0-9A-Za-z.:_-])%s" % (_REDUCED, _JOIN, _REDUCED, _JOIN, _SHORT), re.I)
+DAY_AFTER = re.compile(r"%s(?:\s?/\s?|[-–])(?:0?[1-9]|[12]\d|3[01])(?!\d|\.\d)" % _REDUCED, re.I)
+EXACT_DATES = (DATE, DATE_DMY, DATE_COMPACT, DAY_MONTH, SHORT_AFTER, DAY_AFTER)
 TAG = re.compile(r"<[^>]*>")
 RUN_10 = re.compile(r"\d{10,}")
 HEX_RUN_ANY = re.compile(r"[0-9a-fA-F]{16,}")

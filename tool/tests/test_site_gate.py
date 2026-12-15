@@ -168,3 +168,34 @@ def test_crlf_pattern_file_fails_the_cli(tmp_path, capsys):
     (tmp_path / "out").mkdir()
     (tmp_path / "out" / "a.html").write_text("x\n")
     assert main(["scan", str(tmp_path / "out"), "--patterns", str(tmp_path / "p.txt")]) == 2
+
+
+@pytest.mark.parametrize("raw", ["(2026-11-22 to 11-25; x)", "on 2026-11-21, 11-23, 12-07 and 12-08, left",
+                                 "the colder 2026-11-12/13 drives", "watches, 2026-12-08/10/11): the",
+                                 "2026-11-14 and 11-22 snapshots", "from 2026-11-13 to 2026-12-07, 12-08",
+                                 "the 2026-11-12/13-14 drives", "2026-11-12/13th", "2026-11-22 then 11-25", "2026-11-22 (11-25)",
+                                 "2026-11-22 And 11-25", "2026-11-22 + 11-25", "2026-11-22 11-25",
+                                 "on 2026-11-22 and 11-25 a door was opened", "2026-12-06 and 12-07 reads",
+                                 "2026-11-22 and 11-25 passes", "2026-11-22 and 11-25 timestamps", "2026-11-12-13 drives",
+                                 "2026-11-12–13", "2026-11-12 / 13", "Nov 2026 to 11-25", "2026-11-22 and on 11-25",
+                                 "2026-11-22 and then 11-25", "2026-11-22 (and the 11-25 drive)", "2026-11-22 till 11-25",
+                                 "<code>2026-11-22</code> to <b>11-25</b>", "2026-11-22 &ndash; 11-25",
+                                 "2026-11-22 or 11-25", "2026-11-22 through 11-25", "2026-11-22 until 11-25", "2026-11-22 and again 11-25",
+                                 "2026-11-22, also 11-25", "2026-11-22 plus 11-25", "2026-11-22 vs 11-25", "2026-11-22 after 11-25",
+                                 "2026-11-22 before 11-25", "2026-11-22 since 11-25", "2026-11-22 from 11-25", "2026-11-22 with 11-25",
+                                 "2026-11-22 -- 11-25", "from 2026-11-22 to 11-25.", "the 2026-11-12/13.", "2026-11-12/3"])
+def test_a_short_date_after_a_full_one_fails_the_output_scan(raw):
+    text = gate.reduce_dates(raw)  # not rewritten: the day is still there, and the scan must say so
+    # the whole scan: per line, then with markup removed
+    assert any("exact date" in kind for _, kind in gate.scan_text(text, []))
+
+
+@pytest.mark.parametrize("raw", ["2026-11-22: 30-31 / 11-12 / 6 / 19-20 A", "2026-11-22, 10-20 A at the wallbox",
+                                 "2026-11-22 and 2026-12-07, 11-12 counts", "2026-11-22/4.3.0", "in 2026-11-22 it read 11-12",
+                                 "the 2026-11-10/2026-11-11 scans", "2026-11-21, 2026-11-23 and 2026-12-07",
+                                 "2026-11-22, 11-12 V", "2026-11-22, 11-12 s", "2026-11-22, 11-12 m", "2026-11-22, 11-12 x", "2026-11-22, 11-12%",
+                                 "2026-11-22, 11-12 °C", "2026-11-22, 11-12 kW", "2026-11-22, 11-12 km", "2026-11-22, 11-12 mm",
+                                 "2026-11-22, 11-12 ms", "2026-11-22, 11-12 min", "2026-11-22, 11-12 deg", "2026-11-22, 11-12 bytes",
+                                 "2026-11-22, 11-12.5 V", "2026-11-22, 11-12-13"])
+def test_number_ranges_and_full_dates_pass_the_output_scan(raw):
+    assert gate._problems(gate.reduce_dates(raw), []) == [] and gate._view_problems(gate.reduce_dates(raw), []) == []

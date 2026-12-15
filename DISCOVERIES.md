@@ -251,7 +251,7 @@ An audit of every module's role, label and status against all recorded runs (202
 - Charging flag `1635:49EF` and its second copy `49E5` (ids now `charging_flag`, `charging_flag_copy`), and `49DD` (nonzero while AC charging; id now `ac_charging_nonzero_49dd`); HV pack voltage `1635:497C`.
 - Own-door window switch (`1A13:4036`), front seat heating level (`983E`), rear temperature flap target (`1A11:9809`).
 - OBD speed `F40D` on `1701` and `1675`.
-- Rear-right corner parking sensor distance (`1015:B113`), 2026-11-14 and 11-20.
+- Rear-right corner parking sensor distance (`1015:B113`), 2026-11-14 and 2026-11-20.
 - Approach lights (`1BB3`/`1BB4:4368` byte 3, `20` approach).
 
 **Corrections**
@@ -267,7 +267,7 @@ An audit of every module's role, label and status against all recorded runs (202
 - `1656:D110` is not a plain copy of the 12 V rail: it moves with HV current. The bulletins put the DC-DC converter in the CDD (`1650`).
 - `EE13` on `1650` and `1656` is the charge pilot, not a discharge counter like `1635:EE13`.
 - 2026.11.14 entry: the driver-door window switch bits in `1A12:4035` are Provisional.
-- The `1C01` full scan was on 2026-11-20, not 11-21.
+- The `1C01` full scan was on 2026-11-20, not 2026-11-21.
 - `1631:E307` (P) is not simply "front motor turning": it also reads `02` at a standstill in Range with no motor speed (2026-11-11, about 110 s stopped; 2026-11-14 in R), while a 2026-11-11 snapshot in R read `01`. Renamed to "front drive unit active" with values inactive/active; what sets it at a standstill is not known.
 
 **Checked, unchanged**
@@ -325,7 +325,7 @@ Every Provisional signal was checked against the recorded sessions for evidence 
 
 ## 2026.11.25 - Software update 4.3.0: what changed in the modules
 
-The car installed customer release 4.3.0 over the air on 2026-11-22. Before and after the install every module was snapshotted, and afterwards every module was read again across its whole `0000`-`FFFF` range (parked, 2026-11-22 to 11-25), so the two releases can be compared DID by DID.
+The car installed customer release 4.3.0 over the air on 2026-11-22. Before and after the install every module was snapshotted, and afterwards every module was read again across its whole `0000`-`FFFF` range (parked, 2026-11-22 to 2026-11-25), so the two releases can be compared DID by DID.
 
 **New**
 - `1656` now names itself: `F80A` reads `BCC1-B+ChargerCtrl1`, and the module answers 52 DIDs (37 on 4.2.11; the `F4xx`/`F8xx` DIDs that refused before now answer). Its role is still untested, but its own name includes charger control.
@@ -351,7 +351,7 @@ Unattended in park: climate and seat heat driven from the Polestar app (through 
 - Remote climate: `1A11:9804` byte 3 shows climate running (C); `1A11:D214` is a log that gains an entry at each climate start (P); `980E` byte 0 may be the blower level (P).
 - The app's target temperature is applied only when climate starts (C): started at 28 °C both temperature flaps go straight to full hot, at 16 °C they start near cold. Changing it while climate runs does nothing.
 - Seat heat from the app is also applied at climate start and dropped when it stops. The app's front-left seat is `1A28` (the passenger seat on this right-hand-drive car), front-right `1A27` (driver), rear-left and rear-right the two halves of `1A29` (twice each).
-- Reclassified from earlier sessions (2026-11-20 and 11-21): both steering controllers (`1670`, `1676`) are now catalogued as the two channels of the power steering (same steering angle, same assist load at full lock).
+- Reclassified from earlier sessions (2026-11-20 and 2026-11-21): both steering controllers (`1670`, `1676`) are now catalogued as the two channels of the power steering (same steering angle, same assist load at full lock).
 - `1301` (Mobileye SuperVision) version strings: the software package name, the main build `SV52_P417` (SV52 = Mobileye SuperVision) and the boot build. The package name gained a suffix between two days with no car update; it is now read daily.
 - `1011` names the downloaded 4.3.0 update package and keeps an update campaign log.
 
@@ -427,7 +427,7 @@ Parked: three noted brake press/release rounds and an audio test. Then a 10-minu
 
 ## 2026.11.16 - Reanalysis of every run
 
-Offline: all watch logs (212 files, 2026-11-11 to 11-15) and 108 snapshots re-read together, each published claim checked against the other modules' readings.
+Offline: all watch logs (212 files, 2026-11-11 to 2026-11-15) and 108 snapshots re-read together, each published claim checked against the other modules' readings.
 
 **Held up**
 - Speed sources agree within 0.3 % (`1631:D003`, `1601:E36E`, the four wheel speeds, `1701`/`1675` `F40D`). Both motors run at 82.8 counts (rpm, P) per km/h of their own axle's wheel speed. Wheel corners hold in both turn directions. `2B11` (+ = speeding up), `E319` (traction never draws negative current), the stop lamps on regen from about 0.6 m/s², `EE13`/`EE14` against the integrated current (`EE13` gross discharge, `EE14` charging only, not regen), `D112` at about 0.08 V on five modules, and the yaw rate in `1614:D92D` (median ratio 1.02 and 0.97 against the rear wheels over 24 10-s and 15 20-s windows; single reads scatter 0.6-1.6).

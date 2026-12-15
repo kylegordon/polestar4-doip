@@ -278,7 +278,7 @@ that diverges is just another trap. `1656` is noted to answer battery-range DIDs
 ### T20 — `EE02` -> `1650` (low_volt_rail_bms, P on `1635`)
 
 Family: battery/charger-range. Verdict: **ruled-out (data)**.
-Result (2026-12-07, Session D §5): 12 paired snapshots (2026-11-11 to 12-05): `1635:EE02` read `3675`-`3a06`
+Result (2026-12-07, Session D §5): 12 paired snapshots (2026-11-11 to 2026-12-05): `1635:EE02` read `3675`-`3a06`
 (13.6-14.8 V); `1650:EE02` read `100b`-`1014`, never equal.
 Evidence: decode `signals.yaml id low_volt_rail_bms`; answers, 2 B, holds the u16 x 0.001 (`did-map.csv 1650,EE02`); no
 `1650:EE02` behaviour in `findings.md § 1650`.
@@ -319,7 +319,7 @@ Family: battery/charger-range. Verdict: **ruled-out (data)**.
 Result (2026-12-07, Session D §6): 8 readable paired snapshots: `1301:EE07` bytes 0-1 = `0200` every time while
 `1635:EE07` ranged `141e`-`170c` (1.5-9.0 °C): the row's own fail criterion.
 Evidence: answers, 33 B block — bytes 0-1 can hold the u16 x 0.01 - 50 (`did-map.csv 1301,EE07`); decode
-`signals.yaml id outside_temp_becm`; `1301` was swept to just below `EE13` on 2026-11-10/11 and read again since
+`signals.yaml id outside_temp_becm`; `1301` was swept to just below `EE13` on 2026-11-10/2026-11-11 and read again since
 (`DISCOVERIES.md entry 2026.11.12.1`, `entry 2026.11.12`).
 Procedure: Session D §6 — every recorded `1301:EE07` payload in `runs/` against `1635:EE07` from the same
 sessions; pass = bytes 0-1 within a few counts of `1635:EE07` at every compared moment, warm and
@@ -361,7 +361,7 @@ Family: battery/charger-range. Verdict: **ruled-out**.
 Result (2026-12-07): `1A01:EE71` is `steering_wheel_heat` (C, byte 1 `02` on; DISCOVERIES 2026.11.14). Its
 200-byte payload holds flag bytes (`000200`, `040000`, `000000` at 0-2), never the `1650` counter (10 paired
 snapshots, none equal). Added to the divergence traps.
-Evidence: answers, 200 B block — bytes 0-2 only (`did-map.csv 1A01,EE71`); `1A01` scanned 11-12 and 11-13
+Evidence: answers, 200 B block — bytes 0-2 only (`did-map.csv 1A01,EE71`); `1A01` scanned 2026-11-12 and 2026-11-13
 (`DISCOVERIES.md entry 2026.11.12.2`, `entry 2026.11.13`).
 Procedure: same comparison and pass criteria (Session D §4). Car fallback: Session C1.
 Entry: [did-entries.md](did-entries.md) T27/T28 (ruled out).
@@ -392,8 +392,8 @@ Result (2026-12-07, Session D §3): 12 paired snapshots: `1635:EE13` counted `00
 `1650:EE13` read `00010000` / `005a0000` / `343c03e7` / `203b03e7`. `1650:EE13` is the AC charge pilot (byte 0
 duty follows the wallbox current limit, byte 1 the pilot level; `pilot_duty` C, `pilot_level`/`pilot_frequency`
 P, 2026-12-07), not a counter.
-Evidence: decode `signals.yaml id discharge_counter`; answers, 4 B, holds the u32 (`did-map.csv 1650,EE13`); `1650` read 11-12
-(charge) and 11-13 (sweep).
+Evidence: decode `signals.yaml id discharge_counter`; answers, 4 B, holds the u32 (`did-map.csv 1650,EE13`); `1650` read 2026-11-12
+(charge) and 2026-11-13 (sweep).
 Procedure: Session D §3 — paired `1650:EE13` vs `1635:EE13` across the recorded days in `runs/`; pass =
 equal u32 mAh at each paired moment and equal rise across the drives between them (the counter only moves
 with discharge); fail = divergence (another trap).

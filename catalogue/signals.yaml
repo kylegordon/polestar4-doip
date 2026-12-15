@@ -28,7 +28,7 @@
 - {id: charging_flag_copy, module: "1635", did: "49E5", name: "Charging flag, second copy (same as 49EF except for a one-pass lag at changes)", values: {"01": idle, "00": charging}, confidence: C,
    examples: [{raw: "01", value: idle}]}
 # 49DD did not follow the 6/12/20/32 A steps on 2026-12-05 (36 throughout) and read 23 on 2026-11-22: not a limit. C covers zero/nonzero only.
-# 2026-12-12 sweep of all charges since 12-05: set within one pass of each charge start; 79-88 at 14-22 % SoC, 66 at 29 %, 50 at 54 %, 36 at 60-68 %, 23 at 81 %;
+# 2026-12-12 sweep of all charges since 2026-12-05: set within one pass of each charge start; 79-88 at 14-22 % SoC, 66 at 29 %, 50 at 54 %, 36 at 60-68 %, 23 at 81 %;
 # changed mid-charge twice (66 -> 59, 50 -> 36), at read gaps. Fits about 100 - SoC (P).
 - {id: ac_charging_nonzero_49dd, module: "1635", did: "49DD", name: "Set at the start of each AC charge, 0 when not charging (set values fall as the state of charge at the start rises)", type: u, confidence: C,
    examples: [{raw: "24", value: 36}]}
@@ -40,7 +40,7 @@
    examples: [{raw: "00d3cf44", value: 13881156}]}
 
 # -- charger / inlet (CDD 1650) --------------------------------------------
-# EE72/EE74 update when an AC charge ends (2026-12-11/12, all six charge ends vs Home Assistant's Zaptec records): EE74 = energy of that charge. Against the
+# EE72/EE74 update when an AC charge ends (2026-12-11/2026-12-12, all six charge ends vs Home Assistant's Zaptec records): EE74 = energy of that charge. Against the
 # wallbox's completed sessions: 20:20-22:00 7009 Wh vs 7.515 kWh (0.93); 14:19-16:00 + 17:27-18:25 6902 + 3896 Wh vs 11.658 kWh (0.93); 22:04-00:02 +
 # 00:30-07:00 8101 + 27488 Wh vs 38.233 kWh (0.93); 07:05-10:19 13726 Wh vs 14.702 kWh (0.93). EE72 = EE74 / the charge's duration within 1 % each time
 # (4132, 4011, 4213, 4156, 4230, 4239 W). Where EE74 counts (offline sums over the charge watch logs, the two longest
@@ -51,7 +51,7 @@
    examples: [{raw: "196a", value: 6506}]}
 - {id: last_charge_energy, module: "1650", did: "EE74", name: "Energy of last charge (about 0.93 x the wallbox meter)", type: u, unit: Wh, confidence: C,
    examples: [{raw: "000123", value: 291}]}
-# 2026-12-11/12 overnight AC charge: rose 4939.0 -> 4995.3 kWh while the wallbox meter rose 60.45 kWh (0.93 x; 0.92-0.95 in each of 13 whole hours),
+# 2026-12-11/2026-12-12 overnight AC charge: rose 4939.0 -> 4995.3 kWh while the wallbox meter rose 60.45 kWh (0.93 x; 0.92-0.95 in each of 13 whole hours),
 # and read the same either side of each pause (18:25-20:20, 22:00-22:05, 00:02-00:30; no reads during them); seen resuming at four starts. C.
 - {id: charge_energy_counter, module: "1650", did: "EE71", name: "Lifetime AC charge energy (about 4.9 MWh by 2026-12; about 0.93 x the wallbox meter; holds during DC charging)", type: u, scale: 0.1, unit: kWh, confidence: C,
    examples: [{raw: "00b082", value: 4518.6}]}
@@ -122,10 +122,10 @@
    examples: [{raw: "0048", value: 72}]}
 
 # -- chassis (VDDM 1601) ---------------------------------------------------
-# C: E36E/256 over 1631 D003 has a median ratio of 0.994-1.002 over 943 paired reads on five drives (2026-11-12/13).
+# C: E36E/256 over 1631 D003 has a median ratio of 0.994-1.002 over 943 paired reads on five drives (2026-11-12/2026-11-13).
 - {id: vddm_speed, module: "1601", did: "E36E", name: "Vehicle speed per the brake controller", type: u, scale: 0.00390625, unit: " km/h", confidence: C,
    examples: [{raw: "2138", value: 33.21875}, {raw: "0000", value: 0}]}
-# Transient states (releasing/applying/moving) seen once each (2026-11-11, 11-12); applied/released are C.
+# Transient states (releasing/applying/moving) seen once each (2026-11-11, 2026-11-12); applied/released are C.
 - {id: epb_state, module: "1601", did: "E37B", name: Parking brake state, values: {"03": applied, "05": moving, "09": released}, confidence: C,
    examples: [{raw: "09", value: released}]}
 - {id: epb_position, module: "1601", did: "2B1A", name: Parking brake position,
@@ -251,7 +251,7 @@
 - {id: brake_pedal_sensor_b, module: "1701", did: "D906", name: "Brake pedal travel or force? sensor B", type: s, confidence: C,
    examples: [{raw: "0406", value: 1030}]}
 # OBD-on-UDS on the brake system (F80A reads "BSCM-BrakeSystem"); same PIDs as a US car (issue #2).
-# F40D C: ratio 0.997 to 1631 D003 over 1,429 paired reads on five drive days (2026-11-13 to 12-07), the basis used for vddm_speed.
+# F40D C: ratio 0.997 to 1631 D003 over 1,429 paired reads on five drive days (2026-11-13 to 2026-12-07), the basis used for vddm_speed.
 - {id: obd_speed_bscm, module: "1701", did: "F40D", name: "Vehicle speed (OBD PID 0D)", type: u, unit: " km/h", confidence: C,
    examples: [{raw: "00", value: 0}]}
 - {id: bscm_supply_v, module: "1701", did: "F442", name: "Module supply voltage (OBD PID 42)", type: u, scale: 0.001, unit: " V", confidence: P,
@@ -311,7 +311,7 @@
 - {id: motor_speed_rear, module: "1601", did: "E3E9", name: "Rear motor speed (0 = stopped; unit rpm is provisional)", type: u, add: -20000, unit: " rpm", confidence: P,
    examples: [{raw: "4e20", value: 0}, {raw: "5e56", value: 4150}]}
 # Longitudinal acceleration: about 128 counts per m/s2 against the derivative of D003 (r 0.75-0.84). SIGN CORRECTED 2026-11-15: + = speeding up
-# (r with dv/dt +0.44 on 11-12, +0.82 on 11-13 for both modules, +0.76/+0.74 on 11-15, n up to 7,033). Parked it reads a fixed
+# (r with dv/dt +0.44 on 2026-11-12, +0.82 on 2026-11-13 for both modules, +0.76/+0.74 on 2026-11-15, n up to 7,033). Parked it reads a fixed
 # offset that depends on the slope where the car stands (gravity), so it is an inertial sensor.
 - {id: long_accel_vddm, module: "1601", did: "2B11", name: "Longitudinal acceleration (+ = speeding up; includes slope)", type: s, scale: 0.0078125, unit: " m/s2", confidence: P,
    examples: [{raw: "00000012", value: 0.140625}, {raw: "fffffff4", value: -0.09375}]}
@@ -466,7 +466,7 @@
 # resumes gave 03 -> 01 at each stop and 01 -> 02 -> 03 at each resume; two remote unlocks paused the charge (EE1C 0 W)
 # with 03 -> 02 until the car relocked ~47 s later, then 02 -> 03. All in step with the pack current.
 # 01 is also read plugged in before a charge starts (2026-11-20), through a whole DC charge (2026-11-15) and after a charge ends on its own (2026-11-21).
-# 00 with no cable: two unplugs (2026-11-14, 11-15) and two plug-ins (2026-11-14, 11-20), noted.
+# 00 with no cable: two unplugs (2026-11-14, 2026-11-15) and two plug-ins (2026-11-14, 2026-11-20), noted.
 - {id: charge_state, module: "1650", did: "EE31", name: "AC charge state (00 no cable)", len: 1,
    values: {"00": "no cable", "01": "cable in, not AC charging (charger stopped, not yet started, charge finished, or a DC charge)", "02": "paused (car unlocked; also briefly on resume)", "03": "charging"}, confidence: C,
    examples: [{raw: "03", value: "charging"}, {raw: "01", value: "cable in, not AC charging (charger stopped, not yet started, charge finished, or a DC charge)"}, {raw: "02", value: "paused (car unlocked; also briefly on resume)"}, {raw: "00", value: "no cable"}]}
@@ -518,9 +518,9 @@
 # stop-lamp episodes (4223 on, pedal released), so it is the pedal, not the lamps. 19 snapshots that hold both agree.
 - {id: brake_pedal_cem, module: "1A01", did: "42F6", name: "Brake pedal pressed (not lit by regen, unlike the stop lamps)", values: {"00": released, "01": pressed}, confidence: C,
    examples: [{raw: "01", value: pressed}, {raw: "00", value: released}]}
-# 1675 D941-D944: four speeds at the scale of 1631 D003 (D941 ratio 0.997 to 1601 E36E over 1,891 pairs on four drive days, 2026-11-19 to 12-07).
+# 1675 D941-D944: four speeds at the scale of 1631 D003 (D941 ratio 0.997 to 1601 E36E over 1,891 pairs on four drive days, 2026-11-19 to 2026-12-07).
 # In tight turns they split like the wheel speeds 1601 E3E4-E3E7: with the wheel (1672:3019, C) past 150 deg at 2-25 km/h (1631:D003), 141 one-second
-# samples on 2026-11-21, 11-23, 12-07 and 12-08, left and right turns on each day, the slowest is the inner rear and the fastest the outer front:
+# samples on 2026-11-21, 2026-11-23, 2026-12-07 and 2026-12-08, left and right turns on each day, the slowest is the inner rear and the fastest the outer front:
 # left turns D943 slowest and D942 fastest, right turns D944 slowest and D941 fastest (both in 110 samples, one of the two in 17, neither in 14; each
 # day and direction mostly both). The read order (D941 first, D944 last) does not explain it: in left turns the slowest is D943, not the last-read
 # D944. So D941 left front, D942 right front, D943 left rear, D944 right rear, the order of E3E4-E3E7. C from turns read off the steering angle on
@@ -569,7 +569,7 @@
 # 2026-12-10 snapshot: 00d9 = 11.19 with the app at 11 % and E4A1 at 11.0.
 - {id: displayed_soc_fine, module: "1601", did: "E37A", name: Displayed state of charge (fine steps), type: u, scale: 0.05155, unit: "%", confidence: P,
    examples: [{raw: "0427", value: 54.79765}, {raw: "00d9", value: 11.18635}]}
-# AC supply voltage while charging (2026-11-21/22 overnight AC charge): 232-237 vs the app's charging voltage 225-233 (r 0.74, ~6 V
+# AC supply voltage while charging (2026-11-21/2026-11-22 overnight AC charge): 232-237 vs the app's charging voltage 225-233 (r 0.74, ~6 V
 # higher); ffff with no cable (2026-11-14); 1527-1539 through the 2026-11-15 DC charge (not a voltage then).
 - {id: ac_supply_voltage, module: "1650", did: "EE12", len: 2, name: "AC supply voltage while plugged in (also while the wallbox pauses; about 1530 and flat through a DC charge, so not a DC voltage)", type: u, unit: " V", unavailable: ["ffff"], confidence: P,
    examples: [{raw: "00e8", value: 232}, {raw: "ffff", value: "not available"}]}
@@ -601,7 +601,7 @@
    examples: [{raw: "343b03e7", value: 999}, {raw: "353c03ee00", value: 1006}, {raw: "005a0000", value: 0}]}
 # 2026-12-05 current steps (32/12/6/20 A, then 6/12/32/20 A): EE17 read 29.8-31.1 / 10.8-11.6 / 6.1-6.3 / 19.1-19.7 at 32 / 12 / 6 / 20 A in both
 # rounds; EE19 (two words, usually within 1-3 counts; the first is decoded) read 0.4-0.9 A above the charge current into the pack (1635:4802).
-# C (2026-12-11): in the 12-05 rounds each limit level was reached twice, with four moves up and four down (actions noted). 2026-12-11, wallbox available current 20 A: 19.3-20.4 A
+# C (2026-12-11): in the 2026-12-05 rounds each limit level was reached twice, with four moves up and four down (actions noted). 2026-12-11, wallbox available current 20 A: 19.3-20.4 A
 # while charging, 0 at each of three stops from Home Assistant and back to about 19.7 A at each of three starts.
 # Against the wallbox's own measured phase current in Home Assistant, not its limit: on 2026-12-05 the wallbox read 30.1-30.9 / 10.2-11.3 / 6.0-6.1 /
 # 18.1-19.8 A at the 32 / 12 / 6 / 20 A limits, matching EE17's 29.8-31.1 / 10.8-11.6 / 6.1-6.3 / 19.1-19.7 above, so EE17 is the drawn current.
@@ -641,7 +641,7 @@
 # E312 on 1631 and 1637: 0x4000 + a value in proportion to the rear motor speed 1601:E3E9 (./p4 crosscheck, checks e312-1631-rear-speed and
 # e312-1637-rear-speed: 1631 slope 0.863 / 0.863, r 0.999 / 1.000 over 98 / 729 pairs; 1637 slope 0.882 / 0.887, r 0.996 / 0.998 over 99 / 733 pairs;
 # 2026-12-08 and 2026-12-10 drives, pairs with either side above 50). What the quantity is (a scaled speed, a reference) is not known. P.
-# 2026-12-12 sweep (11 leads watches, 12-08/10/11): the ratio holds at every speed band, in Range and Performance, and with the front drive on
+# 2026-12-12 sweep (11 leads watches, 2026-12-08/2026-12-10/2026-12-11): the ratio holds at every speed band, in Range and Performance, and with the front drive on
 # or off (0.8627 vs 0.8628); it is not the front motor speed (keeps tracking the rear while the front reads 0). About 71 counts per km/h.
 - {id: rear_speed_scaled_1631, module: "1631", did: "E312", name: "Rear axle speed on another scale (a fixed 0.863 x 1601:E3E9 at all speeds, both drive modes, front drive on or off; unit not known)", type: u, add: -16384, confidence: P,
    examples: [{raw: "4000", value: 0}, {raw: "50cc", value: 4300}]}
@@ -649,7 +649,7 @@
    examples: [{raw: "4000", value: 0}, {raw: "5137", value: 4407}]}
 # 1637 E301: about 0x2000 at zero pack current, rising about 5-8 counts per A of discharge (./p4 crosscheck, check e301-1637-pack-current:
 # r 0.66 / 0.74 / 0.69, slope 5.1 / 7.0 / 7.9, intercept 8255 / 8268 / 8154 over 175 / 359 / 138 paired reads on three drive days, 2026-11-23,
-# 12-07 and 12-08). Moderate fit; then torque, phase current and demand were all open.
+# 2026-12-07 and 2026-12-08). Moderate fit; then torque, phase current and demand were all open.
 # 2026-12-12 drive (6 leads watches, 1052 reads with the front motor stopped): pack current = 0.089 A per count x E301 + 6 A (r 0.89); by rear
 # speed 0.096 / 0.090 / 0.089 / 0.089 A per count at 30-50 / 50-70 / 70-90 / 90-110 km/h (0.066 below 30).
 # Torque would need about 3x from 35 to 109 km/h, so it fits a current (DC current or power not told apart: pack voltage barely moves). P (no action).
@@ -662,8 +662,8 @@
 # 1631 E301: the front unit's counterpart of 1637:E301. About 0x2000 at rest; away from it (more than 20 counts) in about 13 % of drive reads, and
 # in the probe watches only while the front motor 1601:E3E8 turned (434 of 437 such reads; the other 3 while 1631:E307 read 09).
 # Same-pass pairs, 2026-12-13 probe watches: pack current = 0.100 x 1637:E301 + 0.097 x 1631:E301 + 4 A (3818 reads, R2 0.99; rear alone 0.90).
-# The front coefficient is about the rear one on every earlier drive day where it moved: 0.08-0.12 A per count (2026-11-23, 12-07, 12-10, 12-11,
-# 12-12; 12-08 not tested: 1631:E301 stayed at rest). P.
+# The front coefficient is about the rear one on every earlier drive day where it moved: 0.08-0.12 A per count (2026-11-23, 2026-12-07, 2026-12-10, 2026-12-11,
+# 2026-12-12; 2026-12-08 not tested: 1631:E301 stayed at rest). P.
 - {id: pack_current_follow_1631, module: "1631", did: "E301", name: "Moves with the HV pack current alongside 1637:E301 while the front motor turns (about 0x2000 at zero; about 0.1 A per count)", type: u, add: -8192, confidence: P,
    examples: [{raw: "1ffc", value: -4}]}
 # Power steering, both channels (2026-11-20 T2, parked: full lock left and right twice each, centre between; runs/2026-11-20/watch-steer-t2.log).
