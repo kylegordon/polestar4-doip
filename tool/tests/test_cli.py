@@ -89,6 +89,109 @@ def test_scan_of_dead_module_records_nothing_and_resumes(p4, root, sim, ranges):
     assert len(scan_records(root, "1601")) == len(parse_ranges(ranges))
 
 
+def test_a_module_knocked_out_mid_scan_leaves_one_suspect_that_resume_does_not_resend(p4, root, sim):
+    """T1: 1301:EE13 was read twice on 2026-11-11 because the held timeouts were dropped and the re-run began there."""
+    sim.knockout.add((0x1601, 0xE372))
+    with pytest.raises(SystemExit, match="are recorded as suspect"):
+        p4("scan", "1601", "--ranges", "E370-E37F", "--timeout", "0.05")
+    recs = scan_records(root, "1601")
+    held = ["E372", "E373", "E374", "E375", "E376"]  # the read that did it and the four sent before the module was checked
+    assert [r["did"] for r in recs if r["status"] == "suspect"] == held
+    assert not [r for r in recs if r["status"] == "timeout"]
+    sim.silent.clear()
+    sim.seen.clear()
+    p4("scan", "1601", "--ranges", "E370-E37F", "--timeout", "0.05")
+    sent = reads_seen(sim)
+    assert not [d for d in held if "22" + d.lower() in sent] and "22e377" in sent
+    sim.seen.clear()
+    sim.knockout.clear()
+    p4("scan", "1601", "--ranges", "E370-E37F", "--rescan", "--timeout", "0.05")  # --rescan does not lift it either
+    assert "22e372" not in reads_seen(sim) and "22e370" in reads_seen(sim)
+    sim.seen.clear()
+    p4("scan", "1601", "--ranges", "E370-E37F", "--paced", "0", "--timeout", "0.05")  # a careful scan settles them
+    assert reads_seen(sim) == ["22" + d.lower() for d in held]
+    assert not [r for r in store.load_scans(0x1601).values() if r["status"] == "suspect"]
+
+
+def test_a_stall_while_rereading_known_dids_does_not_mark_them_suspect(p4, root, sim):
+    """Daily re-reads (--rescan) of DIDs that have answered before: a stall there must not empty the known-OK lists."""
+    p4("scan", "1601", "--ranges", "E370-E37F", "--timeout", "0.05")
+    known = store.known_ok(0x1601)
+    assert 0xE37B in known
+    sim.silent.add(0x1601)
+    sim.ignore = {(0x1601, d) for d in range(0xE370, 0xE380)}
+    with pytest.raises(SystemExit):
+        p4("scan", "1601", "--ranges", "E370-E37F", "--rescan", "--timeout", "0.05")
+    assert store.known_ok(0x1601) == known
+
+
+@pytest.mark.parametrize("stop", [KeyboardInterrupt(), SystemExit("gateway NACK")])
+def test_a_scan_stopped_with_unanswered_reads_pending_still_settles_them(p4, root, sim, monkeypatch, stop):
+    """Fewer than five timeouts held when the scan ends early: they used to be dropped and sent again next run."""
+    from p4doip.client import DoIP
+    sim.knockout.add((0x1601, 0xE372))
+    real = DoIP.read_did
+
+    def cut(self, target, did, timeout=1.0):
+        if did == 0xE374:
+            raise stop
+        return real(self, target, did, timeout)
+    monkeypatch.setattr(DoIP, "read_did", cut)
+    with pytest.raises(type(stop)):
+        p4("scan", "1601", "--ranges", "E370-E37F", "--timeout", "0.05")
+    # E374 was in flight when the scan stopped: it may be the one that did it, so it is marked with the rest
+    assert [(r["did"], r["status"]) for r in scan_records(root, "1601") if r["status"] not in ("ok", "nrc")] == \
+        [("E372", "suspect"), ("E373", "suspect"), ("E374", "suspect")]
+
+
+def test_a_scan_stopped_during_the_read_that_silenced_the_module_marks_that_read(p4, root, sim, monkeypatch):
+    from p4doip.client import DoIP
+    sim.knockout.add((0x1601, 0xE372))
+    real = DoIP.read_did
+
+    def cut(self, target, did, timeout=1.0):
+        if did == 0xE372:
+            real(self, target, did, timeout)  # sent, the module goes silent, and the stop lands before the timeout is noted
+            raise KeyboardInterrupt
+        return real(self, target, did, timeout)
+    monkeypatch.setattr(DoIP, "read_did", cut)
+    with pytest.raises(KeyboardInterrupt):
+        p4("scan", "1601", "--ranges", "E370-E37F", "--timeout", "0.05")
+    assert [(r["did"], r["status"]) for r in scan_records(root, "1601")][-1] == ("E372", "suspect")
+
+
+def test_suspects_show_in_known_json_and_stay_out_of_export(p4, root):
+    store.append_jsonl(store.scan_path(0x1601, "2026-11-12"), {"t": "2026-11-12T10:00:00+00:00", "tgt": "1601", "did": "E372", "status": "suspect", "why": "w"})
+    assert json.loads(p4("known", "1601", "--json"))["1601"]["suspects"] == [{"did": "E372", "why": "w"}]
+    assert not [r for r in json.loads(p4("export", "--module", "1601"))["rows"] if r["did"] == "E372"]
+    assert [r["status"] for r in json.loads(p4("export", "--module", "1601", "--all"))["rows"] if r["did"] == "E372"] == ["suspect"]
+
+
+def test_a_scan_stopped_with_timeouts_from_a_live_module_records_them_as_timeouts(p4, root, sim, monkeypatch):
+    from p4doip.client import DoIP
+    sim.ignore = {(0x1601, 0xE372), (0x1601, 0xE373)}
+    real = DoIP.read_did
+
+    def cut(self, target, did, timeout=1.0):
+        if did == 0xE374:
+            raise KeyboardInterrupt
+        return real(self, target, did, timeout)
+    monkeypatch.setattr(DoIP, "read_did", cut)
+    with pytest.raises(KeyboardInterrupt):
+        p4("scan", "1601", "--ranges", "E370-E37F", "--timeout", "0.05")
+    recs = [(r["did"], r["status"]) for r in scan_records(root, "1601")]
+    assert recs[-2:] == [("E372", "timeout"), ("E373", "timeout")]  # the module answers: real timeouts
+    assert "E374" not in [d for d, _ in recs]                         # the read cut short is not one: the next run sends it
+
+
+def test_a_module_silent_because_the_gateway_went_too_leaves_no_suspect(p4, root, sim):
+    sim.knockout.add((0x1601, 0xE372))
+    sim.silent.add(0x1001)  # the car going to sleep takes the gateway with it
+    with pytest.raises(SystemExit, match="Re-run to resume"):
+        p4("scan", "1601", "--ranges", "E370-E37F", "--timeout", "0.05")
+    assert not [r for r in scan_records(root, "1601") if r["status"] == "suspect"]
+
+
 def test_timeouts_from_a_live_module_are_recorded_but_retried_next_time(p4, root, sim):
     sim.ignore = {(0x1601, d) for d in range(0xE370, 0xE376)}
     p4("scan", "1601", "--ranges", "E370-E375", "--timeout", "0.05")
@@ -836,10 +939,90 @@ def test_paced_scan_interrupted_after_a_read_records_that_did(p4, root, sim, mon
             raise KeyboardInterrupt
         real_sleep(secs)
     monkeypatch.setattr("p4doip.cli.time.sleep", interrupt)
-    with pytest.raises(SystemExit, match="interrupted after reading 1601 E37A"):
+    with pytest.raises(SystemExit, match="interrupted after reading 1601 E37A; the module and the gateway answered"):
         p4("scan", "1601", "--ranges", "E37A-E37B", "--paced", "0.01", "--timeout", "0.05")
+    recs = scan_records(root, "1601")
+    # a suspect first, in case of a kill before the check ends; then the checked answer, which replaces it. No hazard.
+    assert [(r["did"], r["status"]) for r in recs] == [("E37A", "suspect"), ("E37A", "nrc")]
+    assert store.load_scans(0x1601)[0xE37A]["status"] == "nrc"
+    assert len(reads_seen(sim)) == 1  # E37B was never sent
+
+
+def test_paced_scan_interrupted_again_during_the_check_leaves_a_suspect_not_a_hazard(p4, root, sim, monkeypatch):
+    import time as _time
+    from p4doip.client import DoIP
+    real_sleep, real_tp, state = _time.sleep, DoIP.tester_present, {"cut": False}
+
+    def interrupt(secs):
+        if secs == 0.01:
+            state["cut"] = True
+            raise KeyboardInterrupt
+        real_sleep(secs)
+
+    def tp(self, *a, **kw):
+        if state["cut"]:
+            raise KeyboardInterrupt
+        return real_tp(self, *a, **kw)
+    monkeypatch.setattr("p4doip.cli.time.sleep", interrupt)
+    monkeypatch.setattr(DoIP, "tester_present", tp)
+    with pytest.raises(SystemExit, match="recorded as suspect"):
+        p4("scan", "1601", "--ranges", "E37A-E37B", "--paced", "0.01", "--timeout", "0.05")
+    assert [(r["did"], r["status"]) for r in scan_records(root, "1601")] == [("E37A", "suspect")]
+
+
+def test_paced_scan_interrupted_early_in_a_long_pause_records_a_suspect_not_an_early_check(p4, root, sim, monkeypatch):
+    import time as _time
+    real_sleep = _time.sleep
+
+    def interrupt(secs):
+        if secs == 30:
+            raise KeyboardInterrupt
+        real_sleep(secs)
+    monkeypatch.setattr("p4doip.cli.time.sleep", interrupt)
+    with pytest.raises(SystemExit, match="recorded as suspect"):
+        p4("scan", "1601", "--ranges", "E37A-E37B", "--paced", "30", "--timeout", "0.05")
+    assert [(r["did"], r["status"]) for r in scan_records(root, "1601")] == [("E37A", "suspect")]
+
+
+def test_paced_scan_interrupted_after_a_knockout_read_still_records_the_hazard(p4, root, sim, monkeypatch):
+    import time as _time
+    real_sleep = _time.sleep
+    sim.knockout.add((0x1601, 0xE37A))
+
+    def interrupt(secs):
+        if secs == 0.01:
+            raise KeyboardInterrupt
+        real_sleep(secs)
+    monkeypatch.setattr("p4doip.cli.time.sleep", interrupt)
+    with pytest.raises(SystemExit):
+        p4("scan", "1601", "--ranges", "E37A-E37B", "--paced", "0.01", "--timeout", "0.05", "--recover", "0.1", "--recover-poll", "0.05")
     rec = scan_records(root, "1601")[-1]
-    assert rec["did"] == "E37A" and rec["status"] == "hazard" and "interrupted" in rec["why"]
+    assert rec["did"] == "E37A" and rec["status"] == "hazard" and "no TesterPresent answer" in rec["why"]
+
+
+def test_paced_scan_interrupted_during_the_read_records_a_suspect_that_only_paced_retries(p4, root, sim, monkeypatch):
+    from p4doip.client import DoIP
+    real = DoIP.read_did
+
+    def cut(self, target, did, timeout=1.0):
+        if did == 0xE37A:
+            real(self, target, did, timeout)  # the request reaches the car
+            raise KeyboardInterrupt
+        return real(self, target, did, timeout)
+    monkeypatch.setattr(DoIP, "read_did", cut)
+    with pytest.raises(SystemExit, match="recorded as suspect"):
+        p4("scan", "1601", "--ranges", "E37A-E37B", "--paced", "0", "--timeout", "0.05")
+    rec = scan_records(root, "1601")[-1]
+    assert rec["did"] == "E37A" and rec["status"] == "suspect"
+    monkeypatch.setattr(DoIP, "read_did", real)
+    sim.seen.clear()
+    p4("scan", "1601", "--ranges", "E37A-E37B", "--timeout", "0.05")          # normal scan: skips the suspect
+    assert reads_seen(sim) == ["22e37b"]
+    assert "E37A SUSPECT" in p4("known", "1601")
+    sim.seen.clear()
+    p4("scan", "1601", "--ranges", "E37A-E37B", "--paced", "0", "--timeout", "0.05")  # careful scan: reads it, checked
+    assert reads_seen(sim) == ["22e37a"]
+    assert store.load_scans(0x1601)[0xE37A]["status"] == "nrc" and "SUSPECT" not in p4("known", "1601")
 
 
 # -- sweep (unattended scan plans) ---------------------------------------------

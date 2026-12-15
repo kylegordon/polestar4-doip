@@ -68,3 +68,27 @@ def test_skip_silent_after_only_skips_recent_timeouts(root):
     }
     assert store.done_dids(scans, skip_silent_after=2, now=now) == {0xE371}
     assert store.done_dids(scans, skip_silent_after=30, now=now) == {0xE371, 0xE372}
+
+
+def test_suspect_ranking_and_resume(root):
+    p = store.scan_path(0x1601, "2026-11-12")
+    def put(did, **kw):
+        store.append_jsonl(p, {"t": "2026-11-12T10:00:00+00:00", "tgt": "1601", "did": did, **kw})
+    put("E370", status="ok", data="01")
+    put("E370", status="suspect", why="x")                    # an earlier OK stays known
+    put("E371", status="nrc", code="21", retryable=True)
+    put("E371", status="suspect", why="x")                    # a transient refusal would be re-sent: the suspect wins
+    put("E372", status="timeout")
+    put("E372", status="suspect", why="x")
+    put("E373", status="suspect", why="x")
+    put("E373", status="timeout")                             # any later record settles a suspect
+    put("E374", status="hazard", why="h")
+    put("E374", status="suspect", why="x")
+    put("E375", status="mystery")                             # a status from a newer tool: tolerated, as a timeout
+    scans = store.load_scans(0x1601)
+    assert {d: r["status"] for d, r in scans.items()} == {0xE370: "ok", 0xE371: "suspect", 0xE372: "suspect", 0xE373: "timeout",
+                                                         0xE374: "hazard", 0xE375: "mystery"}
+    assert store.done_dids(scans) == {0xE370, 0xE371, 0xE372, 0xE374}
+    assert store.done_dids(scans, rescan=True) == {0xE371, 0xE372, 0xE374}
+    assert store.done_dids(scans, paced=True) == {0xE370, 0xE374}
+    assert store.done_dids(scans, rescan=True, paced=True) == {0xE374}

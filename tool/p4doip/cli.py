@@ -326,9 +326,13 @@ def scan_core(args, target: int, dids: list[int], paced: float | None, timeout: 
     scans = store.load_scans(target)
     hazards = {d for d, r in scans.items() if r["status"] == "hazard"}  # never read again, even with --rescan
     done = store.done_dids(scans, rescan=getattr(args, "rescan", False),
-                           skip_silent_after=getattr(args, "skip_silent_after", None))
+                           skip_silent_after=getattr(args, "skip_silent_after", None), paced=paced is not None)
     for d in sorted(hazards & set(dids)):
         print("skipping %04X: recorded as a hazard (%s)" % (d, scans[d].get("why", "")), file=sys.stderr, flush=True)
+    if paced is None:
+        for d in sorted(d for d in dids if d in scans and scans[d]["status"] == "suspect"):
+            print("skipping %04X: suspect (%s); only a --paced scan reads it again" % (d, scans[d].get("why", "")),
+                  file=sys.stderr, flush=True)
     todo = [d for d in dids if d not in done]
     for d in [d for d in todo if blocked_reason(target, d)]:
         print("skipping %s" % blocked_reason(target, d), file=sys.stderr, flush=True)
@@ -362,54 +366,96 @@ def scan_core(args, target: int, dids: list[int], paced: float | None, timeout: 
     adapt = AdaptiveTimeout(timeout) if getattr(args, "adaptive_timeout", False) else None
     ok = 0
     held: list[dict] = []  # timeouts not yet proven to come from a live module
+    answered = mode.status in ("ok", "nrc")  # the module has answered something in this run
 
-    def module_alive() -> bool:
-        return link.do("tester_present", target).status in ("ok", "nrc")
+    def module_alive() -> bool:  # three tries, as in the careful scan: one lost reply must not decide it
+        return any(link.do("tester_present", target).status in ("ok", "nrc") for _ in range(3))
 
-    def settle_held(at_did: int):
+    def gateway_alive() -> bool:
+        try:
+            return any(link.do("tester_present", link.c.gateway or GATEWAY).status in ("ok", "nrc") for _ in range(3))
+        except SystemExit:  # Link.do gave up reconnecting: the car is gone, not just the module
+            return False
+
+    def settle_held(at_did: int, inflight: dict | None = None):
+        """inflight: a read cut short by a stop. Never a timeout (it had no time to answer), but a suspect with the
+        rest if the module is found silent."""
+        if inflight is not None:
+            held.append(inflight)
         if not held:
             return
         if module_alive():
             for rec in held:
-                store.append_jsonl(path, rec)
+                if rec is not inflight:
+                    store.append_jsonl(path, rec)
             held.clear()
-        else:
-            raise SystemExit("%04X stopped answering near DID %04X; the last %d timeouts were not recorded. Re-run to resume."
-                             % (target, at_did, len(held)))
+            return
+        if answered and gateway_alive():
+            # The module answered earlier in this run and the gateway is still there, so the car did not just go to
+            # sleep: one of the reads it failed to answer may be what silenced it (the first, or a later one if the
+            # first was merely ignored). Mark them all, so a re-run sends none of them again (1301:EE13 was read
+            # twice this way on 2026-11-11); a careful scan sorts the innocent ones out.
+            for rec in held:
+                store.append_jsonl(path, {"t": rec["t"], "tgt": rec["tgt"], "did": rec["did"], "status": "suspect",
+                                          "why": "%04X stopped answering at or just after this read; the gateway still answered" % target})
+            n, dids_ = len(held), " ".join(h["did"] for h in held)
+            held.clear()
+            raise SystemExit("%04X stopped answering near DID %04X. The last %d reads (%s) are recorded as suspect: a re-run "
+                             "skips them and only --paced reads them again." % (target, at_did, n, dids_))
+        n = len(held)
+        held.clear()
+        raise SystemExit("%04X stopped answering near DID %04X; the last %d timeouts were not recorded. Re-run to resume."
+                         % (target, at_did, n))
 
     start = time.monotonic()
-    for i, did in enumerate(todo, 1):
-        tmo = adapt.next() if adapt else timeout
-        r = read_with_retry(link, target, did, tmo)
-        rec: dict = {"t": store.stamp(), "tgt": "%04X" % target, "did": "%04X" % did, "status": r.status}
-        if adapt:
-            adapt.seen(r.status)
-        if r.status == "nack":
-            raise SystemExit(explain_nack(r.code or 0, target))
-        if r.status == "timeout":
-            held.append(rec)
-            if len(held) >= 5:
-                settle_held(did)
-        else:
-            for h in held:  # an answer proves the module was alive, so the timeouts before it are real
-                store.append_jsonl(path, h)
-            held.clear()
-            if r.status == "ok":
-                # F190 is the VIN: record that it answers, not its value (runs/ may be shared).
-                rec["data"] = stored_value(did, r.payload)
-                ok += 1
-                print("%04X %04X OK %s%s" % (target, did, rec["data"],
-                                             "  " + names[did].get("name", "") if did in names else ""), flush=True)
+    cut: dict | None = None
+    try:
+        for i, did in enumerate(todo, 1):
+            tmo = adapt.next() if adapt else timeout
+            cut = {"t": store.stamp(), "tgt": "%04X" % target, "did": "%04X" % did, "status": "timeout"}  # if stopped mid-read
+            r = read_with_retry(link, target, did, tmo)
+            cut = None
+            rec: dict = {"t": store.stamp(), "tgt": "%04X" % target, "did": "%04X" % did, "status": r.status}
+            if adapt:
+                adapt.seen(r.status)
+            if r.status == "nack":
+                raise SystemExit(explain_nack(r.code or 0, target))
+            if r.status == "timeout":
+                held.append(rec)
+                if len(held) >= 5:
+                    settle_held(did)
             else:
-                rec["code"] = "%02X" % (r.code or 0)
-                if is_transient(r.code):
-                    rec["retryable"] = True
-            store.append_jsonl(path, rec)
-        if i % 500 == 0:
-            rate = i / (time.monotonic() - start)
-            print("  %d/%d, %d OK, %.0f/s, ~%.0f min left" % (i, len(todo), ok, rate, (len(todo) - i) / rate / 60),
-                  file=sys.stderr, flush=True)
-    settle_held(todo[-1])
+                answered = True
+                for h in held:  # an answer proves the module was alive, so the timeouts before it are real
+                    store.append_jsonl(path, h)
+                held.clear()
+                if r.status == "ok":
+                    # F190 is the VIN: record that it answers, not its value (runs/ may be shared).
+                    rec["data"] = stored_value(did, r.payload)
+                    ok += 1
+                    print("%04X %04X OK %s%s" % (target, did, rec["data"],
+                                                 "  " + names[did].get("name", "") if did in names else ""), flush=True)
+                else:
+                    rec["code"] = "%02X" % (r.code or 0)
+                    if is_transient(r.code):
+                        rec["retryable"] = True
+                store.append_jsonl(path, rec)
+            if i % 500 == 0:
+                rate = i / (time.monotonic() - start)
+                print("  %d/%d, %d OK, %.0f/s, ~%.0f min left" % (i, len(todo), ok, rate, (len(todo) - i) / rate / 60),
+                      file=sys.stderr, flush=True)
+        settle_held(todo[-1])
+    except (KeyboardInterrupt, SystemExit):
+        # Stopped (Ctrl-C, docker stop, a gateway refusal, the link giving up) with unanswered reads still held: settle
+        # them now, as real timeouts or as suspects, rather than drop them and send the same reads again next run.
+        if held or cut is not None:
+            signal.signal(signal.SIGTERM, signal.SIG_IGN)
+            try:
+                settle_held(int((cut or held[-1])["did"], 16), cut)
+            except (KeyboardInterrupt, SystemExit) as e:
+                if isinstance(e, SystemExit) and e.code:
+                    print(e.code, file=sys.stderr, flush=True)
+        raise
     link.close()
     print("%04X: %d new OK; %d known OK in total" % (target, ok, len(store.known_ok(target))))
     return ok
@@ -429,7 +475,14 @@ def cmd_scan(args):
             raise SystemExit("no recorded OK DIDs for %04X to copy" % args.like)
     else:
         dids = parse_ranges(args.ranges)
+
+    def stop_on_term(*_):
+        raise KeyboardInterrupt  # docker stop: let the scan settle the reads it has not yet accounted for
+    signal.signal(signal.SIGTERM, stop_on_term)
     scan_core(args, args.target, dids, args.paced, args.timeout)
+
+
+INTERRUPT_WAIT = 1.5  # s of a careful scan's pause still sat out after an interrupt, before the module check
 
 
 def paced_scan(args, target: int, link: "Link", todo: list[int], path: str, paced: float, timeout: float) -> int:
@@ -463,12 +516,15 @@ def paced_scan(args, target: int, link: "Link", todo: list[int], path: str, pace
         except (ConnectionLost, ActivationRefused, OSError):
             return False
 
-    def hazard(did: int, why: str):
+    def hazard(did: int, why: str, wait: bool = True):
         store.append_jsonl(path, {"t": store.stamp(), "tgt": "%04X" % target, "did": "%04X" % did, "status": "hazard", "why": why})
         print("%s %04X %04X HAZARD: %s; recorded, scan will never read it again" % (store.now(), target, did, why), flush=True)
         print('  propose a catalogue entry: - {module: "%04X", did: "%04X", action: caution, why: "%s"}'
               % (target, did, why.replace('"', "'")), file=sys.stderr, flush=True)
         c.close()
+        if not wait:
+            raise SystemExit("%04X did not answer after DID %04X. Stopped (interrupted, recovery not timed); add it to catalogue/hazards.yaml."
+                             % (target, did))
         t0 = time.monotonic()
         while time.monotonic() - t0 < args.recover:
             time.sleep(args.recover_poll)
@@ -481,19 +537,30 @@ def paced_scan(args, target: int, link: "Link", todo: list[int], path: str, pace
     if not (answers(target) and answers(gateway)):
         raise SystemExit("%04X or the gateway does not answer TesterPresent before the first read; nothing read" % target)
     def stop_on_term(*_):
-        raise KeyboardInterrupt  # docker stop sends SIGTERM: let the handler below record the unchecked DID
+        raise KeyboardInterrupt  # docker stop sends SIGTERM: the handler below checks the module at once
     signal.signal(signal.SIGTERM, stop_on_term)
+
+    def suspect(did: int, why: str):
+        store.append_jsonl(path, {"t": store.stamp(), "tgt": "%04X" % target, "did": "%04X" % did, "status": "suspect", "why": why})
+
+    def stop_suspect(did: int, why: str):
+        raise SystemExit("interrupted after reading %04X %04X; recorded as suspect (%s). Only --paced reads it again." % (target, did, why))
+
     ok = 0
     for i, did in enumerate(todo, 1):
-        sent, problem = False, None
+        sent = interrupted = False
+        read_at = 0.0
+        problem: str | None = None
+        r: Result | None = None
         try:
             try:
                 sent = True
                 r = c.read_did(target, did, timeout)
+                read_at = time.monotonic()
             except ConnectionLost as e:
                 problem = "the connection dropped on the read (%s)" % e
-            if problem is None and r.status == "nack":
-                problem = "gateway refused the read (NACK %02X)" % r.code
+            if r is not None and r.status == "nack":
+                problem = "gateway refused the read (NACK %02X)" % (r.code or 0)
             if problem is None:
                 time.sleep(paced)  # a knockout may land a moment after the answer: check after the pause
                 module_ok = answers(target)
@@ -501,27 +568,44 @@ def paced_scan(args, target: int, link: "Link", todo: list[int], path: str, pace
         except KeyboardInterrupt:
             if not sent:
                 raise SystemExit("interrupted before reading %04X %04X; nothing recorded for it" % (target, did))
-            # Read but never checked: treat it as a hazard rather than read it again next time.
-            store.append_jsonl(path, {"t": store.stamp(), "tgt": "%04X" % target, "did": "%04X" % did, "status": "hazard",
-                                      "why": "scan interrupted between the read and the module check; check by hand"})
-            raise SystemExit("interrupted after reading %04X %04X; recorded as a hazard (unchecked)" % (target, did))
-        if problem is not None:
-            hazard(did, problem)
+            interrupted = True
+            signal.signal(signal.SIGTERM, signal.SIG_IGN)  # finish the check: docker stop allows 5 s
+            if problem is None:
+                # Recorded at once, in case the process is killed before the check ends; the checked result, appended
+                # after it, replaces it. (An unchecked hazard used to be written here: three false ones on 1301.)
+                why = "scan interrupted during the read; the module was not checked" if r is None else \
+                    "scan interrupted between the read and the module check"
+                suspect(did, why)
+                left = paced - (time.monotonic() - read_at) if r is not None else 0.0
+                if r is None or left > INTERRUPT_WAIT:
+                    stop_suspect(did, why)  # no answer to judge, or too long a pause left to sit out before a kill
+                try:
+                    time.sleep(max(0.0, left))  # a knockout may land a moment after the answer: keep the pause
+                    module_ok = answers(target)
+                    gateway_ok = module_ok and answers(gateway)
+                except KeyboardInterrupt:
+                    stop_suspect(did, why)
+        if problem is not None or r is None:
+            hazard(did, problem or "no answer to the read", wait=not interrupted)
+            raise AssertionError("hazard() always exits")
         if not module_ok:
-            hazard(did, "no TesterPresent answer from %04X after the read" % target)
+            hazard(did, "no TesterPresent answer from %04X after the read" % target, wait=not interrupted)
         if not gateway_ok:
-            hazard(did, "no TesterPresent answer from the gateway after the read")
-        rec = {"t": store.stamp(), "tgt": "%04X" % target, "did": "%04X" % did, "status": r.status}
+            hazard(did, "no TesterPresent answer from the gateway after the read", wait=not interrupted)
+        rec: dict = {"t": store.stamp(), "tgt": "%04X" % target, "did": "%04X" % did, "status": r.status}
         if r.status == "ok":
             rec["data"] = stored_value(did, r.payload)
             ok += 1
             print("%04X %04X OK %s%s" % (target, did, rec["data"],
                                          "  " + names[did].get("name", "") if did in names else ""), flush=True)
         elif r.status == "nrc":
-            rec["code"] = "%02X" % r.code
+            rec["code"] = "%02X" % (r.code or 0)
             if is_transient(r.code):
                 rec["retryable"] = True
         store.append_jsonl(path, rec)
+        if interrupted:
+            link.close()
+            raise SystemExit("interrupted after reading %04X %04X; the module and the gateway answered, result recorded" % (target, did))
         if i % 25 == 0:
             print("  %d/%d paced, %d OK" % (i, len(todo), ok), file=sys.stderr, flush=True)
     link.close()
@@ -625,7 +709,7 @@ SCAN_RATE = 24.0  # DIDs/s measured on this car (README); ETAs are labelled esti
 def plan_eta(slot: dict, skip_silent_after: float | None) -> tuple[int, int, float]:
     """(to_try, skipped, rough minutes) for a slot, without touching the car."""
     scans = store.load_scans(slot["tgt"])
-    done = store.done_dids(scans, rescan=slot["rescan"], skip_silent_after=skip_silent_after)
+    done = store.done_dids(scans, rescan=slot["rescan"], skip_silent_after=skip_silent_after, paced=slot.get("paced") is not None)
     todo = [d for d in slot["dids"] if d not in done]
     todo = [d for d in todo if not blocked_reason(slot["tgt"], d)]
     if slot["paced"] is None:
@@ -1124,6 +1208,7 @@ def cmd_known(args):
                          if r["status"] == "nrc" and r.get("code") != "31" and not store.retryable(r))
         retry = sorted(d for d, r in scans.items() if store.retryable(r))
         hazards_ = sorted(d for d, r in scans.items() if r["status"] == "hazard")
+        suspects = sorted(d for d, r in scans.items() if r["status"] == "suspect")
         if getattr(args, "json", False):
             doc["%04X" % tgt] = {
                 "tried": len(scans),
@@ -1134,6 +1219,7 @@ def cmd_known(args):
                              "nrc": nrc_name(int(scans[d]["code"], 16))} for d in refused],
                 "retryable": [{"did": "%04X" % d, "code": scans[d]["code"]} for d in retry],
                 "hazards": [{"did": "%04X" % d, "why": scans[d].get("why", "")} for d in hazards_],
+                "suspects": [{"did": "%04X" % d, "why": scans[d].get("why", "")} for d in suspects],
             }
             continue
         print("%04X: %d tried, %d OK, %d refused (exist, but not readable in this state)" % (tgt, len(scans), len(ok), len(refused)))
@@ -1149,6 +1235,8 @@ def cmd_known(args):
             print("  %04X NRC %s (%s) transient; the next scan asks again" % (d, scans[d]["code"], nrc_name(int(scans[d]["code"], 16))))
         for d in hazards_:
             print("  %04X HAZARD (scan never reads it): %s" % (d, scans[d].get("why", "")))
+        for d in suspects:
+            print("  %04X SUSPECT (only a --paced scan reads it again): %s" % (d, scans[d].get("why", "")))
     if getattr(args, "json", False):
         print(json.dumps(doc, indent=1, sort_keys=True))
 
@@ -1853,7 +1941,7 @@ def cmd_export(args):
     rows = []
     for tgt in mods:
         for did, rec in sorted(store.load_scans(tgt).items()):
-            if rec["status"] == "timeout" and not args.all:
+            if rec["status"] in ("timeout", "suspect") and not args.all:
                 continue
             if store.retryable(rec):
                 continue
@@ -1867,7 +1955,7 @@ def cmd_export(args):
                 row["length_bytes"] = len(data) // 2
             elif rec["status"] == "nrc":
                 row["code"] = rec.get("code", "")
-            elif rec["status"] == "hazard":
+            elif rec["status"] in ("hazard", "suspect"):
                 row["why"] = rec.get("why", "")
             rows.append(row)
     if args.format == "json":

@@ -80,7 +80,13 @@ def scan_path(target: int, date: str | None = None) -> str:
 
 # "hazard": the module (or gateway) stopped answering right after this DID in a paced scan; it outranks
 # everything so that no later answer makes a scan read it again.
-RANK = {"hazard": 3, "ok": 2, "nrc": 1, "nack": 1, "timeout": 0}
+# "suspect": the DID was read and the module could not be checked afterwards (it stopped answering in a normal
+# scan, or a careful scan was interrupted before its check). Not evidence against the DID, and outside the ranking:
+# a suspect replaces an earlier timeout or transient refusal (which would otherwise have the DID sent again), any
+# later record replaces the suspect, and only a careful (paced) scan reads the DID again. It does not replace an
+# earlier OK or definite refusal: a DID that has answered before stays known (every stall on record up to
+# 2026-12-15 except 1301:EE13 was the car or the link, and marking known-OK DIDs would empty the drive watches).
+RANK = {"hazard": 3, "ok": 2, "nrc": 1, "nack": 1, "timeout": 0, "suspect": 0}
 
 
 def retryable(rec: dict) -> bool:
@@ -116,10 +122,11 @@ def _recent(rec: dict, days: float, now: datetime.datetime) -> bool:
 
 
 def done_dids(scans: dict[int, dict], rescan: bool = False, skip_silent_after: float | None = None,
-              now: datetime.datetime | None = None) -> set[int]:
-    """DIDs a scan may skip: hazards forever; OK and definitive NRCs unless --rescan; and, with
-    --skip-silent-after, timeouts recorded within that many days. Transient NRCs are never settled."""
-    done = {d for d, r in scans.items() if r["status"] == "hazard"}
+              now: datetime.datetime | None = None, paced: bool = False) -> set[int]:
+    """DIDs a scan may skip: hazards forever; suspects unless the scan is careful (paced); OK and definitive NRCs
+    unless --rescan; and, with --skip-silent-after, timeouts recorded within that many days. Transient NRCs are
+    never settled."""
+    done = {d for d, r in scans.items() if r["status"] == "hazard" or (r["status"] == "suspect" and not paced)}
     if rescan:
         return done
     now = now or datetime.datetime.now().astimezone()
@@ -178,7 +185,12 @@ def load_scans(target: int, day: str | None = None) -> dict[int, dict]:
             if rec["status"] == "hazard" and (str(rec.get("tgt", "")).upper(), rec["did"].upper(), rec.get("t")) in cleared:
                 continue  # cleared by the owner: as if it had never been recorded
             did = int(rec["did"], 16)
-            if did not in out or RANK[rec["status"]] >= RANK[out[did]["status"]]:
+            if did in out and out[did]["status"] == "suspect":
+                out[did] = rec  # any later record settles a suspect
+            elif did in out and rec["status"] == "suspect":
+                if out[did]["status"] not in ("ok", "hazard") and not (out[did]["status"] == "nrc" and not retryable(out[did])):
+                    out[did] = rec
+            elif did not in out or RANK.get(rec["status"], 0) >= RANK.get(out[did]["status"], 0):  # unknown status: as a timeout
                 out[did] = rec
             elif retryable(out[did]) and rec["status"] == "nrc" and not retryable(rec):
                 out[did] = rec  # a definitive refusal replaces an older transient one
