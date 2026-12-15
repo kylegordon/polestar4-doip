@@ -29,7 +29,7 @@ done
 # Listed the other way round (offline commands are exempt) so anything unrecognised takes the lock.
 # Offline commands also run with no network at all.
 case "$SUB" in
-  ""|diff|mark|known|signals|strings|correlate|crosscheck|import-legacy|didmap|similar|scandiff|dtcdiff|ranges|hazards|did|runs|tree|export|report) offline=1 ;;  # "" = no subcommand (--help)
+  ""|diff|mark|clear-hazard|known|signals|strings|correlate|crosscheck|import-legacy|didmap|similar|scandiff|dtcdiff|ranges|hazards|did|runs|tree|export|report) offline=1 ;;  # "" = no subcommand (--help)
   *) offline=0 ;;
 esac
 if [ "$offline" = 1 ]; then net=none; else net=host; fi

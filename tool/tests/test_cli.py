@@ -637,7 +637,7 @@ def test_strings_reads_utf16_and_hexwrapped_and_identity_dids(root, capsys):
     (["whois", "1316"], True), (["sweep", "--plan", "plan.yaml"], True), (["read", "1601:E37B"], True),
     (["doctor"], True), (["hazards"], False), (["did", "E37B"], False), (["runs"], False), (["tree"], False),
     (["export"], False), (["report"], False), (["crosscheck"], False), (["crosscheck", "--write"], False),
-    (["import-legacy"], False), (["didmap"], False),
+    (["import-legacy"], False), (["didmap"], False), (["clear-hazard", "1301:EF02", "--why", "x"], False),
 ])
 def test_wrapper_lock(tmp_path, argv, locked):
     import subprocess
@@ -750,6 +750,81 @@ def test_a_hazard_outranks_a_later_answer_and_is_skipped_by_every_scan(p4, root,
     p4("scan", "1601", "--like", "1635")
     assert ("1601", "22e37b") not in [("%04X" % t, u.hex()) for t, u in sim.seen]
     assert "HAZARD" in p4("known", "1601", "--list")
+
+
+def test_clear_hazard_clears_one_record_and_a_later_hazard_still_counts(p4, root, sim):
+    day1 = root / "runs" / "2026-01-01"
+    day1.mkdir(parents=True)
+    scan = str(day1 / "scan-1601.jsonl")
+    store.append_jsonl(scan, {"t": "2026-01-01T10:00:00+00:00", "tgt": "1601", "did": "E37B", "status": "ok", "data": "03"})
+    store.append_jsonl(scan, {"t": "2026-01-01T11:00:00+00:00", "tgt": "1601", "did": "E37B", "status": "hazard", "why": "scan interrupted"})
+    store.append_jsonl(scan, {"t": "2026-01-01T11:00:01+00:00", "tgt": "1601", "did": "E37C", "status": "hazard", "why": "car asleep"})
+    assert 0xE37B not in store.known_ok(0x1601)
+    out = p4("clear-hazard", "1601:E37B,E37C", "--why", "stopped", "during", "the", "pause")
+    assert "1601:E37B" in out and "now ok" in out and "untried" in out
+    # the scan records themselves are untouched; the clear is its own file and a session-log line
+    assert [r["status"] for r in store.read_jsonl(scan)] == ["ok", "hazard", "hazard"]
+    clears = store.read_jsonl(str(next(root.glob("runs/*/hazard-clears.jsonl"))))
+    assert [(c["did"], c["hazard_t"], c["why"]) for c in clears] == [
+        ("E37B", "2026-01-01T11:00:00+00:00", "stopped during the pause"),
+        ("E37C", "2026-01-01T11:00:01+00:00", "stopped during the pause")]
+    assert "cleared hazard record 1601:E37B" in (root / "local" / "session-log.md").read_text()
+    scans = store.load_scans(0x1601)
+    assert scans[0xE37B]["status"] == "ok" and 0xE37C not in scans  # the earlier answer shows again; E37C is untried
+    assert 0xE37B in store.known_ok(0x1601) and "HAZARD" not in p4("known", "1601", "--list")
+    sim.seen.clear()
+    p4("scan", "1601", "--ranges", "E37C")  # a scan reads the cleared DID again
+    assert "22e37c" in reads_seen(sim)
+    # a hazard recorded after the clear is a new record and blocks again
+    store.append_jsonl(scan, {"t": "2026-01-03T09:00:00+00:00", "tgt": "1601", "did": "E37B", "status": "hazard", "why": "real"})
+    assert store.load_scans(0x1601)[0xE37B]["status"] == "hazard"
+
+
+def test_clear_hazard_refuses_without_a_hazard_record_or_on_a_blocked_read(p4, root, sim):
+    day1 = root / "runs" / "2026-01-01"
+    day1.mkdir(parents=True)
+    store.append_jsonl(str(day1 / "scan-1601.jsonl"), {"t": "2026-01-01T10:00:00+00:00", "tgt": "1601", "did": "E37B", "status": "ok", "data": "03"})
+    store.append_jsonl(str(day1 / "scan-1601.jsonl"), {"t": "2026-01-01T10:00:01+00:00", "tgt": "1601", "did": "E37C", "status": "hazard", "why": "x"})
+    store.append_jsonl(str(day1 / "scan-1301.jsonl"), {"t": "2026-01-01T10:00:00+00:00", "tgt": "1301", "did": "EE14", "status": "hazard", "why": "real"})
+    with pytest.raises(SystemExit, match="no hazard record"):
+        p4("clear-hazard", "1601:E37C,E37B", "--why", "x")  # one bad DID: nothing is written, not even for E37C
+    with pytest.raises(SystemExit, match="blocked"):
+        p4("clear-hazard", "1301:EE14", "--why", "x")
+    with pytest.raises(SystemExit, match="bad spec"):
+        p4("clear-hazard", "1601", "--why", "x")
+    assert not list(root.glob("runs/*/hazard-clears.jsonl"))
+    assert store.load_scans(0x1601)[0xE37C]["status"] == "hazard" and store.load_scans(0x1301)[0xEE14]["status"] == "hazard"
+    assert sim.seen == []
+
+
+def test_a_hazard_clear_names_one_module_and_one_record_and_bad_clear_lines_clear_nothing(p4, root, sim):
+    day1 = root / "runs" / "2026-01-01"
+    day1.mkdir(parents=True)
+    t = "2026-01-01T11:00:00+00:00"
+    for tgt in ("1601", "1635"):  # the same DID and the same second on two modules
+        store.append_jsonl(str(day1 / ("scan-%s.jsonl" % tgt)), {"t": t, "tgt": tgt, "did": "E37B", "status": "hazard", "why": "x"})
+    store.append_jsonl(str(day1 / "scan-1601.jsonl"), {"tgt": "1601", "did": "E37C", "status": "hazard", "why": "no time"})
+    # hand-made clear lines with no usable timestamp must not match anything, not even a record without one
+    store.append_jsonl(str(day1 / "hazard-clears.jsonl"), {"tgt": "1601", "did": "E37C"})
+    store.append_jsonl(str(day1 / "hazard-clears.jsonl"), {"tgt": "1601", "did": "E37C", "hazard_t": None})
+    assert store.load_scans(0x1601)[0xE37C]["status"] == "hazard"
+    with pytest.raises(SystemExit, match="no timestamp"):
+        p4("clear-hazard", "1601:E37C", "--why", "x")
+    p4("clear-hazard", "1601:E37B", "--why", "x")
+    assert 0xE37B not in store.load_scans(0x1601) and 0xE37B not in store.load_scans(0x1601, "2026-01-01")
+    assert store.load_scans(0x1635)[0xE37B]["status"] == "hazard"  # the other module's record stands
+    assert store.load_scans(0x1601)[0xE37C]["status"] == "hazard"
+    # an older hazard record under the cleared one still stands, and the command says so
+    for t2 in ("2026-01-02T09:00:00+00:00", "2026-01-02T10:00:00+00:00"):
+        store.append_jsonl(str(day1 / "scan-1635.jsonl"), {"t": t2, "tgt": "1635", "did": "E37A", "status": "hazard", "why": "x"})
+    with pytest.raises(SystemExit, match="still a hazard"):
+        p4("clear-hazard", "1635:E37A", "--why", "x")
+    assert store.load_scans(0x1635)[0xE37A]["t"] == "2026-01-02T09:00:00+00:00"
+    p4("clear-hazard", "1635:E37A", "--why", "x")
+    assert 0xE37A not in store.load_scans(0x1635)
+    store.append_jsonl(str(day1 / "scan-1635.jsonl"), {"t": "2026-01-03", "tgt": "1635", "did": "E37C", "status": "hazard", "why": "x"})
+    with pytest.raises(SystemExit, match="no timestamp"):  # a date-only stamp could name several records
+        p4("clear-hazard", "1635:E37C", "--why", "x")
 
 
 def test_paced_scan_interrupted_after_a_read_records_that_did(p4, root, sim, monkeypatch):

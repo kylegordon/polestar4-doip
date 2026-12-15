@@ -1053,6 +1053,48 @@ def cmd_mark(args):
     print("- %s %s" % (store.now(), text))
 
 
+def cmd_clear_hazard(args):
+    """Clear hazard records a scan wrote for reads that did not upset the module (a scan stopped during its pause,
+    the car falling asleep). Offline. The scan records are left as they are: each clear is a line in
+    runs/<date>/hazard-clears.jsonl naming the record by its timestamp, so a hazard recorded later still counts."""
+    pairs = []
+    for spec in args.specs:
+        tgt_s, _, dids_s = spec.partition(":")
+        try:
+            tgt = int(tgt_s, 16)
+            dids = [int(d, 16) for d in dids_s.split(",")]
+        except ValueError:
+            raise SystemExit("bad spec %r: expected MODULE:DID[,DID] in hex (e.g. 1301:EF02)" % spec)
+        pairs += [(tgt, d) for d in dids]
+    todo = []
+    for tgt, did in pairs:  # check everything before writing anything
+        rec = store.load_scans(tgt).get(did)
+        if rec is None or rec["status"] != "hazard":
+            raise SystemExit("%04X:%04X has no hazard record to clear (see `p4 known %04X`)" % (tgt, did, tgt))
+        if blocked_reason(tgt, did):
+            raise SystemExit("%04X:%04X is blocked in the hazard catalogue; its record stays" % (tgt, did))
+        if not isinstance(rec.get("t"), str) or "T" not in rec["t"] or store._timestamp(rec) is None:
+            # a date-only or made-up stamp could match several records at once
+            raise SystemExit("%04X:%04X: the hazard record has no timestamp to name it by; edit it by hand" % (tgt, did))
+        todo.append((tgt, did, rec))
+    text = " ".join(args.why)
+    os.makedirs(os.path.join(store.root(), "local"), exist_ok=True)
+    still: list[str] = []
+    for tgt, did, rec in todo:
+        store.append_jsonl(store.clears_path(), {"t": store.stamp(), "tgt": "%04X" % tgt, "did": "%04X" % did,
+                                                 "hazard_t": rec["t"], "hazard_why": rec.get("why", ""), "why": text})
+        line = "cleared hazard record %04X:%04X of %s (%s): %s" % (tgt, did, rec["t"], rec.get("why", ""), text)
+        with open(os.path.join(store.root(), "local", "session-log.md"), "a") as f:
+            f.write("- %s %s\n" % (store.now(), line))
+        store._SCANS_CACHE.clear()  # two appends can share one mtime tick; never report from a stale view
+        now_rec = store.load_scans(tgt).get(did)
+        print("%s; now %s" % (line, now_rec["status"] if now_rec else "untried (the next scan of that range reads it)"))
+        if now_rec and now_rec["status"] == "hazard":
+            still.append("%04X:%04X (record of %s)" % (tgt, did, now_rec.get("t")))
+    if still:
+        raise SystemExit("still a hazard, from another record: %s. Run clear-hazard again if that one is false too." % ", ".join(still))
+
+
 def cmd_known(args):
     names = decode.load_dids() if getattr(args, "names", False) else {}
     doc = {}
@@ -1993,6 +2035,11 @@ def main(argv=None):
     s = sub.add_parser("mark", help="add a timestamped line to local/session-log.md and runs/<date>/marks.jsonl")
     s.add_argument("text", nargs="+")
     s.set_defaults(fn=cmd_mark)
+
+    s = sub.add_parser("clear-hazard", help="clear a scan's hazard record for a read that did not upset the module (offline)")
+    s.add_argument("specs", nargs="+", metavar="MODULE:DID[,DID]")
+    s.add_argument("--why", nargs="+", required=True, help="the evidence that the record is false (goes in the clear and the session log)")
+    s.set_defaults(fn=cmd_clear_hazard)
 
     s = sub.add_parser("known", help="what has been scanned on a module")
     s.add_argument("targets", nargs="+", help="module addresses, or 'all'")

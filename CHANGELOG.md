@@ -3,9 +3,10 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
-## 2026-12-15 — 1601/1691 cautions removed
+## 2026-12-15 — 1601/1691 cautions removed; `clear-hazard`
 
 - `catalogue/hazards.yaml`: the ten caution entries for `1601` and `1691` `D928`-`D92C` removed (owner decision; every retest was a clean NRC 31 with the module answering). `README.md`, `AGENTS.md`, `docs/did-sessions.md`, `docs/findings.md` (`1601`), `DISCOVERIES.md` 2026.12.13: matching text. Tests that used `1601:D928` as the catalogue's caution example now use `1251:D110`; `test_repo_hazards_file_is_valid` fails if a `1601`/`1691` entry returns.
+- New `./p4 clear-hazard MODULE:DID --why ...` (offline): clears a scan's hazard record by its timestamp, in `runs/<date>/hazard-clears.jsonl`; the scan files are untouched and a later hazard on the same DID still counts. `store.load_scans` ignores cleared records. Used to clear four false records on `1301` (`5368`, `53EE`, `DBD3`, `EF02`); `docs/findings.md` and `DISCOVERIES.md` 2026.12.13 updated.
 
 ## 2026-12-13 — front drive unit's pack-current value
 

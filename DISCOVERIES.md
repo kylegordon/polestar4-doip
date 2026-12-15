@@ -37,6 +37,12 @@ From two drives on 2026-12-13 logged by the in-car laptop, with a fast watch of 
 
 **Corrections**
 
+#### 1301 Mobileye SuperVision driver assistance (ADCU3)
+- `1301:5368`, `1301:53EE`, `1301:DBD3` and `1301:EF02` are not hazards: their scan hazard records were false and are cleared
+  - Three of the records were written when a careful scan was stopped during its pause, before it had checked the module; no silence was seen. One of those is the build-date value, which had answered normally on earlier scans; that earlier answer counts again.
+  - The fourth was written on 2026-11-14 when the whole car went to sleep (nothing on the car answered 28 s later); every read before it in that range was refused cleanly.
+  - Cleared by the owner on 2026-12-15 with the new `./p4 clear-hazard` command. The three that have never answered are read on the next scan of their ranges. The two blocked reads on this module are unchanged.
+
 #### 1601, 1691 Vehicle dynamics / parking brake (VDDM, ?)
 - `1601:D928`-`D92C` and `1691:D928`-`D92C` are no longer caution reads
   - The cautions dated from one silence of the module 3 s after the car woke (2026.11.13).

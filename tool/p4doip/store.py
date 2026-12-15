@@ -134,29 +134,55 @@ def done_dids(scans: dict[int, dict], rescan: bool = False, skip_silent_after: f
 _SCANS_CACHE: dict[tuple[str, int, str | None], tuple[list[tuple[str, float]], dict[int, dict]]] = {}
 
 
+def clears_path(date: str | None = None) -> str:
+    return os.path.join(run_dir(date), "hazard-clears.jsonl")
+
+
+def _clear_files() -> list[tuple[str, float]]:
+    return [(p, os.stat(p).st_mtime) for p in sorted(glob.glob(os.path.join(root(), "runs", "*", "hazard-clears.jsonl")))]
+
+
+def hazard_clears(files: list[tuple[str, float]] | None = None) -> set[tuple[str, str, str]]:
+    """(module, DID, hazard timestamp) of every hazard record cleared with `p4 clear-hazard`. A clear names one
+    record by its own timestamp, so a hazard recorded later on the same DID still counts. Kept in their own
+    files (not as a new scan status) so an older copy of the tool reading the same runs/ is not broken by them."""
+    out = set()
+    for path, _ in (_clear_files() if files is None else files):
+        for rec in read_jsonl(path):
+            tgt, did, t = rec.get("tgt"), rec.get("did"), rec.get("hazard_t")
+            if isinstance(tgt, str) and isinstance(did, str) and isinstance(t, str):
+                out.add((tgt.upper(), did.upper(), t))
+    return out
+
+
 def load_scans(target: int, day: str | None = None) -> dict[int, dict]:
     """Best recorded result per DID for a module, across every run day (or just one day with `day`).
 
     A DID that has ever answered OK stays OK (later refusals or timeouts are the car's state, not
     the DID going away); a timeout never replaces a definite answer. Among equals the latest wins.
+    A hazard record outranks everything unless `p4 clear-hazard` cleared that record (see hazard_clears).
     Cached against the scan files' mtimes (new appends invalidate): do not mutate the returned dict.
     """
     files = [(p, os.stat(p).st_mtime) for p in sorted(glob.glob(os.path.join(root(), "runs", day or "*", "scan-%04X.jsonl" % target)))]
+    clear_files = _clear_files()  # from every day: a clear written today applies to an older day's record
     key = (root(), target, day)
     hit = _SCANS_CACHE.get(key)
-    if hit is not None and files == hit[0]:
+    if hit is not None and files + clear_files == hit[0]:
         return hit[1]
+    cleared = hazard_clears(clear_files)
     out: dict[int, dict] = {}
     for path, _ in files:
         for rec in read_jsonl(path):
             if "did" not in rec:
                 continue  # run header
+            if rec["status"] == "hazard" and (str(rec.get("tgt", "")).upper(), rec["did"].upper(), rec.get("t")) in cleared:
+                continue  # cleared by the owner: as if it had never been recorded
             did = int(rec["did"], 16)
             if did not in out or RANK[rec["status"]] >= RANK[out[did]["status"]]:
                 out[did] = rec
             elif retryable(out[did]) and rec["status"] == "nrc" and not retryable(rec):
                 out[did] = rec  # a definitive refusal replaces an older transient one
-    _SCANS_CACHE[key] = (files, out)
+    _SCANS_CACHE[key] = (files + clear_files, out)
     return out
 
 
