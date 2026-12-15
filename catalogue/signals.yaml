@@ -330,7 +330,11 @@
 - {id: wiper_41e9, module: "1A01", did: "41E9", name: "Washer request B (40 for ~1 s per washer press)", values: {"00": "idle", "40": "washer"}, confidence: C,
    examples: [{raw: "40", value: "washer"}, {raw: "00", value: "idle"}]}
 # Driver seat occupancy: 00 seated, 80 empty in 11 snapshots on 2026-11-13 (standby and car on).
-- {id: driver_occupied, module: "1A01", did: "20A8", name: Driver seat occupied, values: {"00": occupied, "80": empty}, confidence: P,
+# C (2026-12-15, from the logs): three changes each way with the owner's position logged (local/session-log.md). 2026-11-13: 00 in the
+# driver seat (18:44:05), 80 in the passenger seat (18:45:31), 00 back in the driver seat (18:53:29). 2026-11-14: 00 (14:44:36), 80 sitting
+# rear left (14:46:18), 00 in the car (14:58:57), 80 away from the car (15:05:29, 15:08:05), 00 back in (15:08:59). It reads empty with
+# the owner in the passenger or a rear seat, so it is the driver seat only.
+- {id: driver_occupied, module: "1A01", did: "20A8", name: Driver seat occupied, values: {"00": occupied, "80": empty}, confidence: C,
    examples: [{raw: "00", value: occupied}, {raw: "80", value: empty}]}
 # 1C01 D112 was published as a driver-belt bit (2026-11-12). It is the module supply voltage: x 0.08 V tracks 1701 F442 at r 0.98-1.00
 # whenever the 12 V rail swings. The same DID reads the supply on 1316, 1317, 1344 and 1672; 1316/1317 update in coarse steps (af parked, bb on).
@@ -418,11 +422,19 @@
 # off/3 seen three times each way on both seats (2026-11-14 buttons, 2026-11-22 app x2); levels 1 (20) and 2 (40) once (passenger, 2026-11-14).
 - {id: seat_heat_level, module: "1A27,1A28", did: "983E", name: Front seat heating level, values: {"00": "off", "20": "1", "40": "2", "60": "3"}, confidence: C,
    examples: [{raw: "60", value: "3"}, {raw: "40", value: "2"}, {raw: "20", value: "1"}, {raw: "00", value: "off"}]}
-- {id: rear_seat_heat_levels, module: "1A29", did: "983E", name: "Rear seat heating levels: bits 5-6 = left level, bits 2-3 = right level (0-3)", encoding: raw, confidence: P,
+# Rear: C covers off and level 3 on each side (2026-12-15, from the logs). runs/2026-11-22/watch-climate-TC.log with marks: left 00 -> 60
+# at 11:38:45 and 11:49:07, back at 11:40:14 and 11:50:30; right 00 -> 0c at 11:41:13 and 11:51:28, back at 11:42:45 and 11:52:56.
+# Levels 1 and 2 were seen once (2026-11-14) and are not covered.
+- {id: rear_seat_heat_levels, module: "1A29", did: "983E", name: "Rear seat heating levels: bits 5-6 = left level, bits 2-3 = right level (0-3; off and 3 confirmed, 1 and 2 seen once)", encoding: raw, confidence: C,
    examples: [{raw: "6c", value: "6c"}]}
 - {id: seat_heating_on, module: "1A27,1A28,1A29", did: "FD03", name: Seat heating on, values: {"00": "off", "01": "on"}, confidence: C,
    examples: [{raw: "01", value: "on"}, {raw: "00", value: "off"}]}
-- {id: seat_heater_output, module: "1A27,1A28", did: "F1F4", name: Seat heater output (cycles while heating), len: 1, type: u, unit: "%", confidence: P,
+# F1F4: C on the passenger seat for 0 / 100 only (2026-12-15, from the logs). Same log and marks: 1A28 00 -> 64 at 11:33:10 and 11:43:54,
+# back at 11:34:56 and 11:45:21, with that seat at level 3. The driver seat (1A27) gave one clean round (11:46:19 to 11:48:09) plus a 2 s
+# blip, so it stays P. Values between (44, 5a) were brief; whether it cycles while heating, and the unit, are not shown.
+- {id: seat_heater_output, module: "1A28", did: "F1F4", name: "Passenger seat heater output (0 off, 100 while heating at level 3; unit not known)", len: 1, type: u, confidence: C,
+   examples: [{raw: "64", value: 100}]}
+- {id: seat_heater_output_driver, module: "1A27", did: "F1F4", name: "Driver seat heater output (0 off, 100 while heating at level 3; unit not known)", len: 1, type: u, confidence: P,
    examples: [{raw: "64", value: 100}]}
 - {id: rear_recline_left, module: "1A29", did: "40A3", name: "Rear left backrest recline (0x0013 upright, about 0x0213 fully back)", offset: 2, len: 2, type: u, confidence: P,
    examples: [{raw: "ffff0013ffffffff0013ffffffffffff", value: 19}]}
@@ -550,10 +562,13 @@
 # the app's battery level, not what the in-car display shows.
 - {id: displayed_soc, module: "1601", did: "E4A1", name: "Displayed state of charge (whole percent at rest, tenths while AC charging)", type: u, scale: 0.1, unit: "%", confidence: C,
    examples: [{raw: "0226", value: 55.0}]}
-# E37A follows the same displayed SoC in finer steps (moves while E4A1 holds; 50 readings vs the app, r 0.9993). Scale from that fit.
-# 2026-12-10 snapshot: 00d9 = 11.6 with the app at 11 % and E4A1 at 11.0: within 1 % of the app near empty.
-- {id: displayed_soc_fine, module: "1601", did: "E37A", name: Displayed state of charge (fine steps), type: u, scale: 0.0513, add: 0.48, unit: "%", confidence: P,
-   examples: [{raw: "0427", value: 55.0119}]}
+# E37A follows the same displayed SoC in finer steps (moves while E4A1 holds; 50 readings vs the app, r 0.9993).
+# Scale corrected 2026-12-15 (was 0.0513 x raw + 0.48, from the app fit): against E4A1 in tenths over the 2026-12-11 to 2026-12-13 AC charge
+# (6.2 to 77.9 %, 1,212 same-pass pairs) the fit is 0.05155 x raw - 0.003, the same in every 10 % band; the old decode read 0.43 high
+# near empty falling to 0.12 high at 70-80 %. Above 78 % only whole-percent readings exist.
+# 2026-12-10 snapshot: 00d9 = 11.19 with the app at 11 % and E4A1 at 11.0.
+- {id: displayed_soc_fine, module: "1601", did: "E37A", name: Displayed state of charge (fine steps), type: u, scale: 0.05155, unit: "%", confidence: P,
+   examples: [{raw: "0427", value: 54.79765}, {raw: "00d9", value: 11.18635}]}
 # AC supply voltage while charging (2026-11-21/22 overnight AC charge): 232-237 vs the app's charging voltage 225-233 (r 0.74, ~6 V
 # higher); ffff with no cable (2026-11-14); 1527-1539 through the 2026-11-15 DC charge (not a voltage then).
 - {id: ac_supply_voltage, module: "1650", did: "EE12", len: 2, name: "AC supply voltage while plugged in (also while the wallbox pauses; about 1530 and flat through a DC charge, so not a DC voltage)", type: u, unit: " V", unavailable: ["ffff"], confidence: P,
@@ -599,6 +614,13 @@
    examples: [{raw: "013000000000", value: 30.4}, {raw: "000000000000", value: 0.0}]}
 - {id: charge_current_ee19, module: "1650", did: "EE19", len: 2, name: "Charger DC output current (0.1 A; the pack current plus the car's DC loads while charging; x pack voltage sums to EE74)", type: u, scale: 0.1, unit: " A", confidence: C,
    examples: [{raw: "0060005f00000000", value: 9.6}]}
+# E300 on both drive units (P, 2026-12-15, from the logs): x 0.25 V it matches the pack voltage 1635:497C in all 23 snapshots taken with
+# the high-voltage system on (five days, 415.9-457.0 V): 0.2497-0.2501 V per count at the front, 0.2512-0.2528 at the rear (the rear reads
+# about 1 % low at 0.25). With high voltage off it collapses while the pack stays up: 2026-12-10 23:37 snapshot front 109, rear 156 counts
+# with the pack at 391.8 V. One marked round on 2026-11-11 (watch-drive3, front only): 06c6 -> 008b at 19:55:09, 8 min after the mark
+# "parked, user walking away with keys" (19:47:14), and 006e -> 06c7 at 20:02:00, 45 s after "user back at car" (20:01:15). One round: P.
+- {id: drive_unit_hv_voltage, module: "1631,1637", did: "E300", name: "High voltage at the drive unit (matches the pack voltage with the high-voltage system on; collapses when it is off)", type: u, scale: 0.25, unit: " V", confidence: P,
+   examples: [{raw: "070c", value: 451.0}, {raw: "006d", value: 27.25}]}
 # 1631 E303: 0x4000 + motor speed, about 83 counts per km/h against D003 (2026-11-11 drives); tracks 1637:E303 at median ratios 0.998, 1.000 and 0.99
 # (2026-11-23 and 2026-12-07 leads watches, pairs within 5 s with both above 100 counts, i.e. while both motors turn). 2026-12-08 leads watch, the first log with both it and 1601:E3E8 (C front motor) while moving:
 # 0 for all 275 s that E3E8 read 0 with E307 01, non-zero for the one 17 s spell that E3E8 turned with E307 02 (5 more

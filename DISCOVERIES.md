@@ -12,15 +12,43 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 
 ## 2026.12.13 - Front drive unit's pack-current value
 
-From two drives on 2026-12-13 logged by the in-car laptop, with a fast watch of the drive units' current values, pack current, speed, drive mode, brake and parking brake, checked against every earlier drive log.
+From two drives on 2026-12-13 logged by the in-car laptop, with a fast watch of the drive units' current values, pack current, speed, drive mode, brake and parking brake, checked against every earlier drive log. On 2026-12-15 the older logs were reread for signals that already met the bar, one scale was corrected, and false hazard records and cautions were removed.
+
+**Now Confirmed**
+
+#### 1A01 Central electronics / body (CEM)
+- `1A01:20A8` driver seat occupied
+  - Three changes each way with the owner's position logged, from snapshots on 2026-11-13 and 2026-11-14 (found on 2026-12-15 by rereading the logs).
+  - It read empty with the owner in the passenger seat, in the rear left seat and indoors; occupied in the driver seat (2026-11-13) and each time the log has the owner back in the car (2026-11-14).
+  - Most of the changes came with a change of the car's power mode, but both values were read in the same power mode, so the mode does not explain it.
+
+#### 1A28 Passenger seat (SMP)
+- `1A28:F1F4` passenger seat heater output, for off and full only
+  - On 2026-11-22 it went to full twice and back to zero twice, each at a marked climate start or stop with that seat set to level 3.
+  - The same value on the driver seat gave one clean round and stays Provisional. In-between values were brief; the unit is not shown.
+
+#### 1A29 Rear seats (heating, recline) (SMB)
+- `1A29:983E` rear seat heating levels, for off and level 3 on each side
+  - On 2026-11-22 the left level went to 3 twice and back twice, and the right level the same, each at a marked climate start or stop with that seat set to level 3.
+  - Levels 1 and 2 were seen once (2026-11-14) and are not covered.
 
 **New, Provisional**
+
+#### 1631, 1637 Drive units (BCM, IEM)
+- `1631:E300` and `1637:E300` high voltage at the drive unit
+  - At 0.25 V per count it matches the pack voltage in all 23 snapshots taken with the high-voltage system on, over five days and 416-457 V; the rear value reads about 1 % lower than the front.
+  - With high voltage off it collapses while the pack voltage stays up: 27 V front and 39 V rear against 392 V at the pack in one snapshot.
+  - One marked round on 2026-11-11, front value only: it fell 8 minutes after the owner walked away with the key and came back 45 s after the owner returned.
 
 #### 1631 Front drive motor controller (BCM)
 - `1631:E301` value that moves with the pack current while the front motor turns
   - About `0x2000` at rest; away from it in about 13 % of drive reads, and on the fast watches only while the front motor turned (434 of 437 such reads, the rest during change-over).
   - Pack current fits about 0.1 A per count of this value plus about 0.1 A per count of the rear inverter's matching value: 99 % of the variation explained over 3818 reads on the fast watches, against 90 % with the rear alone.
   - On five earlier drive days its share per count was near the rear one's, 0.08-0.12 A.
+
+#### 1A27 Driver seat (SMD)
+- `1A27:F1F4` driver seat heater output, split from the passenger seat's entry
+  - One clean round on 2026-11-22 (to full and back at a marked climate start and stop with that seat at level 3), plus a brief blip earlier.
 
 **Stronger, still Provisional**
 
@@ -42,6 +70,12 @@ From two drives on 2026-12-13 logged by the in-car laptop, with a fast watch of 
   - Three of the records were written when a careful scan was stopped during its pause, before it had checked the module; no silence was seen. One of those is the build-date value, which had answered normally on earlier scans; that earlier answer counts again.
   - The fourth was written on 2026-11-14 when the whole car went to sleep (nothing on the car answered 28 s later); every read before it in that range was refused cleanly.
   - Cleared by the owner on 2026-12-15 with the new `./p4 clear-hazard` command. The three that have never answered are read on the next scan of their ranges. The two blocked reads on this module are unchanged.
+
+#### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:E37A` displayed state of charge in fine steps: scale corrected to 0.05155 % per count, no offset
+  - Against the displayed value in tenths over the 2026-12-11 to 2026-12-13 charge (6.2 to 77.9 %, 1,212 paired readings) the corrected decode is level in every 10 % band; the earlier one (0.0513 per count plus 0.48) read 0.43 high near empty, falling to 0.12 high at 70-80 %.
+  - The low-charge figures published in 2026.12.12 become 11.2 % (was 11.6) with the app at 11 %, and 6.1 % (was 6.5) with the app at 6 %.
+  - Above 78 % only whole-percent readings exist. Still Provisional.
 
 #### 1601, 1691 Vehicle dynamics / parking brake (VDDM, ?)
 - `1601:D928`-`D92C` and `1691:D928`-`D92C` are no longer caution reads
