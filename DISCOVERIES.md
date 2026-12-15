@@ -65,11 +65,19 @@ From two drives on 2026-12-13 logged by the in-car laptop, with a fast watch of 
 
 **Corrections**
 
+#### 1015 Park assist and surround-view cameras (WAM)
+- `1015:B120` parking sensor channel: no longer called an extra rear sensor
+  - It has read 511 (nothing seen) in every log and snapshot that holds it, so which sensor it is has not been shown.
+- `1015:B121` parking sensor channel: no longer called an extra rear sensor
+  - The same: 511 in every log and snapshot that holds it.
+
 #### 1301 Mobileye SuperVision driver assistance (ADCU3)
 - `1301:5368`, `1301:53EE`, `1301:DBD3` and `1301:EF02` are not hazards: their scan hazard records were false and are cleared
   - Three of the records were written when a careful scan was stopped during its pause, before it had checked the module; no silence was seen. One of those is the build-date value, which had answered normally on earlier scans; that earlier answer counts again.
   - The fourth was written on 2026-11-14 when the whole car went to sleep (nothing on the car answered 28 s later); every read before it in that range was refused cleanly.
   - Cleared by the owner on 2026-12-15 with the new `./p4 clear-hazard` command. The three that have never answered are read on the next scan of their ranges. The two blocked reads on this module are unchanged.
+- `1301:EE14` hazard note: the fault-code count after it was wrong
+  - The read taken afterwards holds 67 stored fault codes, seven with the confirmed bit set: four not failing at the time and three failing. The text said two confirmed codes.
 
 #### 1601 Vehicle dynamics / parking brake (VDDM)
 - `1601:E37A` displayed state of charge in fine steps: scale corrected to 0.05155 % per count, no offset
@@ -82,6 +90,46 @@ From two drives on 2026-12-13 logged by the in-car laptop, with a fast watch of 
   - The cautions dated from one silence of the module 3 s after the car woke (2026.11.13).
   - Every later read was refused cleanly as not supported, with the module still answering: the last of the five on 2026-11-12, the other four in a paced read on 2026-11-14, and all five at the second address in an ordinary scan on 2026-11-22.
   - Removed by the owner on 2026-12-15; ordinary scans and watches no longer skip them.
+
+#### 1650 Charger and charge inlet (CDD)
+- `1650:EE32` charge inlet LEDs: the value labelled "lid open" is a light that times out
+  - It started within 11 s of the lid opening at all four openings on record and went off about 3 minutes later with the lid still open (twice on 2026-12-11, once with the lid open for another 32 minutes).
+  - A fourth value was seen once, at a charge pause on 2026-12-13.
+- `1650:EE72` average power of the last charge: true only as read at the charge end
+  - The average held through every gap of 9 minutes or less between reads (332 gaps).
+  - After 11 minutes or more with no reads (15 of 15 times, from 11 minutes to 10 days, eight with a drive in between, seven without) it showed a different value, always a multiple of 16 and not an average, which then stayed, also through the next charge, until that charge ended.
+  - What that other value is is not known. Still Confirmed for the value at the charge end.
+
+#### 1656 Charging-related (?)
+- `1656:D110` is a 12 V reading, not tied to the pack current
+  - On the 12 days with enough readings it sits a median 0.08-0.12 V above this module's 12 V rail value and follows the rail's two levels; on the four days holding both levels the two agree closely (7,510 readings taken in the same pass).
+  - Against the pack current, readings taken in the same pass show no steady link on any of 12 days; the earlier figure for 2026-11-20 does not hold.
+
+#### 1A01 Central electronics / body (CEM)
+- `1A01:41E9` washer request B: pulses during washer use, not one per press
+  - It pulses in the same second as washer request A each time; the same counts apply.
+- `1A01:420A` washer request A: pulses during washer use, not one per press
+  - Three pulses for two presses on 2026-11-20 (the extra one on the press where the pump sprayed twice) and five within 7 s for one held press on 2026-11-13. None on plain wipes, which is what the Confirmed rating covers.
+- `1A01:421C` rear fog lamps: Confirmed to Provisional
+  - The records hold one on and one off (2026-11-14). The second round noted in the session log was not recorded, and no log has caught it on since.
+
+#### 1A12 Driver door (right front) (DDM)
+- `1A12:D008` window motor request: Confirmed to Provisional on this door
+  - Each value was logged once here. On the passenger door every value was logged two to four times each way; that entry stays Confirmed.
+
+#### 1B61 Unknown (?)
+- `1B61:F120` holds a part number, not the text published
+  - Its bytes are digits in the same layout as every other module's part number; its first four bytes shown as text had been published as a four-character code.
+
+**Leads**
+
+#### 1637 Rear inverter / e-machine (IEM)
+- `1637:E308` follows the rear inverter's pack-current value more closely than the pack current
+  - Against the pack current it fails the bar on four of eight days; against the inverter's own value, read in the same pass, it agrees on all eight.
+
+#### 1701 Brake system (BSCM)
+- `1701:D946` is not shown to rise with pedal force
+  - Against pedal travel it agrees on two days and weakly on a third (148 readings); six more days have too few readings to judge (4 to 25 each).
 
 ## 2026.12.12 - Displayed state of charge and charge energy confirmed
 

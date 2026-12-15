@@ -78,12 +78,14 @@
   bar: {min_days: 3, min_pairs: 30, r_min: 0.9}  # P at r 0.66-0.74 (2026-12); C needs a tight fit as well as a marked test
   opened: 2026-12
 
-- id: e308-1637-pack-current
+# Asked against the pack current until 2026-12-15: that failed the bar on four of eight days (r 0.48-0.67). Same-pass pairs give
+# r 0.87-0.90 against 1637:E301 on all eight days, so the question is now that one.
+- id: e308-1637-e301
   signal: lead:1637:E308
-  hypothesis: 1637:E308 moves with the HV pack current 1635:4802 (raw counts; scale and offset unknown).
+  hypothesis: 1637:E308 moves with 1637:E301, the rear inverter's value that follows the pack current (raw counts).
   kind: linear
   a: {did: "1637:E308"}
-  b: {did: "1635:4802", scale: 0.1, add: -1638.4}
+  b: {did: "1637:E301"}
   bar: {min_days: 3, min_pairs: 30, r_min: 0.6}
   opened: 2026-12
 

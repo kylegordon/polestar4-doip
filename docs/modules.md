@@ -40,7 +40,7 @@ All 45 modules that answer on this car, with the answering DIDs listed in `did-m
 | `1A21` / `1A22` | Rear doors | windows, locks (`4056`) |
 | `1A27` / `1A28` / `1A29` | Seats: driver / passenger / rear | seat heating on all three (`983E`, `FD03`); slide on `1A28`, backrest recline on `1A29` |
 | `1A30` | Interior lighting | guess |
-| `1B61` | Unknown | 29 DIDs, its own part numbers, `F120` = `14TR AA`; first seen after the 4.3.0 update |
+| `1B61` | Unknown | 29 DIDs, its own part numbers, `F120` holds a part number, `31345452 AA` (published as `14TR AA` until 2026-12-15: the same bytes read as text); first seen after the 4.3.0 update |
 | `1BB3` / `1BB4` | Headlamps L/R | matrix segments |
 | `1C01` | Airbags | guess |
 

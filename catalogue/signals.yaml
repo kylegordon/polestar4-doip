@@ -47,7 +47,11 @@
 # charges): about 3 % below the car's own AC input EE1C summed (28.47 / 14.12 kWh) and about 9 % above the energy into the pack (EE14 x voltage and V x I:
 # 25.2-25.3 / 12.5-12.6 kWh), a gap of about 350 W in both (sample-and-hold sums of polled reads, so approximate). So it is neither the AC input nor the energy stored. A per-charge value has no way back, so C rests
 # on each of the six charge ends giving the value the wallbox and the duration predict.
-- {id: last_charge_avg_power, module: "1650", did: "EE72", name: Average power of last charge, type: u, unit: W, confidence: C,
+# EE72 outside charge ends (2026-12-15, all 563 logged reads to 2026-12-13): the average held through 332 read-to-read gaps, none with more than
+# 9 minutes without a logged read of any DID. All 15 changes away from a value came after 11 minutes or more without one (11 min to 10 days),
+# and each new value was a multiple of 16 that is no average (896 to 61632), which then held, also through the next charge and across up to
+# 8.6 h without reads, until that charge ended. Eight of the 15 gaps held driving, seven did not. What the multiple-of-16 value is: not known.
+- {id: last_charge_avg_power, module: "1650", did: "EE72", name: "Average power of the last charge (as read at the charge end; after 11 min or more with no reads it shows another, unexplained value until the next charge ends)", type: u, unit: W, confidence: C,
    examples: [{raw: "196a", value: 6506}]}
 - {id: last_charge_energy, module: "1650", did: "EE74", name: "Energy of last charge (about 0.93 x the wallbox meter)", type: u, unit: Wh, confidence: C,
    examples: [{raw: "000123", value: 291}]}
@@ -80,8 +84,11 @@
 # were seen briefly at an AC charge start and stop on 2026-11-20, not on 2026-12-11. Published until then as "AC charge state" (P).
 - {id: charge_cable_lock, module: "1650", did: "EE24", name: "Charge cable lock", values: {"00000202": "not locked (or no cable)", "00000201": "locked (cable locked in the inlet)", "00000101": "101 (brief, at an AC charge start; meaning unknown)", "00000002": "002 (brief, at an AC charge stop; meaning unknown)"}, confidence: C,
    examples: [{raw: "00000201", value: "locked (cable locked in the inlet)"}, {raw: "00000202", value: "not locked (or no cable)"}]}
-- {id: inlet_leds, module: "1650", did: "EE32", name: Charge inlet LEDs, values: {"00000000": "off", "01010100": lid open, "00010000": charging pulse}, confidence: C,
-   examples: [{raw: "01010100", value: lid open}]}
+# EE32 labels corrected 2026-12-15: 01010100 began within 11 s of the lid opening at all four openings on record (2026-11-14, three on
+# 2026-12-11) and went off about 3 min later with the lid still open (12:00:02-12:03:02 with the lid open until 12:35:15; 13:05:15-13:08:10),
+# so it is not the lid state. 00000100 seen once (2026-12-13 04:00:12, as the charge state went from charging to paused).
+- {id: inlet_leds, module: "1650", did: "EE32", name: Charge inlet LEDs, values: {"00000000": "off", "01010100": "lit after the lid opens (about 3 min, then off with the lid still open)", "00010000": charging pulse, "00000100": "seen once, at a charge pause"}, confidence: C,
+   examples: [{raw: "01010100", value: "lit after the lid opens (about 3 min, then off with the lid still open)"}]}
 
 # -- body (CEM 1A01) -------------------------------------------------------
 - {id: ajar, module: "1A01", did: "42F2", name: Door and tailgate ajar,
@@ -323,11 +330,12 @@
 # 2B00: C since 2026-11-19 (three noted press/release rounds parked, six more presses on a drive, both directions).
 - {id: brake_pedal_switch, module: "1701", did: "2B00", name: Brake pedal switch, values: {"00": released, "42": pressed}, confidence: C,
    examples: [{raw: "42", value: pressed}, {raw: "00", value: released}]}
-# Washer request (2026-11-20 18:08-18:09): 420A 40->80 and 41E9 00->40 for ~1 s once per washer press (2 presses), not on 2 plain
-# wipes (only 4218 blipped) and not per pump spray (2nd press sprayed twice, one pulse). Was "wiper state" (2026-11-13). ids kept.
-- {id: wiper_420a, module: "1A01", did: "420A", name: "Washer request A (80 for ~1 s per washer press)", values: {"40": "idle", "80": "washer"}, confidence: C,
+# Washer request (2026-11-20 18:08-18:09): 420A 40->80 and 41E9 00->40 in ~1 s pulses during washer use, none on 2 plain wipes (only
+# 4218 blipped). Not one per press: three pulses for two presses on 2026-11-20 (18:08:56; 18:09:28 and 18:09:30, the press where the pump
+# sprayed twice), five within 7 s for one held press on 2026-11-13 (18:41:24-18:41:31). C covers washer against plain wipe. Was "wiper state". ids kept.
+- {id: wiper_420a, module: "1A01", did: "420A", name: "Washer request A (80 in ~1 s pulses during washer use; none on plain wipes)", values: {"40": "idle", "80": "washer"}, confidence: C,
    examples: [{raw: "40", value: "idle"}, {raw: "80", value: "washer"}]}
-- {id: wiper_41e9, module: "1A01", did: "41E9", name: "Washer request B (40 for ~1 s per washer press)", values: {"00": "idle", "40": "washer"}, confidence: C,
+- {id: wiper_41e9, module: "1A01", did: "41E9", name: "Washer request B (40 in ~1 s pulses during washer use; none on plain wipes)", values: {"00": "idle", "40": "washer"}, confidence: C,
    examples: [{raw: "40", value: "washer"}, {raw: "00", value: "idle"}]}
 # Driver seat occupancy: 00 seated, 80 empty in 11 snapshots on 2026-11-13 (standby and car on).
 # C (2026-12-15, from the logs): three changes each way with the owner's position logged (local/session-log.md). 2026-11-13: 00 in the
@@ -374,8 +382,11 @@
    examples: [{raw: "01", value: inactive}, {raw: "02", value: active}]}
 
 # -- added 2026-11-14 (docs/did-leads.md §1; each DID's full answer is 1 byte per docs/did-map.csv) ----
-- {id: window_direction, module: "1A12,1A13", did: "D008", name: Window motor request, values: {"00": stopped, "01": manual up, "02": manual down, "03": auto up, "04": auto down}, confidence: C,
+# D008 split 2026-12-15: every value was logged two to four times each way on 1A13 (25 changes, 2026-11-14); on 1A12 each once (6 changes), so P there.
+- {id: window_direction, module: "1A13", did: "D008", name: Window motor request, values: {"00": stopped, "01": manual up, "02": manual down, "03": auto up, "04": auto down}, confidence: C,
    examples: [{raw: "04", value: auto down}, {raw: "03", value: auto up}, {raw: "01", value: manual up}, {raw: "02", value: manual down}, {raw: "00", value: stopped}]}
+- {id: window_direction_driver, module: "1A12", did: "D008", name: "Window motor request, driver door (each value seen once)", values: {"00": stopped, "01": manual up, "02": manual down, "03": auto up, "04": auto down}, confidence: P,
+   examples: [{raw: "04", value: auto down}, {raw: "03", value: auto up}, {raw: "02", value: manual down}, {raw: "01", value: manual up}, {raw: "00", value: stopped}]}
 - {id: stalk_push_d914, module: "1633", did: "D914", name: Gear stalk push switch 1, values: {"01": idle, "04": pushed}, confidence: P,
    examples: [{raw: "01", value: idle}, {raw: "04", value: pushed}]}
 - {id: stalk_push_d915, module: "1633", did: "D915", name: Gear stalk push switch 2, values: {"01": idle, "04": pushed}, confidence: P,
@@ -454,7 +465,9 @@
    examples: [{raw: "01", value: step 1 up}, {raw: "03", value: step 2 up}, {raw: "04", value: step 2 down}, {raw: "00", value: rest}]}
 - {id: driver_door_window_switches, module: "1A12", did: "4035", name: "Driver-door window switch bits (driver 0x24/0x6c up, 0x48/0x90 down; rear left 008000/018000 up, 010000/020000 down; rear right 001000/003000 up, 002000/004000 down; 000030 pulses at a lock and an unlock by the owner at the car (2026-12-05), held after a card unlock; 000a00 held after a card lock)", encoding: raw, confidence: P,
    examples: [{raw: "6c0000", value: "6c0000"}]}
-- {id: rear_fog, module: "1A01", did: "421C", name: Rear fog lamps, values: {"00000000": "off", "0000ffff": "on"}, confidence: C,
+# 421C: P since 2026-12-15. The runs hold one round (snapshots on at 15:22:52 and off at 15:23:23 on 2026-11-14); the second round in the
+# session log (15:23:38 / 15:23:53) has no record, and no watch has ever logged it on.
+- {id: rear_fog, module: "1A01", did: "421C", name: Rear fog lamps, values: {"00000000": "off", "0000ffff": "on"}, confidence: P,
    examples: [{raw: "0000ffff", value: "on"}, {raw: "00000000", value: "off"}]}
 # Blind-spot lights (2026-11-15 drive, C): right lit 17:40:21 and 17:40:34 with two owner calls of a car alongside on the right; left lit
 # 17:42:13, :39, :49 with three calls on the left. 64 in daylight, 32 after dark (brightness).
@@ -495,9 +508,9 @@
    examples: [{raw: "0046", value: 70}]}
 - {id: park_dist_b119, module: "1015", did: "B119", name: "Parking sensor distance, front right inner (cm; 511 = nothing seen)", type: u, unit: " cm", confidence: P,
    examples: [{raw: "0059", value: 89}]}
-- {id: park_dist_b120, module: "1015", did: "B120", name: "Parking sensor distance, extra rear (outer, side not yet known) (cm; 511 = nothing seen)", type: u, unit: " cm", confidence: P,
+- {id: park_dist_b120, module: "1015", did: "B120", name: "Parking sensor distance channel, never seen to change (511 = nothing seen in every record; which sensor is not known)", type: u, unit: " cm", confidence: P,
    examples: [{raw: "01ff", value: 511}]}
-- {id: park_dist_b121, module: "1015", did: "B121", name: "Parking sensor distance, extra rear (outer, side not yet known) (cm; 511 = nothing seen)", type: u, unit: " cm", confidence: P,
+- {id: park_dist_b121, module: "1015", did: "B121", name: "Parking sensor distance channel, never seen to change (511 = nothing seen in every record; which sensor is not known)", type: u, unit: " cm", confidence: P,
    examples: [{raw: "01ff", value: 511}]}
 
 # -- added 2026-11-15 (long drive, ~600 km with a DC charge; turns watch at the end) ------------------
