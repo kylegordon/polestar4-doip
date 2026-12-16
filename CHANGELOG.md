@@ -3,6 +3,10 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-16 - Charge inlet LEDs and cable lock
+
+- `catalogue/signals.yaml`: `inlet_leds` now decodes solid teal/blue and green on rather than inferring a pulse from one reading. `charge_cable_lock` now distinguishes two intermediate readings in each direction.
+
 ## 2026-12-15 — 1601/1691 cautions removed; `clear-hazard`
 
 - `catalogue/hazards.yaml`: the ten caution entries for `1601` and `1691` `D928`-`D92C` removed (owner decision; every retest was a clean NRC 31 with the module answering). `README.md`, `AGENTS.md`, `docs/did-sessions.md`, `docs/findings.md` (`1601`), `DISCOVERIES.md` 2026.12.13: matching text. Tests that used `1601:D928` as the catalogue's caution example now use `1251:D110`; `test_repo_hazards_file_is_valid` fails if a `1601`/`1691` entry returns.

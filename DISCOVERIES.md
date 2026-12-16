@@ -92,8 +92,12 @@ From two drives on 2026-12-13 logged by the in-car laptop, with a fast watch of 
   - Removed by the owner on 2026-12-15; ordinary scans and watches no longer skip them.
 
 #### 1650 Charger and charge inlet (CDD)
-- `1650:EE32` charge inlet LEDs: the value labelled "lid open" is a light that times out
-  - It started within 11 s of the lid opening at all four openings on record and went off about 3 minutes later with the lid still open (twice on 2026-12-11, once with the lid open for another 32 minutes).
+- `1650:EE24` charge cable lock: two intermediate readings in each direction
+  - The owner heard a click at both wallbox stops and both resumes on 2026-12-16. The lock passed through `00000001` then `00000002` when unlocking and `00000102` then `00000101` when locking, in that order both times.
+- `1650:EE32` charge inlet LEDs: green and solid teal/blue confirmed
+  - On 2026-12-16 the owner saw steady green at both wallbox stops and flashing green on both resumes. `00010000` means green on, not a charging pulse: it held steady when stopped and alternated with zero about once a second when flashing.
+  - With the cable out on 2026-12-16, the owner saw solid teal/blue at both openings. `01010100` appeared as the lid opened and went back to zero as it closed, twice.
+  - The old "lid open" label described the light, not the lid. Twice on 2026-12-11 the light went out after about 3 minutes with the lid still open, once for another 32 minutes.
   - A fourth value was seen once, at a charge pause on 2026-12-13.
 - `1650:EE72` average power of the last charge: true only as read at the charge end
   - The average held through every gap of 9 minutes or less between reads (332 gaps).

@@ -82,13 +82,16 @@
 # 00000201 at each of three locks (one remote, two automatic relocks) and 00000202 at each of three unlocks (two remote, one at
 # the car before unplugging), each within 6 s of the door lock 1A12:4054. No cable: two unlock/relock cycles left it at 00000202. 101 and 002
 # were seen briefly at an AC charge start and stop on 2026-11-20, not on 2026-12-11. Published until then as "AC charge state" (P).
-- {id: charge_cable_lock, module: "1650", did: "EE24", name: "Charge cable lock", values: {"00000202": "not locked (or no cable)", "00000201": "locked (cable locked in the inlet)", "00000101": "101 (brief, at an AC charge start; meaning unknown)", "00000002": "002 (brief, at an AC charge stop; meaning unknown)"}, confidence: C,
+# Both intermediate pairs repeated in order with audible clicks on two wallbox stops and resumes (2026-12-16, watch-ledcolour).
+- {id: charge_cable_lock, module: "1650", did: "EE24", name: "Charge cable lock", values: {"00000202": "not locked (or no cable)", "00000201": "locked (cable locked in the inlet)", "00000001": "unlocking (first transition)", "00000002": "unlocking (second transition)", "00000102": "locking (first transition)", "00000101": "locking (second transition)"}, confidence: C,
    examples: [{raw: "00000201", value: "locked (cable locked in the inlet)"}, {raw: "00000202", value: "not locked (or no cable)"}]}
-# EE32 labels corrected 2026-12-15: 01010100 began within 11 s of the lid opening at all four openings on record (2026-11-14, three on
+# EE32 labels corrected 2026-12-15: 01010100 began within 11 s of the lid opening at four earlier openings (2026-11-14, three on
 # 2026-12-11) and went off about 3 min later with the lid still open (12:00:02-12:03:02 with the lid open until 12:35:15; 13:05:15-13:08:10),
 # so it is not the lid state. 00000100 seen once (2026-12-13 04:00:12, as the charge state went from charging to paused).
-- {id: inlet_leds, module: "1650", did: "EE32", name: Charge inlet LEDs, values: {"00000000": "off", "01010100": "lit after the lid opens (about 3 min, then off with the lid still open)", "00010000": charging pulse, "00000100": "seen once, at a charge pause"}, confidence: C,
-   examples: [{raw: "01010100", value: "lit after the lid opens (about 3 min, then off with the lid still open)"}]}
+# 2026-12-16 watch-ledcolour: owner saw steady green at both wallbox stops and flashing green on both resumes.
+# 2026-12-16 watch-ledblue: solid teal/blue at two openings without a cable, back to zero at both closures.
+- {id: inlet_leds, module: "1650", did: "EE32", name: Charge inlet LEDs, values: {"00000000": "off", "01010100": "solid teal/blue after the lid opens (times out after about 3 min)", "00010000": "green on", "00000100": "seen once, at a charge pause"}, confidence: C,
+   examples: [{raw: "01010100", value: "solid teal/blue after the lid opens (times out after about 3 min)"}, {raw: "00010000", value: "green on"}]}
 
 # -- body (CEM 1A01) -------------------------------------------------------
 - {id: ajar, module: "1A01", did: "42F2", name: Door and tailgate ajar,
