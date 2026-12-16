@@ -16,6 +16,10 @@ From two drives on 2026-12-13 logged by the in-car laptop, with a fast watch of 
 
 **Now Confirmed**
 
+#### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:E3B5` creep setting in Park
+  - Off, on, off gave `02`, `01`, `02` on both 2026-11-14 and 2026-12-16. The confirmation does not extend to Drive.
+
 #### 1A01 Central electronics / body (CEM)
 - `1A01:20A8` driver seat occupied
   - Three changes each way with the owner's position logged, from snapshots on 2026-11-13 and 2026-11-14 (found on 2026-12-15 by rereading the logs).
@@ -29,15 +33,38 @@ From two drives on 2026-12-13 logged by the in-car laptop, with a fast watch of 
 - `1A11:980E` front blower level
   - On 2026-12-16 it climbed with all nine manual settings. It reached 100 twice at speed 9 and settled back at 32 twice at speed 1.
 
+#### 1A12 Driver door (right front) (DDM)
+- `1A12:4035` driver's own window switch
+  - Two manual cycles on 2026-12-16 gave `48` down and `24` up in the first byte. Two automatic cycles gave `90` down and `6c` up. The rear switches and lock indications on this panel remain Provisional.
+- `1A12:42C5` window closure counter
+  - It advanced from 3232 to 3236, once at each closure and neither time the window reached fully open.
+- `1A12:D008` window motor request
+  - The earlier log had only one of each request. On 2026-12-16 manual down and up gave `02` and `01` twice each, automatic down and up `04` and `03` twice each. The automatic request continued after the switch returned to rest.
+
+#### 1A27 Driver seat (SMD)
+- `1A27:983E` driver seat heating levels
+  - On 2026-12-16 two changes each way between levels 1 and 2 gave `20` and `40`. Two separate level 3 cycles gave `60` and `00` at switch-off.
+- `1A27:F1F4` driver seat heater output
+  - On 2026-12-16 it rose from 0 to 100 and returned to 0 twice with level 3. It also held at 100 through the short changes between levels 1 and 2.
+
 #### 1A28 Passenger seat (SMP)
+- `1A28:983E` passenger seat heating levels
+  - On 2026-12-16 two changes each way between levels 1 and 2 gave `20` and `40`.
 - `1A28:F1F4` passenger seat heater output, for off and full only
   - On 2026-11-22 it went to full twice and back to zero twice, each at a marked climate start or stop with that seat set to level 3.
-  - The same value on the driver seat gave one clean round and stays Provisional. In-between values were brief; the unit is not shown.
+  - It held at 100 through the short changes between levels 1 and 2 on 2026-12-16.
 
 #### 1A29 Rear seats (heating, recline) (SMB)
-- `1A29:983E` rear seat heating levels, for off and level 3 on each side
+- `1A29:983E` rear seat heating levels, all four settings on each side
   - On 2026-11-22 the left level went to 3 twice and back twice, and the right level the same, each at a marked climate start or stop with that seat set to level 3.
-  - Levels 1 and 2 were seen once (2026-11-14) and are not covered.
+  - On 2026-12-16 each side went from 1 to 2 and back twice, with the other side off. Left gave `20` and `40`, right `04` and `08`.
+
+**New Confirmed**
+
+#### 1A29 Rear seats (heating, recline) (SMB)
+- `1A29:F1F4` rear seat heater outputs
+  - Two level 3 cycles per side on 2026-11-22 showed 100 in the first byte for left and the second for right, back to zero at switch-off. There were brief drops to zero during heating.
+  - On 2026-12-16 the active side held at 100 through levels 1 and 2 while the other stayed at zero.
 
 **New, Provisional**
 
@@ -52,10 +79,6 @@ From two drives on 2026-12-13 logged by the in-car laptop, with a fast watch of 
   - About `0x2000` at rest; away from it in about 13 % of drive reads, and on the fast watches only while the front motor turned (434 of 437 such reads, the rest during change-over).
   - Pack current fits about 0.1 A per count of this value plus about 0.1 A per count of the rear inverter's matching value: 99 % of the variation explained over 3818 reads on the fast watches, against 90 % with the rear alone.
   - On five earlier drive days its share per count was near the rear one's, 0.08-0.12 A.
-
-#### 1A27 Driver seat (SMD)
-- `1A27:F1F4` driver seat heater output, split from the passenger seat's entry
-  - One clean round on 2026-11-22 (to full and back at a marked climate start and stop with that seat at level 3), plus a brief blip earlier.
 
 **Stronger, still Provisional**
 
@@ -127,10 +150,6 @@ From two drives on 2026-12-13 logged by the in-car laptop, with a fast watch of 
 #### 1A11 Climate (CCM)
 - `1A11:9809` rear temperature blend flap position, second reading
   - Previously called the target. During movement on 2026-11-14 and 2026-12-16 it was closer to the position than the first byte of the flap reading in 204 of 212 same-second comparisons where those bytes differed.
-
-#### 1A12 Driver door (right front) (DDM)
-- `1A12:D008` window motor request: Confirmed to Provisional on this door
-  - Each value was logged once here. On the passenger door every value was logged two to four times each way; that entry stays Confirmed.
 
 #### 1B61 Unknown (?)
 - `1B61:F120` holds a part number, not the text published

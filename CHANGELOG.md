@@ -3,10 +3,11 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
-## 2026-12-16 - Charge inlet LEDs, cable lock and climate
+## 2026-12-16 - Charge inlet, climate, seats, creep and driver window
 
 - `catalogue/signals.yaml`: `inlet_leds` now decodes solid teal/blue and green on rather than inferring a pulse from one reading. `charge_cable_lock` now distinguishes two intermediate readings in each direction.
 - `blower_level` and `rear_air_distribution_target` to C. Both rear flap readings with `_target` IDs now describe position; the IDs are unchanged for existing users.
+- `creep` (Park only), `seat_heater_output_driver` and `window_direction_driver` to C. Confirmed levels 1 and 2 on all four seats. Added separate rear heater outputs and a decoder for the driver's own window switch, keeping the other panel readings Provisional.
 
 ## 2026-12-15 — 1601/1691 cautions removed; `clear-hazard`
 

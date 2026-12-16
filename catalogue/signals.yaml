@@ -177,7 +177,7 @@
 - {id: door_handle, module: "1A12,1A13,1A21,1A22", did: "D90C", name: "Door handle (follows lock and unlock; codes differ by door)", len: 1,
    values: {"01": "deployed (but 1A13 read 01 after locks on 2026-12-05)", "00": retracted, "02": "unlocked (1A13 on two days; trigger not known)", "03": "unknown (1A12, 2026-11-11)", "ff": "locked (second locked reading; seen only with the door locked)"}, confidence: P,
    examples: [{raw: "010000", value: "deployed (but 1A13 read 01 after locks on 2026-12-05)"}]}
-- {id: front_window_stops, module: "1A12,1A13", did: "42C5", name: "Front window end-stop counter (counted at fully closed; fully open not checked)", type: u, confidence: C,
+- {id: front_window_stops, module: "1A12,1A13", did: "42C5", name: "Front window counter (increments at fully closed; no increment at fully open on driver door)", type: u, confidence: C,
    examples: [{raw: "0aee", value: 2798}]}
 - {id: rear_window_stops, module: "1A21,1A22", did: "42C6", name: Rear window closed-stop counter (+1 each time the window reaches fully closed), type: u, confidence: C,
    examples: [{raw: "01a9", value: 425}]}
@@ -385,10 +385,10 @@
    examples: [{raw: "01", value: inactive}, {raw: "02", value: active}]}
 
 # -- added 2026-11-14 (docs/did-leads.md §1; each DID's full answer is 1 byte per docs/did-map.csv) ----
-# D008 split 2026-12-15: every value was logged two to four times each way on 1A13 (25 changes, 2026-11-14); on 1A12 each once (6 changes), so P there.
+# 1A13: two to four of each request on 2026-11-14. 1A12: two of each on 2026-12-16 (watch-driver-window).
 - {id: window_direction, module: "1A13", did: "D008", name: Window motor request, values: {"00": stopped, "01": manual up, "02": manual down, "03": auto up, "04": auto down}, confidence: C,
    examples: [{raw: "04", value: auto down}, {raw: "03", value: auto up}, {raw: "01", value: manual up}, {raw: "02", value: manual down}, {raw: "00", value: stopped}]}
-- {id: window_direction_driver, module: "1A12", did: "D008", name: "Window motor request, driver door (each value seen once)", values: {"00": stopped, "01": manual up, "02": manual down, "03": auto up, "04": auto down}, confidence: P,
+- {id: window_direction_driver, module: "1A12", did: "D008", name: "Window motor request, driver door", values: {"00": stopped, "01": manual up, "02": manual down, "03": auto up, "04": auto down}, confidence: C,
    examples: [{raw: "04", value: auto down}, {raw: "03", value: auto up}, {raw: "02", value: manual down}, {raw: "01", value: manual up}, {raw: "00", value: stopped}]}
 - {id: stalk_push_d914, module: "1633", did: "D914", name: Gear stalk push switch 1, values: {"01": idle, "04": pushed}, confidence: P,
    examples: [{raw: "01", value: idle}, {raw: "04", value: pushed}]}
@@ -434,23 +434,26 @@
    examples: [{raw: "02", value: unlocked}, {raw: "01", value: locked}]}
 - {id: rear_door_lock, module: "1A21,1A22", did: "4056", name: Door lock (rear doors), values: {"02": unlocked, "01": locked, "03": "locked (seen once, after a key card lock)"}, confidence: C,
    examples: [{raw: "02", value: unlocked}, {raw: "01", value: locked}]}
-# off/3 seen three times each way on both seats (2026-11-14 buttons, 2026-11-22 app x2); levels 1 (20) and 2 (40) once (passenger, 2026-11-14).
+# Off/3 on both front seats (2026-11-14 buttons, 2026-11-22 app x2). On 2026-12-16 each of the four seats
+# went 1 -> 2 -> 1 twice with the others off (watch-seat-levels, owner marks).
 - {id: seat_heat_level, module: "1A27,1A28", did: "983E", name: Front seat heating level, values: {"00": "off", "20": "1", "40": "2", "60": "3"}, confidence: C,
    examples: [{raw: "60", value: "3"}, {raw: "40", value: "2"}, {raw: "20", value: "1"}, {raw: "00", value: "off"}]}
-# Rear: C covers off and level 3 on each side (2026-12-15, from the logs). runs/2026-11-22/watch-climate-TC.log with marks: left 00 -> 60
+# Rear: runs/2026-11-22/watch-climate-TC.log with marks: left 00 -> 60
 # at 11:38:45 and 11:49:07, back at 11:40:14 and 11:50:30; right 00 -> 0c at 11:41:13 and 11:51:28, back at 11:42:45 and 11:52:56.
-# Levels 1 and 2 were seen once (2026-11-14) and are not covered.
-- {id: rear_seat_heat_levels, module: "1A29", did: "983E", name: "Rear seat heating levels: bits 5-6 = left level, bits 2-3 = right level (0-3; off and 3 confirmed, 1 and 2 seen once)", encoding: raw, confidence: C,
+- {id: rear_seat_heat_levels, module: "1A29", did: "983E", name: "Rear seat heating levels: bits 5-6 = left level, bits 2-3 = right level (0-3)", encoding: raw, confidence: C,
    examples: [{raw: "6c", value: "6c"}]}
 - {id: seat_heating_on, module: "1A27,1A28,1A29", did: "FD03", name: Seat heating on, values: {"00": "off", "01": "on"}, confidence: C,
    examples: [{raw: "01", value: "on"}, {raw: "00", value: "off"}]}
-# F1F4: C on the passenger seat for 0 / 100 only (2026-12-15, from the logs). Same log and marks: 1A28 00 -> 64 at 11:33:10 and 11:43:54,
-# back at 11:34:56 and 11:45:21, with that seat at level 3. The driver seat (1A27) gave one clean round (11:46:19 to 11:48:09) plus a 2 s
-# blip, so it stays P. Values between (44, 5a) were brief; whether it cycles while heating, and the unit, are not shown.
-- {id: seat_heater_output, module: "1A28", did: "F1F4", name: "Passenger seat heater output (0 off, 100 while heating at level 3; unit not known)", len: 1, type: u, confidence: C,
+# F1F4: two level 3 cycles per seat (passenger and rear 2026-11-22, driver 2026-12-16).
+# All four also held 100 through the short 1/2 steps on 2026-12-16. This is not the selected level.
+- {id: seat_heater_output, module: "1A28", did: "F1F4", name: "Passenger seat heater output (0 off, 100 seen at all three levels)", len: 1, type: u, confidence: C,
    examples: [{raw: "64", value: 100}]}
-- {id: seat_heater_output_driver, module: "1A27", did: "F1F4", name: "Driver seat heater output (0 off, 100 while heating at level 3; unit not known)", len: 1, type: u, confidence: P,
+- {id: seat_heater_output_driver, module: "1A27", did: "F1F4", name: "Driver seat heater output (0 off, 100 seen at all three levels)", len: 1, type: u, confidence: C,
    examples: [{raw: "64", value: 100}]}
+- {id: seat_heater_output_rear_left, module: "1A29", did: "F1F4", name: "Rear left seat heater output (0 off, 100 seen at all three levels)", offset: 0, len: 1, type: u, confidence: C,
+   examples: [{raw: "6400", value: 100}, {raw: "0064", value: 0}]}
+- {id: seat_heater_output_rear_right, module: "1A29", did: "F1F4", name: "Rear right seat heater output (0 off, 100 seen at all three levels)", offset: 1, len: 1, type: u, confidence: C,
+   examples: [{raw: "6400", value: 0}, {raw: "0064", value: 100}]}
 - {id: rear_recline_left, module: "1A29", did: "40A3", name: "Rear left backrest recline (0x0013 upright, about 0x0213 fully back)", offset: 2, len: 2, type: u, confidence: P,
    examples: [{raw: "ffff0013ffffffff0013ffffffffffff", value: 19}]}
 - {id: rear_recline_right, module: "1A29", did: "40A3", name: "Rear right backrest recline (0x0013 upright, about 0x0213 fully back)", offset: 8, len: 2, type: u, confidence: P,
@@ -459,7 +462,8 @@
    examples: [{raw: "0002000000000100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000", value: "on"}, {raw: "0400004040100100000000000100000100000000000000000000010000010000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000", value: "off"}]}  # 200 bytes; byte 1 decoded
 - {id: drive_mode, module: "1601", did: "E450", name: Drive mode (power delivery), values: {"01": Range, "04": Performance}, confidence: C,
    examples: [{raw: "01", value: Range}, {raw: "04", value: Performance}]}
-- {id: creep, module: "1601", did: "E3B5", name: "Creep setting in P (02 off, 01 on); in D at a standstill 03 with the parking brake released, 02 with it applied; while driving mostly 03 below 60 km/h, 02 above 80 km/h", values: {"02": "off (in P); at a standstill in D, parking brake applied; also mostly above 80 km/h (meaning not known)", "01": "on (in P)", "03": "at a standstill in D, parking brake released; also mostly below 60 km/h (meaning not known)"}, confidence: P,
+# Park only: off/on/off in snap-creep_a/b/c on 2026-11-14 and watch-parked-settings on 2026-12-16.
+- {id: creep, module: "1601", did: "E3B5", name: "Creep setting (confirmed in Park only)", values: {"02": "off (in P); at a standstill in D, parking brake applied; also mostly above 80 km/h (meaning not known)", "01": "on (in P)", "03": "at a standstill in D, parking brake released; also mostly below 60 km/h (meaning not known)"}, confidence: C,
    examples: [{raw: "01", value: "on (in P)"}, {raw: "02", value: "off (in P); at a standstill in D, parking brake applied; also mostly above 80 km/h (meaning not known)"}]}
 # Up codes 01/03 seen twice each with logged actions (2026-11-14 14:39, 14:43); down code 02 seen once. The up codes carry the C rating.
 - {id: window_switch_own, module: "1A13", did: "4036", name: "Own-door window switch (passenger door)", values: {"00": rest, "01": step 1 up, "02": step 1 down, "03": step 2 up}, confidence: C,
@@ -467,7 +471,9 @@
 # Down codes 02/04 seen once on each rear door (2026-12-05); the up codes carry the C rating.
 - {id: rear_window_switch_own, module: "1A21,1A22", did: "403B", name: Own-door window switch (rear doors), values: {"00": rest, "01": step 1 up, "03": step 2 up, "02": step 1 down, "04": step 2 down}, confidence: C,
    examples: [{raw: "01", value: step 1 up}, {raw: "03", value: step 2 up}, {raw: "04", value: step 2 down}, {raw: "00", value: rest}]}
-- {id: driver_door_window_switches, module: "1A12", did: "4035", name: "Driver-door window switch bits (driver 0x24/0x6c up, 0x48/0x90 down; rear left 008000/018000 up, 010000/020000 down; rear right 001000/003000 up, 002000/004000 down; 000030 pulses at a lock and an unlock by the owner at the car (2026-12-05), held after a card unlock; 000a00 held after a card lock)", encoding: raw, confidence: P,
+- {id: driver_window_switch, module: "1A12", did: "4035", name: "Driver's own window switch", offset: 0, len: 1, values: {"00": rest, "24": manual up, "48": manual down, "6c": auto up, "90": auto down}, confidence: C,
+   examples: [{raw: "480000", value: manual down}, {raw: "6c0000", value: auto up}]}
+- {id: driver_door_window_switches, module: "1A12", did: "4035", name: "Driver-door panel (rear left 008000/018000 up, 010000/020000 down; rear right 001000/003000 up, 002000/004000 down; 000030 pulses at a lock and an unlock by the owner at the car (2026-12-05), held after a card unlock; 000a00 held after a card lock)", encoding: raw, confidence: P,
    examples: [{raw: "6c0000", value: "6c0000"}]}
 # 421C: P since 2026-12-15. The runs hold one round (snapshots on at 15:22:52 and off at 15:23:23 on 2026-11-14); the second round in the
 # session log (15:23:38 / 15:23:53) has no record, and no watch has ever logged it on.
