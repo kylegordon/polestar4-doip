@@ -238,6 +238,9 @@
    examples: [{raw: "1755d0e0", value: 391.5}]}
 - {id: low_volt_rail, module: "1635,1656", did: "4947", name: 12 V rail, type: u, scale: 0.001, unit: " V", confidence: P,
    examples: [{raw: "39de", value: 14.814}]}
+# 2026-12-16 archive: r 0.983 against the same module's 4947 (13,657 pairs), only 0.37 against pack current.
+- {id: supply_v_d110_1656, module: "1656", did: "D110", name: "Second 12 V reading (typically about 0.1 V above the rail reading)", type: u, scale: 0.001, unit: " V", confidence: P,
+   examples: [{raw: "3aae", value: 15.022}, {raw: "3ac0", value: 15.04}]}
 - {id: drive_engaged, module: "1637", did: "E307", name: Inverter drive engaged (R or D), values: {"01": "no (P/N)", "02": "yes (R/D)"}, confidence: C,
    examples: [{raw: "02", value: "yes (R/D)"}]}
 # E319 was catalogued as "forward gear" from parked tests; on the 2026-11-13 drives it follows the sign of the pack current (01 in regen), as issue #2 said.
@@ -264,6 +267,7 @@
 # F40D C: ratio 0.997 to 1631 D003 over 1,429 paired reads on five drive days (2026-11-13 to 2026-12-07), the basis used for vddm_speed.
 - {id: obd_speed_bscm, module: "1701", did: "F40D", name: "Vehicle speed (OBD PID 0D)", type: u, unit: " km/h", confidence: C,
    examples: [{raw: "00", value: 0}]}
+# Unplugged climate test 2026-12-16: small dips with driver heat on, not repeated with driver heat off.
 - {id: bscm_supply_v, module: "1701", did: "F442", name: "Module supply voltage (OBD PID 42)", type: u, scale: 0.001, unit: " V", confidence: P,
    examples: [{raw: "37b5", value: 14.261}]}
 # Bonnet: same byte, bit 80, seen once each way on 2026-11-12 (42 -> c2 open; e2 -> 62 shut).
@@ -441,7 +445,7 @@
 # Rear: runs/2026-11-22/watch-climate-TC.log with marks: left 00 -> 60
 # at 11:38:45 and 11:49:07, back at 11:40:14 and 11:50:30; right 00 -> 0c at 11:41:13 and 11:51:28, back at 11:42:45 and 11:52:56.
 - {id: rear_seat_heat_levels, module: "1A29", did: "983E", name: "Rear seat heating levels: bits 5-6 = left level, bits 2-3 = right level (0-3)", encoding: raw, confidence: C,
-   examples: [{raw: "6c", value: "6c"}]}
+   examples: [{raw: "6c", value: "6c"}, {raw: "28", value: "28"}, {raw: "44", value: "44"}]}
 - {id: seat_heating_on, module: "1A27,1A28,1A29", did: "FD03", name: Seat heating on, values: {"00": "off", "01": "on"}, confidence: C,
    examples: [{raw: "01", value: "on"}, {raw: "00", value: "off"}]}
 # F1F4: two level 3 cycles per seat (passenger and rear 2026-11-22, driver 2026-12-16).
@@ -526,7 +530,8 @@
 # -- added 2026-11-15 (long drive, ~600 km with a DC charge; turns watch at the end) ------------------
 # 1614 D92D, 3 bytes. Byte 0 = road speed in m/s (r 0.99 with 1631 D003, x 0.964: truncated). Byte 2 (signed) against yaw from the rear
 # wheel speeds ((E3E7 - E3E6) / 1.713 m rear track, Polestar 4 manual, + = left): slope 1.05 above 8 m/s (n=1102), 0.81 at 2-8 m/s; + = turning left.
-# Byte 0 one drive: P. Byte 2 C since the 2026.11.25.2 audit (five noted turns on 2026-11-15, both directions). Byte 1 (2026-12-12 sweep):
+# Byte 0 vs D003 in m/s: slope 0.996, r 0.9994 (8319 pairs on 14 days through 2026-12-16). P.
+# Byte 2 C since the 2026.11.25.2 audit (five noted turns on 2026-11-15, both directions). Byte 1 (2026-12-12 sweep):
 # signed, against acceleration from 1675:D941 r 0.80 at zero lag (0.38/0.32 at +-3 s), about 7-7.6 counts per m/s2, 3517 reads from 26 drive
 # logs on 7 days; no relation to speed or speed x yaw. P.
 - {id: speed_ms_sum, module: "1614", did: "D92D", name: "Road speed (whole m/s)", offset: 0, len: 1, type: u, unit: " m/s", confidence: P,
@@ -603,11 +608,10 @@
 # 2026-12-16 watch-climate-manual: front fan 1 to 9 and back twice, first ascent through every setting.
 - {id: blower_level, module: "1A11", did: "980E", offset: 0, len: 1, name: "Front blower level (0 off)", type: u, confidence: C,
    examples: [{raw: "2000000100", value: 32}, {raw: "6400000100", value: 100}]}
-# 1A11 D214 is a log of 5-byte entries (type byte, 4-byte DD00-style 0.1 s stamp), newest first, like 1A01:D214 (key_card_log). A type-05
-# entry appears at climate start (the 2 on/off starts and the 4 setpoint starts, 2026-11-22); while climate is off 04/06 pairs are added every ~9 s.
-# 2026-12-12 sweep: each watch pass that wakes the module adds one 04 at its first 1A11 read, then 06 about 8 s later (48 and 40 passes on
-# 2026-11-22); none while climate is on. So the 04/06 pairs are our own reads waking the module. P.
-- {id: climate_event_log, module: "1A11", did: "D214", name: "Climate module event log (05 at climate start; while climate is off, each read that wakes the module adds 04, then 06 about 8 s later)", encoding: raw, confidence: P,
+# Newest first, type then four-byte stamp in tenths of a second. 2026-12-16 watch-remote-item4:
+# 05 at all four remote starts, replaced at the head by 04 and 06 with equal stamps after all four stops.
+# The pair also occurs during slow polling with climate off (2026-11-22), so it is not a unique stop code.
+- {id: climate_event_log, module: "1A11", did: "D214", name: "Climate event log (05 at remote start; 04 and 06 after stopping and also when polling wakes the module)", encoding: raw, confidence: C,
    examples: [{raw: "04177dfed406177d715104177d70fb06177d0e44040000000002177c74f207177c74f206177c70da04177c70c70617775892", value: "04177dfed406177d715104177d70fb06177d0e44040000000002177c74f207177c74f206177c70da04177c70c70617775892"}]}
 
 # -- added 2026-12-07 (audit of every recorded run; no new car session) ------------------------------------------------
@@ -671,7 +675,7 @@
    examples: [{raw: "4000", value: 0}, {raw: "50cc", value: 4300}]}
 - {id: rear_speed_scaled_1637, module: "1637", did: "E312", name: "Rear axle speed on another scale (a fixed 0.887 x 1601:E3E9 at all speeds, both drive modes, front drive on or off; unit not known)", type: u, add: -16384, confidence: P,
    examples: [{raw: "4000", value: 0}, {raw: "5137", value: 4407}]}
-# 1637 E301: about 0x2000 at zero pack current, rising about 5-8 counts per A of discharge (./p4 crosscheck, check e301-1637-pack-current:
+# Early rear-only regression, not a calibration: 5-8 counts per A of discharge (./p4 crosscheck, check e301-1637-pack-current:
 # r 0.66 / 0.74 / 0.69, slope 5.1 / 7.0 / 7.9, intercept 8255 / 8268 / 8154 over 175 / 359 / 138 paired reads on three drive days, 2026-11-23,
 # 2026-12-07 and 2026-12-08). Moderate fit; then torque, phase current and demand were all open.
 # 2026-12-12 drive (6 leads watches, 1052 reads with the front motor stopped): pack current = 0.089 A per count x E301 + 6 A (r 0.89); by rear
@@ -680,9 +684,17 @@
 # 2026-12-13 drives (five probe watches, ~2 Hz, 3818 same-pass reads, pull-aways up to 655 A): pack voltage fell only 0.03-0.04 V per A (1635:497C,
 # two check watches, up to 969 A, rough fits), about 2-3 % at 300 A. With the front unit's E301 added (next entry), current and power models fit almost
 # equally (R2 0.990 / 0.989), but above 200 A the current model's median error is -0.6 A against -4 to -6 A for power (111 reads): leans to a current,
-# one day. Pack A per combined count 0.101 / 0.100 at 120-200 / over 200 A. P (no action).
-- {id: pack_current_follow_1637, module: "1637", did: "E301", name: "Moves with the HV pack current (about 0x2000 at zero; about 0.09 A per count at 30-110 km/h: fits a current, not a torque)", type: u, add: -8192, confidence: P,
+# one day, modelled voltage. With measured 497C on 2026-12-15 and 2026-12-16, pack current rose 0.0981 and 0.0988 A per
+# combined count (4249 and 2202 probe pairs). Median absolute errors above 200 A: 5.5 and 4.9 A vs 8.1 and 6.0 A for power.
+- {id: pack_current_follow_1637, module: "1637", did: "E301", name: "Moves with HV pack current (about 0x2000 at rest; about 0.10 A per count when added to the front reading)", type: u, add: -8192, confidence: P,
    examples: [{raw: "2039", value: 57}, {raw: "1f51", value: -175}]}
+# 2026-12-16 archive: at E303 - 16384 > 500, E308 vs (E301 - 8192) / (E303 - 16384) gave r 0.985-0.993
+# on ten days. Raw counts only: the fit does not establish a physical unit or the behaviour near rest.
+- {id: rear_current_speed_ratio, module: "1637", did: "E308", name: "Follows the rear current reading divided by rear motor speed while moving forward", type: u, confidence: P,
+   examples: [{raw: "2104", value: 8452}, {raw: "1f84", value: 8068}]}
+# Against front E301, r 0.72-0.86 on nine days. Dividing by speed weakens the fit on 2026-11-23.
+- {id: front_current_follow_e308, module: "1631", did: "E308", name: "Moves with the front drive unit's current reading", type: u, confidence: P,
+   examples: [{raw: "1ffc", value: 8188}, {raw: "2010", value: 8208}]}
 # 1631 E301: the front unit's counterpart of 1637:E301. About 0x2000 at rest; away from it (more than 20 counts) in about 13 % of drive reads, and
 # in the probe watches only while the front motor 1601:E3E8 turned (434 of 437 such reads; the other 3 while 1631:E307 read 09).
 # Same-pass pairs, 2026-12-13 probe watches: pack current = 0.100 x 1637:E301 + 0.097 x 1631:E301 + 4 A (3818 reads, R2 0.99; rear alone 0.90).
@@ -702,7 +714,7 @@
 - {id: climate_follow_4a29, module: "1601", did: "4A29", name: "Rises within about a minute of a climate start and falls back within about 20 s of a stop (meaning and unit unknown)", type: u, confidence: C,
    examples: [{raw: "0000016a", value: 362}, {raw: "00000326", value: 806}]}
 # Matrix segments: 32 bytes of segment brightness, then ff padding (84 bytes). Parked 2026-11-14 (main beam on/off twice, dipped twice, noted):
-# dipped lights the first 8 segments of row 2, main beam both rows peaking mid-row (which end faces the car centre is not established). Shading in traffic is P (findings.md).
+# dipped lights the first 8 segments of row 2, main beam both rows peaking toward the car centre (segments 9-10 left, 7-8 right). Shading in traffic is P (findings.md).
 - {id: matrix_segments, module: "1BB3,1BB4", did: "7022", name: "Matrix headlamp segment brightness (2 rows of 16)", len: 32, repeat: {count: 32, len: 1, type: u}, confidence: C,
    examples: [{raw: "0f141e28323232325050323228281e140f141e28323232324141322828281e14ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
      value: [15, 20, 30, 40, 50, 50, 50, 50, 80, 80, 50, 50, 40, 40, 30, 20, 15, 20, 30, 40, 50, 50, 50, 50, 65, 65, 50, 40, 40, 40, 30, 20]}]}

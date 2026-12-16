@@ -57,7 +57,7 @@ Decode rests on values seen on the car; no full payload hex in the docs (or labe
 | `1635` | `4805` | ~pack voltage x 0.01 (421 V); role not settled | findings.md § 1635 |
 | `1635` | `49EC` | charge counter: 0 -> 46-54 in a 7 kW AC charge; scale unknown | findings.md § 1635 |
 | `1701` | `F449` | accelerator pedal (OBD PID 49): `00` at rest/regen/brake, `06`-`6A` pulling away; scale not established | findings.md § 1701; DISCOVERIES.md entry 2026.11.13 |
-| `1656` | `D110` | a 12 V reading (mV), a median 0.08-0.12 V above `1656:4947` on 12 days and following its two levels (r 0.97-0.99 on four days); not tied to pack current (same-pass pairs, 2026-12-15) | findings.md § 1656; modules.md row 1656 |
+| `1656` | `D110` | catalogued as `supply_v_d110_1656` (P): follows the 12 V rail, typically 0.1 V higher, not the pack current | findings.md § 1656; modules.md row 1656 |
 | `1670`,`1676` | `3019` | landed as `steering_angle_raw_psc` (C): `1670:3019` = `0x3853` - 0.5614 x `1672:3019` (unsigned, opposite sign, 2026-11-16); `1676` reads within 0-2 counts of `1670`, up to 4 while turning | findings.md `1670`, `1676` sections |
 | `1BB3,1BB4` | `435F`-`4362` | four duty channels (same shape as `435C`/`435D`): sit at 15 %, drop to 0 on the indicating side — DRL/position dimming (guess) | findings.md § 1BB3 |
 | `1A01` | `4218` | wiper switch/mode state: `00`/`20`/`40`, changed with the button, reads `40` through the day; labels unknown | findings.md § 1A01; DISCOVERIES.md entry 2026.11.13 |

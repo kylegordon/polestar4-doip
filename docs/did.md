@@ -9,7 +9,7 @@ per candidate: verdict, evidence, procedure pointer, entry pointer), [did-sessio
 ## State
 
 - `docs/did-map.csv`: 5,312 answering module:DID pairs (status ok) across 45 modules — 1,947 distinct DIDs (2026-11-25, after the 4.3.0 rescans; `1691` alone adds 701).
-- `catalogue/signals.yaml`: 181 decoded signals (2026-12-07).
+- `catalogue/signals.yaml`: 199 decoded signals (123 Confirmed, 76 Provisional, 2026-12-16).
 - Transfer candidates ([did-ledger.md](did-ledger.md) T01-T36): 36 — 0 settle-from-data, 9 needs-session
   (T01, T04, T12, T13, T15-T19), 16 ruled-out (T23, T25, T26, T29, T33 by length; T03, T05, T20-T22, T24, T27,
   T28, T30-T32 by the recorded data, 2026-12-07), 3 superseded (T06, T07 by the own `1670`/`1676` angle signal;

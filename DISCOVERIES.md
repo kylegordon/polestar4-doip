@@ -10,9 +10,9 @@ New Provisional, Stronger, still Provisional, Corrections, Leads, Not found). Wi
 heading per module from catalogue/modules.yaml (a short group name when one heading covers several modules), in address order. Each signal is one bullet, "`MODULE:DID` plain name", in DID order,
 with the evidence as plain sub-bullets that name other signals in words, not codes. -->
 
-## 2026.12.13 - Front drive unit's pack-current value
+## 2026.12.13 - Charge inlet lights, climate, seat heating, windows and drive units
 
-From two drives on 2026-12-13 logged by the in-car laptop, with a fast watch of the drive units' current values, pack current, speed, drive mode, brake and parking brake, checked against every earlier drive log. On 2026-12-15 the older logs were reread for signals that already met the bar, one scale was corrected, and false hazard records and cautions were removed.
+The parked tests on 2026-12-16 add to the drive and charging records. The review covers 26 recorded days from 2026-11-10 to 2026-12-16, including two days when the laptop recorded pack voltage alongside both drive units' current readings.
 
 **Now Confirmed**
 
@@ -31,11 +31,15 @@ From two drives on 2026-12-13 logged by the in-car laptop, with a fast watch of 
   - With the front at 18 °C and rear on Auto on 2026-12-16, it went from 96 to 57-58 and back three times. It followed the moving flap rather than jumping to the target.
   - The owner saw the airflow animation appear twice at 21 °C and disappear twice at 20 °C. The front blower stayed at the same level.
 - `1A11:980E` front blower level
-  - On 2026-12-16 it climbed with all nine manual settings. It reached 100 twice at speed 9 and settled back at 32 twice at speed 1.
+  - It reached 100 twice at speed 9 and settled back at 32 twice at speed 1. Settings 2 to 8 rose in order on one pass only.
+- `1A11:D214` remote climate start in the event log
+  - With the cable out on 2026-12-16, each of four remote starts put `05` first, 4-8 seconds before the running flag came on. After each stop the newest two entries were `04` and `06` with the same timestamp.
+  - That pair also appeared during slow polling with climate off on 2026-11-22. It cannot identify a stop on its own.
 
 #### 1A12 Driver door (right front) (DDM)
 - `1A12:4035` driver's own window switch
   - Two manual cycles on 2026-12-16 gave `48` down and `24` up in the first byte. Two automatic cycles gave `90` down and `6c` up. The rear switches and lock indications on this panel remain Provisional.
+  - The first byte also read `01` and `02` during rear-left switch use. Neither means a driver window request.
 - `1A12:42C5` window closure counter
   - It advanced from 3232 to 3236, once at each closure and neither time the window reached fully open.
 - `1A12:D008` window motor request
@@ -46,6 +50,7 @@ From two drives on 2026-12-13 logged by the in-car laptop, with a fast watch of 
   - On 2026-12-16 two changes each way between levels 1 and 2 gave `20` and `40`. Two separate level 3 cycles gave `60` and `00` at switch-off.
 - `1A27:F1F4` driver seat heater output
   - On 2026-12-16 it rose from 0 to 100 and returned to 0 twice with level 3. It also held at 100 through the short changes between levels 1 and 2.
+  - Two remote starts with driver heat at 3 also produced 100, with brief dips through 68 or 72 to zero. It stayed at zero for two starts with driver heat off.
 
 #### 1A28 Passenger seat (SMP)
 - `1A28:983E` passenger seat heating levels
@@ -58,6 +63,7 @@ From two drives on 2026-12-13 logged by the in-car laptop, with a fast watch of 
 - `1A29:983E` rear seat heating levels, all four settings on each side
   - On 2026-11-22 the left level went to 3 twice and back twice, and the right level the same, each at a marked climate start or stop with that seat set to level 3.
   - On 2026-12-16 each side went from 1 to 2 and back twice, with the other side off. Left gave `20` and `40`, right `04` and `08`.
+  - Remote starts with left 1 and right 2 gave `28` twice. Left 2 and right 1 gave `44` twice. At two stops the reading briefly passed through `6c` before zero without a level 3 request.
 
 **New Confirmed**
 
@@ -65,6 +71,7 @@ From two drives on 2026-12-13 logged by the in-car laptop, with a fast watch of 
 - `1A29:F1F4` rear seat heater outputs
   - Two level 3 cycles per side on 2026-11-22 showed 100 in the first byte for left and the second for right, back to zero at switch-off. There were brief drops to zero during heating.
   - On 2026-12-16 the active side held at 100 through levels 1 and 2 while the other stayed at zero.
+  - With both sides selected remotely, both reached 100 on all four starts. One side could drop to zero while the selected levels held.
 
 **New, Provisional**
 
@@ -79,8 +86,26 @@ From two drives on 2026-12-13 logged by the in-car laptop, with a fast watch of 
   - About `0x2000` at rest; away from it in about 13 % of drive reads, and on the fast watches only while the front motor turned (434 of 437 such reads, the rest during change-over).
   - Pack current fits about 0.1 A per count of this value plus about 0.1 A per count of the rear inverter's matching value: 99 % of the variation explained over 3818 reads on the fast watches, against 90 % with the rear alone.
   - On five earlier drive days its share per count was near the rear one's, 0.08-0.12 A.
+- `1631:E308` follows the front unit's current reading
+  - On nine days with at least 30 pairs, the correlation was 0.72-0.86. Dividing by motor speed improved the fit on eight days but weakened it on 2026-11-23.
+
+#### 1637 Rear inverter / e-machine (IEM)
+- `1637:E308` follows the rear current reading divided by rear motor speed
+  - Across 4,082 passes above 500 forward speed counts, the correlation was 0.985-0.993 on each of ten days, against 0.82-0.92 for current alone. This does not establish a unit.
+
+#### 1656 Charging-related (?)
+- `1656:D110` second 12 V reading
+  - It follows the module's rail reading (correlation 0.983 over 13,657 pairs), typically about 0.1 V higher. The correlation with pack current was only 0.37.
 
 **Stronger, still Provisional**
+
+#### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:E3E9` rear motor speed
+  - It followed the mean of the rear wheel speeds over 10,776 paired readings (correlation 0.9999). This does not establish the motor speed unit independently.
+
+#### 1614 Suspension (SUM)
+- `1614:D92D` road speed and longitudinal acceleration
+  - Byte 0 followed speed in metres per second over 8,319 pairs on 14 days (slope 0.996, correlation 0.9994). Signed byte 1 followed longitudinal acceleration over 6,832 pairs (correlation 0.824).
 
 #### 1631 Front drive motor controller (BCM)
 - `1631:E307` front drive unit active
@@ -90,12 +115,18 @@ From two drives on 2026-12-13 logged by the in-car laptop, with a fast watch of 
 
 #### 1637 Rear inverter / e-machine (IEM)
 - `1637:E301` value that moves with the pack current
-  - With the front unit's matching value added, pull-aways up to 655 A lean to a current over a power: above 200 A a current fit is off by 0.6 A at the median, a power fit by 4-6 A (111 reads, one day).
-  - Pack voltage falls only about 2-3 % at 300 A, so the two differ little; pack current per count held at about 0.10 A from 120 A to over 200 A.
+  - The first comparison on 2026-12-13 used modelled pack voltage. With measured voltage on 2026-12-15 and 2026-12-16, pack current rose by 0.098 and 0.099 A per combined front and rear count (4,249 and 2,202 passes).
+  - Above 200 A, median absolute errors were 5.5 and 4.9 A for current versus 8.1 and 6.0 A for power (174 and 41 passes). Current fits better on both days.
+
+#### 1701 Brake system (BSCM)
+- `1701:F442` module supply voltage
+  - It follows the battery module's 12 V rail (9,304 pairs, correlation 0.9988). During two unplugged climate cycles with driver heat, the median fell by 17 and 29 mV and recovered. The dip did not repeat in the two cycles without driver heat.
 
 **Corrections**
 
 #### 1015 Park assist and surround-view cameras (WAM)
+- `1015:B113` rear-right corner parking distance
+  - The module summary missed this Confirmed channel. The marked obstacle passes on 2026-11-14 and 2026-11-20 established it alongside the front-right corner.
 - `1015:B120` parking sensor channel: no longer called an extra rear sensor
   - It has read 511 (nothing seen) in every log and snapshot that holds it, so which sensor it is has not been shown.
 - `1015:B121` parking sensor channel: no longer called an extra rear sensor
@@ -113,6 +144,7 @@ From two drives on 2026-12-13 logged by the in-car laptop, with a fast watch of 
 - `1601:E37A` displayed state of charge in fine steps: scale corrected to 0.05155 % per count, no offset
   - Against the displayed value in tenths over the 2026-12-11 to 2026-12-13 charge (6.2 to 77.9 %, 1,212 paired readings) the corrected decode is level in every 10 % band; the earlier one (0.0513 per count plus 0.48) read 0.43 high near empty, falling to 0.12 high at 70-80 %.
   - The low-charge figures published in 2026.12.12 become 11.2 % (was 11.6) with the app at 11 %, and 6.1 % (was 6.5) with the app at 6 %.
+  - The same scale holds across all five days with fractional display readings (6,013 paired passes).
   - Above 78 % only whole-percent readings exist. Still Provisional.
 
 #### 1601, 1691 Vehicle dynamics / parking brake (VDDM, ?)
@@ -120,6 +152,10 @@ From two drives on 2026-12-13 logged by the in-car laptop, with a fast watch of 
   - The cautions dated from one silence of the module 3 s after the car woke (2026.11.13).
   - Every later read was refused cleanly as not supported, with the module still answering: the last of the five on 2026-11-12, the other four in a paced read on 2026-11-14, and all five at the second address in an ordinary scan on 2026-11-22.
   - Removed by the owner on 2026-12-15; ordinary scans and watches no longer skip them.
+
+#### 1631 Front drive motor controller (BCM)
+- `1631:E303` front motor speed
+  - The hardware summary now matches the Confirmed signal. The front motor stopped and restarted with drive-mode changes while the rear motor kept turning.
 
 #### 1650 Charger and charge inlet (CDD)
 - `1650:EE24` charge cable lock: two intermediate readings in each direction
@@ -133,11 +169,6 @@ From two drives on 2026-12-13 logged by the in-car laptop, with a fast watch of 
   - The average held through every gap of 9 minutes or less between reads (332 gaps).
   - After 11 minutes or more with no reads (15 of 15 times, from 11 minutes to 10 days, eight with a drive in between, seven without) it showed a different value, always a multiple of 16 and not an average, which then stayed, also through the next charge, until that charge ended.
   - What that other value is is not known. Still Confirmed for the value at the charge end.
-
-#### 1656 Charging-related (?)
-- `1656:D110` is a 12 V reading, not tied to the pack current
-  - On the 12 days with enough readings it sits a median 0.08-0.12 V above this module's 12 V rail value and follows the rail's two levels; on the four days holding both levels the two agree closely (7,510 readings taken in the same pass).
-  - Against the pack current, readings taken in the same pass show no steady link on any of 12 days; the earlier figure for 2026-11-20 does not hold.
 
 #### 1A01 Central electronics / body (CEM)
 - `1A01:41E9` washer request B: pulses during washer use, not one per press
@@ -156,10 +187,6 @@ From two drives on 2026-12-13 logged by the in-car laptop, with a fast watch of 
   - Its bytes are digits in the same layout as every other module's part number; its first four bytes shown as text had been published as a four-character code.
 
 **Leads**
-
-#### 1637 Rear inverter / e-machine (IEM)
-- `1637:E308` follows the rear inverter's pack-current value more closely than the pack current
-  - Against the pack current it fails the bar on four of eight days; against the inverter's own value, read in the same pass, it agrees on all eight.
 
 #### 1701 Brake system (BSCM)
 - `1701:D946` is not shown to rise with pedal force

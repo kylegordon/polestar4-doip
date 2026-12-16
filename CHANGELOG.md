@@ -5,6 +5,8 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 
 ## 2026-12-16 - Charge inlet, climate, seats, creep and driver window
 
+- Archive review: added Provisional decoders for both drive units' `E308` readings and `1656:D110`. Added the front `E308` comparison to `catalogue/checks.yaml`. Reconciled the module and hardware summaries with the signal grades and updated the current fit using measured voltage.
+- `climate_event_log` to C for remote starts. Added mixed rear heat examples and recorded the unplugged supply test.
 - `catalogue/signals.yaml`: `inlet_leds` now decodes solid teal/blue and green on rather than inferring a pulse from one reading. `charge_cable_lock` now distinguishes two intermediate readings in each direction.
 - `blower_level` and `rear_air_distribution_target` to C. Both rear flap readings with `_target` IDs now describe position; the IDs are unchanged for existing users.
 - `creep` (Park only), `seat_heater_output_driver` and `window_direction_driver` to C. Confirmed levels 1 and 2 on all four seats. Added separate rear heater outputs and a decoder for the driver's own window switch, keeping the other panel readings Provisional.
