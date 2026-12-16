@@ -423,11 +423,12 @@
    examples: [{raw: "646221", value: 98}]}
 - {id: rear_air_distribution, module: "1A11", did: "D92F", name: "Rear air distribution flap (low = floor, high = B-pillar vents)", offset: 1, len: 1, type: u, confidence: C,
    examples: [{raw: "232321", value: 35}, {raw: "605f21", value: 95}]}
-# 9809 C (2026-11-22): steps to 98 at climate start with a 28 C target and to 2 with 16 C (twice each), about 1 s ahead of D92D.
-- {id: rear_temp_flap_target, module: "1A11", did: "9809", name: Rear temperature blend flap target, offset: 2, len: 1, type: u, confidence: C,
+# Keep the original IDs. During movement both readings followed byte 1 of the corresponding flap, not the step in byte 0
+# (2026-11-14 watch-rearflaps-1114 and 2026-12-16 watch-climate-manual; see docs/findings.md).
+- {id: rear_temp_flap_target, module: "1A11", did: "9809", name: Rear temperature blend flap position (second reading), offset: 2, len: 1, type: u, confidence: C,
    examples: [{raw: "4e5c6200", value: 98}]}
-- {id: rear_air_distribution_target, module: "1A11", did: "980A", name: Rear air distribution flap target, offset: 3, len: 1, type: u, confidence: P,
-   examples: [{raw: "101c0023", value: 35}]}
+- {id: rear_air_distribution_target, module: "1A11", did: "980A", name: Rear air distribution flap position (second reading), offset: 3, len: 1, type: u, confidence: C,
+   examples: [{raw: "101c0023", value: 35}, {raw: "372a0060", value: 96}, {raw: "372a0039", value: 57}]}
 # 03 seen once (2026-12-07, after a key card lock; remote locks give 01), P; 01/02 carry the C rating. Same on 4056.
 - {id: front_door_lock, module: "1A12,1A13", did: "4054", name: Door lock (front doors), values: {"02": unlocked, "01": locked, "03": "locked (seen once, after a key card lock)"}, confidence: C,
    examples: [{raw: "02", value: unlocked}, {raw: "01", value: locked}]}
@@ -590,11 +591,12 @@
 - {id: ac_supply_voltage, module: "1650", did: "EE12", len: 2, name: "AC supply voltage while plugged in (also while the wallbox pauses; about 1530 and flat through a DC charge, so not a DC voltage)", type: u, unit: " V", unavailable: ["ffff"], confidence: P,
    examples: [{raw: "00e8", value: 232}, {raw: "ffff", value: "not available"}]}
 # Climate on/off via the app (2026-11-22 10:43-10:53, two on and two off, nobody in the car; later starts in the setpoint and seat tests agree): 9804 byte 3 and 980E byte 3 go
-# 00 -> 01 with climate on and back with off; 980E byte 0 (00 off, 0x17-0x56 while on) may be the blower level.
+# 00 -> 01 with climate on and back with off.
 - {id: climate_running, module: "1A11", did: "9804", offset: 3, len: 1, name: Climate running, values: {"00": "off", "01": "on"}, confidence: C,
    examples: [{raw: "6b1400000000", value: "off"}, {raw: "6b0000010000", value: "on"}]}
-- {id: blower_level, module: "1A11", did: "980E", offset: 0, len: 1, name: "Blower level? (0 off)", type: u, confidence: P,
-   examples: [{raw: "3700000100", value: 55}]}
+# 2026-12-16 watch-climate-manual: front fan 1 to 9 and back twice, first ascent through every setting.
+- {id: blower_level, module: "1A11", did: "980E", offset: 0, len: 1, name: "Front blower level (0 off)", type: u, confidence: C,
+   examples: [{raw: "2000000100", value: 32}, {raw: "6400000100", value: 100}]}
 # 1A11 D214 is a log of 5-byte entries (type byte, 4-byte DD00-style 0.1 s stamp), newest first, like 1A01:D214 (key_card_log). A type-05
 # entry appears at climate start (the 2 on/off starts and the 4 setpoint starts, 2026-11-22); while climate is off 04/06 pairs are added every ~9 s.
 # 2026-12-12 sweep: each watch pass that wakes the module adds one 04 at its first 1A11 read, then 06 about 8 s later (48 and 40 passes on

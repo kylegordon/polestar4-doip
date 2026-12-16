@@ -3,9 +3,10 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
-## 2026-12-16 - Charge inlet LEDs and cable lock
+## 2026-12-16 - Charge inlet LEDs, cable lock and climate
 
 - `catalogue/signals.yaml`: `inlet_leds` now decodes solid teal/blue and green on rather than inferring a pulse from one reading. `charge_cable_lock` now distinguishes two intermediate readings in each direction.
+- `blower_level` and `rear_air_distribution_target` to C. Both rear flap readings with `_target` IDs now describe position; the IDs are unchanged for existing users.
 
 ## 2026-12-15 — 1601/1691 cautions removed; `clear-hazard`
 

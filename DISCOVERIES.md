@@ -22,6 +22,13 @@ From two drives on 2026-12-13 logged by the in-car laptop, with a fast watch of 
   - It read empty with the owner in the passenger seat, in the rear left seat and indoors; occupied in the driver seat (2026-11-13) and each time the log has the owner back in the car (2026-11-14).
   - Most of the changes came with a change of the car's power mode, but both values were read in the same power mode, so the mode does not explain it.
 
+#### 1A11 Climate (CCM)
+- `1A11:980A` rear air distribution flap position, second reading
+  - With the front at 18 °C and rear on Auto on 2026-12-16, it went from 96 to 57-58 and back three times. It followed the moving flap rather than jumping to the target.
+  - The owner saw the airflow animation appear twice at 21 °C and disappear twice at 20 °C. The front blower stayed at the same level.
+- `1A11:980E` front blower level
+  - On 2026-12-16 it climbed with all nine manual settings. It reached 100 twice at speed 9 and settled back at 32 twice at speed 1.
+
 #### 1A28 Passenger seat (SMP)
 - `1A28:F1F4` passenger seat heater output, for off and full only
   - On 2026-11-22 it went to full twice and back to zero twice, each at a marked climate start or stop with that seat set to level 3.
@@ -116,6 +123,10 @@ From two drives on 2026-12-13 logged by the in-car laptop, with a fast watch of 
   - Three pulses for two presses on 2026-11-20 (the extra one on the press where the pump sprayed twice) and five within 7 s for one held press on 2026-11-13. None on plain wipes, which is what the Confirmed rating covers.
 - `1A01:421C` rear fog lamps: Confirmed to Provisional
   - The records hold one on and one off (2026-11-14). The second round noted in the session log was not recorded, and no log has caught it on since.
+
+#### 1A11 Climate (CCM)
+- `1A11:9809` rear temperature blend flap position, second reading
+  - Previously called the target. During movement on 2026-11-14 and 2026-12-16 it was closer to the position than the first byte of the flap reading in 204 of 212 same-second comparisons where those bytes differed.
 
 #### 1A12 Driver door (right front) (DDM)
 - `1A12:D008` window motor request: Confirmed to Provisional on this door
