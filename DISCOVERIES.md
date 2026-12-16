@@ -192,6 +192,14 @@ The parked tests on 2026-12-16 add to the drive and charging records. The review
 - `1701:D946` is not shown to rise with pedal force
   - Against pedal travel it agrees on two days and weakly on a third (148 readings); six more days have too few readings to judge (4 to 25 each).
 
+**Not found**
+- Charge target: none of the 5,303 known DIDs on any module follows it.
+  - On 2026-12-16 the target was set from Home Assistant to 90, 80, 90 and 80 %, with the car confirming each step through the app, and every known DID was read after each step. No DID matched in both 90 % reads and both 80 % reads while differing between the two levels.
+  - A scheduled AC charge started between the first two steps. Among the three reads taken while charging, the few values that differed are the charge inlet lights timing out, or values that also change often during drives and on other days.
+  - A fifth full read at 100 % (set in the app later that evening) found 374 values that differed from all four earlier reads. Each one either varies on other days at the same target, read the same value before, or counts up over time. The climate byte that read 100 is one of these: it read 100 during the 2026-12-05 climate tests too, and has ranged from 59 to 100.
+  - The 33 DIDs that had refused because conditions were wrong were tried again while charging at 100 %; 32 still refused and the one that answered is a counter. Every answering module has had its full range read.
+  - The vehicle dynamics module byte that has read 80 in every record since 2026-11-12 stayed at 80 with the target at 90, and again with it at 100 (set in the app later that evening), so it is not the target.
+
 ## 2026.12.12 - Displayed state of charge and charge energy confirmed
 
 From the 2026-12-11 evening drive, the overnight AC charge, load tests while charging on 2026-12-12 and a sweep of every open caveat against all earlier logs, logged by the in-car laptop and checked against the app's battery level and the wallbox's meter, both as logged by Home Assistant.
