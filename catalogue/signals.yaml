@@ -328,7 +328,8 @@
 # the Polestar 4 rear motor TZ220XSA02. With 255/50 R20 tyres that is an overall reduction of about 11.6-11.9:1 (inference).
 - {id: motor_speed_front, module: "1601", did: "E3E8", name: "Front motor speed (about 0, within 2, when stopped or disconnected, as when cruising in Range; unit rpm is provisional)", type: u, add: -20000, unit: " rpm", confidence: C,
    examples: [{raw: "4e20", value: 0}, {raw: "5dd6", value: 4022}, {raw: "4e1e", value: -2}]}
-# E3E9: 82.8 counts per km/h of the rear-axle wheel speeds (n 5,409, sd 0.41); in turns it follows the rear axle, not the front. P: no action changes it on its own.
+# E3E9: 82.8 counts per km/h of the rear-axle wheel speeds (n 5,409, sd 0.41); in turns it follows the rear axle, not the front. 2026-12-16 archive
+# review: against the mean rear wheel speed r 0.9999 over 10,776 paired reads. P: no action changes it on its own.
 - {id: motor_speed_rear, module: "1601", did: "E3E9", name: "Rear motor speed (0 = stopped; unit rpm is provisional)", type: u, add: -20000, unit: " rpm", confidence: P,
    examples: [{raw: "4e20", value: 0}, {raw: "5e56", value: 4150}]}
 # Longitudinal acceleration: about 128 counts per m/s2 against the derivative of D003 (r 0.75-0.84). SIGN CORRECTED 2026-11-15: + = speeding up
@@ -466,7 +467,7 @@
 - {id: seat_heater_output_rear_right, module: "1A29", did: "F1F4", name: "Rear right seat heater output (0 off, 100 seen at all three levels)", offset: 1, len: 1, type: u, confidence: C,
    examples: [{raw: "6400", value: 0}, {raw: "0064", value: 100}]}
 # 40A3 recline: C on 2026-12-18 (watch-chassisrecline.log): each side fully back (530-531) and fully upright (18-19) twice, left on its own,
-# right on its own, then both together; the other side stayed put each time it was not moved. 2026-11-14 added one upright move on each side.
+# right on its own, then both one after the other; the other side stayed put each time it was not moved. 2026-11-14 added one upright move on each side.
 - {id: rear_recline_left, module: "1A29", did: "40A3", name: "Rear left backrest recline (0x0013 upright, about 0x0213 fully back)", offset: 2, len: 2, type: u, confidence: C,
    examples: [{raw: "ffff0013ffffffff0013ffffffffffff", value: 19}]}
 - {id: rear_recline_right, module: "1A29", did: "40A3", name: "Rear right backrest recline (0x0013 upright, about 0x0213 fully back)", offset: 8, len: 2, type: u, confidence: C,
@@ -484,6 +485,8 @@
 # Down codes 02/04 seen once on each rear door (2026-12-05); the up codes carry the C rating.
 - {id: rear_window_switch_own, module: "1A21,1A22", did: "403B", name: Own-door window switch (rear doors), values: {"00": rest, "01": step 1 up, "03": step 2 up, "02": step 1 down, "04": step 2 down}, confidence: C,
    examples: [{raw: "01", value: step 1 up}, {raw: "03", value: step 2 up}, {raw: "04", value: step 2 down}, {raw: "00", value: rest}]}
+# driver_window_switch: byte 0 also reads 01 and 02 during rear-left switch use (008000/018000, 010000/020000 in the panel reading); those
+# are not driver window requests and are left undecoded here.
 - {id: driver_window_switch, module: "1A12", did: "4035", name: "Driver's own window switch", offset: 0, len: 1, values: {"00": rest, "24": manual up, "48": manual down, "6c": auto up, "90": auto down}, confidence: C,
    examples: [{raw: "480000", value: manual down}, {raw: "6c0000", value: auto up}]}
 - {id: driver_door_window_switches, module: "1A12", did: "4035", name: "Driver-door panel (rear left 008000/018000 up, 010000/020000 down; rear right 001000/003000 up, 002000/004000 down; 000030 pulses at a lock and an unlock by the owner at the car (2026-12-05), held after a card unlock; 000a00 held after a card lock)", encoding: raw, confidence: P,

@@ -26,11 +26,11 @@ The parked tests on 2026-12-16 and 2026-12-18 add to the drive and charging reco
 
 #### 1635 HV battery (BECM)
 - `1635:EE02` 12 V rail, second reading
-  - On 2026-12-18, with the car unplugged, remote climate was switched on and off twice from Home Assistant. Both times the 12 V converter in the charger module started at climate-on and stopped about 5 minutes after climate-off. Each time this reading stepped by about 1.5-2 V between its level at rest and its level with the converter running, together with the other 12 V readings. It started to move within one polling pass of the converter starting or stopping (about 1 s; the first step was sampled about every 7 s); the rises settled within about 2 s and the falls over about 15-20 s.
+  - On 2026-12-18, with the car unplugged, remote climate was switched on and off twice from Home Assistant. Both times the 12 V converter in the charger module started at climate-on and stopped about 5 minutes after climate-off. Each time this reading stepped by about 1.3-2 V between its level at rest and its level with the converter running, together with the other 12 V readings. It started to move within one polling pass of the converter starting or stopping (about 1 s; the first step was sampled about every 7 s); the rises settled within about 2 s and the falls over about 15-20 s.
 
 #### 1635, 1656 12 V rail (BECM, ?)
 - `1635:4947` and `1656:4947` 12 V rail
-  - On 2026-12-18, with the car unplugged, remote climate was switched on and off twice from Home Assistant. Both times the 12 V converter in the charger module started at climate-on and stopped about 5 minutes after climate-off. Each time this reading stepped by about 1.5-2 V between its level at rest and its level with the converter running, together with the other 12 V readings. It started to move within one polling pass of the converter starting or stopping (about 1 s; the first step was sampled about every 7 s); the rises settled within about 2 s and the falls over about 15-20 s.
+  - On 2026-12-18, with the car unplugged, remote climate was switched on and off twice from Home Assistant. Both times the 12 V converter in the charger module started at climate-on and stopped about 5 minutes after climate-off. Each time this reading stepped by about 1.3-2 V between its level at rest and its level with the converter running, together with the other 12 V readings. It started to move within one polling pass of the converter starting or stopping (about 1 s; the first step was sampled about every 7 s); the rises settled within about 2 s and the falls over about 15-20 s.
   - On the battery module: the owner's meter at the boot socket (not calibrated) read 12.11 V and 14.20 V. This reading was 12.09 V and 13.94 V at those times, so about 0.25 V low with the converter running.
   - On the charging module: against the owner's meter it read 11.98 V at 12.11 V and 14.11 V at 14.20 V.
 
@@ -80,7 +80,7 @@ The parked tests on 2026-12-16 and 2026-12-18 add to the drive and charging reco
 
 #### 1A29 Rear seats (heating, recline) (SMB)
 - `1A29:40A3` rear backrest recline, left and right
-  - On 2026-12-18 each rear backrest went fully back and fully upright twice: left alone, right alone, then both together. Fully back read 530-531 and upright 18-19, and the seat that was not moved kept its reading.
+  - On 2026-12-18 each rear backrest went fully back and fully upright twice: left alone, right alone, then both, one after the other. Fully back read 530-531 and upright 18-19, and the seat that was not moved kept its reading.
 - `1A29:983E` rear seat heating levels, all four settings on each side
   - On 2026-11-22 the left level went to 3 twice and back twice, and the right level the same, each at a marked climate start or stop with that seat set to level 3.
   - On 2026-12-16 each side went from 1 to 2 and back twice, with the other side off. Left gave `20` and `40`, right `04` and `08`.
@@ -90,13 +90,13 @@ The parked tests on 2026-12-16 and 2026-12-18 add to the drive and charging reco
 
 #### 1656 Charging-related (?)
 - `1656:D110` second 12 V reading
-  - On 2026-12-18, with the car unplugged, remote climate was switched on and off twice from Home Assistant. Both times the 12 V converter in the charger module started at climate-on and stopped about 5 minutes after climate-off. Each time this reading stepped by about 1.5-2 V between its level at rest and its level with the converter running, together with the other 12 V readings. It started to move within one polling pass of the converter starting or stopping (about 1 s; the first step was sampled about every 7 s); the rises settled within about 2 s and the falls over about 15-20 s.
+  - On 2026-12-18, with the car unplugged, remote climate was switched on and off twice from Home Assistant. Both times the 12 V converter in the charger module started at climate-on and stopped about 5 minutes after climate-off. Each time this reading stepped by about 1.3-2 V between its level at rest and its level with the converter running, together with the other 12 V readings. It started to move within one polling pass of the converter starting or stopping (about 1 s; the first step was sampled about every 7 s); the rises settled within about 2 s and the falls over about 15-20 s.
   - It follows the module's rail reading (correlation 0.983 over 13,657 pairs), typically about 0.1 V higher. The correlation with pack current was only 0.37.
   - Against the owner's meter it read 12.08 V at 12.11 V and 14.15 V at 14.20 V.
 
 #### 1A01 Central electronics / body (CEM)
 - `1A01:402A` 12 V supply, in 0.1 V steps
-  - On 2026-12-18, with the car unplugged, remote climate was switched on and off twice from Home Assistant. Both times the 12 V converter in the charger module started at climate-on and stopped about 5 minutes after climate-off. Each time this reading stepped by about 1.5-2 V between its level at rest and its level with the converter running, together with the other 12 V readings. It started to move within one polling pass of the converter starting or stopping (about 1 s; the first step was sampled about every 7 s); the rises settled within about 2 s and the falls over about 15-20 s.
+  - On 2026-12-18, with the car unplugged, remote climate was switched on and off twice from Home Assistant. Both times the 12 V converter in the charger module started at climate-on and stopped about 5 minutes after climate-off. Each time this reading stepped by about 1.3-2 V between its level at rest and its level with the converter running, together with the other 12 V readings. It started to move within one polling pass of the converter starting or stopping (about 1 s; the first step was sampled about every 7 s); the rises settled within about 2 s and the falls over about 15-20 s.
   - It read 12.0-12.1 V when the owner's meter at the boot socket read 12.11 V, and 14.1-14.2 V when the meter read 14.20 V. In 22 of the 23 earlier snapshots that also read the battery module's 12 V rail, it read between 0.01 V below and 0.26 V above it; the other, just after the 2026-11-22 software update, read 12.6 V against 14.0 V.
   - The same module's general supply reading stayed within one 0.1 V step of it in every pass. That general reading also followed the steps on the gateway module, but the other modules that carry it were not watched, so it stays Provisional.
   - Correction: an earlier note took it for a copy of the module temperature.
@@ -223,7 +223,7 @@ The parked tests on 2026-12-16 and 2026-12-18 add to the drive and charging reco
 - `1A01:4222` third byte follows the rear fog lamps
   - It went from `00` to `ff` with each rear fog switch-on on 2026-12-18 and back with each switch-off (two rounds). The welcome light bytes did not change.
 - `1A01:42EF` may report rain on the windscreen
-  - It read `000082` in all 103 earlier snapshots. On 2026-12-18, with rain on the windscreen and the car on, it flickered to `000282` 14 times in about 35 s, with the wipers off and no swipe. One evening only.
+  - It read `000082` in all 103 earlier snapshots. On 2026-12-18, with rain on the windscreen and the car on, it flickered to `000282` seven times in about 30 s, with the wipers off and no swipe. One evening only.
   - A snapshot of the wet screen just before a single wiper swipe read `000082`, and one straight after the swipe read `000282`, so the flicker is not yet tied to the screen being wet.
 
 #### 1701 Brake system (BSCM)
@@ -234,7 +234,7 @@ The parked tests on 2026-12-16 and 2026-12-18 add to the drive and charging reco
 - Ambient lighting brightness and theme: no reading found that follows either.
   - On 2026-12-18 the owner changed the theme and back. Every known DID on nine modules (infotainment, central, climate, the four doors, tailgate and interior lighting) was read at each step. Twelve read the same at both readings of the first theme and differently at the other: ten are small drift, and two flags changed once each way (a central module byte at a moment the owner got out of the car, and a passenger door flag), which one round cannot tie to the theme.
   - Brightness went from about 40 % to maximum and minimum on the same modules, then minimum, maximum and minimum again with every known DID on every module read. Forty-five DIDs read the same at both minimums and differently at maximum: counters, small analogue drift, brake-system values that change all the time, a rear door flag that flipped several times a second in an earlier watch, and other door, headlamp and airbag-module values that did not step with the slider in the first round on the nine modules.
-- Charge target: none of the 5,303 known DIDs on any module follows it.
+- Charge target: none of the 5,303 known DIDs on any module follows it (every answering DID except nine head-up display reads, which full reads skip as caution reads).
   - On 2026-12-16 the target was set from Home Assistant to 90, 80, 90 and 80 %, with the car confirming each step through the app, and every known DID was read after each step. No DID matched in both 90 % reads and both 80 % reads while differing between the two levels.
   - A scheduled AC charge started between the first two steps. Among the three reads taken while charging, the few values that differed are the charge inlet lights timing out, or values that also change often during drives and on other days.
   - A fifth full read at 100 % (set in the app later that evening) found 374 values that differed from all four earlier reads. Each one either varies on other days at the same target, read the same value before, or counts up over time. The climate byte that read 100 is one of these: it read 100 during the 2026-12-05 climate tests too, and has ranged from 59 to 100.

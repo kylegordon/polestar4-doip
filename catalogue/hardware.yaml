@@ -71,7 +71,7 @@ components:
   - {name: "12 V supply", detail: "about 14.2 V at the boot socket with the DC-DC converter running (rail readings 13.9-14.3 V, 1635 about 0.25 V low; up to about 15 V in some drive and power-mode snapshots), about 12.1 V at rest and 12.6-12.7 V just after it stops (1635:4947, EE02; 1656:4947, D110; 1A01:402A); per Polestar TJ 37772 the DC-DC converter is in the CDD (1650)", conf: C, source: "docs/findings.md"}
   - {name: "Charge inlet", detail: "inlet LEDs 1650:EE32; lid 1A01:EFF5", conf: C, source: "docs/findings.md"}
   - {name: "On-board charger", detail: "1650 (CDD): AC charge power EE1C, charge state EE31, charge pilot EE13; single-phase 7 kW here", conf: C, source: "2026-12-05 charger test"}
-  - {name: "Suspension", detail: "1614: three chassis modes (D90F Standard, Firm, Nimble), per-corner damper command bytes D93A and corner motion D902 (P); yaw rate D92D (C)", conf: P, source: "docs/findings.md"}
+  - {name: "Suspension", detail: "1614: suspension feel setting D90F (Standard, Firm, Nimble; C), yaw rate D92D (C); per-corner damper command bytes D93A and corner motion D902 (P)", conf: P, source: "docs/findings.md"}
   - {name: "Power steering", detail: "two channels, 1670 and 1676 (sibling parts, same 50 DIDs); both read the steering angle (3019) and a load (D901) that changes with steering direction", conf: C, source: "2026-11-20 full-lock test"}
   - {name: "Brake system", detail: "1701 BSCM: four pressure channels (FE08), two pedal sensors (D905/D906), pedal switch (2B00)", conf: C, source: "docs/findings.md"}
   - {name: "Driver-assistance computer", detail: "1301, firmware names P417_EU and GAS52; seven camera entries (D921-D927), four camera types", conf: P, source: "docs/findings.md"}
