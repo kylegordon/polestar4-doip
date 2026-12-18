@@ -110,3 +110,13 @@
   active_above: 100  # D946 jitters up to about 72 with the pedal at rest; score real presses only
   bar: {min_days: 2, min_pairs: 30, r_min: 0.6}
   opened: 2026-12
+
+- id: supply-1a01-402a-rail
+  signal: lead:1A01:402A
+  hypothesis: 1A01:402A reads the 12 V supply in 0.1 V steps, within about 0.2 V of the 12 V rail reading 1635:4947.
+  kind: linear
+  a: {did: "1A01:402A", scale: 0.1}
+  b: {did: "1635:4947", scale: 0.001}
+  bar: {min_days: 2, min_pairs: 30, r_min: 0.9, slope: [0.9, 1.1]}
+  opened: 2026-12
+  note: C needs the remote climate step test (rail about 14 V and 12 V, twice each way, marked) and a voltmeter reading at the boot socket.
