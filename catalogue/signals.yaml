@@ -203,7 +203,7 @@
 - {id: vehicle_speed, module: "1631", did: "D003", name: Vehicle speed, type: u, scale: 0.0140625, unit: " km/h", confidence: C,
    examples: [{raw: "1544", value: 76.55625}, {raw: "0000", value: 0}]}
 # One noted round each for Firm and Nimble (2026-11-11 drive 2). C on 2026-12-18 (parked, owner at the screen setting "Suspension feel"):
-# Standard, Firm, Standard, Nimble, Standard twice, each change logged within 3-7 s of the call (watch-chassisrecline.log).
+# Standard, Firm, Standard, Nimble, Standard twice, each change logged 3-7 s before it was marked (watch-chassisrecline.log).
 - {id: chassis_mode, module: "1614", did: "D90F", name: Suspension feel setting, values: {"00": Standard, "40": Firm, "30": Nimble}, confidence: C,
    examples: [{raw: "40", value: Firm}, {raw: "30", value: Nimble}]}
 - {id: power_mode, module: "1001,1011,1012,1015,1023,1201,1212,1213,1301,1314,1316,1317,1344,1601,1614,1615,1631,1633,1635,1637,1650,1670,1672,1675,1676,1691,1701,1A01,1A11,1A12,1A13,1A15,1A21,1A22,1A27,1A28,1A29,1A30,1BB3,1BB4,1C01", did: "DD0A", name: Power mode (same DID on every module), values: {"01": parked, "02": awake, "0d": "on (P, R, N, D or moving; not specific to driving)"}, confidence: P,
@@ -334,7 +334,7 @@
    examples: [{raw: "4e20", value: 0}, {raw: "5e56", value: 4150}]}
 # Longitudinal acceleration: about 128 counts per m/s2 against the derivative of D003 (r 0.75-0.84). SIGN CORRECTED 2026-11-15: + = speeding up
 # (r with dv/dt +0.44 on 2026-11-12, +0.82 on 2026-11-13 for both modules, +0.76/+0.74 on 2026-11-15, n up to 7,033). Parked it reads a fixed
-# offset that depends on the slope where the car stands (gravity), so it is an inertial sensor.
+# offset that depends on the slope where the car stands (gravity), so the value comes from an accelerometer; where it is mounted is not shown.
 - {id: long_accel_vddm, module: "1601", did: "2B11", name: "Longitudinal acceleration (+ = speeding up; includes slope)", type: s, scale: 0.0078125, unit: " m/s2", confidence: P,
    examples: [{raw: "00000012", value: 0.140625}, {raw: "fffffff4", value: -0.09375}]}
 - {id: long_accel_bscm, module: "1701", did: "2B11", name: "Longitudinal acceleration (+ = speeding up; includes slope and an offset)", type: s, scale: 0.0078125, unit: " m/s2", confidence: P,
@@ -492,7 +492,7 @@
 - {id: driver_door_window_switches, module: "1A12", did: "4035", name: "Driver-door panel (rear left 008000/018000 up, 010000/020000 down; rear right 001000/003000 up, 002000/004000 down; 000030 pulses at a lock and an unlock by the owner at the car (2026-12-05), held after a card unlock; 000a00 held after a card lock)", encoding: raw, confidence: P,
    examples: [{raw: "6c0000", value: "6c0000"}]}
 # 421C: P from 2026-12-15 (the runs held one round, 2026-11-14). C again 2026-12-18: dipped beam on, owner switched rear fog on, off, on, off;
-# each change logged within 3-4 s of the call (watch-rearfog.log). Byte 2 of 4222 went 00 -> ff and back with it each time (lead).
+# each change logged 3-4 s before it was marked (watch-rearfog.log). Byte 2 of 4222 went 00 -> ff and back with it each time (lead).
 - {id: rear_fog, module: "1A01", did: "421C", name: Rear fog lamps, values: {"00000000": "off", "0000ffff": "on"}, confidence: C,
    examples: [{raw: "0000ffff", value: "on"}, {raw: "00000000", value: "off"}]}
 # Blind-spot lights (2026-11-15 drive, C): right lit 17:40:21 and 17:40:34 with two owner calls of a car alongside on the right; left lit

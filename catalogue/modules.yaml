@@ -1,6 +1,7 @@
 # Modules that answer on the Polestar 4. addr is quoted hex.
 # label: the usual Volvo/Geely short name for a module at that address on related cars (a guess, not read from this car),
-#   except 1001 VGM, which this car's own FD03 build string carries and Polestar TJ 37280 uses for the Polestar 4 gateway.
+#   except 1001 VGM, which this car's own FD03 build string carries and Polestar TJ 37280 uses for the Polestar 4 gateway,
+#   and 1601 VDDM and 1631 BCM, which trace back to this project's first note rather than to a related-car source.
 # role: usual meaning of that label.
 # status: confirmed = behaviour checked on this car; unverified = label only; unknown = no label anywhere.
 - {addr: "1001", label: VGM, role: "gateway (the DoIP entity: answers routing activation and routes every request); its own FD03 build string starts GEA2VGMP, and Polestar TJ 37280 calls the Polestar 4 gateway VGM, Vehicle Gateway Module", status: confirmed}
@@ -21,7 +22,7 @@
 - {addr: "1601", label: VDDM, role: vehicle dynamics / parking brake, status: confirmed}
 - {addr: "1614", label: SUM, role: suspension (chassis mode D90F), status: confirmed}
 - {addr: "1615", label: SCL, role: steering column lock, status: unverified}
-- {addr: "1631", label: BCM, role: "front drive motor controller: E303 = 0x4000 + motor speed (about 83 counts per km/h, the scale of 1601:E3E8) in bursts while driving, matches the rear inverter's 1637:E303 (rear motor speed) at a ratio of about 1.0 when both motors turn, and reads 0 when the front motor is off; vehicle speed D003; brake and parking-brake DIDs refuse", status: confirmed, note: "the BCM label is a related-car guess that does not match the measured role; every one of 1637's 93 DIDs is also on 1631"}
+- {addr: "1631", label: BCM, role: "front drive motor controller: E303 = 0x4000 + motor speed (about 83 counts per km/h, the scale of 1601:E3E8) in bursts while driving, matches the rear inverter's 1637:E303 (rear motor speed) at a ratio of about 1.0 when both motors turn, and reads 0 when the front motor is off; vehicle speed D003; brake and parking-brake DIDs refuse", status: confirmed, note: "the BCM label traces back to this project's first note and does not match the measured role; every one of 1637's 93 DIDs is also on 1631"}
 - {addr: "1633", label: EGSM, role: gear selector, status: unverified}
 - {addr: "1635", label: BECM, role: HV battery, status: confirmed}
 - {addr: "1637", label: IEM, role: rear inverter / e-machine (drive engaged E307, torque direction E319, rear motor speed E303), status: confirmed}

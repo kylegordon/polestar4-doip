@@ -36,7 +36,7 @@ The parked tests on 2026-12-16 and 2026-12-18 add to the drive and charging reco
 
 #### 1656 Charging-related (?)
 - `1656:EE13` charge pilot duty cycle
-  - On 2026-12-05 the wallbox current was stepped 32, 12, 6 and 20 A, then 6, 12, 32 and 20 A. This reading went 53, 19, 9 and 33 %, then 9, 19, 53 and 33 %, the same steps as the charger module's pilot reading, and read 100 % at both charger stops. It had been held at Provisional only while the module was unidentified; on 2026-12-18 the module's 12 V readings were confirmed.
+  - On 2026-12-05 the wallbox current was stepped 32, 12, 6 and 20 A, then 6, 12, 32 and 20 A. This reading went 53, 19, 9 and 33 %, then 9, 19, 53 and 33 %, the same steps as the charger module's pilot reading, and read 100 % at both charger stops. It had been held at Provisional only while the module's status was unknown; with its 12 V readings confirmed on 2026-12-18, the module is now marked confirmed (what it is remains unknown).
 
 #### 1A01 Central electronics / body (CEM)
 - `1A01:20A8` driver seat occupied
@@ -224,7 +224,7 @@ The parked tests on 2026-12-16 and 2026-12-18 add to the drive and charging reco
   - Three pulses for two presses on 2026-11-20 (the extra one on the press where the pump sprayed twice) and five within 7 s for one held press on 2026-11-13. None on plain wipes, which is what the Confirmed rating covers.
 - `1A01:421C` rear fog lamps: back to Confirmed, now with its own records
   - The earlier records held one on and one off (2026-11-14), so it was set to Provisional on 2026-12-15.
-  - On 2026-12-18, with dipped beams on, the owner switched the rear fog on, off, on and off. It read `0000ffff` on and `00000000` off, each within 3-4 s.
+  - On 2026-12-18, with dipped beams on, the owner switched the rear fog on, off, on and off. It read `0000ffff` on and `00000000` off each time, a few seconds before each change was marked.
 
 #### 1A11 Climate (CCM)
 - `1A11:9809` rear temperature blend flap position, second reading
@@ -236,6 +236,10 @@ The parked tests on 2026-12-16 and 2026-12-18 add to the drive and charging reco
 
 **Leads**
 
+#### 1701 Brake system (BSCM)
+- `1701:D946` is not shown to rise with pedal force
+  - Against pedal travel it agrees on two days and weakly on a third (148 readings); six more days have too few readings to judge (4 to 25 each).
+
 #### 1A01 Central electronics / body (CEM)
 - `1A01:4222` third byte follows the rear fog lamps
   - It went from `00` to `ff` with each rear fog switch-on on 2026-12-18 and back with each switch-off (two rounds). The welcome light bytes did not change.
@@ -243,14 +247,10 @@ The parked tests on 2026-12-16 and 2026-12-18 add to the drive and charging reco
   - It read `000082` in all 103 earlier snapshots. On 2026-12-18, with rain on the windscreen and the car on, it flickered to `000282` seven times in about 30 s, with the wipers off and no swipe. One evening only.
   - A snapshot of the wet screen just before a single wiper swipe read `000082`, and one straight after the swipe read `000282`, so the flicker is not yet tied to the screen being wet.
 
-#### 1701 Brake system (BSCM)
-- `1701:D946` is not shown to rise with pedal force
-  - Against pedal travel it agrees on two days and weakly on a third (148 readings); six more days have too few readings to judge (4 to 25 each).
-
 **Not found**
 - Ambient lighting brightness and theme: no reading found that follows either.
   - On 2026-12-18 the owner changed the theme and back. Every known DID on nine modules (infotainment, central, climate, the four doors, tailgate and interior lighting) was read at each step. Twelve read the same at both readings of the first theme and differently at the other: ten are small drift, and two flags changed once each way (a central module byte at a moment the owner got out of the car, and a passenger door flag), which one round cannot tie to the theme.
-  - Brightness went from about 40 % to maximum and minimum on the same modules, then minimum, maximum and minimum again with every known DID on every module read. Forty-five DIDs read the same at both minimums and differently at maximum: counters, small analogue drift, brake-system values that change all the time, a rear door flag that flipped several times a second in an earlier watch, and other door, headlamp and airbag-module values that did not step with the slider in the first round on the nine modules.
+  - Brightness went from about 40 % to maximum and minimum on the same modules, then minimum, maximum and minimum again with every known DID on every module read. Forty-five DIDs read the same at both minimums and differently at maximum: counters, small analogue drift, brake-system values that change all the time, a rear door flag that flipped several times a second in an earlier watch, door values that did not step with the slider in the first round, and headlamp and airbag-module values that were read only in the full reads.
 - Charge target: none of the 5,303 known DIDs on any module follows it (every answering DID except nine head-up display reads, which full reads skip as caution reads).
   - On 2026-12-16 the target was set from Home Assistant to 90, 80, 90 and 80 %, with the car confirming each step through the app, and every known DID was read after each step. No DID matched in both 90 % reads and both 80 % reads while differing between the two levels.
   - A scheduled AC charge started between the first two steps. Among the three reads taken while charging, the few values that differed are the charge inlet lights timing out, or values that also change often during drives and on other days.
