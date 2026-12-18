@@ -35,8 +35,9 @@ The parked tests on 2026-12-16 and 2026-12-18 add to the drive and charging reco
   - On the charging module: against the owner's meter it read 11.98 V at 12.11 V and 14.11 V at 14.20 V.
 
 #### 1656 Charging-related (?)
-- `1656:EE13` charge pilot duty cycle
+- `1656:EE13` byte 0: charge pilot duty cycle
   - On 2026-12-05 the wallbox current was stepped 32, 12, 6 and 20 A, then 6, 12, 32 and 20 A. This reading went 53, 19, 9 and 33 %, then 9, 19, 53 and 33 %, the same steps as the charger module's pilot reading, and read 100 % at both charger stops. It had been held at Provisional only while the module's status was unknown; with its 12 V readings confirmed on 2026-12-18, the module is now marked confirmed (what it is remains unknown).
+  - Rest of the reply: bytes 1-3 (pilot level, pilot frequency) Provisional; byte 4 not decoded.
 
 #### 1A01 Central electronics / body (CEM)
 - `1A01:20A8` driver seat occupied
@@ -45,19 +46,22 @@ The parked tests on 2026-12-16 and 2026-12-18 add to the drive and charging reco
   - Most of the changes came with a change of the car's power mode, but both values were read in the same power mode, so the mode does not explain it.
 
 #### 1A11 Climate (CCM)
-- `1A11:980A` rear air distribution flap position, second reading
+- `1A11:980A` byte 3: rear air distribution flap position, second reading
   - With the front at 18 °C and rear on Auto on 2026-12-16, it went from 96 to 57-58 and back three times. It followed the moving flap rather than jumping to the target.
   - The owner saw the airflow animation appear twice at 21 °C and disappear twice at 20 °C. The front blower stayed at the same level.
-- `1A11:980E` front blower level
+  - Rest of the reply: bytes 0-2 not decoded.
+- `1A11:980E` byte 0: front blower level
   - It reached 100 twice at speed 9 and settled back at 32 twice at speed 1. Settings 2 to 8 rose in order on one pass only.
+  - Rest of the reply: bytes 1-4 not decoded.
 - `1A11:D214` remote climate start in the event log
   - With the cable out on 2026-12-16, each of four remote starts put `05` first, 4-8 seconds before the running flag came on. After each stop the newest two entries were `04` and `06` with the same timestamp.
   - That pair also appeared during slow polling with climate off on 2026-11-22. It cannot identify a stop on its own.
 
 #### 1A12 Driver door (right front) (DDM)
-- `1A12:4035` driver's own window switch
-  - Two manual cycles on 2026-12-16 gave `48` down and `24` up in the first byte. Two automatic cycles gave `90` down and `6c` up. The rear switches and lock indications on this panel remain Provisional.
+- `1A12:4035` byte 0: driver's own window switch
+  - Two manual cycles on 2026-12-16 gave `48` down and `24` up in the first byte. Two automatic cycles gave `90` down and `6c` up.
   - The first byte also read `01` and `02` during rear-left switch use. Neither means a driver window request.
+  - Rest of the reply: the rear window switches and lock indications on this panel, read across all three bytes, Provisional.
 - `1A12:42C5` window closure counter
   - It advanced from 3232 to 3236, once at each closure and not at either of the two full openings.
 - `1A12:D008` window motor request
@@ -79,8 +83,9 @@ The parked tests on 2026-12-16 and 2026-12-18 add to the drive and charging reco
   - It held at 100 through the short changes between levels 1 and 2 on 2026-12-16.
 
 #### 1A29 Rear seats (heating, recline) (SMB)
-- `1A29:40A3` rear backrest recline, left and right
+- `1A29:40A3` bytes 2-3 and 8-9: rear backrest recline, left and right
   - On 2026-12-18 each rear backrest went fully back and fully upright twice: left alone, right alone, then both, one after the other. Fully back read 530-531 and upright 18-19, and the seat that was not moved kept its reading.
+  - Rest of the reply: bytes 0-1, 4-7 and 10-15 not decoded.
 - `1A29:983E` rear seat heating levels, all four settings on each side
   - On 2026-11-22 the left level went to 3 twice and back twice, and the right level the same, each at a marked climate start or stop with that seat set to level 3.
   - On 2026-12-16 each side went from 1 to 2 and back twice, with the other side off. Left gave `20` and `40`, right `04` and `08`.
@@ -102,7 +107,7 @@ The parked tests on 2026-12-16 and 2026-12-18 add to the drive and charging reco
   - Correction: an earlier note took it for a copy of the module temperature.
 
 #### 1A29 Rear seats (heating, recline) (SMB)
-- `1A29:F1F4` rear seat heater outputs
+- `1A29:F1F4` bytes 0 and 1: rear seat heater outputs
   - Two level 3 cycles per side on 2026-11-22 showed 100 in the first byte for left and the second for right, back to zero at switch-off. There were brief drops to zero during heating.
   - On 2026-12-16 the active side held at 100 through levels 1 and 2 while the other stayed at zero.
   - With both sides selected remotely, both reached 100 on all four starts. One side could drop to zero while the selected levels held.
@@ -134,8 +139,9 @@ The parked tests on 2026-12-16 and 2026-12-18 add to the drive and charging reco
   - It followed the mean of the rear wheel speeds over 10,776 paired readings (correlation 0.9999). This does not establish the motor speed unit independently.
 
 #### 1614 Suspension (SUM)
-- `1614:D92D` road speed and longitudinal acceleration
+- `1614:D92D` bytes 0-1: road speed and longitudinal acceleration
   - Byte 0 followed speed in metres per second over 8,319 pairs on 14 days (slope 0.996, correlation 0.9994). Signed byte 1 followed longitudinal acceleration over 6,832 pairs (correlation 0.824).
+  - Rest of the reply: byte 2 (yaw rate) Confirmed.
 
 #### 1631 Front drive motor controller (BCM)
 - `1631:E307` front drive unit active
@@ -227,8 +233,9 @@ The parked tests on 2026-12-16 and 2026-12-18 add to the drive and charging reco
   - On 2026-12-18, with dipped beams on, the owner switched the rear fog on, off, on and off. It read `0000ffff` on and `00000000` off each time, a few seconds before each change was marked.
 
 #### 1A11 Climate (CCM)
-- `1A11:9809` rear temperature blend flap position, second reading
+- `1A11:9809` byte 2: rear temperature blend flap position, second reading
   - Previously called the target. During movement on 2026-11-14 and 2026-12-16 it was closer to the position than the first byte of the flap reading in 204 of 212 same-second comparisons where those bytes differed.
+  - Rest of the reply: bytes 0-1 and 3 not decoded.
 
 #### 1B61 Unknown (?)
 - `1B61:F120` holds a part number, not the text published
@@ -241,8 +248,9 @@ The parked tests on 2026-12-16 and 2026-12-18 add to the drive and charging reco
   - Against pedal travel it agrees on two days and weakly on a third (148 readings); six more days have too few readings to judge (4 to 25 each).
 
 #### 1A01 Central electronics / body (CEM)
-- `1A01:4222` third byte follows the rear fog lamps
+- `1A01:4222` byte 2 follows the rear fog lamps
   - It went from `00` to `ff` with each rear fog switch-on on 2026-12-18 and back with each switch-off (two rounds). The welcome light bytes did not change.
+  - Rest of the reply: bytes 3-5 (welcome lights) Confirmed; bytes 0-1 not decoded.
 - `1A01:42EF` may report rain on the windscreen
   - It read `000082` in all 103 earlier snapshots. On 2026-12-18, with rain on the windscreen and the car on, it flickered to `000282` seven times in about 30 s, with the wipers off and no swipe. One evening only.
   - A snapshot of the wet screen just before a single wiper swipe read `000082`, and one straight after the swipe read `000282`, so the flicker is not yet tied to the screen being wet.
@@ -277,13 +285,15 @@ From the 2026-12-11 evening drive, the overnight AC charge, load tests while cha
   - Moved with the 12 V output current in every step above (279 -> 633 -> 312 -> 628 -> 294 W with the heaters).
   - Within 3 % of the 12 V output current x the 12 V rail voltage with the heaters on, 4-6 % below it with climate alone.
   - Climate alone added only about 75 W here, against 620-1220 W on the high-voltage side.
-- `1650:EE17` AC charge current
+- `1650:EE17` bytes 0-1: AC charge current
   - The current the car draws, not the wallbox limit.
   - At the 32, 12, 6 and 20 A limits the wallbox measured 30.1-30.9, 10.2-11.3, 6.0-6.1 and 18.1-19.8 A; this signal's ranges overlapped those at every level.
-- `1650:EE19` charger DC output current
+  - Rest of the reply: bytes 2-5 not decoded.
+- `1650:EE19` bytes 0-1: charger DC output current
   - Multiplied by pack voltage and summed over the two longest charges, it came within 1 % of the last charge energy.
   - It reads 0.4-0.9 A above the pack's own current reading while charging with climate off.
   - Load test while charging, remote climate on and off twice: it stayed at 9.55-9.72 A while the pack current fell; the difference went 0.79, 2.19, 0.78, 3.54 and 0.67 A. So the difference rises with the car's own DC load: it is mostly load, not a fixed offset.
+  - Rest of the reply: bytes 2-7 not decoded (bytes 2-3 usually read within 1-3 counts of bytes 0-1).
 - `1650:EE71` lifetime AC charge energy
   - Rose at 0.93 x the wallbox meter, hour by hour through a 14-hour charge.
   - Read the same either side of each pause.
@@ -301,6 +311,7 @@ From the 2026-12-11 evening drive, the overnight AC charge, load tests while cha
 - `1614:D92D` byte 1, longitudinal acceleration
   - Signed, + = speeding up; about 0.14 m/s² per count, scale approximate.
   - Against acceleration worked out from vehicle speed: r 0.80 at zero lag, over 3517 reads from 26 drive logs on 7 days.
+  - Rest of the reply: byte 0 (road speed) Provisional; byte 2 (yaw rate) Confirmed.
 
 **Stronger, still Provisional**
 
@@ -344,13 +355,15 @@ From the 2026-12-11 evening drive, the overnight AC charge, load tests while cha
   - The 04/06 entries seen while climate is off are our own reads waking the module: one per watch pass, none while climate is on.
 
 #### 1A12, 1A13, 1A21, 1A22 Doors (DDM, PDM, RLDM, RRDM)
-- `1A12`/`1A13`/`1A21`/`1A22:D90C` door handle
+- `1A12`/`1A13`/`1A21`/`1A22:D90C` byte 0: door handle
   - ff is a second locked reading, seen only with a door locked.
   - 02 on the left front door is an unlocked state seen on two days; trigger not known.
+  - Rest of the reply: bytes 1-2 not decoded.
 
 #### 1BB3, 1BB4 Headlamps (HCML, HCMR)
 - `1BB3`/`1BB4:4368` approach lights, byte 3 = 30
   - Set 1-3 s after each of three logged unlocks, never at three locks.
+  - Rest of the reply: byte 0 (headlamp mode bits) Confirmed; bytes 1-2 not decoded.
 
 **Leads (not in the catalogue)**
 
@@ -368,7 +381,8 @@ From unattended drives on 2026-12-08 to 2026-12-11 logged by the in-car laptop (
 
 **Now Confirmed**
 - Front motor speed on `1631` (`E303`): switching from Performance to Range while cruising, twice, took it and the front motor speed `1601:E3E8` to 0 together within 8 s; switching from Range to Performance while moving, twice, took both from 0 to turning within a second of each other. Over the drives it read 0 exactly when `E3E8` did in 1,372 of 1,376 paired reads.
-- `1650:EE17` steps with the wallbox current limit and reads 0 when the wallbox stops (three stops and three starts on top of the earlier current-step rounds). What it measures is still not tested.
+- `1650:EE17` bytes 0-1 step with the wallbox current limit and read 0 when the wallbox stops (three stops and three starts on top of the earlier current-step rounds). What it measures is still not tested.
+  - Rest of the reply: bytes 2-5 not decoded.
 
 **New, Provisional**
 - `1631:E312` and `1637:E312` (`0x4000` + value) move in proportion to the rear motor speed `1601:E3E9`: about 0.86 x on `1631` and 0.89 x on `1637`, the same fit on two drive days (r 0.996-1.000). What the quantity is is not known.
@@ -409,25 +423,33 @@ An audit of every module's role, label and status against all recorded runs (202
 
 **New, Confirmed**
 - Charge pilot duty cycle (`1650:EE13` byte 0): follows the wallbox current limit (about limit / 0.6) through both 2026-12-05 current-step rounds.
+  - Rest of the reply: bytes 1-3 (pilot level, pilot frequency) Provisional.
 - Steering angle on the power-steering units (`1670`/`1676:3019`, raw counts, about `0x3853` centred, lower = left) and a steering-load byte (`D901`, about `0x60` centred, higher at right lock, lower at left lock): two lock-to-lock rounds each way on 2026-11-20, parked.
 - `1601:4A29` rises within about a minute of each remote climate start and falls back within about 20 s of each stop (meaning unknown).
-- Matrix headlamp segment brightness (`1BB3`/`1BB4:7022`, 2 rows of 16 bytes): main beam on and off twice and dipped twice on 2026-11-14.
+- Matrix headlamp segment brightness (`1BB3`/`1BB4:7022` bytes 0-31, 2 rows of 16 bytes): main beam on and off twice and dipped twice on 2026-11-14.
+  - Rest of the reply: bytes 32-83 not decoded.
 - Left mirror fold motor current (`1A13:FE0D`), like the right mirror's.
 
 **New, Provisional**
 - Front motor speed on `1631` (`E303`), above.
-- Charge pilot level and frequency (`EE13` bytes 1-3, on `1650` and `1656`); `1656`'s pilot duty.
-- Two charge currents on `1650`, both 0.1 A: `EE17` steps with the wallbox limit; `EE19` reads 0.4-0.9 A above the pack charge current (what each measures is not tested).
+- Charge pilot level and frequency (`EE13` bytes 1-3, on `1650` and `1656`); `1656`'s pilot duty (byte 0).
+  - Rest of `1650:EE13`: byte 0 (pilot duty) Confirmed.
+  - Rest of `1656:EE13`: byte 4 not decoded.
+- Two charge currents on `1650`, both 0.1 A in bytes 0-1: `EE17` steps with the wallbox limit; `EE19` reads 0.4-0.9 A above the pack charge current (what each measures is not tested).
+  - Rest of `1650:EE17`: bytes 2-5 not decoded.
+  - Rest of `1650:EE19`: bytes 2-7 not decoded.
 - `1675:D942`-`D944`: wheel speeds, with `D941`.
 - `DD02` is a 12 V supply reading on most modules (0.25 V steps; 0.1 V on `1011`, `1023`, `1A01`, `1A11`).
 - `1023` leads: log DIDs that changed in the watch pass after each lock and unlock (`docs/findings.md` 1023).
 
 **Now Confirmed**
 - Charging flag `1635:49EF` and its second copy `49E5` (ids now `charging_flag`, `charging_flag_copy`), and `49DD` (nonzero while AC charging; id now `ac_charging_nonzero_49dd`); HV pack voltage `1635:497C`.
-- Own-door window switch (`1A13:4036`), front seat heating level (`983E`), rear temperature flap target (`1A11:9809`).
+- Own-door window switch (`1A13:4036`), front seat heating level (`983E`), rear temperature flap target (`1A11:9809` byte 2).
+  - Rest of `1A11:9809`: bytes 0-1 and 3 not decoded.
 - OBD speed `F40D` on `1701` and `1675`.
 - Rear-right corner parking sensor distance (`1015:B113`), 2026-11-14 and 2026-11-20.
 - Approach lights (`1BB3`/`1BB4:4368` byte 3, `20` approach).
+  - Rest of the reply: byte 0 (headlamp mode bits) Confirmed; bytes 1-2 not decoded.
 
 **Corrections**
 - `1A01:D214`, published as a key card log, is a `1A01` event log: entry pairs are added at key card use and remote locks but also with nobody at the car. Provisional, cause unknown.
@@ -459,12 +481,14 @@ A parked session on car release 4.3.0 (checked first; a whole-car snapshot again
 
 **Now Confirmed**
 - Door locks (`4054` front, `4056` rear): two remote unlocks, a remote lock, the car's own relock about 47 s after an unlock with no door opened, and a key unlock and lock.
-- Tailgate position (`1A15:D906`): a second open and close.
+- Tailgate position (`1A15:D906` bytes 1-2): a second open and close.
+  - Rest of the reply: bytes 0 and 3-4 not decoded.
 - Rear window closed-stop counter (`42C6`): +1 each time a rear window reached fully closed (four times), never at fully open; renamed from "end-stop counter".
 
 **Corrections**
 - `1650:EE31` is the AC charge state (`01` stopped by the charger, `02` paused, `03` charging), not "charge cable present": with the cable in throughout it went `03` -> `01` at each charger stop and back through `02` at each resume. Confirmed (`00`, read with no cable on an earlier day, stays from that one reading).
 - Welcome lights (`1A01:4222`) are 6 bytes with the state in bytes 3-5; the old decode compared the whole payload and never matched. A remote light flash (and the tailgate being opened) reads `ffff00`, an unlock or key approach `ffff01`.
+  - Rest of the reply: bytes 0-2 not decoded.
 
 **New behaviour**
 - Unlocking the car pauses an AC charge: at each of two remote unlocks the charge power (`1650:EE1C`) dropped to 0 W and `EE31` held `02` until the car was locked again (its own relock after about 47 s once, a remote lock once), when charging resumed on its own.
@@ -484,7 +508,8 @@ Every Provisional signal was checked against the recorded sessions for evidence 
 
 **Now Confirmed**
 - Brakes: the four `1701:FE08` channels and both pedal sensors (`D905`/`D906`), `1601:E3C7` and the two `1675:FE08` words all rise and fall with three marked presses on 2026-11-20 (what `FE08` channels 3-4 measure is still open).
-- Steering angle (`1672:3019`) and yaw rate (`1614:D92D`): five marked turns on 2026-11-15, left and right.
+- Steering angle (`1672:3019`) and yaw rate (`1614:D92D` byte 2): five marked turns on 2026-11-15, left and right.
+  - Rest of `1614:D92D`: byte 0 (road speed) Provisional; byte 1 not decoded.
 - HV pack current (`1635:4802`): up at each of six remote climate starts, down at each stop (2026-11-22).
 - Front-right parking sensor distance (`1015:B117`): on and off five times at a marked obstacle on 2026-11-14, and again twice passing a canister on 2026-11-20. `1015` is now a confirmed module.
 - Right mirror fold motor current (`1A12:FE0D`): a burst at each of two folds and two unfolds.
@@ -524,6 +549,8 @@ Unattended in park: climate and seat heat driven from the Polestar app (through 
 **New**
 - `1015` is most likely the 360 camera and park assist module (from its own strings; not yet tested with the camera view): it lists four surround-view cameras (OmniVision `OX03C10` sensors), holds the parking sensor distances, and runs park-assist software (`PAS_V2.8.2`). Its label WAM is Volvo's abbreviation for Wide Angle vision Module, the 360 side-camera unit in a Volvo technical bulletin ([NHTSA copy](https://static.nhtsa.gov/odi/tsbs/2019/MC-10170176-9999.pdf)).
 - Remote climate: `1A11:9804` byte 3 shows climate running (C); `1A11:D214` is a log that gains an entry at each climate start (P); `980E` byte 0 may be the blower level (P).
+  - Rest of `1A11:9804`: bytes 0-2 and 4-5 not decoded.
+  - Rest of `1A11:980E`: bytes 1-4 not decoded.
 - The app's target temperature is applied only when climate starts (C): started at 28 °C both temperature flaps go straight to full hot, at 16 °C they start near cold. Changing it while climate runs does nothing.
 - Seat heat from the app is also applied at climate start and dropped when it stops. The app's front-left seat is `1A28` (the passenger seat on this right-hand-drive car), front-right `1A27` (driver), rear-left and rear-right the two halves of `1A29` (twice each).
 - Reclassified from earlier sessions (2026-11-20 and 2026-11-21): both steering controllers (`1670`, `1676`) are now catalogued as the two channels of the power steering (same steering angle, same assist load at full lock).
@@ -652,6 +679,7 @@ A day-long drive (about 600 km, one DC charge) on 2026-11-15 with the scanner ru
 - Range vs Performance (C): in Performance the front motor (`1601:E3E8`) turns all the time; about 9 s after switching to Range it stops and stays stopped while cruising. Two switches each way while driving.
 - Blind-spot lights (C): `1A13:4003` left and `1A12:4003` right, matched to cars alongside on each side; `32` lit after dark, `64` in daylight.
 - Yaw rate, `1614:D92D` byte 2 (P): signed degrees per second, + = turning left; it matches the yaw worked out from the rear wheel speeds and the 1,713 mm rear track to within about 5 % above 30 km/h. Byte 0 of the same DID is road speed in whole m/s (P).
+  - Rest of the reply: byte 1 not decoded.
 - `1635:EE14` counts mAh: over a 54 % DC charge it rose by as much as the integrated pack current (130.8 Ah).
 
 **Battery**
@@ -688,8 +716,13 @@ A long parked session on 2026-11-14 (P and stationary D, owner at the car), plus
 - Rear window position `4048` upgraded to C (both rear doors, full cycles).
 - Seat heating (P): level `983E` (`00`/`20`/`40`/`60` = off/1/2/3 on the front seats; the rear module packs left and right levels into one byte), on/off `FD03`, heater output `F1F4` (cycles while heating). Module identities: `1A27` is the driver seat and `1A29` the rear seats (both modules now marked confirmed).
 - Rear backrest recline, `1A29:40A3` bytes 2-3 (left) and 8-9 (right): `0x0013` upright, about `0x0213` fully back (P).
-- Steering wheel heating, `1A01:EE71` byte 1 (C): `02` on. Other bytes of the same DID set for a few seconds when the wheel is bumped.
-- Climate flaps: front left (passenger) `1A11:D927` and front right (driver) `D929` upgraded to C; rear temperature blend `D92D` and rear air distribution `D92F` (floor vs B-pillar vents) are C, with their targets in `9809`/`980A` (P).
+  - Rest of the reply: bytes 0-1, 4-7 and 10-15 not decoded.
+- Steering wheel heating, `1A01:EE71` byte 1 (C): `02` on.
+  - Rest of the reply: byte 0 and bytes 2-199 not decoded; some of them set for a few seconds when the wheel is bumped.
+- Climate flaps (byte 1 of each): front left (passenger) `1A11:D927` and front right (driver) `D929` upgraded to C; rear temperature blend `D92D` and rear air distribution `D92F` (floor vs B-pillar vents) are C, with their targets in `9809` byte 2 and `980A` byte 3 (P).
+  - Rest of `1A11:D927`, `D929`, `D92D` and `D92F`: bytes 0 and 2 not decoded.
+  - Rest of `1A11:9809`: bytes 0-1 and 3 not decoded.
+  - Rest of `1A11:980A`: bytes 0-2 not decoded.
 - Rear fog lamps, `1A01:421C` (C): `0000ffff` on (the two short segments low in the rear light bar).
 - Left blind-spot light, `1A13:4003` (P): `00` off, `32` lit, matched to what the driver saw.
 - Charge cable present, `1650:EE31` (P): `01` with the cable in. `EE24` only follows charging, not the cable.

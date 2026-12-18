@@ -34,8 +34,11 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   still Provisional / Corrections / Leads / Not found, and within each section under a `#### <address> <name> (<label>)`
   heading per module (names and labels from `catalogue/modules.yaml`; modules in address order, signals in DID order;
   one combined heading with a short group name and all the labels when a signal spans several modules, e.g. the
-  four doors). No signal codes inside paragraphs; sub-bullets name other
-  signals in words. Every confirmed or changed signal in the release gets its own bullet.
+  four doors). When the signal covers only part of the DID's reply (the DID carries other signals or undecoded bytes),
+  the bullet names its bytes after the code, counted from 0 (`` `1656:EE13` byte 0: charge pilot duty cycle ``), and ends
+  with a `Rest of the reply:` sub-bullet giving the other bytes' signals with their grades at that release, or "not
+  decoded" (a bullet covering several DIDs writes `Rest of <code>:` for each); leave it out when the bullet already
+  covers every byte. No signal codes inside paragraphs; sub-bullets name other signals in words. Every confirmed or changed signal in the release gets its own bullet.
 - Releases: one release covers every unreleased entry; merge them into one `## <version>` entry before
   `scripts/release.sh` rather than publishing two. If the notes change after the tag (a fix or an answered caveat),
   move the tag to the new HEAD and edit the release so the tagged code matches its notes. Before releasing, apply the
