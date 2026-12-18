@@ -403,13 +403,12 @@ Entry: [did-entries.md](did-entries.md) T31/T32 (ruled out).
 
 Family: battery/charger-range. Verdict: **ruled-out (data)**.
 Result (2026-12-07, Session D §3): `1656:EE13` read `000a0000` / `645a0000` / `353c03ee`, not a counter: the
-same charge pilot as `1650` (`pilot_duty_1656`, P while the module's status is unknown).
+same charge pilot as `1650` (`pilot_duty_1656`, C since 2026-12-18).
 Evidence: answers, 5 B — first 4 bytes only (`did-map.csv 1656,EE13`); noted among the battery-range DIDs `1656`
 answers (`findings.md § 1656`); content on `1656` otherwise unknown (`did-leads.md § 4. Divergence warnings` warns `EE13` diverges
 per module).
 Procedure: same comparison and pass criteria (Session D §3); divergence = another trap, not a transfer.
-Landing note: `1656` is `status: unknown` in `catalogue/modules.yaml` — blocked by hard rule 5 until marked
-confirmed; that is a main-session decision (see the T31/T32 draft).
+Landing note: `1656` is `status: confirmed` in `catalogue/modules.yaml` since 2026-12-18 (its 12 V readings confirmed).
 Entry: [did-entries.md](did-entries.md) T31/T32 (ruled out).
 
 ### T33 — `EE13` -> `1601`

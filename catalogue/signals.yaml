@@ -230,7 +230,7 @@
    examples: [{raw: "070f47", value: 3.911}]}
 # 12 V step test 2026-12-18 (remote climate, car unplugged; watch-twelvev.log and watch-twelvev2.log): the DC-DC output (1650 EE06) started at
 # two marked climate-on requests and stopped twice about 5 min after the marked climate-off; each time this reading went between about 12.0-12.7 V
-# and 14.0-14.2 V within one polling pass of the converter (about 1 s for three steps; the first step was sampled about every 7 s), with the other rail readings. Owner's uncalibrated meter at the boot socket: 12.11 V (rail readings
+# and 14.0-14.2 V (1635 4947 and EE02: 11.9-12.7 V and 13.9-14.0 V) within one polling pass of the converter (about 1 s for three steps; the first step was sampled about every 7 s), with the other rail readings. Owner's uncalibrated meter at the boot socket: 12.11 V (rail readings
 # 12.0-12.1 V) and 14.20 V (13.9-14.2 V). C.
 - {id: low_volt_rail_bms, module: "1635", did: "EE02", name: 12 V rail (BMS), type: u, scale: 0.001, unit: " V", confidence: C,
    examples: [{raw: "36ab", value: 13.995}]}
@@ -245,7 +245,7 @@
 - {id: low_volt_rail, module: "1635,1656", did: "4947", name: 12 V rail, type: u, scale: 0.001, unit: " V", confidence: C,
    examples: [{raw: "39de", value: 14.814}]}
 # 2026-12-16 archive: r 0.983 against the same module's 4947 (13,657 pairs), only 0.37 against pack current. C by the 2026-12-18 step test
-# (12.6-12.7 V and 14.1-14.2 V, twice each way).
+# (12.1-12.7 V and 14.1-14.2 V, twice each way).
 - {id: supply_v_d110_1656, module: "1656", did: "D110", name: "Second 12 V reading (typically about 0.1 V above the rail reading)", type: u, scale: 0.001, unit: " V", confidence: C,
    examples: [{raw: "3aae", value: 15.022}, {raw: "3ac0", value: 15.04}]}
 - {id: drive_engaged, module: "1637", did: "E307", name: Inverter drive engaged (R or D), values: {"01": "no (P/N)", "02": "yes (R/D)"}, confidence: C,
@@ -628,7 +628,7 @@
 # as a duty cycle in % (about A / 0.6): 52/19/9/32 on 1650 and 53/19/9/33 on 1656 at 32/12/6/20 A (1650 polled from 12:17:24, so its round-1
 # 32 A step is the first read, not a change); 100 at each charger stop on 1656; 4 through the 2026-11-15 DC charge on 1650. Byte 1 in 0.1 V: about 9 plugged in idle, 6 while charging, near 0 with no cable. Bytes 2-3 about 1000 (Hz?)
 # while the pilot oscillates, 0 otherwise. 1656 held at P only while its module status was unknown; with the module confirmed (2026-12-18), its
-# own two rounds (53/19/9/33 and back in reverse, 100 at both stops) make it C.
+# own two rounds (53/19/9/33, then 9/19/53/33; 100 at both stops) make it C.
 - {id: pilot_duty, module: "1650", did: "EE13", offset: 0, len: 1, name: "Charge pilot duty cycle (%; about the charger's current limit / 0.6)", type: u, unit: " %", confidence: C,
    examples: [{raw: "343b03e7", value: 52}, {raw: "093b03e7", value: 9}]}
 - {id: pilot_duty_1656, module: "1656", did: "EE13", offset: 0, len: 1, name: "Charge pilot duty cycle (%; about the charger's current limit / 0.6; 100 with the charger stopped)", type: u, unit: " %", confidence: C,
@@ -740,7 +740,7 @@
 - {id: supply_v_dd02_tenths, module: "1011,1023,1A01,1A11", did: "DD02", name: 12 V supply (0.1 V steps), type: u, scale: 0.1, unit: " V", confidence: P,
    examples: [{raw: "96", value: 15.0}]}
 # 402A: within one 0.1 V step of 1A01 DD02 in every pass of the 2026-12-18 step test (two steps each way, 12.1-12.7 V and 14.1-14.2 V, within one
-# polling pass of the DC-DC converter starting and stopping). In 26 of 27 earlier snapshots it read 0.0-0.26 V above 1635 4947; the other
-# (2026-11-22, post-update) read 12.6 against 14.0 V. Meter 12.11 V when it read 12.1 V. C.
+# polling pass of the DC-DC converter starting and stopping). In 22 of 23 earlier snapshots it read -0.01 to +0.26 V against 1635 4947; the
+# other (2026-11-22, post-update) read 12.6 against 14.0 V. Meter 12.11 V when it read 12.0-12.1 V. C.
 - {id: supply_v_402a, module: "1A01", did: "402A", name: 12 V supply (0.1 V steps), type: u, scale: 0.1, unit: " V", confidence: C,
    examples: [{raw: "8e", value: 14.2}, {raw: "7c", value: 12.4}]}

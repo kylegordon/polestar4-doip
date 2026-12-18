@@ -19,7 +19,7 @@ All 45 modules that answer on this car, with the answering DIDs listed in `did-m
 | `1316` / `1317` | Unknown left/right pair | same hardware and delivery parts, different software parts, serials 7 apart, same DID set, very few live values (`D237` is a heartbeat log); corner sensors? (the manual certifies only one radar, so probably not radars). A used part with the same part numbers is a Polestar-branded box with a wire antenna ([siblings](siblings.md)) |
 | `1344` | Front radar | label guess; the manual certifies one radar, the F5CP12 front-centre unit (FCC grantee NF3 = Bosch) |
 | `1601` | Vehicle dynamics / parking brake | EPB signals |
-| `1614` | Suspension | chassis mode `D90F` (P), yaw rate `D92D` (C) |
+| `1614` | Suspension | suspension feel `D90F` (C), yaw rate `D92D` (C) |
 | `1615` | Steering column lock | guess |
 | `1631` | Front drive motor controller | `E303` = `0x4000` + motor speed in bursts while driving (scale of `1601:E3E8`; matches `1637:E303` when both motors turn, 0 when the front motor is off); speed `D003`; brake/parking-brake DIDs refuse; a US owner reads F80A `DMC2` (drive motor controller 2) |
 | `1633` | Gear stalk | stalk movement only |
