@@ -202,8 +202,9 @@
 # -- added 2026-11-11 (drives + full scan; evidence in local/references.md) ------------------
 - {id: vehicle_speed, module: "1631", did: "D003", name: Vehicle speed, type: u, scale: 0.0140625, unit: " km/h", confidence: C,
    examples: [{raw: "1544", value: 76.55625}, {raw: "0000", value: 0}]}
-# One noted round each for Firm and Nimble (2026-11-11 drive 2); a second cycle at 22:09 that day in watch-live-test has no note, so P (2026-12-07 audit).
-- {id: chassis_mode, module: "1614", did: "D90F", name: Chassis mode, values: {"00": Standard, "40": Firm, "30": Nimble}, confidence: P,
+# One noted round each for Firm and Nimble (2026-11-11 drive 2). C on 2026-12-18 (parked, owner at the screen setting "Suspension feel"):
+# Standard, Firm, Standard, Nimble, Standard twice, each change logged within 3-7 s of the call (watch-chassisrecline.log).
+- {id: chassis_mode, module: "1614", did: "D90F", name: Suspension feel setting, values: {"00": Standard, "40": Firm, "30": Nimble}, confidence: C,
    examples: [{raw: "40", value: Firm}, {raw: "30", value: Nimble}]}
 - {id: power_mode, module: "1001,1011,1012,1015,1023,1201,1212,1213,1301,1314,1316,1317,1344,1601,1614,1615,1631,1633,1635,1637,1650,1670,1672,1675,1676,1691,1701,1A01,1A11,1A12,1A13,1A15,1A21,1A22,1A27,1A28,1A29,1A30,1BB3,1BB4,1C01", did: "DD0A", name: Power mode (same DID on every module), values: {"01": parked, "02": awake, "0d": "on (P, R, N, D or moving; not specific to driving)"}, confidence: P,
    examples: [{raw: "0d", value: "on (P, R, N, D or moving; not specific to driving)"}]}
@@ -458,9 +459,11 @@
    examples: [{raw: "6400", value: 100}, {raw: "0064", value: 0}]}
 - {id: seat_heater_output_rear_right, module: "1A29", did: "F1F4", name: "Rear right seat heater output (0 off, 100 seen at all three levels)", offset: 1, len: 1, type: u, confidence: C,
    examples: [{raw: "6400", value: 0}, {raw: "0064", value: 100}]}
-- {id: rear_recline_left, module: "1A29", did: "40A3", name: "Rear left backrest recline (0x0013 upright, about 0x0213 fully back)", offset: 2, len: 2, type: u, confidence: P,
+# 40A3 recline: C on 2026-12-18 (watch-chassisrecline.log): each side fully back (530-531) and fully upright (18-19) twice, left on its own,
+# right on its own, then both together; the other side stayed put each time it was not moved. 2026-11-14 added one upright move on each side.
+- {id: rear_recline_left, module: "1A29", did: "40A3", name: "Rear left backrest recline (0x0013 upright, about 0x0213 fully back)", offset: 2, len: 2, type: u, confidence: C,
    examples: [{raw: "ffff0013ffffffff0013ffffffffffff", value: 19}]}
-- {id: rear_recline_right, module: "1A29", did: "40A3", name: "Rear right backrest recline (0x0013 upright, about 0x0213 fully back)", offset: 8, len: 2, type: u, confidence: P,
+- {id: rear_recline_right, module: "1A29", did: "40A3", name: "Rear right backrest recline (0x0013 upright, about 0x0213 fully back)", offset: 8, len: 2, type: u, confidence: C,
    examples: [{raw: "ffff0013ffffffff0212ffffffffffff", value: 530}]}
 - {id: steering_wheel_heat, module: "1A01", did: "EE71", name: Steering wheel heating on, offset: 1, len: 1, values: {"00": "off", "02": "on"}, confidence: C,
    examples: [{raw: "0002000000000100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000", value: "on"}, {raw: "0400004040100100000000000100000100000000000000000000010000010000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000", value: "off"}]}  # 200 bytes; byte 1 decoded
@@ -479,9 +482,9 @@
    examples: [{raw: "480000", value: manual down}, {raw: "6c0000", value: auto up}]}
 - {id: driver_door_window_switches, module: "1A12", did: "4035", name: "Driver-door panel (rear left 008000/018000 up, 010000/020000 down; rear right 001000/003000 up, 002000/004000 down; 000030 pulses at a lock and an unlock by the owner at the car (2026-12-05), held after a card unlock; 000a00 held after a card lock)", encoding: raw, confidence: P,
    examples: [{raw: "6c0000", value: "6c0000"}]}
-# 421C: P since 2026-12-15. The runs hold one round (snapshots on at 15:22:52 and off at 15:23:23 on 2026-11-14); the second round in the
-# session log (15:23:38 / 15:23:53) has no record, and no watch has ever logged it on.
-- {id: rear_fog, module: "1A01", did: "421C", name: Rear fog lamps, values: {"00000000": "off", "0000ffff": "on"}, confidence: P,
+# 421C: P from 2026-12-15 (the runs held one round, 2026-11-14). C again 2026-12-18: dipped beam on, owner switched rear fog on, off, on, off;
+# each change logged within 3-4 s of the call (watch-rearfog.log). Byte 2 of 4222 went 00 -> ff and back with it each time (lead).
+- {id: rear_fog, module: "1A01", did: "421C", name: Rear fog lamps, values: {"00000000": "off", "0000ffff": "on"}, confidence: C,
    examples: [{raw: "0000ffff", value: "on"}, {raw: "00000000", value: "off"}]}
 # Blind-spot lights (2026-11-15 drive, C): right lit 17:40:21 and 17:40:34 with two owner calls of a car alongside on the right; left lit
 # 17:42:13, :39, :49 with three calls on the left. 64 in daylight, 32 after dark (brightness).

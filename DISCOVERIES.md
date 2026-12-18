@@ -12,13 +12,17 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 
 ## 2026.12.13 - Charge inlet lights, climate, seat heating, windows and drive units
 
-The parked tests on 2026-12-16 add to the drive and charging records. The review covers 26 recorded days from 2026-11-10 to 2026-12-16, including two days when the laptop recorded pack voltage alongside both drive units' current readings.
+The parked tests on 2026-12-16 and 2026-12-18 add to the drive and charging records. The review covers 26 recorded days from 2026-11-10 to 2026-12-16, including two days when the laptop recorded pack voltage alongside both drive units' current readings.
 
 **Now Confirmed**
 
 #### 1601 Vehicle dynamics / parking brake (VDDM)
 - `1601:E3B5` creep setting in Park
   - Off, on, off gave `02`, `01`, `02` on both 2026-11-14 and 2026-12-16. The confirmation does not extend to Drive.
+
+#### 1614 Suspension (SUM)
+- `1614:D90F` suspension feel setting
+  - Parked on 2026-12-18, the owner set "Suspension feel" on the screen to Standard, Firm, Standard, Nimble and Standard, twice. It read `00` for Standard, `40` for Firm and `30` for Nimble, each within 3-7 s of the change.
 
 #### 1A01 Central electronics / body (CEM)
 - `1A01:20A8` driver seat occupied
@@ -64,6 +68,8 @@ The parked tests on 2026-12-16 add to the drive and charging records. The review
   - On 2026-11-22 the left level went to 3 twice and back twice, and the right level the same, each at a marked climate start or stop with that seat set to level 3.
   - On 2026-12-16 each side went from 1 to 2 and back twice, with the other side off. Left gave `20` and `40`, right `04` and `08`.
   - Remote starts with left 1 and right 2 gave `28` twice. Left 2 and right 1 gave `44` twice. At two stops the reading briefly passed through `6c` before zero without a level 3 request.
+- `1A29:40A3` rear backrest recline, left and right
+  - On 2026-12-18 each rear backrest went fully back and fully upright twice: left alone, right alone, then both together. Fully back read 530-531 and upright 18-19, and the seat that was not moved kept its reading.
 
 **New Confirmed**
 
@@ -175,8 +181,9 @@ The parked tests on 2026-12-16 add to the drive and charging records. The review
   - It pulses in the same second as washer request A each time; the same counts apply.
 - `1A01:420A` washer request A: pulses during washer use, not one per press
   - Three pulses for two presses on 2026-11-20 (the extra one on the press where the pump sprayed twice) and five within 7 s for one held press on 2026-11-13. None on plain wipes, which is what the Confirmed rating covers.
-- `1A01:421C` rear fog lamps: Confirmed to Provisional
-  - The records hold one on and one off (2026-11-14). The second round noted in the session log was not recorded, and no log has caught it on since.
+- `1A01:421C` rear fog lamps: back to Confirmed, now with its own records
+  - The earlier records held one on and one off (2026-11-14), so it was set to Provisional on 2026-12-15.
+  - On 2026-12-18, with dipped beams on, the owner switched the rear fog on, off, on and off. It read `0000ffff` on and `00000000` off, each within 3-4 s.
 
 #### 1A11 Climate (CCM)
 - `1A11:9809` rear temperature blend flap position, second reading
@@ -188,11 +195,20 @@ The parked tests on 2026-12-16 add to the drive and charging records. The review
 
 **Leads**
 
+#### 1A01 Central electronics / body (CEM)
+- `1A01:4222` third byte follows the rear fog lamps
+  - It went from `00` to `ff` with each rear fog switch-on on 2026-12-18 and back with each switch-off (two rounds). The welcome light bytes did not change.
+- `1A01:42EF` may report rain on the windscreen
+  - It read `000082` in all 103 earlier snapshots. On 2026-12-18, with rain on the windscreen and the car on, it flickered to `000282` 14 times in about 35 s, with the wipers off and no swipe. One evening only.
+
 #### 1701 Brake system (BSCM)
 - `1701:D946` is not shown to rise with pedal force
   - Against pedal travel it agrees on two days and weakly on a third (148 readings); six more days have too few readings to judge (4 to 25 each).
 
 **Not found**
+- Ambient lighting theme and brightness: no known DID follows either.
+  - On 2026-12-18 the owner changed the theme and back. Every known DID on the nine body, door, seat, climate, lighting and infotainment modules was read at each step. Nothing matched at both readings of the first theme while differing at the other.
+  - Brightness went from about 40 % to maximum and minimum on the same modules, then minimum, maximum and minimum again with every known DID on every module read. Nothing read the same at both minimums and differently at maximum, apart from small sensor drift and brake-system values that change all the time.
 - Charge target: none of the 5,303 known DIDs on any module follows it.
   - On 2026-12-16 the target was set from Home Assistant to 90, 80, 90 and 80 %, with the car confirming each step through the app, and every known DID was read after each step. No DID matched in both 90 % reads and both 80 % reads while differing between the two levels.
   - A scheduled AC charge started between the first two steps. Among the three reads taken while charging, the few values that differed are the charge inlet lights timing out, or values that also change often during drives and on other days.
