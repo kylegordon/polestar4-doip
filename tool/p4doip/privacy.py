@@ -5,6 +5,7 @@ digit runs (except Android build IDs) are hidden the same way wherever a DID val
 the single definition of which DIDs may never be written to `runs/` in the clear: the masked DIDs as zeros, and
 the identifiers inside `ED20`, `EDA0` and `F13F` as keyed stand-ins (see `EMBEDDED_ID_DIDS`).
 """
+import errno
 import hashlib
 import hmac
 import os
@@ -70,12 +71,28 @@ def _read_key(path: str) -> bytes | None:
     return bytes.fromhex(text) if re.fullmatch(r"[0-9a-f]{64}", text) else None
 
 
+def _sync_dir(folder: str) -> None:
+    """Flush a folder's entries to disk. Never raises: the key is in place either way, and the caller would treat
+    any error as "no key" and store zeros. A file system that cannot fsync a folder is silent; any other failure
+    is reported, since the key might then not survive a power cut."""
+    try:
+        fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+    except OSError as e:
+        if e.errno not in (errno.EINVAL, errno.ENOTSUP, errno.EROFS):
+            print(f"warning: cannot flush {folder} ({e}); the privacy key may not survive a power cut", file=sys.stderr)
+
+
 def _create_key(path: str) -> bytes | None:
     """Make the key file and return the key in it. The key is written to a temporary file first and linked into
     place, so the file never exists empty or half written; if another p4 got there first, its key is the one read."""
     folder = os.path.dirname(path)
     try:
         os.mkdir(folder)  # local/ only: a project root that does not exist is an error, not something to create
+        _sync_dir(os.path.dirname(folder))
     except FileExistsError:
         pass
     fd, tmp = tempfile.mkstemp(dir=folder, prefix=".privacy-key.")  # mode 0600
@@ -89,6 +106,7 @@ def _create_key(path: str) -> bytes | None:
             os.link(tmp, path)
         except FileExistsError:
             return _read_key(path)
+        _sync_dir(folder)  # and the name itself: otherwise a power cut could lose the key and a new one be made
         return fresh
     finally:
         try:

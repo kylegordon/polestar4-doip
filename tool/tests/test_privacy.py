@@ -357,3 +357,23 @@ def test_a_temporary_file_that_cannot_be_removed_does_not_lose_the_key(keyroot, 
     out = privacy.stored_value(0xED20, record())
     key = bytes.fromhex((keyroot / "local" / "privacy-key").read_text().strip())
     assert bytes.fromhex(out) == privacy.mask_embedded(0xED20, record(), key)
+
+
+def test_a_new_key_is_synced_into_its_folder(keyroot, monkeypatch):
+    synced = []
+    monkeypatch.setattr(privacy, "_sync_dir", lambda folder: synced.append(folder))
+    key = privacy.stand_in_key()
+    assert key is not None
+    assert str(keyroot / "local") in synced and str(keyroot) in synced  # the key's name, and local/ made for it
+
+
+def test_a_folder_that_cannot_be_flushed_still_gives_the_key(keyroot, monkeypatch, capsys):
+    real_open = privacy.os.open
+    def refuse_folders(path, flags, *a):
+        if flags & privacy.os.O_DIRECTORY:
+            raise PermissionError(13, "Permission denied", path)
+        return real_open(path, flags, *a)
+    monkeypatch.setattr(privacy.os, "open", refuse_folders)
+    key = privacy.stand_in_key()
+    assert key is not None and key == privacy._read_key(str(keyroot / "local" / "privacy-key"))
+    assert "may not survive a power cut" in capsys.readouterr().err
