@@ -22,7 +22,7 @@ The parked tests on 2026-12-16 and 2026-12-18 add to the drive and charging reco
 
 #### 1614 Suspension (SUM)
 - `1614:D90F` suspension feel setting
-  - Parked on 2026-12-18, the owner set "Suspension feel" on the screen to Standard, Firm, Standard, Nimble and Standard, twice. It read `00` for Standard, `40` for Firm and `30` for Nimble, each within 3-7 s of the change.
+  - Parked on 2026-12-18, the owner set "Suspension feel" on the screen to Standard, Firm, Standard, Nimble and Standard, twice. It read `00` for Standard, `40` for Firm and `30` for Nimble, each logged 3-7 s before the change was marked.
 
 #### 1635 HV battery (BECM)
 - `1635:EE02` 12 V rail, second reading

@@ -1,7 +1,7 @@
 # Modules that answer on the Polestar 4. addr is quoted hex.
 # label: the usual Volvo/Geely short name for a module at that address on related cars (a guess, not read from this car),
 #   except 1001 VGM, which this car's own FD03 build string carries and Polestar TJ 37280 uses for the Polestar 4 gateway,
-#   and 1601 VDDM and 1631 BCM, which trace back to this project's first note rather than to a related-car source.
+#   and 1601 VDDM and 1631 BCM, which trace back to this project's first note; no related-car source places them at these addresses.
 # role: usual meaning of that label.
 # status: confirmed = behaviour checked on this car; unverified = label only; unknown = no label anywhere.
 - {addr: "1001", label: VGM, role: "gateway (the DoIP entity: answers routing activation and routes every request); its own FD03 build string starts GEA2VGMP, and Polestar TJ 37280 calls the Polestar 4 gateway VGM, Vehicle Gateway Module", status: confirmed}
