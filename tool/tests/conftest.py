@@ -50,3 +50,18 @@ def p4(sim, root, capsys):
     # Suite-wide invariant: no command ever sends to a broadcast address (the client offers request_all; the CLI must not use it).
     from p4doip.client import is_functional
     assert not [t for t, _ in sim.seen if is_functional(t)], "a command sent to a broadcast address"
+
+
+@pytest.fixture(autouse=True)
+def privacy_key_state():
+    """Each test starts with no cached stand-in key or warning, and none may make a key in the real tree
+    (tests that need a key point P4_ROOT at a tmp dir)."""
+    from p4doip import privacy
+    privacy._keys.clear()
+    privacy._warned.clear()
+    real = os.path.join(REPO, *privacy.KEY_FILE)
+    before = os.path.exists(real)
+    yield
+    privacy._keys.clear()
+    privacy._warned.clear()
+    assert os.path.exists(real) == before, "a test created %s" % real

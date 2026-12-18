@@ -47,6 +47,12 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   `shellcheck p4 scripts/*.sh web/start.sh`. CI runs all of them plus the image build.
 - Never commit `local/`, `runs/`, `captures/`, `external/` or `NEXT.md`, the VIN, or the name of any
   third-party diagnostic tool.
+- Saved readings: `privacy.stored_value` writes zeros for `MASKED_DIDS` and, in `ED20`, `EDA0` and `F13F`
+  (`privacy.EMBEDDED_ID_DIDS`), replaces only the identifier bytes (the `F18C` copy, each `F13F` entry) with a keyed
+  stand-in that keeps "same or different" (README, What's here). The key is `local/privacy-key`: never print, copy into a
+  tracked file, export or publish it. Each install makes its own, so stand-ins from the in-car laptop match this
+  machine's only if the key file was copied there. `runs/` from before 2026-12-18 hold the real values in those
+  DIDs: treat them like the VIN (compare in scripts, never print). `./p4 export` writes zeros for those bytes.
 - Commit straight to `main`, one coherent change at a time; stage the whole tree (`git add -A`) so a docs
   migration cannot leave replacements untracked.
 - Two sites. `web/` is the PRIVATE status site (raw `runs/`/`local/` data, GPS, VIN-bearing records): trusted

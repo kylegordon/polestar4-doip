@@ -2,9 +2,16 @@
 
 One implementation, one set of tests: the VIN, serials, emails, phone numbers and long
 digit runs (except Android build IDs) are hidden the same way wherever a DID value is shown. `stored_value` is also
-the single definition of which DIDs may never be written to `runs/` in the clear.
+the single definition of which DIDs may never be written to `runs/` in the clear: the masked DIDs as zeros, and
+the identifiers inside `ED20`, `EDA0` and `F13F` as keyed stand-ins (see `EMBEDDED_ID_DIDS`).
 """
+import hashlib
+import hmac
+import os
 import re
+import secrets
+import sys
+import tempfile
 
 # DIDs whose value identifies this car (docs/did-identity.md): recorded as zeros, never printed.
 # The machine-readable twin is catalogue/dids.yaml (`masked: true`); a test keeps them in step.
@@ -36,9 +43,194 @@ PRINTABLE_RUN = re.compile(rb"[\x20-\x7e]{4,}")
 HEX_RUN = re.compile(rb"(?:[0-9a-fA-F]{2}){4,}")
 
 
+# DIDs that carry identifiers next to public part numbers. ED20 and EDA0 are tagged identity records: a run of
+# [DID number, value] fields holding the same values the module gives for those DIDs on their own, among them a copy
+# of F18C (4 bytes) and, on six modules, of F13F. F13F is a count byte and 12-byte entries, unit-specific and mostly
+# 12 ASCII digits (what they identify is not known; treated as serials). Only those identifier bytes are replaced
+# when a value is stored; tags, lengths and part numbers stay byte for byte.
+EMBEDDED_ID_DIDS = {0xED20, 0xEDA0, 0xF13F}
+# Field layouts seen on all 45 modules (2026-11-10 to 2026-12-18): value length per tag, and for the counted tags
+# the entry length after a one-byte count.
+_FIXED_FIELDS = {0xF1A0: 8, 0xF1AA: 8, 0xF1AB: 8, 0xF18C: 4, 0xF120: 7, 0xF12A: 7, 0xF12B: 7}
+_COUNTED_FIELDS = {0xF1AE: 8, 0xF12E: 7, 0xF13F: 12}
+_SERIAL_TAG, _ENTRIES_TAG, _SERIAL_LEN, _ENTRY_LEN = b"\xf1\x8c", b"\xf1\x3f", 4, 12
+KEY_FILE = ("local", "privacy-key")  # under the project root; local/ is never tracked, exported or published
+
+_keys: dict[str, bytes] = {}
+_warned: set[str] = set()
+
+
+def _key_path() -> str:
+    return os.path.join(os.environ.get("P4_ROOT", os.getcwd()), *KEY_FILE)
+
+
+def _read_key(path: str) -> bytes | None:
+    with open(path) as f:
+        text = f.read().strip()
+    return bytes.fromhex(text) if re.fullmatch(r"[0-9a-f]{64}", text) else None
+
+
+def _create_key(path: str) -> bytes | None:
+    """Make the key file and return the key in it. The key is written to a temporary file first and linked into
+    place, so the file never exists empty or half written; if another p4 got there first, its key is the one read."""
+    folder = os.path.dirname(path)
+    try:
+        os.mkdir(folder)  # local/ only: a project root that does not exist is an error, not something to create
+    except FileExistsError:
+        pass
+    fd, tmp = tempfile.mkstemp(dir=folder, prefix=".privacy-key.")  # mode 0600
+    try:
+        fresh = secrets.token_bytes(32)
+        with os.fdopen(fd, "w") as f:
+            f.write(fresh.hex() + "\n")
+            f.flush()
+            os.fsync(f.fileno())  # a power cut after the link must not leave an empty key
+        try:
+            os.link(tmp, path)
+        except FileExistsError:
+            return _read_key(path)
+        return fresh
+    finally:
+        try:
+            os.unlink(tmp)
+        except OSError:  # the key is in place (or not) either way; a leftover temporary file changes nothing
+            pass
+
+
+def hides_text(did: int) -> bool:
+    """True for a DID whose readable text is never printed or stored next to its value: the masked DIDs and the
+    ones with identifiers inside them (the text would be a second, unmasked copy)."""
+    return did in MASKED_DIDS or did in EMBEDDED_ID_DIDS
+
+
+def stand_in_key() -> bytes | None:
+    """This install's secret for identifier stand-ins, made on first use. None when it cannot be read or created
+    (the caller then writes zeros): never raises, so a running watch keeps going."""
+    path = _key_path()
+    if path in _keys:
+        return _keys[path]
+    key, why = None, "is not a 64-digit hex key"
+    try:
+        try:
+            key = _read_key(path)
+        except FileNotFoundError:
+            key = _create_key(path)
+    except (OSError, ValueError) as e:
+        why = "cannot be read or created (%s)" % e
+    if key is None:
+        if path not in _warned:
+            _warned.add(path)
+            print("warning: %s %s; identifiers inside ED20, EDA0 and F13F are stored as zeros" % (path, why),
+                  file=sys.stderr)
+        return None
+    _keys[path] = key
+    return key
+
+
+def _walk_fields(payload: bytes) -> list[tuple[int, int, int]] | None:
+    """(tag, value offset, value length) for a tagged identity record, or None when it is not exactly a run of
+    known fields."""
+    out, i = [], 0
+    while i < len(payload):
+        tag = int.from_bytes(payload[i:i + 2], "big")
+        i += 2
+        if tag in _FIXED_FIELDS:
+            n = _FIXED_FIELDS[tag]
+        elif tag in _COUNTED_FIELDS and i < len(payload):
+            n = 1 + payload[i] * _COUNTED_FIELDS[tag]
+        else:
+            return None
+        if i + n > len(payload):
+            return None
+        out.append((tag, i, n))
+        i += n
+    return out
+
+
+def _entry_spans(start: int, end: int) -> list[tuple[int, int]]:
+    return [(a, min(a + _ENTRY_LEN, end)) for a in range(start, end, _ENTRY_LEN)]
+
+
+def _id_spans(did: int, payload: bytes) -> list[tuple[int, int]]:
+    """Byte ranges of `payload` that hold an identifier: the F18C copy and each F13F entry."""
+    if not payload:
+        return []
+    if did == 0xF13F:
+        if len(payload) == 1 + payload[0] * _ENTRY_LEN:
+            return _entry_spans(1, len(payload))
+        return _entry_spans(0, len(payload))  # not the known layout: nothing in it is kept
+    fields = _walk_fields(payload)
+    spans: list[tuple[int, int]] = []
+    if fields is not None:
+        for tag, off, n in fields:
+            if tag == 0xF18C:
+                spans.append((off, off + n))
+            elif tag == 0xF13F:
+                spans += _entry_spans(off + 1, off + n)
+        return spans
+    # A layout not seen before (new field, cut-short record): find the two tags by their bytes instead. Every
+    # place the tag bytes occur counts, also inside what an earlier match took for a value: bytes that only look
+    # like a tag must not hide the real one. That can replace more than the identifier, never less.
+    for i in range(len(payload) - 1):
+        pair, at = payload[i:i + 2], i + 2
+        if pair == _SERIAL_TAG:
+            spans.append((at, min(at + _SERIAL_LEN, len(payload))))
+        elif pair == _ENTRIES_TAG:
+            # The count byte is not trusted here: a count that does not match the entries is one reason the walk
+            # failed, so everything after it goes.
+            spans += _entry_spans(at + 1, len(payload))
+    merged: list[tuple[int, int]] = []
+    for a, b in sorted(s for s in spans if s[0] < s[1]):
+        if merged and a < merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(b, merged[-1][1]))
+        else:
+            merged.append((a, b))
+    return merged
+
+
+def mask_embedded(did: int, payload: bytes, key: bytes | None) -> bytes:
+    """`payload` with each identifier inside it replaced, same length. With a key the replacement is a stand-in:
+    HMAC-SHA256 of the identifier cut to its length, so equal identifiers stay equal and different ones stay
+    different (as far as the length allows) without the value being recoverable from the stored file. Without a
+    key it is zeros."""
+    out = bytearray(payload)
+    for a, b in _id_spans(did, payload):
+        if key is None or b - a > hashlib.sha256().digest_size:
+            out[a:b] = bytes(b - a)
+        else:
+            out[a:b] = hmac.new(key, payload[a:b], hashlib.sha256).digest()[:b - a]
+    return bytes(out)
+
+
+def export_value(did: int, hexdata: str) -> str:
+    """A stored value as `p4 export` gives it out: identifiers inside ED20, EDA0 and F13F as zeros, whether the
+    stored copy holds the real value (runs/ from before 2026-12-18) or a stand-in."""
+    if did not in EMBEDDED_ID_DIDS:
+        return hexdata
+    try:
+        raw = bytes.fromhex(hexdata)
+        if did != 0xF13F and _walk_fields(raw) is None:
+            # Not a plain run of known fields. When such a value was saved, the stand-ins may have covered the
+            # bytes of a tag, so the fields cannot be found again: nothing after the first tag is given out, and
+            # nothing at all when there is no tag.
+            at = [x + 2 for x in (raw.find(_SERIAL_TAG), raw.find(_ENTRIES_TAG)) if x >= 0]
+            keep = min(at) if at else 0
+            return (raw[:keep] + bytes(len(raw) - keep)).hex()
+        return mask_embedded(did, raw, None).hex()
+    except ValueError:
+        return "00" * (len(hexdata) // 2)
+
+
 def stored_value(did: int, payload: bytes) -> str:
-    """Hex of a DID value as written to runs/ and logs. Masked DIDs are recorded as zeros of the same length."""
-    return "00" * len(payload) if did in MASKED_DIDS else payload.hex()
+    """Hex of a DID value as written to runs/ and logs. Masked DIDs are recorded as zeros of the same length;
+    the identifiers inside ED20, EDA0 and F13F as stand-ins (zeros when this install's key is unavailable).
+    For a payload as read from the car only: a value that already went through here must not be passed again
+    (the stand-ins would be replaced a second time and no longer compare with the stored ones)."""
+    if did in MASKED_DIDS:
+        return "00" * len(payload)
+    if did in EMBEDDED_ID_DIDS and _id_spans(did, payload):  # no identifier in it: no key needed or made
+        return mask_embedded(did, payload, stand_in_key()).hex()
+    return payload.hex()
 
 
 def mask(s: str) -> str:
