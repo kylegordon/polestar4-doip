@@ -113,7 +113,7 @@
 
 - id: supply-1a01-402a-rail
   signal: supply_v_402a
-  hypothesis: 1A01:402A reads the 12 V supply in 0.1 V steps, one for one with the second 12 V reading on 1656, 1656:D110.
+  hypothesis: 1A01:402A reads the 12 V supply in 0.1 V steps, one for one with 1656:D110, the second 12 V reading.
   kind: linear
   a: {did: "1A01:402A", scale: 0.1}
   b: {did: "1656:D110", scale: 0.001}
