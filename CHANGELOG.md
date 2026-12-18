@@ -8,6 +8,7 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 - `catalogue/signals.yaml`: `rear_fog`, `chassis_mode` (named "Suspension feel setting", the screen's label), `rear_recline_left`/`_right`, `low_volt_rail`, `low_volt_rail_bms`, `supply_v_d110_1656` and `pilot_duty_1656` to C. New `supply_v_402a` (`1A01:402A`, C).
 - `catalogue/modules.yaml`: `1656` status confirmed. `catalogue/hardware.yaml`: 12 V supply to C.
 - `catalogue/checks.yaml`: new `supply-1a01-402a-rail` check.
+- `catalogue/checks.yaml`: three checks queued from the module identity reanalysis: `e312-1631-road-speed`, `speed-1691-same-as-1601` and `wheel-1701-vs-1601`.
 - Module identity reanalysis: `1601` role wording (no brake-controller claim) and `vddm_speed` name; `1601`+`1691` box evidence now the identity-block serial copy; `1675` role from the part-listing guess to brake-family, role unknown; `1701:FE08` names as two pairs; `1631` label note; `docs/did.md` notes that agreement between modules is one source; `docs/did-ledger.md` drops the 29-shared-DIDs citation.
 
 ## 2026-12-16 - Charge inlet, climate, seats, creep and driver window
