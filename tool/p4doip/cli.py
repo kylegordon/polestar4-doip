@@ -16,7 +16,8 @@ import yaml
 from . import __version__, analysis, decode, hazards, store
 from .client import (NACK_UNKNOWN_TARGET, ActivationRefused, BlockedRead, CautionedRead, ConnectionLost, DoIP, FunctionalTarget,
                      Result, blocked_reason, caution_reason, is_functional, is_transient, nrc_name)
-from .privacy import MASKED_DIDS, private_key, readable_runs, readable_text, stored_value
+from .privacy import MASKED_DIDS  # noqa: F401 - re-exported (see below)
+from .privacy import KEY_FILE, export_value, hides_text, private_key, readable_runs, readable_text, stand_in_key, stored_value
 
 IDENTITY_DIDS = [0xF180, 0xF181, 0xF182, 0xF183, 0xF184, 0xF186, 0xF187, 0xF188, 0xF189, 0xF18A, 0xF18B,
                  0xF18C, 0xF18E, 0xF18F, 0xF191, 0xF192, 0xF193, 0xF194, 0xF195, 0xF196, 0xF197, 0xF198,
@@ -218,7 +219,7 @@ def cmd_identify(args):
             if r.status == "ok":
                 res["%04X" % did] = stored_value(did, r.payload)
                 print("%04X %04X %s %s" % (tgt, did, res["%04X" % did],
-                                           "" if did in MASKED_DIDS else printable(r.payload)))
+                                           "" if hides_text(did) else printable(r.payload)))
         if not res:
             print("%04X: no identity DIDs answered (nothing written)" % tgt)
             continue
@@ -246,7 +247,7 @@ def cmd_whois(args):
         r = link.do("read_did", tgt, did)
         if r.status != "ok":
             continue
-        text = "" if did in MASKED_DIDS else printable(r.payload)
+        text = "" if hides_text(did) else printable(r.payload)
         doc["identity"].append({"did": "%04X" % did, "name": names.get(did, {}).get("name", "?"),
                                 "data": stored_value(did, r.payload), "text": text})
         say("  %04X %-40s %s%s" % (did, doc["identity"][-1]["name"], doc["identity"][-1]["data"],
@@ -1353,7 +1354,7 @@ def cmd_read(args):
                         for did, payload in split:
                             rec = {"module": "%04X" % tgt, "did": "%04X" % did, "status": "ok",
                                    "data": stored_value(did, payload), "multi": True}
-                            rec["text"] = "" if private_key("%04X:%04X" % (tgt, did)) else printable(payload)
+                            rec["text"] = "" if private_key("%04X:%04X" % (tgt, did)) or hides_text(did) else printable(payload)
                             out.append(rec)
                             if not getattr(args, "json", False):
                                 print("%04X %04X OK %s%s" % (tgt, did, rec["data"],
@@ -1367,7 +1368,7 @@ def cmd_read(args):
                     rec = {"module": "%04X" % tgt, "did": "%04X" % did, "status": r.status}
                     if r.status == "ok":
                         rec["data"] = stored_value(did, r.payload)
-                        rec["text"] = "" if private_key("%04X:%04X" % (tgt, did)) else printable(r.payload)
+                        rec["text"] = "" if private_key("%04X:%04X" % (tgt, did)) or hides_text(did) else printable(r.payload)
                     elif r.code is not None:
                         rec["code"] = "%02X" % r.code
                         rec["nrc"] = nrc_name(r.code) if r.status == "nrc" else ""
@@ -1846,6 +1847,8 @@ def cmd_doctor(args):
 
     root = store.root()
     add("P4_ROOT writable", os.access(root, os.W_OK), root)
+    # Without the key, identifiers inside ED20, EDA0 and F13F are stored as zeros (stand_in_key warns once).
+    add("privacy key readable", stand_in_key() is not None, os.path.join(root, *KEY_FILE))
     cat = os.path.join(root, "catalogue")
     for fname in ("modules.yaml", "signals.yaml", "dids.yaml"):
         path = os.path.join(cat, fname)
@@ -1928,6 +1931,7 @@ def stored_release() -> tuple[str | None, str | None]:
 def cmd_export(args):
     """Export recorded DID facts as JSON or CSV (offline). Values for masked DIDs and the private readings
     (privacy.PRIVATE_KEYS: position, tyre sensor IDs, values holding parts of the VIN) are always zeros.
+    The identifiers inside ED20, EDA0 and F13F (privacy.EMBEDDED_ID_DIDS) are zeros too; the rest of those values is kept.
 
     JSON is {"export_schema", "release", "release_read_on", "tool", "commit", "rows"}: release is the latest stored
     1001:D0D0 read (null when none is stored) and applies to the car at that day, not to every row (rows can span days). --no-data leaves out every DID value (module, DID, status and length only)."""
@@ -1951,7 +1955,8 @@ def cmd_export(args):
             if rec["status"] == "ok":
                 data = rec.get("data") or ""
                 if not args.no_data:
-                    row["data"] = "00" * (len(data) // 2) if private_key("%04X:%04X" % (tgt, did)) else data
+                    row["data"] = ("00" * (len(data) // 2) if private_key("%04X:%04X" % (tgt, did))
+                                   else export_value(did, data))
                 row["length_bytes"] = len(data) // 2
             elif rec["status"] == "nrc":
                 row["code"] = rec.get("code", "")

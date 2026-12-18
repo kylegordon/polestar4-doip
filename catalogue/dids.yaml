@@ -1,7 +1,8 @@
 # DID registry: names and families for DIDs the tool annotates in its output. Names only — values never live here.
 # Sources: docs/did-identity.md (ISO 14229-1:2020 names, length verdicts), docs/findings.md (established meanings).
 # did is quoted hex. masked: true marks a per-car identifier — stored_value() records it as zeros (tool/p4doip/cli.py)
-# and identify/strings never print its value. "not observed" = defined by the standard, no module answers it yet;
+# and identify/strings never print its value. ED20, EDA0 and F13F are not in this list: only the identifier bytes inside
+# them are replaced (privacy.EMBEDDED_ID_DIDS). "not observed" = defined by the standard, no module answers it yet;
 # kept here so identify probes and labels stay in step with docs/did-identity.md.
 - {did: "F180", name: boot software ID, family: identity}
 - {did: "F181", name: application software ID, family: identity}

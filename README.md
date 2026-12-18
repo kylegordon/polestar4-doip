@@ -52,7 +52,9 @@ Read-only mapping of a Polestar 4's diagnostic data over DoIP (ISO 13400) throug
 | `CHANGELOG.md` | Tool/catalogue/documentation changes (not car observations) |
 | `PLAN.md` | Historical discovery method; current work is in `docs/did.md` and the audit |
 
-Not in the repository (git-ignored): `runs/` (tool output, which can contain the VIN), `captures/` (pcaps), `local/` (working notes) and `external/` (OBDb signal files, CC BY-SA 4.0; get them from [OBDb](https://github.com/OBDb)).
+What is hidden when a reading is saved to `runs/`: the VIN and serial DIDs (`F190`, `F18C`, `F192`, `F198`) are written as zeros. The identity records `ED20` and `EDA0` (every module) hold a copy of `F18C` and, on six modules, of the `F13F` list between part numbers, so only those bytes are replaced, by a stand-in: an HMAC-SHA256 of the identifier under the key in `local/privacy-key`, cut to the field's length. Equal identifiers give equal stand-ins and different ones differ, so comparisons between modules and days still work; the part numbers, tags and lengths are untouched. `F13F` itself is stored the same way. The key is made on first use; if it cannot be read or created the bytes are zeros (with one warning; `./p4 doctor` shows a "privacy key readable" line). `read`, `identify` and `whois` show no readable text for these DIDs. Each install has its own key: stand-ins from two machines compare only if one key file was copied to both. Never commit, export or publish the key (a 4-byte serial can be found by trying every value once the key is known). `runs/` from before 2026-12-18 still hold the real values in those three DIDs.
+
+Not in the repository (git-ignored): `runs/` (tool output, which can contain the VIN), `captures/` (pcaps), `local/` (working notes, and `local/privacy-key`: this install's secret for the identifier stand-ins above) and `external/` (OBDb signal files, CC BY-SA 4.0; get them from [OBDb](https://github.com/OBDb)).
 
 ## Connecting
 
@@ -122,7 +124,7 @@ Unknown plan keys are an error (a typo cannot silently become a default). `--dry
 | `./p4 ranges --module 1601` | Suggested `--ranges` specs from answered DIDs, per module or an `--all` union; reports how much `DEFAULT_RANGES` already covers |
 | `./p4 tree` | DID coverage per module as a 0x1000-block bar |
 | `./p4 runs` | Run days with scan/DTC/watch counts and size |
-| `./p4 export --format json` | Export recorded DID facts (masked values stay zeros); JSON carries `export_schema`, the car `release` and `release_read_on` (month of the latest stored `1001:D0D0` read; rows can be older) and the tool commit. `--format csv --out file`; `--no-data` leaves out every value (for sharing) |
+| `./p4 export --format json` | Export recorded DID facts (masked values stay zeros, and so do the identifiers inside `ED20`, `EDA0` and `F13F`); JSON carries `export_schema`, the car `release` and `release_read_on` (month of the latest stored `1001:D0D0` read; rows can be older) and the tool commit. `--format csv --out file`; `--no-data` leaves out every value (for sharing) |
 | `./p4 report 2026-11-13` | Markdown summary of a run day: scans, DTCs, watches, marks |
 | `./p4 didmap` | Regenerate `docs/did-map.csv` and `docs/coverage.csv` (per module: DIDs tried, answering, refused; counts only) from `runs/`; `--check` exits 1 when either is stale |
 | `./p4 import-legacy` | Convert the 2026-11-10 text sweeps in `local/reads/` into `runs/` |

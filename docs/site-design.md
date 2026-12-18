@@ -51,7 +51,7 @@ Transformations, in order:
 1. **Select** one short window per demo (e.g. 2-3 minutes) from a named watch log; the spec names the log and window by relative offsets, not by trusting arbitrary content.
 2. **Drop** by rule (also enforced as a final check on output, see 2.3):
    - GPS and anything position-like: `1011:FD50` and all of module `1011` (telematics: SIM, modem, phone numbers, server names, date-time). No `1011` DID is ever allowlisted.
-   - Any DID in `privacy.MASKED_DIDS` (`F190`, `F18C`, `F192`, `F198`) on any module.
+   - Any DID in `privacy.MASKED_DIDS` (`F190`, `F18C`, `F192`, `F198`) or `privacy.EMBEDDED_ID_DIDS` (`ED20`, `EDA0`, `F13F`: identifiers between part numbers) on any module.
    - Any record whose value contains a VIN-like string in plain, UTF-16LE/BE or hex-wrapped form (reuse `privacy.VIN_LIKE`, `readable_runs`), and any value matching `LONG_NUMBER`, `EMAIL`, `PHONE` (ICCID/IMEI/serials).
    - TPMS sensor IDs (`1A01:281F`) and any other tyre-sensor identity.
    - Odometer (`DD01`) and the free-running clock (`DD00`): odometer plus a date is a fingerprint. Not needed by any demo.

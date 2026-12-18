@@ -1601,6 +1601,102 @@ def test_export_writes_zeros_for_private_readings(p4, root):
     assert "4142" not in p4("export", "--module", "1601", "--format", "csv")
 
 
+def test_identity_records_are_stored_with_a_stand_in_and_exported_with_zeros(p4, root, sim):
+    serial, part = "deadbeef", "66080000" + "00412020"  # made up; split so no long digit run is tracked
+    rec = "f1a0" + part + "f18c" + serial + "f1ae01" + part
+    sim.set(0x1601, 0xED20, rec)
+    sim.set(0x1601, 0xF13F, "01" + "31" * 12)
+    assert serial not in p4("read", "1601:ED20") and "31" * 12 not in p4("read", "1601:F13F")
+    p4("scan", "1601", "--ranges", "ED20,F13F")
+    scans = store.load_scans(0x1601)
+    stored = scans[0xED20]["data"]
+    assert len(stored) == len(rec) and serial not in stored and stored[:24] == rec[:24] and stored[32:] == rec[32:]
+    assert stored[24:32] != "00000000" and scans[0xF13F]["data"][:2] == "01" and "31" * 12 not in scans[0xF13F]["data"]
+    assert (root / "local" / "privacy-key").exists()
+    rows = {r["did"]: r for r in json.loads(p4("export", "--module", "1601"))["rows"]}
+    assert rows["ED20"]["data"] == rec[:24] + "00000000" + rec[32:] and rows["F13F"]["data"] == "01" + "00" * 12
+    # a scan file from before the stand-in (real value on disk) is exported with zeros too
+    store.append_jsonl(store.scan_path(0x1635, "2026-11-12"), {"tgt": "1635", "did": "EDA0", "status": "ok", "data": rec})
+    assert serial not in p4("export", "--module", "1635") and serial not in p4("export", "--module", "1635", "--format", "csv")
+
+
+ID_SERIAL = "53" + "4e3432"  # "SN42": made up, printable on purpose
+ID_REC = "f1a0" + "66080000" + "00412020" + "f18c" + ID_SERIAL + "f1ae00"
+ID_LIST = b"1" + b"A1B2C3D4E5F6"  # an F13F answer that is all printable text (and not the usual count + entries)
+
+
+def no_identifier(text):
+    return ID_SERIAL not in text.lower() and "SN42" not in text and "A1B2C3D4E5F6" not in text and b"A1B2C3D4E5F6".hex() not in text
+
+
+@pytest.fixture
+def id_sim(sim):
+    sim.set(0x1601, 0xED20, ID_REC)
+    sim.set(0x1601, 0xEDA0, ID_REC)
+    sim.set(0x1601, 0xF13F, ID_LIST.hex())
+    return sim
+
+
+def written(root):
+    return "".join(p.read_text() for p in sorted(root.glob("runs/*/*")) if p.is_file())
+
+
+def test_scan_snapshot_and_watch_never_store_the_embedded_identifiers(p4, root, id_sim):
+    assert no_identifier(p4("scan", "1601", "--ranges", "ED20,EDA0,F13F"))
+    assert no_identifier(p4("snapshot", "ids", "1601"))
+    out = p4("watch", "1601:ED20,EDA0,F13F", "--passes", "1", "--baseline", "0", "--name", "ids", "--show-first")
+    assert no_identifier(out) and ID_REC[:24] in out
+    assert next(root.glob("runs/*/snap-ids.json")).exists() and next(root.glob("runs/*/watch-ids.log")).exists()
+    text = written(root)
+    assert no_identifier(text) and ID_REC[:24] in text  # the part-number field before the serial is kept
+    scans = store.load_scans(0x1601)
+    assert scans[0xED20]["data"] == scans[0xEDA0]["data"] != ID_REC and len(scans[0xF13F]["data"]) == 26
+
+
+def test_read_prints_and_gives_no_embedded_identifier_or_its_text(p4, root, id_sim):
+    assert no_identifier(p4("read", "1601:ED20,EDA0,F13F"))
+    doc = p4("read", "1601:ED20,F13F", "--json")
+    assert no_identifier(doc) and '"text": ""' in doc
+    (root / "docs").mkdir()
+    (root / "docs" / "did-map.csv").write_text("module,did,status,length_bytes,nrc\n1601,ED20,ok,%d,\n1601,F13F,ok,13,\n" % (len(ID_REC) // 2))
+    for out in (p4("read", "1601:ED20,F13F", "--multi"), p4("read", "1601:ED20,F13F", "--multi", "--json")):
+        assert no_identifier(out) and ID_REC[:24] in out and "raw" not in out  # split and masked, not the raw answer
+    assert no_identifier(written(root))
+
+
+def test_identify_and_whois_never_store_or_print_embedded_identifiers(p4, root, id_sim, monkeypatch):
+    from p4doip import cli
+    monkeypatch.setattr(cli, "IDENTITY_DIDS", [0xED20, 0xF13F, 0xF18C])
+    id_sim.set(0x1601, 0xF18C, ID_SERIAL)
+    assert no_identifier(p4("identify", "1601"))
+    saved = json.loads(next(root.glob("runs/*/identify-1601.json")).read_text())
+    assert saved["F18C"] == "00000000" and len(saved["F13F"]) == 26 and no_identifier(json.dumps(saved))
+    assert saved["ED20"][:24] == ID_REC[:24] and saved["ED20"][24:32] not in (ID_SERIAL, "00000000")
+    (root / "docs").mkdir()
+    (root / "docs" / "did-map.csv").write_text("module,did,status,length_bytes,nrc\n1601,F18C,ok,4,\n")
+    for out in (p4("whois", "1601"), p4("whois", "1601", "--json")):
+        assert no_identifier(out) and ID_REC[:24] in out and "00000000" in out
+    assert no_identifier(written(root))
+
+
+def test_doctor_reports_the_privacy_key(p4, root, capsys):
+    (root / "docs").mkdir()
+    (root / "docs" / "did-map.csv").write_text("module,did,status,length_bytes,nrc\n")
+    out = p4("doctor", "--offline")
+    line = next(x for x in out.splitlines() if "privacy key readable" in x)
+    key = (root / "local" / "privacy-key").read_text().strip()
+    assert "OK" in line and key not in out
+    (root / "local" / "privacy-key").write_text("damaged\n")
+    from p4doip import privacy
+    privacy._keys.clear()
+    try:
+        out = p4("doctor", "--offline")
+    except SystemExit:
+        out = capsys.readouterr().out
+    line = next(x for x in out.splitlines() if "privacy key readable" in x)
+    assert line.startswith("FAIL") and "privacy-key" in line and (root / "local" / "privacy-key").read_text() == "damaged\n"
+
+
 def test_known_list_and_json_hide_private_readings(p4, root):
     store.append_jsonl(store.scan_path(0x1601, "2026-11-12"), {"tgt": "1601", "did": "EFE8", "status": "ok", "data": "4142" * 4})
     store.append_jsonl(store.scan_path(0x1601, "2026-11-12"), {"tgt": "1601", "did": "E37B", "status": "ok", "data": "03"})
