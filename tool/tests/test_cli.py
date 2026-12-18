@@ -1722,3 +1722,51 @@ def test_read_multi_prints_no_text_for_a_private_reading(p4, root, sim):
     out = p4("read", "1601:F802,E001", "--multi")
     assert "BOOT v1.2.3" in out and "ABCDEFGH" not in out
     assert "ABCDEFGH" not in p4("read", "1601:F802,E001", "--multi", "--json")
+
+
+def test_unsplit_multi_read_withholds_a_reply_that_holds_identifier_dids(p4, root, id_sim):
+    out = p4("read", "1601:ED20,F13F", "--multi")  # no did-map.csv: the reply cannot be split
+    assert no_identifier(out) and "raw not shown" in out
+    doc = json.loads(p4("read", "1601:ED20,F13F", "--multi", "--json"))
+    assert no_identifier(json.dumps(doc)) and "raw" not in doc[0] and doc[0]["raw_len"] > 0
+    assert no_identifier(written(root))
+    assert "62e37b" in p4("read", "1601:E37B,2B15", "--multi")  # a reply without identifier DIDs is still shown
+
+
+def test_known_and_strings_hide_identifiers_kept_in_older_runs(p4, root):
+    old = store.scan_path(0x1601, "2026-11-12")  # a scan file from before the stand-ins: real values on disk
+    for did, data in (("ED20", ID_REC), ("F13F", ID_LIST.hex()), ("F18C", ID_SERIAL), ("E003", b"BOOT v1.2.3".hex())):
+        store.append_jsonl(old, {"tgt": "1601", "did": did, "status": "ok", "data": data})
+    store.append_jsonl(old, {"tgt": "1601", "did": "F190", "status": "ok", "data": None})  # a record with no value
+    listed = p4("known", "1601", "--list")
+    assert no_identifier(listed) and ID_REC[:24] in listed
+    assert no_identifier(p4("known", "1601", "--json"))
+    strings = p4("strings", "1601")
+    assert no_identifier(strings) and "BOOT v1.2.3" in strings
+
+
+def test_import_legacy_masks_identifiers(p4, root):
+    reads = root / "local" / "reads"
+    reads.mkdir(parents=True)
+    reads.joinpath("x-sweep.txt").write_text(
+        "1601 ED20 OK %s\n1601 F13F OK %s\n1601 F18C OK %s\n1601 2B24 OK 00010000\n"
+        % (ID_REC, ID_LIST.hex(), ID_SERIAL))
+    p4("import-legacy")
+    assert no_identifier(written(root))
+    scans = store.load_scans(0x1601)
+    assert scans[0xF18C]["data"] == "00000000" and scans[0x2B24]["data"] == "00010000"
+    assert scans[0xED20]["data"][:24] == ID_REC[:24] and len(scans[0xED20]["data"]) == len(ID_REC)
+
+
+def test_a_multi_reply_that_overruns_the_known_lengths_is_withheld(p4, root, id_sim):
+    (root / "docs").mkdir()
+    short = len(ID_REC) // 2 - 4  # the map says ED20 is shorter than it is: the split would not end at the reply's end
+    (root / "docs" / "did-map.csv").write_text("module,did,status,length_bytes,nrc\n1601,E37B,ok,1,\n1601,ED20,ok,%d,\n" % short)
+    out = p4("read", "1601:E37B,ED20", "--multi")  # ED20 last: every header matches, only the reply's end does not
+    assert no_identifier(out) and "raw not shown" in out
+
+
+def test_unsplit_multi_read_withholds_a_masked_did_too(p4, root, id_sim):
+    id_sim.set(0x1601, 0xF18C, ID_SERIAL)
+    out = p4("read", "1601:F18C,E37B", "--multi")
+    assert no_identifier(out) and "raw not shown" in out

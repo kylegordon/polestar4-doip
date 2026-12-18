@@ -1213,8 +1213,8 @@ def cmd_known(args):
         if getattr(args, "json", False):
             doc["%04X" % tgt] = {
                 "tried": len(scans),
-                "ok": [{"did": "%04X" % d, "data": "00" * (len(scans[d].get("data", "")) // 2)
-                        if private_key("%04X:%04X" % (tgt, d)) else scans[d].get("data", ""),
+                "ok": [{"did": "%04X" % d, "data": "00" * (len(scans[d].get("data") or "") // 2)
+                        if private_key("%04X:%04X" % (tgt, d)) else export_value(d, scans[d].get("data") or ""),
                         "name": names.get(d, {}).get("name", "")} for d in ok],
                 "refused": [{"did": "%04X" % d, "code": scans[d]["code"],
                              "nrc": nrc_name(int(scans[d]["code"], 16))} for d in refused],
@@ -1226,8 +1226,8 @@ def cmd_known(args):
         print("%04X: %d tried, %d OK, %d refused (exist, but not readable in this state)" % (tgt, len(scans), len(ok), len(refused)))
         if args.list:
             for d in ok:
-                print("  %04X %s%s" % (d, "(private, %d bytes)" % (len(scans[d].get("data", "")) // 2)
-                                       if private_key("%04X:%04X" % (tgt, d)) else scans[d].get("data", ""),
+                print("  %04X %s%s" % (d, "(private, %d bytes)" % (len(scans[d].get("data") or "") // 2)
+                                       if private_key("%04X:%04X" % (tgt, d)) else export_value(d, scans[d].get("data") or ""),
                                        "  " + names[d].get("name", "") if d in names else ""))
             for d in refused:
                 print("  %04X NRC %s (%s)%s" % (d, scans[d]["code"], nrc_name(int(scans[d]["code"], 16)),
@@ -1344,12 +1344,24 @@ def cmd_read(args):
                             break
                         split.append((did, body[pos + 2:pos + 2 + ln]))
                         pos += 2 + ln
+                    withheld = any(hides_text(d) or private_key("%04X:%04X" % (tgt, d)) for d in dids)
+                    if split is not None and withheld and pos != len(body):
+                        split = None  # lengths that do not fit the reply could put identifier bytes in a neighbour
                     if split is None:
-                        out.append({"module": "%04X" % tgt, "dids": ["%04X" % d for d in dids],
-                                    "status": "ok", "raw": r.data.hex(), "split": False})
+                        # Unsplit, the reply cannot be masked DID by DID: if it holds an identifier DID, give
+                        # only its length.
+                        rec = {"module": "%04X" % tgt, "dids": ["%04X" % d for d in dids], "status": "ok",
+                               "split": False}
+                        if withheld:
+                            rec["raw_len"] = len(r.data)
+                        else:
+                            rec["raw"] = r.data.hex()
+                        out.append(rec)
                         if not getattr(args, "json", False):
-                            print("%04X multi: raw %s (no split: lengths unknown in docs/did-map.csv)"
-                                  % (tgt, r.data.hex()))
+                            print("%04X multi: %s (no split: lengths unknown in docs/did-map.csv or the reply did "
+                                  "not match them)" % (tgt, "raw not shown, %d bytes: it holds an identifier DID; "
+                                                       "read those DIDs on their own" % len(r.data)
+                                                       if withheld else "raw " + r.data.hex()))
                     else:
                         for did, payload in split:
                             rec = {"module": "%04X" % tgt, "did": "%04X" % did, "status": "ok",
@@ -1471,7 +1483,7 @@ def cmd_strings(args):
         for did, rec in sorted(store.load_scans(tgt).items()):
             if rec["status"] != "ok" or private_key("%04X:%04X" % (tgt, did)):
                 continue
-            raw = rec.get("data", "")
+            raw = export_value(did, rec.get("data") or "")  # older runs hold the real identifiers in ED20/EDA0/F13F
             text = readable_text(raw) or " | ".join(readable_runs(raw))
             if text:
                 rows.append({"module": "%04X" % tgt, "did": "%04X" % did, "text": text,

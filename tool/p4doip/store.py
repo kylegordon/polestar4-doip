@@ -7,6 +7,7 @@ import re
 import sys
 
 from .client import blocked_reason, caution_reason, is_transient
+from .privacy import EMBEDDED_ID_DIDS, MASKED_DIDS, stored_value
 
 
 def root() -> str:
@@ -237,6 +238,12 @@ def import_legacy(paths: list[str], date: str) -> dict[str, int]:
                 if rec is None or (rec["tgt"], rec["did"]) in seen:
                     continue
                 seen.add((rec["tgt"], rec["did"]))
+                did = int(rec["did"], 16)
+                if rec.get("data") and (did in MASKED_DIDS or did in EMBEDDED_ID_DIDS):
+                    try:
+                        rec["data"] = stored_value(did, bytes.fromhex(rec["data"]))
+                    except ValueError:  # odd-length hex: nothing of it is kept
+                        rec["data"] = "0" * len(rec["data"])
                 rec.update(t=date, src=os.path.basename(path))
                 append_jsonl(scan_path(int(rec["tgt"], 16), date), rec)
                 counts[rec["tgt"]] = counts.get(rec["tgt"], 0) + 1
