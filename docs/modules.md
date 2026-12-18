@@ -29,10 +29,10 @@ All 45 modules that answer on this car, with the answering DIDs listed in `did-m
 | `1656` | Unknown, charging-related (the bulletins put the DC-DC converter in the CDD, see `1650`) | since 4.3.0 `F80A` reads `BCC1-B+ChargerCtrl1`; `EE13` reads the AC charge pilot (duty follows the charger's current limit); `4947` reads the 12 V rail in mV (as on `1635`); hardware `HX1100` |
 | `1670` | Power steering, first channel | steering angle `3019` (= `0x3853` - 0.5614 x `1672:3019`: 0.1 °/count, right positive?); `D901` load rises at right lock, falls at left lock (C) |
 | `1672` | Steering angle | `3019` (also answers on `1670`/`1676`); a US owner reads F80A `CHCM` (chassis controller): unverified here; one unit with the gear stalk `1633` (same core part and serial) |
-| `1675` | Bosch chassis sensor? | its part number is sold used as a Bosch sensor from a Polestar 4 and a Zeekr 001 ([siblings](siblings.md)); config string `GE60_P03_M10_…`; OBD speed `F40D` tracks `D003`; `D941`-`D944` four wheel speeds; `FE08` follows `1701:FE08` channel 1 (brake pressure), so it looks like a received signal |
+| `1675` | Unknown (brake-family DIDs) | 45 of its 58 DIDs are also on `1701`; its `D901` part number is sold used as a sensor from a Polestar 4 and a Zeekr 001 (lead, [siblings](siblings.md)); config string `GE60_P03_M10_…`; OBD speed `F40D` tracks `D003`; `D941`-`D944` four wheel speeds; `FE08` follows `1701:FE08` channel 1 (brake pressure), so it looks like a received signal |
 | `1676` | Power steering, second channel | same 50 DIDs as `1670`, sibling (not identical) part numbers; `3019`/`D900` read the same angle as `1670` within 0-2 counts (up to 4 while turning); `D901` load rises at right lock and falls at left lock on both |
 | `1691` | Second address for `1601` | answers 701 of `1601`'s 702 DIDs (`F13F` refuses here, response too long), same parts and software; first seen after the 4.3.0 update |
-| `1701` | Brake system (BSCM) | `F80A` reads `BSCM-BrakeSystem` (2026-11-12); config `BRP417EA`; shares 29 DIDs with `1631`; brake pressure `FE08` (four channels), pedal sensors `D905`/`D906` and pedal switch `2B00` (all C) |
+| `1701` | Brake system (BSCM) | `F80A` reads `BSCM-BrakeSystem` (2026-11-12); config `BRP417EA`; brake pressure `FE08` (two pairs of words), pedal sensors `D905`/`D906` and pedal switch `2B00` (all C) |
 | `1A01` | Body / central electronics | lamps, doors |
 | `1A11` | Climate | flap positions |
 | `1A12` / `1A13` | Driver / passenger door | windows, mirrors, locks (`4054`), blind-spot lights |

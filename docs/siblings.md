@@ -37,14 +37,17 @@ so treat those labels as unchecked.
 The part number in `1675:D901` is sold used as a Bosch sensor: the label in the listing photos reads Bosch
 `0 265 011 171`, with a two-hole mount, an orientation arrow and a four-pin plug. Dismantlers call it an
 acceleration sensor or a speed sensor. Bosch's `0 265 0…` numbers cover chassis sensors such as yaw-rate
-and acceleration sensors; this exact number was not found in a Bosch catalogue. So `1675` is probably
-Bosch's inertial sensor (inference).
+and acceleration sensors; this exact number was not found in a Bosch catalogue. That made `1675` look like an inertial sensor
+(inference), but it is weaker now (2026-12-18): this part is not the unit's own core or delivery part, 45 of
+`1675`'s 58 DIDs are also on the brake system module `1701`, and none of its DIDs looked like an inertial
+reading in about 30 reads at a standstill (weak evidence: most drives watched only six of its DIDs).
+The listing stays a lead.
 
 That does not fit the readings decoded so far: `1675:FE08` follows the brake pressure on `1701` (r 0.988 on a
 drive), not the car's deceleration (r -0.26 against `1601:2B11`), and stays high while the car is held on
 the brake. So `FE08` and `D941` look like signals `1675` receives from other modules, not its own
 measurements, and their "not available" values (`7fff`, `ffff`) would then mean the input is missing
-(inference). See [`findings.md`](findings.md#1675-unknown-chassis-module-bosch-sensor).
+(inference). See [`findings.md`](findings.md#1675-unknown-brake-family-dids).
 
 ### `1316`/`1317`: a Polestar-branded radio unit
 

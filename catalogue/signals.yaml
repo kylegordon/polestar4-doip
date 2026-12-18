@@ -133,7 +133,7 @@
 
 # -- chassis (VDDM 1601) ---------------------------------------------------
 # C: E36E/256 over 1631 D003 has a median ratio of 0.994-1.002 over 943 paired reads on five drives (2026-11-12/2026-11-13).
-- {id: vddm_speed, module: "1601", did: "E36E", name: "Vehicle speed per the brake controller", type: u, scale: 0.00390625, unit: " km/h", confidence: C,
+- {id: vddm_speed, module: "1601", did: "E36E", name: "Vehicle speed (1601)", type: u, scale: 0.00390625, unit: " km/h", confidence: C,
    examples: [{raw: "2138", value: 33.21875}, {raw: "0000", value: 0}]}
 # Transient states (releasing/applying/moving) seen once each (2026-11-11, 2026-11-12); applied/released are C.
 - {id: epb_state, module: "1601", did: "E37B", name: Parking brake state, values: {"03": applied, "05": moving, "09": released}, confidence: C,
@@ -258,13 +258,13 @@
 
 # -- added 2026-11-12 (single-pass tests, parked); FE08 ch1-4, D905/D906 and 1601:E3C7 C since the 2026-11-20 marked press rounds --------------------
 # Brake pedal off / light / hard, held (runs/2026-11-12/snap-brake_*.json, local only).
-- {id: brake_pressure_ch1, module: "1701", did: "FE08", offset: 0, len: 2, name: "Brake pressure? channel 1 (front?)", type: s, confidence: C,
+- {id: brake_pressure_ch1, module: "1701", did: "FE08", offset: 0, len: 2, name: "Brake pressure? pair 1, word a (follows pedal pressure)", type: s, confidence: C,
    examples: [{raw: "01ce01d500fc0103", value: 462}, {raw: "fffa0002fff5fffd", value: -6}]}
-- {id: brake_pressure_ch2, module: "1701", did: "FE08", offset: 2, len: 2, name: "Brake pressure? channel 2 (front?)", type: s, confidence: C,
+- {id: brake_pressure_ch2, module: "1701", did: "FE08", offset: 2, len: 2, name: "Brake pressure? pair 1, word b (word a + about 8, mostly 7 to 9)", type: s, confidence: C,
    examples: [{raw: "01ce01d500fc0103", value: 469}]}
-- {id: brake_pressure_ch3, module: "1701", did: "FE08", offset: 4, len: 2, name: "Brake pressure? channel 3 (only 3-6 % of ch1 when braking on drives; not a plain rear pressure)", type: s, confidence: C,
+- {id: brake_pressure_ch3, module: "1701", did: "FE08", offset: 4, len: 2, name: "Brake pressure? pair 2, word a (rises far less than pair 1 while moving; meaning not known)", type: s, confidence: C,
    examples: [{raw: "01ce01d500fc0103", value: 252}]}
-- {id: brake_pressure_ch4, module: "1701", did: "FE08", offset: 6, len: 2, name: "Brake pressure? channel 4 (only 3-6 % of ch1 when braking on drives; not a plain rear pressure)", type: s, confidence: C,
+- {id: brake_pressure_ch4, module: "1701", did: "FE08", offset: 6, len: 2, name: "Brake pressure? pair 2, word b (word a + about 9, mostly 7 to 11)", type: s, confidence: C,
    examples: [{raw: "01ce01d500fc0103", value: 259}]}
 - {id: brake_pedal_sensor_a, module: "1701", did: "D905", name: "Brake pedal travel or force? sensor A", type: s, confidence: C,
    examples: [{raw: "040a", value: 1034}, {raw: "fff8", value: -8}]}

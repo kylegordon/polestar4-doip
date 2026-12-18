@@ -10,6 +10,8 @@
 #   f18a:     F18A text where printable (ISO name systemSupplierIdentifier; 100057 on all seven door and seat units).
 #   box:      addresses that are one physical unit: same core part and the same real ECU serial (F18C; not the
 #             placeholder 12345678/99999999 some units return) on both addresses, with different software.
+#             For 1601+1691 the stored F18C reads are masked, so the serial comparison rests on the copy inside
+#             the ED20/EDA0 identity block (2026-11-22), with the same DID set, parts, software and live state.
 # The F1AA/F1AB/F12A names are the ones used on related Volvo/Geely cars; the 10-digit format matches
 # part 6608017285 (in 1023's F1BB), which a parts shop sells as "control unit for wireless charging".
 modules:
@@ -77,7 +79,7 @@ components:
   - {name: "Driver-assistance computer", detail: "1301, firmware names P417_EU and GAS52; seven camera entries (D921-D927), four camera types", conf: P, source: "docs/findings.md"}
   - {name: "Front radar", detail: "F5CP12 front-centre radar, 76-77 GHz, FCC ID NF3-F5CP12 (maker Bosch, from the FCC grantee code NF3, not named in the manual; the FCC filing calls it Front Radar Gen5 Car Plus and its label reads BOSCH ACC); the only radar the manual certifies. Its address is probably 1344 (label only)", conf: doc, source: "https://www.polestar.com/uk/manual/polestar-4/2026/article/d8eb41f1d4b91c11c0a8cc3748b783e2-9bc02397d4b9ca5fc0a8cc37097af9c5-8664b2fa77a7e089c0a8296870d1a409/; docs/siblings.md"}
   - {name: "Corner units 1316/1317", detail: "same hardware part 6608445312 as a left/right pair; radar guess weakened, since the manual certifies only one radar. A used part with this hardware and delivery part number is a Polestar-branded box with a wire antenna and CE, RCM and FCC marks but no FCC ID, listed by a dismantler as a tailgate control unit", conf: P, source: "docs/findings.md; docs/siblings.md"}
-  - {name: "Chassis sensor 1675", detail: "the part number in 1675:D901 is sold used from a Polestar 4 AWD and a Zeekr 001 as a Bosch sensor (Bosch label, two-hole mount, orientation arrow, four-pin plug), called an acceleration or speed sensor; probably an inertial sensor (inference)", conf: doc, source: "docs/siblings.md"}
+  - {name: "Unit 1675 (part listing, lead)", detail: "the part number in 1675:D901 is sold used from a Polestar 4 AWD and a Zeekr 001 as a Bosch sensor (Bosch label, two-hole mount, orientation arrow, four-pin plug), called an acceleration or speed sensor; not the unit's own core or delivery part, so a lead only", conf: doc, source: "docs/siblings.md"}
   - {name: "Parking sensors", detail: "10 distance channels on 1015 (B112-B121, cm), one per sensor: 4 front, 6 rear; B113 and B117 C, B120/B121 have read 511 in every record", conf: P, source: "2026-11-14 parked tests"}
   - {name: "Blind-spot lights", detail: "in the door mirrors, driven by 1A13 (left) and 1A12 (right), DID 4003", conf: C, source: "2026-11-15 drive"}
   - {name: "Headlamps", detail: "1BB3 left, 1BB4 right, same part; 32 individually controlled pixel LEDs per lamp; 1BB3:7022 holds 32 segment brightness bytes", conf: doc, source: "Polestar safety page; docs/findings.md"}

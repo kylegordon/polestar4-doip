@@ -236,7 +236,7 @@ Entry: [did-entries.md](did-entries.md) T15/T16 (AFTER-SESSION).
 
 ## Parking brake (`1601` -> `1701`) — T17-T19
 
-Both are brake-side controllers sharing 60 DIDs (`docs/did-map.csv`; `1701` shares 29 with `1631`, `docs/modules.md row 1701`), but the divergence traps
+They share 60 DIDs (8 of them rare; `docs/did-map.csv`), but the divergence traps
 ([did.md](did.md)) show a shared DID can still differ, so these are real tests, not formalities.
 
 ### T17 — `2B1A` -> `1701` (epb_position, C on `1601`)

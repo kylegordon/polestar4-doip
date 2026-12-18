@@ -171,6 +171,9 @@ The parked tests on 2026-12-16 and 2026-12-18 add to the drive and charging reco
   - The read taken afterwards holds 67 stored fault codes, seven with the confirmed bit set: four not failing at the time and three failing. The text said two confirmed codes.
 
 #### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:E36E` vehicle speed: no longer said to come from a brake controller
+  - The module reports parking-brake, wheel-speed, motor-speed and drive-mode values, but nothing read here shows that it measures or drives any of them. It does not give its own name on this car, and its label traces back to this project's first note, not to an outside source.
+  - The speed decode is unchanged. Its agreement with the speeds on the front motor controller, the brake system module and the unknown module at 1675 confirms the decodes, but they cannot be shown to be independent (several share one scale and the same low-speed floor), so they count as one source, not as separate witnesses.
 - `1601:E37A` displayed state of charge in fine steps: scale corrected to 0.05155 % per count, no offset
   - Against the displayed value in tenths over the 2026-12-11 to 2026-12-13 charge (6.2 to 77.9 %, 1,212 paired readings) the corrected decode is level in every 10 % band; the earlier one (0.0513 per count plus 0.48) read 0.43 high near empty, falling to 0.12 high at 70-80 %.
   - The low-charge figures published in 2026.12.12 become 11.2 % (was 11.6) with the app at 11 %, and 6.1 % (was 6.5) with the app at 6 %.
@@ -182,6 +185,9 @@ The parked tests on 2026-12-16 and 2026-12-18 add to the drive and charging reco
   - The cautions dated from one silence of the module 3 s after the car woke (2026.11.13).
   - Every later read was refused cleanly as not supported, with the module still answering: the last of the five on 2026-11-12, the other four in a paced read on 2026-11-14, and all five at the second address in an ordinary scan on 2026-11-22.
   - Removed by the owner on 2026-12-15; ordinary scans and watches no longer skip them.
+- `1601:ED20` and `1691:ED20` identity block: the evidence that both addresses are one unit
+  - The earlier text rested this on the stored serial reads, which are masked to zeros on this car. The serial copy inside both identity blocks (this one and its second copy) is the same on both addresses on 2026-11-22 and on no other module.
+  - With that: the same DID set (701 of 702), the same part and software numbers, and the same slow-changing state inside each snapshot, including the parking-brake release counter in all eleven snapshots that hold both (to 2026-12-18). Whether one controller or two partitions of one, the reads cannot tell.
 
 #### 1631 Front drive motor controller (BCM)
 - `1631:E303` front motor speed
@@ -199,6 +205,17 @@ The parked tests on 2026-12-16 and 2026-12-18 add to the drive and charging reco
   - The average held through every gap of 9 minutes or less between reads (332 gaps).
   - After 11 minutes or more with no reads (15 of 15 times, from 11 minutes to 10 days, eight with a drive in between, seven without) it showed a different value, always a multiple of 16 and not an average, which then stayed, also through the next charge, until that charge ended.
   - What that other value is is not known. Still Confirmed for the value at the charge end.
+
+#### 1675 Unknown (?)
+- `1675:D901` part number: no longer taken to mean an inertial sensor
+  - The part in it is not the unit's own core or delivery part. 45 of the module's 58 DIDs are also on the brake system module, including five rare ones, the brake pressure words and the wheel-speed block, and none of its DIDs looked like an inertial reading in about 30 reads at a standstill, which is weak evidence: most drives watched only the wheel speeds, the pressure words and the speed.
+  - Brake-family software; what the unit is, is not known. The used-part listing stays a lead.
+
+#### 1701 Brake system (BSCM)
+- `1701:FE08` brake pressure words: two pairs, not four wheels
+  - The second word reads the first + about 8 (mostly 7 to 9), and the fourth the third + about 9 (mostly 7 to 11), across the pressure range.
+  - The second pair stays near its released level in most braking and rises far less than the first while moving (up to about 70 counts with the first pair at 400). Its large rises are all in presses at a standstill or with no speed logged. What that pair measures is not known.
+  - The names no longer say per-wheel or front; the grades are unchanged.
 
 #### 1A01 Central electronics / body (CEM)
 - `1A01:41E9` washer request B: pulses during washer use, not one per press

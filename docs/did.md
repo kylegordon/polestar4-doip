@@ -42,9 +42,9 @@ A transfer is presumed valid **within a module family** and presumed invalid acr
 
 - door ↔ door (`1A12`/`1A13`/`1A21`/`1A22`), seat ↔ seat (`1A27`/`1A28`/`1A29`), lamp ↔ lamp (`1BB3`/`1BB4`);
 - the steering set `1670`/`1672`/`1676` (same 50-DID set on `1670`/`1676`, `docs/modules.md row 1676`);
-- the drive-unit set `1631`/`1637`/`1601`;
-- the brake pair `1601`/`1701` (share 60 DIDs; `1701` shares 29 with `1631`, `docs/modules.md row 1701`) — but see the traps: shared DIDs between
-  these two are not automatically the same signal.
+- the drive-unit set `1631`/`1637`/`1601` (every one of `1637`'s 93 DIDs is also on `1631`);
+- `1601`/`1701` (share 60 DIDs, 8 of them rare) and `1675`/`1701` (45 of `1675`'s 58) — but see the traps: shared DIDs between
+  these are not automatically the same signal.
 
 One exception is sanctioned: **per-module housekeeping quantities** transfer across unrelated modules,
 because every module reports them about itself — own supply voltage (`D112`, and the `D904` lead,
@@ -64,6 +64,13 @@ Rules for every candidate (each T-section in [did-ledger.md](did-ledger.md)):
   (`catalogue/signals.yaml ids mirror_fold_right to mirror_heat_left`). Every candidate in the ledger needs the equivalent of that one session.
 - Hazards apply as everywhere: never read `EE13` or `EE14` on `1301` (`README.md WARNING block`, `docs/findings.md § 1301`); while
   driving, only passive watches of known DIDs (`README.md WARNING block`).
+
+## Agreement is not a second witness
+
+Speed, wheel-speed and brake-pressure readings that agree across modules (`1601`, `1631`, `1675`, `1701`) confirm the
+decodes, but they cannot be shown to be independent measurements, so they are counted as one source when grading.
+`1601:E3E4`-`E3E7` and `1631:D003` share one scale and the same low-speed floor (`1601:E36E` has the same floor on its
+own scale), and the `1675` and `1701` pressure words differ by a near-constant offset.
 
 ## Divergence traps: never transfer across these
 
