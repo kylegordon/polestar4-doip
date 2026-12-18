@@ -26,18 +26,17 @@ The parked tests on 2026-12-16 and 2026-12-18 add to the drive and charging reco
 
 #### 1635 HV battery (BECM)
 - `1635:4947` 12 V rail
-  - On 2026-12-18, with the car unplugged, remote climate was switched on and off twice from Home Assistant. Both times the 12 V converter in the charger module started at climate-on and stopped about 5 minutes after climate-off. Each time this reading moved between about 12.6 V and 14.0 V within 1-2 s of the converter, together with the other 12 V readings.
+  - On 2026-12-18, with the car unplugged, remote climate was switched on and off twice from Home Assistant. Both times the 12 V converter in the charger module started at climate-on and stopped about 5 minutes after climate-off. Each time this reading moved between about 12.0-12.7 V and 14.0-14.2 V within one polling pass of the converter (about 1 s; the first step was sampled about every 7 s), together with the other 12 V readings.
   - The owner's meter at the boot socket (not calibrated) read 12.11 V and 14.20 V. This reading was 12.09 V and 13.94 V at those times, so about 0.25 V low with the converter running.
 - `1635:EE02` 12 V rail, second reading
-  - On 2026-12-18, with the car unplugged, remote climate was switched on and off twice from Home Assistant. Both times the 12 V converter in the charger module started at climate-on and stopped about 5 minutes after climate-off. Each time this reading moved between about 12.6 V and 14.0 V within 1-2 s of the converter, together with the other 12 V readings.
+  - On 2026-12-18, with the car unplugged, remote climate was switched on and off twice from Home Assistant. Both times the 12 V converter in the charger module started at climate-on and stopped about 5 minutes after climate-off. Each time this reading moved between about 12.0-12.7 V and 14.0-14.2 V within one polling pass of the converter (about 1 s; the first step was sampled about every 7 s), together with the other 12 V readings.
 
 #### 1656 Charging-related (?)
 - `1656:4947` 12 V rail
-  - On 2026-12-18, with the car unplugged, remote climate was switched on and off twice from Home Assistant. Both times the 12 V converter in the charger module started at climate-on and stopped about 5 minutes after climate-off. Each time this reading moved between about 12.6 V and 14.0 V within 1-2 s of the converter, together with the other 12 V readings.
+  - On 2026-12-18, with the car unplugged, remote climate was switched on and off twice from Home Assistant. Both times the 12 V converter in the charger module started at climate-on and stopped about 5 minutes after climate-off. Each time this reading moved between about 12.0-12.7 V and 14.0-14.2 V within one polling pass of the converter (about 1 s; the first step was sampled about every 7 s), together with the other 12 V readings.
   - Against the owner's meter it read 11.98 V at 12.11 V and 14.11 V at 14.20 V.
-- `1656:D110` second 12 V reading
-  - On 2026-12-18, with the car unplugged, remote climate was switched on and off twice from Home Assistant. Both times the 12 V converter in the charger module started at climate-on and stopped about 5 minutes after climate-off. Each time this reading moved between about 12.6 V and 14.0 V within 1-2 s of the converter, together with the other 12 V readings.
-  - Against the owner's meter it read 12.08 V at 12.11 V and 14.15 V at 14.20 V.
+- `1656:EE13` charge pilot duty cycle
+  - On 2026-12-05 the wallbox current was stepped 32, 12, 6 and 20 A and back in reverse order. This reading went 53, 19, 9 and 33 % and back, the same steps as the charger module's pilot reading, and read 100 % at both charger stops. It had been held at Provisional only while the module was unidentified; on 2026-12-18 the module's 12 V readings were confirmed.
 
 #### 1A01 Central electronics / body (CEM)
 - `1A01:20A8` driver seat occupied
@@ -60,7 +59,7 @@ The parked tests on 2026-12-16 and 2026-12-18 add to the drive and charging reco
   - Two manual cycles on 2026-12-16 gave `48` down and `24` up in the first byte. Two automatic cycles gave `90` down and `6c` up. The rear switches and lock indications on this panel remain Provisional.
   - The first byte also read `01` and `02` during rear-left switch use. Neither means a driver window request.
 - `1A12:42C5` window closure counter
-  - It advanced from 3232 to 3236, once at each closure and neither time the window reached fully open.
+  - It advanced from 3232 to 3236, once at each closure and not at either of the two full openings.
 - `1A12:D008` window motor request
   - The earlier log had only one of each request. On 2026-12-16 manual down and up gave `02` and `01` twice each, automatic down and up `04` and `03` twice each. The automatic request continued after the switch returned to rest.
 
@@ -79,20 +78,26 @@ The parked tests on 2026-12-16 and 2026-12-18 add to the drive and charging reco
   - It held at 100 through the short changes between levels 1 and 2 on 2026-12-16.
 
 #### 1A29 Rear seats (heating, recline) (SMB)
+- `1A29:40A3` rear backrest recline, left and right
+  - On 2026-12-18 each rear backrest went fully back and fully upright twice: left alone, right alone, then both together. Fully back read 530-531 and upright 18-19, and the seat that was not moved kept its reading.
 - `1A29:983E` rear seat heating levels, all four settings on each side
   - On 2026-11-22 the left level went to 3 twice and back twice, and the right level the same, each at a marked climate start or stop with that seat set to level 3.
   - On 2026-12-16 each side went from 1 to 2 and back twice, with the other side off. Left gave `20` and `40`, right `04` and `08`.
   - Remote starts with left 1 and right 2 gave `28` twice. Left 2 and right 1 gave `44` twice. At two stops the reading briefly passed through `6c` before zero without a level 3 request.
-- `1A29:40A3` rear backrest recline, left and right
-  - On 2026-12-18 each rear backrest went fully back and fully upright twice: left alone, right alone, then both together. Fully back read 530-531 and upright 18-19, and the seat that was not moved kept its reading.
 
 **New Confirmed**
 
+#### 1656 Charging-related (?)
+- `1656:D110` second 12 V reading
+  - On 2026-12-18, with the car unplugged, remote climate was switched on and off twice from Home Assistant. Both times the 12 V converter in the charger module started at climate-on and stopped about 5 minutes after climate-off. Each time this reading moved between about 12.0-12.7 V and 14.0-14.2 V within one polling pass of the converter (about 1 s; the first step was sampled about every 7 s), together with the other 12 V readings.
+  - It follows the module's rail reading (correlation 0.983 over 13,657 pairs), typically about 0.1 V higher. The correlation with pack current was only 0.37.
+  - Against the owner's meter it read 12.08 V at 12.11 V and 14.15 V at 14.20 V.
+
 #### 1A01 Central electronics / body (CEM)
 - `1A01:402A` 12 V supply, in 0.1 V steps
-  - On 2026-12-18, with the car unplugged, remote climate was switched on and off twice from Home Assistant. Both times the 12 V converter in the charger module started at climate-on and stopped about 5 minutes after climate-off. Each time this reading moved between about 12.6 V and 14.0 V within 1-2 s of the converter, together with the other 12 V readings.
-  - It read 12.1 V when the owner's meter at the boot socket read 12.11 V, and 14.1-14.2 V when the meter read 14.20 V. In all 27 earlier snapshots that also read the battery module's 12 V rail, it averaged 0.11 V above it.
-  - The same module's general supply reading matched it in every pass. That general reading also followed the steps on the gateway module, but the other modules that carry it were not watched, so it stays Provisional.
+  - On 2026-12-18, with the car unplugged, remote climate was switched on and off twice from Home Assistant. Both times the 12 V converter in the charger module started at climate-on and stopped about 5 minutes after climate-off. Each time this reading moved between about 12.0-12.7 V and 14.0-14.2 V within one polling pass of the converter (about 1 s; the first step was sampled about every 7 s), together with the other 12 V readings.
+  - It read 12.1 V when the owner's meter at the boot socket read 12.11 V, and 14.1-14.2 V when the meter read 14.20 V. In 26 of the 27 earlier snapshots that also read the battery module's 12 V rail, it read 0 to 0.26 V above it; the other, just after the 2026-11-22 software update, read 12.6 V against 14.0 V.
+  - The same module's general supply reading stayed within one 0.1 V step of it in every pass. That general reading also followed the steps on the gateway module, but the other modules that carry it were not watched, so it stays Provisional.
 
 #### 1A29 Rear seats (heating, recline) (SMB)
 - `1A29:F1F4` rear seat heater outputs
@@ -119,10 +124,6 @@ The parked tests on 2026-12-16 and 2026-12-18 add to the drive and charging reco
 #### 1637 Rear inverter / e-machine (IEM)
 - `1637:E308` follows the rear current reading divided by rear motor speed
   - Across 4,082 passes above 500 forward speed counts, the correlation was 0.985-0.993 on each of ten days, against 0.82-0.92 for current alone. This does not establish a unit.
-
-#### 1656 Charging-related (?)
-- `1656:D110` second 12 V reading
-  - It follows the module's rail reading (correlation 0.983 over 13,657 pairs), typically about 0.1 V higher. The correlation with pack current was only 0.37.
 
 **Stronger, still Provisional**
 
@@ -198,6 +199,8 @@ The parked tests on 2026-12-16 and 2026-12-18 add to the drive and charging reco
   - What that other value is is not known. Still Confirmed for the value at the charge end.
 
 #### 1A01 Central electronics / body (CEM)
+- `1A01:402A` is the 12 V supply, not a copy of the module temperature
+  - In the 12 V step test on 2026-12-18 it went from 12.4 to 14.1 V within 8 s of climate-on and back with the converter stopping, twice each way. The earlier note took it for the module temperature.
 - `1A01:41E9` washer request B: pulses during washer use, not one per press
   - It pulses in the same second as washer request A each time; the same counts apply.
 - `1A01:420A` washer request A: pulses during washer use, not one per press
@@ -227,7 +230,7 @@ The parked tests on 2026-12-16 and 2026-12-18 add to the drive and charging reco
   - Against pedal travel it agrees on two days and weakly on a third (148 readings); six more days have too few readings to judge (4 to 25 each).
 
 **Not found**
-- Ambient lighting theme and brightness: no known DID follows either.
+- Ambient lighting brightness: no known DID follows it. Ambient lighting theme: not found on the nine body, door, seat, climate, lighting and infotainment modules (the only ones read for it).
   - On 2026-12-18 the owner changed the theme and back. Every known DID on the nine body, door, seat, climate, lighting and infotainment modules was read at each step. Nothing matched at both readings of the first theme while differing at the other.
   - Brightness went from about 40 % to maximum and minimum on the same modules, then minimum, maximum and minimum again with every known DID on every module read. Nothing read the same at both minimums and differently at maximum, apart from small sensor drift and brake-system values that change all the time.
 - Charge target: none of the 5,303 known DIDs on any module follows it.

@@ -3,6 +3,12 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-18 - Rear fog, suspension feel, recline and the 12 V readings
+
+- `catalogue/signals.yaml`: `rear_fog`, `chassis_mode` (named "Suspension feel setting", the screen's label), `rear_recline_left`/`_right`, `low_volt_rail`, `low_volt_rail_bms`, `supply_v_d110_1656` and `pilot_duty_1656` to C. New `supply_v_402a` (`1A01:402A`, C).
+- `catalogue/modules.yaml`: `1656` status confirmed. `catalogue/hardware.yaml`: 12 V supply to C.
+- `catalogue/checks.yaml`: new `supply-1a01-402a-rail` check.
+
 ## 2026-12-16 - Charge inlet, climate, seats, creep and driver window
 
 - Archive review: added Provisional decoders for both drive units' `E308` readings and `1656:D110`. Added the front `E308` comparison to `catalogue/checks.yaml`. Reconciled the module and hardware summaries with the signal grades and updated the current fit using measured voltage.

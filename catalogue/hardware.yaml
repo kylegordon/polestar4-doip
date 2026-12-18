@@ -68,7 +68,7 @@ components:
   - {name: "Front motor controller", detail: "1631: motor speed in E303 (C; follows the front motor through drive-mode changes), vehicle speed D003 (C)", conf: C, source: "docs/findings.md"}
   - {name: "Rear inverter / e-machine", detail: "1637: drive engaged E307, torque direction E319", conf: C, source: "docs/findings.md"}
   - {name: "HV battery", detail: "110 cell-group voltages (1635:DA31, EE19 = 110), 28 temperature sensors (EE83, EE20 = 28); 242.73 Ah rated (DA06), 241.4 Ah per 100 % SoC measured", conf: C, source: "2026-11-15 DC charge"}
-  - {name: "12 V supply", detail: "14.0-14.2 V with the car awake (1635:4947, EE02; 1656:4947, D110); per Polestar TJ 37772 the DC-DC converter is in the CDD (1650)", conf: P, source: "docs/findings.md"}
+  - {name: "12 V supply", detail: "14.0-14.2 V with the car awake (1635:4947, EE02; 1656:4947, D110; 1A01:402A), about 12.6 V with the converter off; per Polestar TJ 37772 the DC-DC converter is in the CDD (1650)", conf: C, source: "docs/findings.md"}
   - {name: "Charge inlet", detail: "inlet LEDs 1650:EE32; lid 1A01:EFF5", conf: C, source: "docs/findings.md"}
   - {name: "On-board charger", detail: "1650 (CDD): AC charge power EE1C, charge state EE31, charge pilot EE13; single-phase 7 kW here", conf: C, source: "2026-12-05 charger test"}
   - {name: "Suspension", detail: "1614: three chassis modes (D90F Standard, Firm, Nimble), per-corner damper command bytes D93A and corner motion D902 (P); yaw rate D92D (C)", conf: P, source: "docs/findings.md"}
