@@ -228,7 +228,11 @@
    examples: [{raw: "070f47", value: 7}]}
 - {id: cell_min_v, module: "1635", did: "4908", offset: 1, len: 2, name: Lowest cell voltage, type: u, scale: 0.001, unit: " V", confidence: P,
    examples: [{raw: "070f47", value: 3.911}]}
-- {id: low_volt_rail_bms, module: "1635", did: "EE02", name: 12 V rail (BMS), type: u, scale: 0.001, unit: " V", confidence: P,
+# 12 V step test 2026-12-18 (remote climate, car unplugged; watch-twelvev.log and watch-twelvev2.log): the DC-DC output (1650 EE06) started at
+# two marked climate-on requests and stopped twice about 5 min after the marked climate-off; each time this reading went between about 12.6 V
+# and 14.0 V within 1-2 s of the converter, with the other rail readings. Owner's uncalibrated meter at the boot socket: 12.11 V (rail readings
+# 12.0-12.1 V) and 14.20 V (13.9-14.2 V). C.
+- {id: low_volt_rail_bms, module: "1635", did: "EE02", name: 12 V rail (BMS), type: u, scale: 0.001, unit: " V", confidence: C,
    examples: [{raw: "36ab", value: 13.995}]}
 - {id: charge_power_limit_kw, module: "1635", did: "489C", name: Charge power limit, type: u, scale: 0.000001, unit: " kW", confidence: P,
    examples: [{raw: "04f27ac0", value: 83.0}]}
@@ -237,10 +241,12 @@
 # pack both apply, so the cause of the drop is not separated.
 - {id: discharge_power_limit_kw, module: "1635", did: "489E", name: Discharge power limit, type: u, scale: 0.000001, unit: " kW", confidence: P,
    examples: [{raw: "1755d0e0", value: 391.5}]}
-- {id: low_volt_rail, module: "1635,1656", did: "4947", name: 12 V rail, type: u, scale: 0.001, unit: " V", confidence: P,
+# 4947: C by the 2026-12-18 step test above, on both modules. 1635 read about 0.25 V below the meter at 14.2 V; 1656 about 0.1 V low.
+- {id: low_volt_rail, module: "1635,1656", did: "4947", name: 12 V rail, type: u, scale: 0.001, unit: " V", confidence: C,
    examples: [{raw: "39de", value: 14.814}]}
-# 2026-12-16 archive: r 0.983 against the same module's 4947 (13,657 pairs), only 0.37 against pack current.
-- {id: supply_v_d110_1656, module: "1656", did: "D110", name: "Second 12 V reading (typically about 0.1 V above the rail reading)", type: u, scale: 0.001, unit: " V", confidence: P,
+# 2026-12-16 archive: r 0.983 against the same module's 4947 (13,657 pairs), only 0.37 against pack current. C by the 2026-12-18 step test
+# (12.6-12.7 V and 14.1-14.2 V, twice each way).
+- {id: supply_v_d110_1656, module: "1656", did: "D110", name: "Second 12 V reading (typically about 0.1 V above the rail reading)", type: u, scale: 0.001, unit: " V", confidence: C,
    examples: [{raw: "3aae", value: 15.022}, {raw: "3ac0", value: 15.04}]}
 - {id: drive_engaged, module: "1637", did: "E307", name: Inverter drive engaged (R or D), values: {"01": "no (P/N)", "02": "yes (R/D)"}, confidence: C,
    examples: [{raw: "02", value: "yes (R/D)"}]}
@@ -724,9 +730,15 @@
 # DD02 is a 12 V supply reading on most modules, as on 1212 (supply_v_1212): 3c (15.0 V at 0.25 V) on these modules in the 2026-11-14 wide_rear36
 # snapshot (1701:F442 15.1 V), 30-39 in the 2026-11-22 post-update snapshot (12.8 V); 1301 reads 38 and 1691 30/38. 1213 reads 00 and 1615 ff
 # (not a supply there).
+# 2026-12-18 step test: 1001 followed twice each way (12.25-12.75 V and 14.0-14.25 V); the other modules were not watched, so the entry stays P.
 - {id: supply_v_dd02, module: "1001,1012,1015,1201,1301,1314,1316,1317,1344,1601,1614,1631,1633,1635,1637,1650,1670,1672,1675,1676,1691,1701,1A12,1A13,1A15,1A21,1A22,1A27,1A28,1A29,1A30,1BB3,1BB4,1C01", did: "DD02", name: 12 V supply (0.25 V steps), type: u, scale: 0.25, unit: " V", confidence: P,
    examples: [{raw: "3c", value: 15.0}]}
 # On 1011, 1023, 1A01 and 1A11 the same DID is in 0.1 V steps: 96 (15.0 V) in the same 2026-11-14 snapshot. After the update the agreement is
 # loose: 1A01/1A11 read 7d (12.5 V) and 1011/1023 8e (14.2 V) while F442 read 12.8 V and the 0.25 V group spread over 12.0-14.25 V.
+# 2026-12-18 step test: 1A01 followed twice each way (12.4-12.7 V and 14.1-14.2 V); 1011, 1023 and 1A11 were not watched, so the entry stays P.
 - {id: supply_v_dd02_tenths, module: "1011,1023,1A01,1A11", did: "DD02", name: 12 V supply (0.1 V steps), type: u, scale: 0.1, unit: " V", confidence: P,
    examples: [{raw: "96", value: 15.0}]}
+# 402A: reads the same as 1A01 DD02 in every pass of the 2026-12-18 step test (two steps each way, 12.4-12.7 V and 14.1-14.2 V, within 1 s of the
+# DC-DC converter starting and stopping); 27 earlier snapshots agree with 1635 4947 to a mean of +0.11 V. Meter 12.11 V when it read 12.1 V. C.
+- {id: supply_v_402a, module: "1A01", did: "402A", name: 12 V supply (0.1 V steps), type: u, scale: 0.1, unit: " V", confidence: C,
+   examples: [{raw: "8e", value: 14.2}, {raw: "7c", value: 12.4}]}

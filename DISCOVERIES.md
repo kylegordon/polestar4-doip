@@ -24,6 +24,21 @@ The parked tests on 2026-12-16 and 2026-12-18 add to the drive and charging reco
 - `1614:D90F` suspension feel setting
   - Parked on 2026-12-18, the owner set "Suspension feel" on the screen to Standard, Firm, Standard, Nimble and Standard, twice. It read `00` for Standard, `40` for Firm and `30` for Nimble, each within 3-7 s of the change.
 
+#### 1635 HV battery (BECM)
+- `1635:4947` 12 V rail
+  - On 2026-12-18, with the car unplugged, remote climate was switched on and off twice from Home Assistant. Both times the 12 V converter in the charger module started at climate-on and stopped about 5 minutes after climate-off. Each time this reading moved between about 12.6 V and 14.0 V within 1-2 s of the converter, together with the other 12 V readings.
+  - The owner's meter at the boot socket (not calibrated) read 12.11 V and 14.20 V. This reading was 12.09 V and 13.94 V at those times, so about 0.25 V low with the converter running.
+- `1635:EE02` 12 V rail, second reading
+  - On 2026-12-18, with the car unplugged, remote climate was switched on and off twice from Home Assistant. Both times the 12 V converter in the charger module started at climate-on and stopped about 5 minutes after climate-off. Each time this reading moved between about 12.6 V and 14.0 V within 1-2 s of the converter, together with the other 12 V readings.
+
+#### 1656 Charging-related (?)
+- `1656:4947` 12 V rail
+  - On 2026-12-18, with the car unplugged, remote climate was switched on and off twice from Home Assistant. Both times the 12 V converter in the charger module started at climate-on and stopped about 5 minutes after climate-off. Each time this reading moved between about 12.6 V and 14.0 V within 1-2 s of the converter, together with the other 12 V readings.
+  - Against the owner's meter it read 11.98 V at 12.11 V and 14.11 V at 14.20 V.
+- `1656:D110` second 12 V reading
+  - On 2026-12-18, with the car unplugged, remote climate was switched on and off twice from Home Assistant. Both times the 12 V converter in the charger module started at climate-on and stopped about 5 minutes after climate-off. Each time this reading moved between about 12.6 V and 14.0 V within 1-2 s of the converter, together with the other 12 V readings.
+  - Against the owner's meter it read 12.08 V at 12.11 V and 14.15 V at 14.20 V.
+
 #### 1A01 Central electronics / body (CEM)
 - `1A01:20A8` driver seat occupied
   - Three changes each way with the owner's position logged, from snapshots on 2026-11-13 and 2026-11-14 (found on 2026-12-15 by rereading the logs).
@@ -72,6 +87,12 @@ The parked tests on 2026-12-16 and 2026-12-18 add to the drive and charging reco
   - On 2026-12-18 each rear backrest went fully back and fully upright twice: left alone, right alone, then both together. Fully back read 530-531 and upright 18-19, and the seat that was not moved kept its reading.
 
 **New Confirmed**
+
+#### 1A01 Central electronics / body (CEM)
+- `1A01:402A` 12 V supply, in 0.1 V steps
+  - On 2026-12-18, with the car unplugged, remote climate was switched on and off twice from Home Assistant. Both times the 12 V converter in the charger module started at climate-on and stopped about 5 minutes after climate-off. Each time this reading moved between about 12.6 V and 14.0 V within 1-2 s of the converter, together with the other 12 V readings.
+  - It read 12.1 V when the owner's meter at the boot socket read 12.11 V, and 14.1-14.2 V when the meter read 14.20 V. In all 27 earlier snapshots that also read the battery module's 12 V rail, it averaged 0.11 V above it.
+  - The same module's general supply reading matched it in every pass. That general reading also followed the steps on the gateway module, but the other modules that carry it were not watched, so it stays Provisional.
 
 #### 1A29 Rear seats (heating, recline) (SMB)
 - `1A29:F1F4` rear seat heater outputs
