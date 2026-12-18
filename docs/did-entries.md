@@ -29,7 +29,7 @@ Checked by `tool/tests/test_catalogue.py`; run `./p4 test` after every paste.
 4. `module` and `did` are quoted hex; every module must exist in `catalogue/modules.yaml`
    (`test_signal_modules_exist_in_module_catalogue`).
 5. A C signal's module list may only contain `status: confirmed` modules
-   (`test_modules_with_confirmed_signals_are_marked_confirmed`). Blocked today: `discharge_counter`. `1670`/`1676` have their own raw-count angle entry (C) since 2026-12-07.
+   (`test_modules_with_confirmed_signals_are_marked_confirmed`). Blocked today: none. `1670`/`1676` have their own raw-count angle entry (C) since 2026-12-07.
 6. A transfer lands only after its own test passes on that module; one pass is not confirmation; C needs
    the same change twice, both directions, action noted (the transfer method rules in `docs/did.md`,
    `catalogue/signals.yaml` header, `docs/findings.md § 1601`).
