@@ -208,6 +208,40 @@ def test_a_value_the_mask_would_change_is_hidden_whole_and_counted(root, capsys)
     assert data["values_masked"] == 2 and data["events"][0]["new"] == "[number hidden]"
 
 
+@pytest.mark.parametrize("text_hex", [
+    b"\x01\x02me@example.com".hex(),                       # ASCII after a binary header
+    "me@example.com".encode("utf-16-le").hex(),               # UTF-16LE
+    b"me@example.com".hex().encode().hex(),                   # hex-wrapped
+    (b"\x07LPS" + b"Z" * 15 + b"\x00").hex(),               # VIN-like text, made up and split
+    b"SN 01234\x0156789 rev AB".hex(),                            # digits split by binary bytes
+    # No run of 10 digits in these hex strings, so only the decoded text gives them away:
+    b"jo@ko.no".hex(),
+    (b"\xaa" * 40 + "jo@ko.no".encode("utf-16-le")).hex(),
+    (b"\xaa" * 40 + "jo@ko.no".encode("utf-16-be")).hex(),
+])
+def test_a_value_whose_text_holds_an_identifier_is_hidden_whole(root, capsys, text_hex):
+    log(root, "2026-12-16", "watch-a.log", ["2026-12-16T10:00:00+00:00 1650:DD0A CHANGE 01 -> " + text_hex])
+    res = run(capsys, "DD0A")
+    assert "01 -> [number hidden]  1 module" in res.out and text_hex not in res.out
+    assert "1 value shown as [number hidden]: the identifier mask would change it or the text it decodes to" in res.err
+    data = json.loads(run(capsys, "DD0A", "--json").out)
+    assert data["events"][0]["new"] == "[number hidden]" and text_hex not in json.dumps(data)
+
+
+def test_identifier_text_on_both_sides_is_hidden_and_ordinary_text_is_kept(root, capsys):
+    ident = b"me@example.com".hex()
+    log(root, "2026-12-16", "watch-a.log", [
+        "2026-12-16T10:00:00+00:00 1650:DD0A CHANGE " + ident + " -> " + "me@example.org".encode("utf-16-le").hex(),
+        "2026-12-16T11:00:00+00:00 1650:DD0B CHANGE 01 -> " + b"BOOT v1.2".hex(),
+    ])
+    res = run(capsys, "DD0A")
+    assert "[number hidden] -> [number hidden]  1 module" in res.out and ident not in res.out
+    assert "2 values shown as [number hidden]: the identifier mask would change them or the text they decode to" in res.err
+    res = run(capsys, "DD0B")
+    assert "01 -> " + b"BOOT v1.2".hex() in res.out and "[number hidden]" not in res.out + res.err
+    assert json.loads(run(capsys, "DD0B", "--json").out)["values_masked"] == 0
+
+
 def test_long_numbers_in_values_and_marks_are_masked(root, capsys):
     log(root, "2026-12-16", "watch-a.log", ["2026-12-16T10:00:00+00:00 1650:DD0A CHANGE 01 -> 02"])
     marks(root, "2026-12-16", [{"t": "2026-12-16T10:00:05+00:00", "mark": "phone 0123456789012"}])

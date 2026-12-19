@@ -377,3 +377,19 @@ def test_a_folder_that_cannot_be_flushed_still_gives_the_key(keyroot, monkeypatc
     key = privacy.stand_in_key()
     assert key is not None and key == privacy._read_key(str(keyroot / "local" / "privacy-key"))
     assert "may not survive a power cut" in capsys.readouterr().err
+
+
+def test_decodes_to_identifier_reads_every_text_form_and_skips_plain_values():
+    for payload in (b"\x01me@example.com", "me@example.com".encode("utf-16-be"), b"me@example.com".hex().encode(),
+                    b"call 0123456789 now", b"SN 01234\x0156789 rev AB",
+                    b"\x01" + "me@example.com".encode("utf-16-le"),  # UTF-16 at an odd offset
+                    ("YV1" + "Z" * 14).encode("utf-16-le") + bytes(range(1, 40)),  # UTF-16 in a mostly binary value
+                    b"\xaa" * 40 + "jo@ko.no".encode("utf-16-be"),  # UTF-16BE in a mostly binary value
+                    b"\x01\x02" + b"me@example.com".hex().encode() + b"\x03"):  # hex-wrapped inside binary
+        assert privacy.decodes_to_identifier(payload.hex()), payload
+    for hexdata in ("01", "0a1b", b"BOOT v1.2".hex(), "1234abcd", "", "NRC 31", "NACK 02", "no response"):
+        assert not privacy.decodes_to_identifier(hexdata)
+    assert not privacy.decodes_to_identifier("0e300e310e320e330e340e350e360e370e380e39")  # ten cell voltages, binary
+    for text in ("zz", "NRC 31 me@example.com", "no response!"):  # not hex, nor exactly a watch failure text
+        assert privacy.decodes_to_identifier(text), text
+    assert privacy.decodes_to_identifier((b"LPS" + b"KMNZJKLMNZJKLM").hex() + "0")  # odd length: not readable, so hidden

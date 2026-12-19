@@ -18,7 +18,7 @@ from . import __version__, analysis, decode, hazards, identity, store
 from .client import (NACK_UNKNOWN_TARGET, ActivationRefused, BlockedRead, CautionedRead, ConnectionLost, DoIP, FunctionalTarget,
                      Result, blocked_reason, caution_reason, is_functional, is_transient, nrc_name)
 from .privacy import MASKED_DIDS  # noqa: F401 - re-exported (see below)
-from .privacy import KEY_FILE, PRIVATE_KEYS, export_value, hides_text, mask, private_key, readable_runs, readable_text, stand_in_key, stored_value
+from .privacy import KEY_FILE, PRIVATE_KEYS, decodes_to_identifier, export_value, hides_text, mask, private_key, readable_runs, readable_text, stand_in_key, stored_value
 
 IDENTITY_DIDS = [0xF180, 0xF181, 0xF182, 0xF183, 0xF184, 0xF186, 0xF187, 0xF188, 0xF189, 0xF18A, 0xF18B,
                  0xF18C, 0xF18E, 0xF18F, 0xF191, 0xF192, 0xF193, 0xF194, 0xF195, 0xF196, 0xF197, 0xF198,
@@ -1964,7 +1964,9 @@ def cmd_events(args):
     def shown(v: str) -> str:
         if hide:
             return "[hidden]"
-        if mask(v) != v:  # a fragment of a masked value could still be read, or two values look alike
+        # A fragment of a masked value could still be read, or two values look alike; and a value whose decoded
+        # text (ASCII, UTF-16 or hex-wrapped) holds an identifier is hidden whole, whatever its DID.
+        if mask(v) != v or decodes_to_identifier(v):
             masked_values.add(v)
             return "[number hidden]"
         return v
@@ -2071,8 +2073,8 @@ def cmd_events(args):
         (span_stats["overlapping"], "%s not compared with the run before: %s before it ended (a part copy of a log)"
          % (plural(span_stats["overlapping"], "watch run"), "it starts" if span_stats["overlapping"] == 1
             else "they start")),
-        (masked, "%s shown as [number hidden]: the identifier mask would change %s" % (
-            plural(masked, "value"), "it" if masked == 1 else "them")),
+        (masked, "%s shown as [number hidden]: the identifier mask would change %s or the text %s decode%s to" % (
+            plural(masked, "value"), *(("it", "it", "s") if masked == 1 else ("them", "they", "")))),
         *((hidden[k], "%s of the DID not listed" % plural(hidden[k], k + " line")) for k in analysis.HIDDEN_KINDS),
         (bad_marks, "%s without a readable time or text skipped" % plural(bad_marks, "mark record")),
     ]

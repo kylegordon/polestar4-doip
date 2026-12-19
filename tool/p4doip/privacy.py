@@ -42,6 +42,9 @@ PHONE = re.compile(r"\+[1-9][0-9]{1,2}[ -]?[0-9]{2,4}[ -]?[0-9]{3,4}[ -]?[0-9]{3
 
 PRINTABLE_RUN = re.compile(rb"[\x20-\x7e]{4,}")
 HEX_RUN = re.compile(rb"(?:[0-9a-fA-F]{2}){4,}")
+FAILURE_TEXT = re.compile(r"(?:NRC|NACK) [0-9a-fA-F]{2}|no response")
+UTF16LE_RUN = re.compile(rb"(?:[\x20-\x7e]\x00){4,}")
+UTF16BE_RUN = re.compile(rb"(?:\x00[\x20-\x7e]){4,}")
 
 
 # DIDs that carry identifiers next to public part numbers. ED20 and EDA0 are tagged identity records: a run of
@@ -338,6 +341,31 @@ def _hex_runs(raw: bytes, min_len: int) -> list[str]:
     return out
 
 
+def _raw_runs(raw: bytes, min_len: int) -> list[str]:
+    """Unmasked printable runs: plain ASCII, UTF-16LE/BE and hex-wrapped text anywhere in a payload."""
+    return ([m.group().decode("ascii") for m in PRINTABLE_RUN.finditer(raw)]
+            + _utf16_runs(raw, min_len) + _hex_runs(raw, min_len))
+
+
+def decodes_to_identifier(hexdata: str) -> bool:
+    """True when any text this value decodes to would be changed by `mask`: an identifier carried as text in a DID
+    that is not on the private lists. It reads what `readable_text` and `readable_runs` read, before masking, and
+    also UTF-16 text at any offset or in any share of the value. Fails closed: a value that is not hex, nor a
+    watch's `NRC xx`, `NACK xx` or `no response`, counts as holding one."""
+    try:
+        raw = bytes.fromhex(hexdata)
+    except ValueError:
+        return not FAILURE_TEXT.fullmatch(hexdata)
+    whole = hexwrapped(utf16_ascii(raw)).strip(b"\x00\xff\x20")
+    texts = _raw_runs(raw, 4)
+    if whole and sum(1 for c in whole if 32 <= c < 127) / len(whole) >= 0.9:  # the whole-text reading, as readable_text
+        texts.append("".join(chr(c) if 32 <= c < 127 else "." for c in whole))
+    # UTF-16 text at any byte offset and in any share of the payload: _utf16_runs needs half a lane of zeros.
+    texts += [m.group()[0::2].decode("ascii") for m in UTF16LE_RUN.finditer(raw)]
+    texts += [m.group()[1::2].decode("ascii") for m in UTF16BE_RUN.finditer(raw)]
+    return any(mask(t) != t for t in texts)
+
+
 def readable_runs(hexdata: str, min_len: int = 4) -> list[str]:
     """Every printable text run anywhere in a DID value, masked and de-duplicated.
 
@@ -349,9 +377,7 @@ def readable_runs(hexdata: str, min_len: int = 4) -> list[str]:
         raw = bytes.fromhex(hexdata)
     except ValueError:
         return []
-    runs = [m.group().decode("ascii") for m in PRINTABLE_RUN.finditer(raw)]
-    runs += _utf16_runs(raw, min_len)
-    runs += _hex_runs(raw, min_len)
+    runs = _raw_runs(raw, min_len)
     out: list[str] = []
     for run in runs:
         run = run.strip()
