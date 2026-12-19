@@ -28,13 +28,14 @@ def build(root, logs=(), scans=()):
     for day, name, events in logs:
         last: dict[str, str] = {}
         lines = []
+        per_pass = len({ev[1] for ev in events if len(ev) == 3})  # as a real watch writes it: one read per DID
         stopped = False
         for ev in events:
             if ev[1] == "connected":
                 if not stopped:
                     last = {}
                 stopped = False
-                lines.append("%s connected: 2 reads per pass -> x" % stamp(ev[0]))
+                lines.append("%s connected: %d reads per pass -> x" % (stamp(ev[0]), per_pass))
             elif ev[1] == "error":
                 stopped = True
                 lines.append("%s ERROR connection lost: x; reconnecting" % stamp(ev[0]))
@@ -81,6 +82,124 @@ def test_timein_a_baseline_line_proves_polling_up_to_its_time(root, capsys):
                                        (50, "connected"), (50, A, "02"), (50, B, "02"), (60, X, "00")])])
     res, rows = timein(capsys)
     assert rows == {("01", "01"): 20, ("02", "02"): 10} and res["uncounted_seconds"]["gaps"] == 30
+
+
+def test_timein_a_new_watch_after_an_error_starts_afresh(root, capsys):
+    # ERROR at 10; a new watch connects at 60 and logs first-pass lines at 61 and 65: the old values do not carry over
+    lines = ["00:00 %s 01", "00:00 %s 01", "00:10 ERROR connection lost: x; reconnecting", "01:00 connected: 2 reads per pass -> x",
+             "01:01 %s 02", "01:05 %s 02", "01:20 %s 00"]
+    keys = [A, B, None, None, A, B, X]
+    d = root / "runs" / DAY
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "watch-a.log").write_text("".join("10:%s\n" % (ln % k if k else ln) for ln, k in zip(lines, keys)))
+    res, rows = timein(capsys)
+    assert rows == {("01", "01"): 10, ("02", "02"): 15} and res["uncounted_seconds"]["after_restart"] == 5
+    # the same watch reconnecting logs CHANGE lines only, and keeps its values over the reconnect
+    build(root, [(DAY, "watch-a.log", [(0, A, "01"), (0, B, "01"), (10, "error"), (60, "connected"), (65, A, "02"), (80, X, "00")])])
+    res, rows = timein(capsys)
+    assert rows == {("01", "01"): 15, ("02", "01"): 15} and res["uncounted_seconds"]["gaps"] == 50
+
+
+def test_timein_a_new_watch_whose_first_line_is_a_new_did_still_starts_afresh(root, capsys):
+    lines = ["10:00:00 %s 01" % A, "10:00:00 %s 01" % B, "10:00:10 ERROR connection lost: x; reconnecting",
+             "10:01:00 connected: 3 reads per pass -> x", "10:01:00 %s 05" % X, "10:01:05 %s 02" % A, "10:01:05 %s 09" % B,
+             "10:01:20 %s CHANGE 05 -> 06" % X]
+    d = root / "runs" / DAY
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "watch-a.log").write_text("".join(ln + "\n" for ln in lines))
+    res, rows = timein(capsys)
+    assert rows == {("01", "01"): 10, ("02", "09"): 15} and res["uncounted_seconds"]["after_restart"] == 5
+
+
+def test_clock_follows_the_offset_across_a_clock_change():
+    clock = analysis.Clock(datetime.date(2026, 3, 29), utc=True)
+    a = clock("2026-03-29T00:59:00+00:00 x")
+    b = clock("2026-03-29T02:00:10+01:00 x")  # 70 s later in UTC, after the clocks went forward
+    assert (b - a).total_seconds() == 70 and a.tzinfo is None
+    assert clock("2026-03-29T01:00:20Z x") - b == datetime.timedelta(seconds=10)
+    wall = analysis.Clock(datetime.date(2026, 3, 29))  # the default keeps the wall time as written
+    assert wall("2026-03-29T02:00:10+01:00 x") == datetime.datetime(2026, 3, 29, 2, 0, 10)
+    assert wall("10:00:00 x") == datetime.datetime(2026, 3, 29, 10, 0, 0)
+    assert clock("2026-03-29T10:00:00+99:00 x") is None and wall("25:00:00 x") is None  # not understood, no crash
+
+
+def write_log(root, lines):
+    d = root / "runs" / DAY
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "watch-a.log").write_text("".join(ln + "\n" for ln in lines))
+
+
+@pytest.mark.parametrize("lines, want", [
+    # clocks go forward at 01:00 UTC: 15 minutes, not 75
+    (["2027-03-28T00:50:00+00:00 %s 01" % A, "2027-03-28T00:50:00+00:00 %s 0a" % B,
+      "2027-03-28T02:05:00+01:00 %s CHANGE 01 -> 02" % A, "2027-03-28T02:10:00+01:00 %s 00" % X],
+     {("01", "0a"): 900, ("02", "0a"): 300}),
+    # clocks go back at 01:00 UTC: the repeated hour is not lost
+    (["2027-10-31T01:50:00+01:00 %s 01" % A, "2027-10-31T01:50:00+01:00 %s 0a" % B,
+      "2027-10-31T01:20:00+00:00 %s CHANGE 01 -> 02" % A, "2027-10-31T01:55:00+00:00 %s 00" % X],
+     {("01", "0a"): 1800, ("02", "0a"): 2100}),
+])
+def test_timein_keeps_true_durations_across_a_clock_change(root, capsys, lines, want):
+    write_log(root, lines)
+    res, rows = timein(capsys)
+    assert rows == want and res["backward_steps"] == 0
+
+
+def test_timein_a_resume_in_a_second_watch_of_the_same_file_keeps_its_values(root, capsys):
+    # a named watch run again into the same file; its link drops during the first pass and it resumes
+    write_log(root, ["10:00:00 connected: 2 reads per pass -> x", "10:00:00 %s 01" % A, "10:00:00 %s 0a" % B,
+                     "10:00:10 %s CHANGE 01 -> 02" % A, "11:00:00 connected: 2 reads per pass -> x", "11:00:00 %s 03" % A,
+                     "11:00:01 ERROR connection lost: x; reconnecting", "11:00:05 connected: 2 reads per pass -> x",
+                     "11:00:05 %s 0b" % B, "11:10:05 %s CHANGE 0b -> 0c" % B, "11:20:05 %s CHANGE 0c -> 0d" % B])
+    res, rows = timein(capsys)
+    assert rows[("03", "0b")] == 600 and rows[("03", "0c")] == 600 and res["uncounted_seconds"]["gaps"] == 3590 + 4
+
+
+def test_timein_a_new_watch_with_other_dids_after_an_error_does_not_inherit_values(root, capsys):
+    write_log(root, ["10:00:00 connected: 2 reads per pass -> x", "10:00:00 %s 01" % A, "10:00:00 %s 0a" % B,
+                     "10:00:10 ERROR connection lost: x; reconnecting", "10:01:00 connected: 1 reads per pass -> x",
+                     "10:01:00 %s 05" % X, "10:01:30 %s CHANGE 05 -> 06" % X])
+    res, rows = timein(capsys)
+    assert rows == {("01", "0a"): 10} and res["uncounted_seconds"]["after_restart"] == 30
+
+
+C2, C3, ERR = "connected: 2 reads per pass -> x", "connected: 3 reads per pass -> x", "ERROR connection lost: x; reconnecting"
+
+
+@pytest.mark.parametrize("lines, restarts", [
+    # a first-pass line of another DID the watch logged (not one of the keys) marks a new watch
+    ([C3, "%s 01" % A, "%s 0a" % B, "%s 00" % X, ERR, C3, "%s 00" % X, "%s CHANGE 01 -> 02" % A], 1),
+    # a baseline line between connected: and the first-pass lines does not end the look-ahead
+    ([C2, "%s 01" % A, "%s 0a" % B, ERR, C2, "baseline: leave the car alone for 5s", "%s 02" % A, "%s 0b" % B], 1),
+    # a resume is judged by its own segment, not by a later new watch's first-pass lines
+    ([C2, "%s 01" % A, "%s 0a" % B, ERR, C2, "%s CHANGE 01 -> 02" % A, ERR, C2, "%s 03" % A, "%s 0c" % B], 1),
+    # after a new watch (another count), its own count decides: the same count again with CHANGE lines is a resume
+    ([C2, "%s 01" % A, "%s 0a" % B, ERR, C3, "%s 02" % A, "%s 0b" % B, "%s 00" % X, ERR, C3, "%s CHANGE 02 -> 03" % A], 1),
+    # the count of a watch started without an ERROR before it is the one later reconnects are compared with
+    ([C2, "%s 01" % A, "%s 0a" % B, C3, "%s 02" % A, "%s 0b" % B, "%s 00" % X, ERR, C3, "%s CHANGE 02 -> 03" % A], 1),
+    # a new watch with the same count and none of the old DIDs, after its first pass was complete (sweep slots)
+    ([C2, "%s 01" % A, "%s 0a" % B, ERR, C2, "1601:DDDD 77", "1601:EEEE 88"], 1),
+    # a resume that finishes the first pass it lost to the error
+    ([C3, "%s 01" % A, "%s 0a" % B, ERR, C3, "%s 00" % X], 0),
+    # connected: lines without a count: only first-pass lines decide
+    (["connected: x", "%s 01" % A, "%s 0a" % B, ERR, "connected: x", "%s CHANGE 01 -> 02" % A], 0),
+    (["connected: x", "%s 01" % A, "%s 0a" % B, ERR, "connected: x", "%s 02" % A, "%s 0b" % B], 1),
+])
+def test_restart_or_resume_after_an_error(lines, restarts):
+    stamped = ["10:00:%02d %s" % (i, ln) for i, ln in enumerate(lines)]
+    st: dict = {}
+    rs = analysis.readings(stamped, datetime.date(2026, 1, 1), st)
+    events, _, _ = analysis.clock_events(rs, st["break_info"], {A, B})
+    kinds = [k for _, k, _, _ in events if k in ("restart", "start")]
+    assert kinds.count("restart") == restarts and len(kinds) == lines.count(ERR) + sum(
+        1 for i, ln in enumerate(lines) if ln.startswith("connected") and i and lines[i - 1] != ERR)
+
+
+def test_timein_lines_of_other_dids_move_the_clock(root, capsys):
+    # X logged at 10, then A's line stamped 5: a backward step, and A's old value runs to 10
+    build(root, [(DAY, "watch-a.log", [(0, A, "01"), (0, B, "01"), (10, X, "00"), (5, A, "02"), (12, X, "01")])])
+    res, rows = timein(capsys)
+    assert rows == {("01", "01"): 10, ("02", "01"): 2} and res["backward_steps"] == 1
 
 
 def test_timein_starts_when_every_did_has_a_value_and_ends_at_the_last_line(root, capsys):
@@ -513,7 +632,7 @@ def test_readings_report_breaks_in_file_order():
     analysis.readings(["10:00:00 connected: 1 reads per pass -> x", "10:00:00 1601:AAAA 01",
                        "10:00:05 ERROR connection lost: x; reconnecting", "10:00:09 connected: 1 reads per pass -> x"],
                       datetime.date(2025, 3, 10), st)
-    assert [(kind, n) for _, kind, n in st["break_info"]] == [("connected", 0), ("error", 1), ("connected", 1)]
+    assert [(kind, n) for _, kind, n, _ in st["break_info"]] == [("connected", 0), ("error", 1), ("connected", 1)]
 
 
 # -- second round ---------------------------------------------------------------

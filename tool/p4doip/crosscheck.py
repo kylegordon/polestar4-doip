@@ -159,7 +159,7 @@ class Log(NamedTuple):
     readings: list[analysis.Reading]
     unparsed: int = 0               # lines that were neither readings nor known headers
     breaks: tuple = ()              # times of connected:/ERROR lines (polling stopped or restarted)
-    break_info: tuple = ()          # the same lines as (time, "connected", "error" or "baseline", readings before the line)
+    break_info: tuple = ()          # the same lines as (time, "connected", "error" or "baseline", readings before the line, reads per pass)
 
 
 def run_days(root: str) -> list[str]:
@@ -173,14 +173,15 @@ def run_days(root: str) -> list[str]:
     return days
 
 
-def watch_logs(root: str, day: str) -> list[Log]:
+def watch_logs(root: str, day: str, utc: bool = False) -> list[Log]:
+    """Every watch log of a run day, read with analysis.readings (`utc`: see analysis.Clock)."""
     d = os.path.join(root, "runs", day)
     paths = sorted(set(glob.glob(os.path.join(d, "watch-*.log")) + glob.glob(os.path.join(d, "*-watch-*.log"))))
     out = []
     for p in paths:
         st: dict = {}
         with open(p) as f:
-            rs = analysis.readings(f, datetime.date.fromisoformat(day), st)
+            rs = analysis.readings(f, datetime.date.fromisoformat(day), st, utc)
         out.append(Log(day, "%s/%s" % (day, os.path.basename(p)), rs, st["unparsed"], tuple(st["breaks"]),
                        tuple(st["break_info"])))
     return out

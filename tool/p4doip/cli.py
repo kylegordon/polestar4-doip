@@ -1036,7 +1036,7 @@ def day_logs(args, unparsed: list[int]):
     root = store.root()
     for day in analysis_days(args):
         try:
-            logs = crosscheck.watch_logs(root, day)
+            logs = crosscheck.watch_logs(root, day, utc=True)  # durations only: true across a clock change
         except UnicodeDecodeError as e:
             raise SystemExit("%s: not UTF-8 text (%s); nothing was counted" % (undecodable_log(root, day), e.reason))
         for log in logs:

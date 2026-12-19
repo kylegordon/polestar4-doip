@@ -42,7 +42,7 @@ def flips(snaps: list[dict], include_noise: bool = False, stats: dict | None = N
 
 # -- watch logs: one parser for every reading line ---------------------------
 # New logs start each line with an ISO timestamp and offset; old ones (and hand-written test logs) with HH:MM:SS.
-CLOCK = re.compile(r"^(?:(\d{4}-\d\d-\d\d)T)?(\d\d):(\d\d):(\d\d)(?:Z|[+-]\d\d:\d\d)? ")
+CLOCK = re.compile(r"^(?:(\d{4}-\d\d-\d\d)T)?(\d\d):(\d\d):(\d\d)(Z|[+-]\d\d:\d\d)? ")
 READING = re.compile(r"^(?:\d{4}-\d\d-\d\dT)?\d\d:\d\d:\d\d(?:Z|[+-]\d\d:\d\d)? ([0-9A-F]{4}:[0-9A-F]{4}) (.*)$")
 # The watch writes "KEY CHANGE|noisy|baseline-noise|MUTED after old -> new" for a change, "KEY value" on the first pass.
 # Values can hold one space ("NRC 22", "no response", "NACK 06"); a decode follows after two spaces.
@@ -52,19 +52,29 @@ TRANSITION = re.compile(r"^(CHANGE|noisy|baseline-noise|MUTED after) (.+?) -> (.
 class Clock:
     """Turns a watch log's line stamps into naive local datetimes. Old logs carry only the clock time, so the date
     comes from the run directory and rolls over when the clock goes backwards by more than 12 h; new lines carry
-    their own date and need no guess."""
+    their own date and need no guess. Stamps are wall-clock times as written (what marks and the session log are
+    compared with); with `utc`, a stamp that carries a UTC offset is turned into naive UTC instead, so durations
+    stay true across a clock change (wall time jumps or repeats an hour there)."""
 
-    def __init__(self, day: datetime.date):
-        self.day = day
+    def __init__(self, day: datetime.date, utc: bool = False):
+        self.day, self.utc = day, utc
         self.prev: datetime.datetime | None = None
 
     def __call__(self, line: str) -> datetime.datetime | None:
         m = CLOCK.match(line)
         if not m:
             return None
-        clock = datetime.time(int(m.group(2)), int(m.group(3)), int(m.group(4)))
-        if m.group(1):
-            t = datetime.datetime.combine(datetime.date.fromisoformat(m.group(1)), clock)
+        try:  # a stamp that is no real time (hour 25, offset +99:00): the line is not understood
+            clock = datetime.time(int(m.group(2)), int(m.group(3)), int(m.group(4)))
+            date = datetime.date.fromisoformat(m.group(1)) if m.group(1) else None
+            tz = (None if not (self.utc and date and m.group(5)) else datetime.timezone.utc if m.group(5) == "Z"
+                  else datetime.datetime.strptime(m.group(5), "%z").tzinfo)
+        except ValueError:
+            return None
+        if date and tz:
+            t = datetime.datetime.combine(date, clock, tzinfo=tz).astimezone(datetime.timezone.utc).replace(tzinfo=None)
+        elif date:
+            t = datetime.datetime.combine(date, clock)
         else:
             t = datetime.datetime.combine(self.day, clock)
             while self.prev is not None and t < self.prev - datetime.timedelta(hours=12):
@@ -81,11 +91,12 @@ class Reading(NamedTuple):
 
 
 HEADER = re.compile(r"^(connected: |baseline|ERROR )")
+CONNECTED = re.compile(r"^connected: (\d+) reads per pass")
 # A logged value: hex bytes, or one of the failure texts client.Result writes ("NRC 22", "NACK 06", "no response").
 VALUE = re.compile(r"^(?:(?:[0-9a-fA-F]{2})+|(?:NRC|NACK) [0-9a-fA-F]{2}|no response)$")
 
 
-def readings(lines, day: datetime.date, stats: dict | None = None) -> list[Reading]:
+def readings(lines, day: datetime.date, stats: dict | None = None, utc: bool = False) -> list[Reading]:
     """Every reading line of one watch log in file order: first-pass values and CHANGE, noisy, baseline-noise and
     MUTED lines (each carries the value read), failures included. `connected:`, `baseline` and `ERROR` lines are
     skipped. A watch logs a DID only when its value differs from the previous pass, so between two of its lines
@@ -94,9 +105,10 @@ def readings(lines, day: datetime.date, stats: dict | None = None) -> list[Readi
     cannot pass unnoticed; also reading lines whose value is neither hex nor a failure text the client writes, and
     lines with an unknown keyword before "->"), "breaks" (times of `connected:` and `ERROR` lines: the polling stopped
     there) and "break_info" (the same lines, and the `baseline` lines, in file order as (time, "connected", "error" or
-    "baseline", number of readings before the line), for readers that need to know which side of a reading a break
-    fell on; a `baseline` line is not a break, only a time at which the watch was polling)."""
-    clock = Clock(day)
+    "baseline", number of readings before the line, reads per pass of a `connected:` line or None), for readers that
+    need to know which side of a reading a break fell on; a `baseline` line is not a break, only a time at which the
+    watch was polling). `utc`: see Clock."""
+    clock = Clock(day, utc)
     out: list[Reading] = []
     st = stats if stats is not None else {}
     st.setdefault("unparsed", 0)
@@ -112,10 +124,12 @@ def readings(lines, day: datetime.date, stats: dict | None = None) -> list[Readi
             body = CLOCK.sub("", line, count=1) if t else line
             if t is not None and HEADER.match(body):
                 if body.startswith("baseline"):  # polling was running then: not a break, but a time the log proves
-                    st["break_info"].append((t, "baseline", len(out)))
+                    st["break_info"].append((t, "baseline", len(out), None))
                 else:
                     st["breaks"].append(t)
-                    st["break_info"].append((t, "connected" if body.startswith("connected") else "error", len(out)))
+                    per_pass = CONNECTED.match(body)
+                    st["break_info"].append((t, "connected" if body.startswith("connected") else "error", len(out),
+                                             int(per_pass.group(1)) if per_pass else None))
             else:
                 st["unparsed"] += 1
             continue
@@ -309,9 +323,14 @@ def clock_events(rs: list[Reading], break_info, keys) -> tuple[list[tuple], date
     """One log as (time, kind, key, value) in file order, with the times of its first and last line. Kinds: "read"
     (a line of one of `keys`), "stop" (polling stopped), "start" (polling resumed in the same watch, which keeps
     its last values and logs any that changed on its first pass) and "restart" (a new watch appended to the same
-    file: it logs every DID again, so the old values end at the last line before it).
-    An ERROR line stops the clock; the next `connected:` line starts it. A `baseline` line adds no event, but its
-    time counts as a line of the log (the watch was polling then). A `connected:` line with no ERROR
+    file: it logs every DID again, so the old values end at the last line before it), and "tick" (a line that
+    changes no state of `keys`: another DID or a `baseline` line; it moves the clock, so a line stamped earlier
+    than it counts as a backward step, and it proves the watch was polling then).
+    An ERROR line stops the clock; the next `connected:` line starts it, as a resume when the watch went on and as a
+    restart when a new watch began after the error: one with another number of reads per pass, or one that logs
+    a first-pass line (before the next break) for a DID the current watch already logged, or any first-pass line
+    once the current watch has logged as many DIDs as it reads per pass; a resumed watch does neither. A new watch
+    that fails before logging anything looks like a resume until its next connected: line. A `connected:` line with no ERROR
     before it is a restart: the clock stops at the last line before it, since nothing says how long the earlier
     watch kept polling after that."""
     out: list[tuple] = []
@@ -321,32 +340,51 @@ def clock_events(rs: list[Reading], break_info, keys) -> tuple[list[tuple], date
     pending = sorted(break_info, key=lambda b: b[2])
     j = 0
 
-    def take(t, kind):
-        nonlocal stopped, first, last
-        if kind == "baseline":
-            pass  # polling went on until here: it moves the end of the log and of a watch before a restart
+    seen: set[str] = set()  # every DID the current watch has logged, the keys or not
+    per_pass: int | None = None  # reads per pass of the current watch
+
+    def segment_end(k: int) -> int:
+        """Readings before the next break after pending[k] (baseline lines are not breaks)."""
+        return next((b[2] for b in pending[k + 1:] if b[1] != "baseline"), len(rs))
+
+    def take(t, kind, i, reads, end):
+        nonlocal stopped, first, last, per_pass
+        if kind == "baseline":  # polling went on until here
+            out.append((t, "tick", None, None))
         elif kind == "error":
             out.append((t, "stop", None, None))
             stopped = True
         elif stopped:
-            out.append((t, "start", None, None))
+            segment = rs[i:end]
+            new_watch = ((reads is not None and per_pass is not None and reads != per_pass)
+                         or any(r.kind == "first" and r.key in seen for r in segment)
+                         # the first pass was complete, so a resume has no first-pass line left to write
+                         or (per_pass is not None and len(seen) >= per_pass and any(r.kind == "first" for r in segment)))
+            out.append((t, "restart" if new_watch else "start", None, None))
             stopped = False
+            if new_watch:
+                seen.clear()
+                per_pass = reads
         elif last is not None:
             out.append((last, "stop", None, None))
             out.append((t, "restart", None, None))
+            seen.clear()
+            per_pass = reads
+        else:  # the first connected: line of the file
+            per_pass = reads
         first = t if first is None else first
         last = t if last is None else max(last, t)
 
     for i, r in enumerate(rs):
         while j < len(pending) and pending[j][2] <= i:
-            take(pending[j][0], pending[j][1])
+            take(pending[j][0], pending[j][1], i, pending[j][3], segment_end(j))
             j += 1
-        if r.key in keys:
-            out.append((r.t, "read", r.key, r.value))
+        out.append((r.t, "read", r.key, r.value) if r.key in keys else (r.t, "tick", None, None))
+        seen.add(r.key)
         first = r.t if first is None else first
         last = r.t if last is None else max(last, r.t)
-    for t, kind, _ in pending[j:]:
-        take(t, kind)
+    for k in range(j, len(pending)):
+        take(pending[k][0], pending[k][1], len(rs), pending[k][3], len(rs))
     return out, first, last
 
 
@@ -415,6 +453,8 @@ def timein(logs, keys: list[str], labellers: dict, max_hold: float = MAX_HOLD) -
                 state[key] = UNKNOWN if not p else labellers[key](p)
             elif kind in ("stop", "end"):
                 on = False
+            elif kind == "tick":
+                pass
             else:
                 on = True
                 if kind == "restart":

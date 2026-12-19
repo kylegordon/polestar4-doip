@@ -244,8 +244,8 @@ def import_legacy(paths: list[str], date: str) -> dict[str, int]:
                 if rec.get("data") and (did in MASKED_DIDS or did in EMBEDDED_ID_DIDS):
                     try:
                         rec["data"] = stored_value(did, bytes.fromhex(rec["data"]))
-                    except ValueError:  # odd-length hex: nothing of it is kept
-                        rec["data"] = "0" * len(rec["data"])
+                    except ValueError:  # odd-length hex: nothing of it is kept, and what is stored still reads as hex
+                        rec["data"] = "00" * ((len(rec["data"]) + 1) // 2)
                 rec.update(t=date, src=os.path.basename(path))
                 append_jsonl(scan_path(int(rec["tgt"], 16), date), rec)
                 counts[rec["tgt"]] = counts.get(rec["tgt"], 0) + 1
