@@ -13,6 +13,8 @@
 #               (two's complement if signed) * scale + add. a is the DID under test, b the reference.
 #   bar         thresholds; a day meets the bar only with at least min_pairs paired reads on that day
 #               linear:        min_days, min_pairs, r_min; optional slope: [low, high]
+#                              The intercept is reported, not tested: a constant offset between a and b (a wrong
+#                              `add` included) still meets the bar. A side that never changes gives no verdict.
 #               zero_together: min_days, min_pairs, max_mismatch (share of pairs where only one side is zero),
 #                              dead_band_a, dead_band_b (|value| at or below this counts as zero);
 #                              optional min_each (pairs needed in both-zero and in both-non-zero, default 1)
@@ -120,3 +122,38 @@
   bar: {min_days: 2, min_pairs: 30, r_min: 0.9, slope: [0.9, 1.1]}
   opened: 2026-12
   note: Graded on the 2026-12-18 step test; this check keeps watching the agreement across days. 1635:4947 is not used as the reference because it reads about 0.25 V low with the converter running.
+
+# Queued from the 2026-12-18 module identity reanalysis. Each compares two readings of one quantity (two modules, or
+# two DIDs on one module): agreement is one source read twice, not a second measurement.
+- id: e312-1631-road-speed
+  signal: rear_speed_scaled_1631
+  hypothesis: 1631:E312 minus 0x4000 is the road speed in the same counts as 1631:D003 (9/640 km/h per count).
+  kind: linear
+  a: {did: "1631:E312", add: -16384}
+  b: {did: "1631:D003"}
+  active_above: 50  # about 0.7 km/h on either side; drops parked stretches
+  bar: {min_days: 2, min_pairs: 30, r_min: 0.98, slope: [0.95, 1.05]}
+  opened: 2026-12
+  note: A met bar shows the two readings share a scale, not what E312 measures. The bar does not test the 0x4000 offset; check that the report's Intercept is near zero. Both come from the same module, and agreement between readings of speed is one source, not a second measurement. It does not tell road speed from rear axle speed either; that needs wheel slip or a tight turn.
+
+- id: speed-1691-same-as-1601
+  signal: lead:1691:E3E9
+  hypothesis: 1691:E3E9 reads the same as the rear motor speed 1601:E3E9 through a drive.
+  kind: linear
+  a: {did: "1691:E3E9", add: -20000}
+  b: {did: "1601:E3E9", add: -20000}
+  active_above: 50
+  bar: {min_days: 2, min_pairs: 30, r_min: 0.999, slope: [0.99, 1.01]}
+  opened: 2026-12
+  note: A met bar shows the two addresses move one for one (r and slope). The bar does not test the intercept, so two readings a constant amount apart would still meet it; before calling them the same reading, check that the report's Intercept is near zero on every day and that the paired differences in the raw logs stay near zero. Even then it cannot tell one controller answering on two addresses from two parts of one controller or two controllers sharing the value, and it is one source, not a second measurement, so it adds nothing to the grade of 1601:E3E9. Passes where both sides read ffff would sit on the line and are not dropped by the evaluator, so look at the raw range before trusting a met bar.
+
+- id: wheel-1701-vs-1601
+  signal: lead:1701:D941
+  hypothesis: 1701:D941 follows the left front wheel speed 1601:E3E4 on the same scale, as 1675:D941 does.
+  kind: linear
+  a: {did: "1701:D941", signed: true}  # signed so a "not available" ffff reads as -1, not as a far outlier; it is still paired while moving. If it stays at ffff or 0000 through a drive the verdict is "one side constant" (no verdict, not a fail): read that as not a speed
+  b: {did: "1601:E3E4"}
+  active_above: 50  # raw counts on both sides; E3E4 is 9/640 km/h per count, the scale of 1701:D941 is the question
+  bar: {min_days: 2, min_pairs: 30, r_min: 0.98, slope: [0.9, 1.1]}
+  opened: 2026-12
+  note: A met bar shows a speed, not which wheel. All four wheels move together in a straight line, so the wheel needs tight turns in both directions with the steering angle. Agreement between modules on speed is one source, not a second measurement.
