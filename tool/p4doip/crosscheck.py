@@ -159,7 +159,7 @@ class Log(NamedTuple):
     readings: list[analysis.Reading]
     unparsed: int = 0               # lines that were neither readings nor known headers
     breaks: tuple = ()              # times of connected:/ERROR lines (polling stopped or restarted)
-    break_info: tuple = ()          # the same lines as (time, "connected" or "error", readings before the line)
+    break_info: tuple = ()          # the same lines as (time, "connected", "error" or "baseline", readings before the line)
 
 
 def run_days(root: str) -> list[str]:

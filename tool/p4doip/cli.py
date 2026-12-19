@@ -1207,8 +1207,9 @@ def cmd_stepsize(args):
             row["below_floor"]["values"] = [shown_number(v) for v in row["below_floor"]["values"]]
         rows.append(row)
     sizes = {n for row in rows for n in row.get("word_lengths", {})}
+    seen = {h for row in rows for h in row.get("sentinels_seen", [])}
     for h in sorted(skip):  # with no readings at all there is no word size to check against: the rows say so
-        if sizes and len(h) // 2 not in sizes:
+        if sizes and h not in seen and len(h) // 2 not in sizes:
             raise SystemExit("--skip %s is %d bytes: no word of the DIDs named is that long" % (h, len(h) // 2))
     if getattr(args, "json", False):
         print(json.dumps({"keys": rows, "signed": args.signed, "byte": args.byte, "bytes": args.bytes,

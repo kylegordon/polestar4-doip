@@ -93,8 +93,9 @@ def readings(lines, day: datetime.date, stats: dict | None = None) -> list[Readi
     `stats`, if given, gets "unparsed" (lines that are neither a reading nor a known header, so a format change
     cannot pass unnoticed; also reading lines whose value is neither hex nor a failure text the client writes, and
     lines with an unknown keyword before "->"), "breaks" (times of `connected:` and `ERROR` lines: the polling stopped
-    there) and "break_info" (the same lines in file order as (time, "connected" or "error", number of readings before
-    the line), for readers that need to know which side of a reading a break fell on)."""
+    there) and "break_info" (the same lines, and the `baseline` lines, in file order as (time, "connected", "error" or
+    "baseline", number of readings before the line), for readers that need to know which side of a reading a break
+    fell on; a `baseline` line is not a break, only a time at which the watch was polling)."""
     clock = Clock(day)
     out: list[Reading] = []
     st = stats if stats is not None else {}
@@ -110,7 +111,9 @@ def readings(lines, day: datetime.date, stats: dict | None = None) -> list[Readi
         if t is None or not m:
             body = CLOCK.sub("", line, count=1) if t else line
             if t is not None and HEADER.match(body):
-                if not body.startswith("baseline"):
+                if body.startswith("baseline"):  # polling was running then: not a break, but a time the log proves
+                    st["break_info"].append((t, "baseline", len(out)))
+                else:
                     st["breaks"].append(t)
                     st["break_info"].append((t, "connected" if body.startswith("connected") else "error", len(out)))
             else:
@@ -279,8 +282,11 @@ class Bands:
         if not edges or any(not math.isfinite(e) for e in edges) or sorted(set(edges)) != list(edges):
             raise ValueError("band edges must be rising finite numbers")
         self.edges, self.number, self.name = list(edges), number, name
-        self.labels = (["<%g" % edges[0]] + ["%g to <%g" % (lo, hi) for lo, hi in zip(edges, edges[1:])]
-                       + [">=%g" % edges[-1]])
+        g = "%.15g"  # enough digits that distinct edges give distinct labels (%g keeps six)
+        self.labels = (["<" + g % edges[0]] + [(g + " to <" + g) % (lo, hi) for lo, hi in zip(edges, edges[1:])]
+                       + [">=" + g % edges[-1]])
+        if len({g % e for e in edges}) != len(edges):
+            raise ValueError("band edges too close together to tell apart")
 
     def __call__(self, payload: bytes) -> str:
         if len(payload) > SHOW_BYTES:
@@ -304,7 +310,8 @@ def clock_events(rs: list[Reading], break_info, keys) -> tuple[list[tuple], date
     (a line of one of `keys`), "stop" (polling stopped), "start" (polling resumed in the same watch, which keeps
     its last values and logs any that changed on its first pass) and "restart" (a new watch appended to the same
     file: it logs every DID again, so the old values end at the last line before it).
-    An ERROR line stops the clock; the next `connected:` line starts it. A `connected:` line with no ERROR
+    An ERROR line stops the clock; the next `connected:` line starts it. A `baseline` line adds no event, but its
+    time counts as a line of the log (the watch was polling then). A `connected:` line with no ERROR
     before it is a restart: the clock stops at the last line before it, since nothing says how long the earlier
     watch kept polling after that."""
     out: list[tuple] = []
@@ -316,7 +323,9 @@ def clock_events(rs: list[Reading], break_info, keys) -> tuple[list[tuple], date
 
     def take(t, kind):
         nonlocal stopped, first, last
-        if kind == "error":
+        if kind == "baseline":
+            pass  # polling went on until here: it moves the end of the log and of a watch before a restart
+        elif kind == "error":
             out.append((t, "stop", None, None))
             stopped = True
         elif stopped:
@@ -433,6 +442,7 @@ def stepsize(values: dict[str, int], word, number, floor: float | None = None, s
     skipped = {"failed": 0, "short": 0, "sentinel": 0}
     lengths: dict[int, int] = {}
     words = []
+    seen: set[str] = set()
     for text, n in values.items():
         p = payload(text)
         w = word(p) if p else None
@@ -440,19 +450,20 @@ def stepsize(values: dict[str, int], word, number, floor: float | None = None, s
             skipped["failed"] += n
         elif w is None:
             skipped["short"] += n
+        elif w.hex() in skip:  # before the length check: a sentinel of another length does not make the rest mixed
+            skipped["sentinel"] += n
+            seen.add(w.hex())
         else:
             lengths[len(w)] = lengths.get(len(w), 0) + n
             words.append((w, n))
     mixed = len(lengths) > 1
     for w, n in ([] if mixed else words):
-        if w.hex() in skip:
-            skipped["sentinel"] += n
-        else:
-            v = number(w)
-            counts[v] = counts.get(v, 0) + n
+        v = number(w)
+        counts[v] = counts.get(v, 0) + n
     res: dict = {"lines": sum(counts.values()), "skipped": skipped, "distinct": len(counts),
                  "zero_lines": counts.get(0, 0), "step": None, "step_note": None, "below_floor": None,
-                 "word_lengths": dict(sorted(lengths.items())), "mixed": mixed}
+                 "word_lengths": dict(sorted(lengths.items())), "mixed": mixed,
+                 "sentinels_seen": sorted(seen)}
     nonzero = sorted({abs(v) for v in counts if v})
     res["smallest_nonzero"] = nonzero[:show]
     if mixed:

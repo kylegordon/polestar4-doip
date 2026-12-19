@@ -71,6 +71,18 @@ def test_timein_counts_time_not_lines(root, capsys):
     assert res["total_seconds"] == 99 == sum(rows.values()) and res["unknown_seconds"] == 0 and res["logs"] == 1
 
 
+def test_timein_a_baseline_line_proves_polling_up_to_its_time(root, capsys):
+    # a quiet watch: first pass at second 0, nothing changes, the baseline ends at second 20
+    build(root, [(DAY, "watch-a.log", [(0, A, "01"), (0, B, "01"), (20, "baseline over: 0 noisy values hidden. Go.")])])
+    res, rows = timein(capsys)
+    assert rows == {("01", "01"): 20} and res["unparsed_lines"] == 0
+    # before a new watch in the same file, the old values run to the baseline line, not to their own last line
+    build(root, [(DAY, "watch-a.log", [(0, A, "01"), (0, B, "01"), (20, "baseline over: 0 noisy values hidden. Go."),
+                                       (50, "connected"), (50, A, "02"), (50, B, "02"), (60, X, "00")])])
+    res, rows = timein(capsys)
+    assert rows == {("01", "01"): 20, ("02", "02"): 10} and res["uncounted_seconds"]["gaps"] == 30
+
+
 def test_timein_starts_when_every_did_has_a_value_and_ends_at_the_last_line(root, capsys):
     build(root, [(DAY, "watch-a.log", [(0, A, "01"), (30, B, "01"), (40, A, "02"), (90, X, "00")])])
     res, rows = timein(capsys)
@@ -139,6 +151,14 @@ def test_timein_two_changes_in_one_second_keep_file_order(root, capsys):
 def test_bands_put_an_edge_value_in_the_range_above(raw, band):
     bands = analysis.Bands([10, 80], crosscheck.transform({}))
     assert bands(bytes([raw])) == band
+
+
+def test_close_band_edges_keep_distinct_labels():
+    bands = analysis.Bands([100000.1, 100000.2, 100000.3], crosscheck.transform({}))
+    assert len(set(bands.labels)) == 4 and "100000.1 to <100000.2" in bands.labels
+    assert analysis.Bands([0.001, 10, 80], crosscheck.transform({})).labels[1] == "0.001 to <10"
+    with pytest.raises(ValueError, match="too close"):
+        analysis.Bands([1.0, 1.0 + 3e-16, 2.0], crosscheck.transform({}))
 
 
 def test_timein_bands_and_scale_from_the_command_line(root, capsys):
@@ -219,6 +239,21 @@ def test_stepsize_skips_sentinels_before_decoding_and_never_counts_failures_as_z
     assert res["skipped"] == {"failed": 6, "short": 0, "sentinel": 4}
     assert res["lines"] == 2 and res["zero_lines"] == 0 and res["step"] == 4 and res["smallest_nonzero"] == [4, 8]
     assert step(vals, signed=True)["smallest_nonzero"][0] == 1  # without --skip, ffff is -1
+
+
+def test_a_sentinel_of_another_length_does_not_make_the_values_mixed():
+    res = step({"05": 2, "0a": 1, "ffff": 4}, skip={"ffff"})
+    assert res["mixed"] is False and res["skipped"]["sentinel"] == 4 and res["lines"] == 3 and res["step"] == 5
+    assert res["word_lengths"] == {1: 3} and res["sentinels_seen"] == ["ffff"]
+
+
+def test_stepsize_accepts_a_skip_word_found_only_as_a_sentinel(root, capsys):
+    build(root, [(DAY, "watch-a.log", [(0, A, "05"), (1, A, "ffff"), (2, A, "0a")])])
+    main(["stepsize", A, "--skip", "ffff", "--json"])
+    row = json.loads(capsys.readouterr().out)["keys"][0]
+    assert row["skipped"]["sentinel"] == 1 and row["step"] == "5" and row["mixed"] is False
+    with pytest.raises(SystemExit, match="no word of the DIDs named is that long"):
+        main(["stepsize", A, "--skip", "ffffff"])
 
 
 def test_stepsize_with_fewer_than_two_values():
