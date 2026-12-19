@@ -64,6 +64,14 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   tracked file, export or publish it. Each install makes its own, so stand-ins from the in-car laptop match this
   machine's only if the key file was copied there. `runs/` from before 2026-12-18 hold the real values in those
   DIDs: treat them like the VIN (compare in scripts, never print). `./p4 export` writes zeros for those bytes.
+- Review loops (owner 2026-12-19, after PR #13 took four Copilot review rounds): after the first local review round, fix only
+  findings that show a privacy leak, data loss, a lost or wrong result, or a gap in the read-only guard or hazards; any of
+  these is fixed whenever found, even after the caps below. Anything else (an edge case no real watch, scan, copy, export or
+  site build would produce, or a change that alters no output) goes on a follow-up list for the owner, not into the change.
+  The Before every push checks are never deferred. At most two Copilot reviews of a PR on GitHub, and one adversarial
+  concrete-input agent per PR (not per push); for this repo these caps replace any per-push rule in other instructions.
+  A fix made after the caps still gets a review scoped to its hunks and the Before every push checks; out-of-scope
+  findings are then reported, not fixed.
 - Commit straight to `main`, one coherent change at a time; stage the whole tree (`git add -A`) so a docs
   migration cannot leave replacements untracked.
 - Two sites. `web/` is the PRIVATE status site (raw `runs/`/`local/` data, GPS, VIN-bearing records): trusted
