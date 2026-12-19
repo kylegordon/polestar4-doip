@@ -42,9 +42,8 @@ PHONE = re.compile(r"\+[1-9][0-9]{1,2}[ -]?[0-9]{2,4}[ -]?[0-9]{3,4}[ -]?[0-9]{3
 
 PRINTABLE_RUN = re.compile(rb"[\x20-\x7e]{4,}")
 HEX_RUN = re.compile(rb"(?:[0-9a-fA-F]{2}){4,}")
+OTHER_DIGITS = re.compile(r"[^\W0-9\uff10-\uff19_\D]")  # a decimal digit, not ASCII or full-width
 FAILURE_TEXT = re.compile(r"(?:NRC|NACK) [0-9a-fA-F]{2}|no response")
-UTF16LE_RUN = re.compile(rb"(?:[\x20-\x7e]\x00){4,}")
-UTF16BE_RUN = re.compile(rb"(?:\x00[\x20-\x7e]){4,}")
 
 
 # DIDs that carry identifiers next to public part numbers. ED20 and EDA0 are tagged identity records: a run of
@@ -360,9 +359,12 @@ def decodes_to_identifier(hexdata: str) -> bool:
     texts = _raw_runs(raw, 4)
     if whole and sum(1 for c in whole if 32 <= c < 127) / len(whole) >= 0.9:  # the whole-text reading, as readable_text
         texts.append("".join(chr(c) if 32 <= c < 127 else "." for c in whole))
-    # UTF-16 text at any byte offset and in any share of the payload: _utf16_runs needs half a lane of zeros.
-    texts += [m.group()[0::2].decode("ascii") for m in UTF16LE_RUN.finditer(raw)]
-    texts += [m.group()[1::2].decode("ascii") for m in UTF16BE_RUN.finditer(raw)]
+    # UTF-16 text at any byte offset and in any share of the payload (_utf16_runs needs half a lane of zeros), whole
+    # and not split into ASCII runs, so an email with non-ASCII letters or full-width digits is matched too.
+    # Digits of other scripts become "." (a table of 16-bit values 0x0E50-0x0E59, such as cell voltages of about
+    # 3.66 V, reads as Thai digits).
+    texts += [OTHER_DIGITS.sub(".", raw[k:].decode(enc, errors="replace"))
+              for enc in ("utf-16-le", "utf-16-be") for k in (0, 1)]
     return any(mask(t) != t for t in texts)
 
 

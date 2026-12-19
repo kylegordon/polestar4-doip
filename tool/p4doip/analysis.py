@@ -575,6 +575,7 @@ def event_stats(stats: dict | None = None) -> dict:
     st.setdefault("muted_where", set())    # (module, log) of MUTED lines: later changes are its noisy lines
     st.setdefault("baseline_ok", set())    # (module, log) of baseline-noise lines into a value (the key goes noisy)
     st.setdefault("modules_seen", set())
+    st.setdefault("cover", [])             # exact changes on days not kept: evidence for drop_covered only
     st.setdefault("spans", [])             # LogSpan per module and watch run, for between_logs
     return st
 
@@ -646,25 +647,38 @@ def did_changes(lines, day: datetime.date, did: str, log: str, stats: dict | Non
     pass_over = False                                # a key logged its second line since then: the first pass is over
     conn_end: dict[int, datetime.datetime] = {}      # connection -> when it stopped polling (ERROR, else last reading)
     conn_pp: dict[int, int | None] = {}              # connection -> its reads per pass
+    conn_full: dict[int, bool] = {}                  # connection -> its first pass ended (every key was read)
+    conn_read: set[int] = set()                      # connections with a reading line
     run_starts: set[int] = set()                     # connections in which a new watch run logged first-pass lines
     occ: dict[tuple, int] = {}                       # (module, t, old, new) -> lines of it so far in this log
     kept_any = False
     out: list[Change] = []
 
     def bound(mod: str, at: datetime.datetime, reads: int | None) -> datetime.datetime:
-        """The later of the DID's last line on the module and `at` less one pass: both precede its last good read."""
+        """The later of the DID's last line on the module and `at` less one pass: both precede its last good read.
+        The module's own line counts even when it is after `at` (a connection that read it but whose stop was not
+        taken), as it is always before the change being placed."""
         lo = at - datetime.timedelta(seconds=first_pass_secs(reads))
         own = did_last.get(mod)
-        return max(lo, own) if own is not None and own <= at else lo
+        return max(lo, own) if own is not None else lo
+
+    def full_now() -> bool:
+        """The current connection's first pass ended: a key's second line, or the worst-case bound passed."""
+        ended = err or last_t
+        return pass_over or (pass_end is not None and ended is not None and ended >= pass_end)
 
     def close(mod: str) -> None:
         """End the module's span. Its run was read, unchanged where it logged nothing, through every connection up
-        to the next run's start, so the run stopped polling when the last of those that read anything did (a
-        connection with no reading keeps the earlier stop: a known widening)."""
+        to the next run's start, so the run stopped polling when the last of those that read every key (its first
+        pass ended) did; a connection that did not may not have reached the DID and keeps the earlier stop."""
         sp = span.pop(mod)
         nxt = min((k for k in run_starts if k > sp["conns"]), default=None)
         k = conns if nxt is None else nxt - 1
-        while k > sp["conns"] and k not in conn_end:
+        conn_full[conns] = full_now()
+        # Silent connections just before the next run may be the new watch stalling in its first read: not ours.
+        while nxt is not None and k > sp["conns"] and k not in conn_read:
+            k -= 1
+        while k > sp["conns"] and (k not in conn_end or not conn_full.get(k)):  # it may not have reached the DID
             k -= 1
         st["spans"].append(LogSpan(mod, log, sp["first_t"], sp["end_t"], sp["entry_t"], sp["entry"], last.pop(mod, None),
                                    gap_from.pop(mod, None), sp["bare"], conn_end.get(k), conn_pp.get(k)))
@@ -675,13 +689,19 @@ def did_changes(lines, day: datetime.date, did: str, log: str, stats: dict | Non
         body = CLOCK.sub("", line, count=1) if t is not None and (needle in line or " ERROR " in line
                                                                    or "connected: " in line) else ""
         if t is not None and body.startswith("ERROR "):
-            if err is None and read_since_conn:
+            # A connection with no reading line (the watch logs only changes) still polled every key if it lasted
+            # past its first pass.
+            if err is None and (read_since_conn or pass_over or (pass_end is not None and t >= pass_end)):
                 conn_end[conns] = t
             err = err or t
             continue
         if t is not None and body.startswith("connected: "):
             m_conn = CONNECTED.match(body)
-            if read_since_conn or stop is None:  # a reconnect before any reading keeps the earlier stop
+            # Polling stopped when this connection did only if it read every key (its first pass ended: a key's
+            # second line, or the worst-case bound passed); otherwise the DID may not have been read in it, and the
+            # earlier stop is kept. A reconnect before any reading keeps it too.
+            full = conn_full[conns] = full_now()
+            if stop is None or full:
                 stop, stop_per_pass = err or last_t or t, per_pass
             per_pass = int(m_conn.group(1)) if m_conn else None
             conn_pp[conns + 1] = per_pass
@@ -698,6 +718,7 @@ def did_changes(lines, day: datetime.date, did: str, log: str, stats: dict | Non
         if t is not None and m and needle not in line:
             last_t, err, read_since_conn = t, None, True
             conn_end[conns] = t
+            conn_read.add(conns)
             if " -> " not in m.group(2):  # a first-pass line of another DID: a new watch run started
                 run_starts.add(conns)
             kept_any = kept_any or keep_days is None or t.date() in keep_days
@@ -712,10 +733,13 @@ def did_changes(lines, day: datetime.date, did: str, log: str, stats: dict | Non
             continue
         last_t, err, read_since_conn = t, None, True
         conn_end[conns] = t
+        conn_read.add(conns)
         kept_any = kept_any or keep
         assert mod is not None
         key_did = m.group(1).split(":")[1]
         if key_did != did or (modules and mod not in modules):
+            if " -> " not in m.group(2):  # a first-pass line: a new watch run started, whichever module it is on
+                run_starts.add(conns)
             continue
         stamp = CLOCK.match(line)
         bare = stamp is not None and not stamp.group(1)
@@ -787,6 +811,8 @@ def did_changes(lines, day: datetime.date, did: str, log: str, stats: dict | Non
                 out.append(Change(t, mod, old, new, log, bare,
                                   bound(mod, stop or t, stop_per_pass) if after_break else None,
                                   "break" if after_break else "", n))
+            elif kind == "CHANGE" and not after_break:
+                st["cover"].append(Change(t, mod, old, new, log, bare, n=n))
             last[mod] = new
             gap_from.pop(mod, None)
         finally:
@@ -805,7 +831,7 @@ def between_logs(spans: list[LogSpan], keep_days: set[datetime.date] | None = No
     never the base). A difference is a change with no exact time, `since` the base run's gap window start if it
     ended in a gap, else the later of its last line of the DID and its last reading line less one pass. It is "runs"
     when the base run is in the same log, "logs" when it is in another. Identical runs (copies of a log) are one; a
-    run that starts before an earlier one ends (a part copy) is not compared, and is counted in
+    run that starts before an earlier one stops polling (a part copy) is not compared, and is counted in
     stats["overlapping"] when its first line is on one of `keep_days`."""
     out: list[Change] = []
     st = stats if stats is not None else {}
@@ -820,52 +846,72 @@ def between_logs(spans: list[LogSpan], keep_days: set[datetime.date] | None = No
     def on_days(t: datetime.datetime | None) -> bool:
         return t is not None and (keep_days is None or t.date() in keep_days)
 
+    def run_end(s: LogSpan) -> datetime.datetime:
+        """When the run stopped polling the DID: its last reading, which can be after its last line of the DID."""
+        return s.run_end if s.run_end is not None and s.run_end >= s.end_t else s.end_t
+
     for mod, group in by_mod.items():
         latest: datetime.datetime | None = None   # the latest end of any earlier run
         base: LogSpan | None = None               # the latest earlier run with a value at its end
-        for s in sorted(group, key=lambda s: (s.first_t, s.end_t)):
-            if latest is not None and s.first_t <= latest:
+        # Same start: the longer run first, so a part copy that stops early is the one counted as overlapping.
+        for s in sorted(group, key=lambda s: (s.first_t, datetime.datetime.max - run_end(s),
+                                               datetime.datetime.max - s.end_t)):
+            overlapping = latest is not None and s.first_t <= latest
+            if overlapping:
                 if on_days(s.first_t):
                     st["overlapping"] += 1
             elif base is not None and base.end is not None and s.entry is not None and s.entry != base.end \
                     and on_days(s.entry_t):
-                run_end = base.run_end if base.run_end is not None and base.run_end >= base.end_t else base.end_t
-                since = base.end_gap_from or max(base.end_t, run_end - datetime.timedelta(
+                since = base.end_gap_from or max(base.end_t, run_end(base) - datetime.timedelta(
                     seconds=first_pass_secs(base.reads_per_pass)))
                 assert s.entry_t is not None
                 out.append(Change(s.entry_t, mod, base.end, s.entry, sorted(groups[s])[-1], s.bare,
                                   since, "runs" if groups[s] & groups[base] else "logs"))
-            latest = s.end_t if latest is None else max(latest, s.end_t)
-            if s.end is not None and (base is None or s.end_t >= base.end_t):
-                base = s
+            latest = run_end(s) if latest is None else max(latest, run_end(s))
+            if s.end is not None and not overlapping and (base is None or s.end_t >= base.end_t):
+                base = s  # a run that overlaps an earlier one (a part copy) never replaces it as the base
     return out
 
 
 def dedupe(changes: list[Change]) -> list[tuple[Change, list[str]]]:
     """One entry per (module, time, old, new, repeat number): a change read by two watches, or kept in two copies of
     a log, is one change; the same line repeated within one log is kept (each repeat has its own number). Each comes
-    with every log it was found in."""
+    with every log it was found in. When the copies disagree on the timing, the one with the earliest window start
+    is kept."""
     seen: dict[tuple, tuple[Change, list[str]]] = {}
     for c in changes:
         k = (c.module, c.t, c.old, c.new, c.n)
         if k in seen:
             if c.log not in seen[k][1]:
                 seen[k][1].append(c.log)
+            kept = seen[k][0]
+            if c.since is not None and (kept.since is None or c.since < kept.since):
+                # Copies of one line disagree on its timing (a part copy starting at a reconnect sees no break):
+                # keep the widest window.
+                seen[k] = (c, seen[k][1])
         else:
             seen[k] = (c, [c.log])
     return list(seen.values())
 
 
-def drop_covered(changes: list[Change]) -> tuple[list[Change], list[Change]]:
-    """(kept, dropped): a change with no exact time is dropped when its window [since, t] holds an exact change of
-    the same module to the same new value: that is the same change, seen when it happened."""
-    exact: dict[tuple[str, str], list[datetime.datetime]] = {}
-    for c in changes:
+def drop_covered(changes: list[Change], evidence: list[Change] | None = None) -> tuple[list[Change], list[Change]]:
+    """(kept, dropped): a change with no exact time is dropped when the exact changes of the same module in its
+    window (since, t] lead from its old value to its new one (the earliest goes from the same old value, the latest
+    to the same new value): that is the same change, seen when it happened. `evidence`: more exact changes (on days
+    not listed) that can cover one but are not returned."""
+    exact: dict[str, list[tuple[datetime.datetime, str, str]]] = {}
+    for c in changes + (evidence or []):
         if c.since is None:
-            exact.setdefault((c.module, c.new), []).append(c.t)
+            exact.setdefault(c.module, []).append((c.t, c.old, c.new))
     kept, dropped = [], []
     for c in changes:
-        if c.since is not None and any(c.since <= t <= c.t for t in exact.get((c.module, c.new), [])):
+        # After `since`: a line at `since` is the module's own last line (usually the change into the old value).
+        inside = [e for e in exact.get(c.module, []) if c.since is not None and c.since < e[0] <= c.t]
+        first = min((e[0] for e in inside), default=None)
+        latest = max((e[0] for e in inside), default=None)
+        # Changes logged in the same second have no order: any of them can be the first or the last.
+        if latest is not None and c.new in {e[2] for e in inside if e[0] == latest} \
+                and c.old in {e[1] for e in inside if e[0] == first}:
             dropped.append(c)
         else:
             kept.append(c)

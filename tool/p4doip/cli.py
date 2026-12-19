@@ -1818,9 +1818,9 @@ def hex_list(items: list[str] | None, what: str) -> list[str]:
 
 
 def event_days(dates: list[str] | None) -> list[str]:
-    """Run days for `events`: each --date (repeatable or a comma list), or every run day. A chosen day needs its own
-    runs/<day> or one of the days either side (a watch started before midnight writes the next day's first hours
-    into the day before's folder)."""
+    """Run days for `events`: each --date (repeatable or a comma list), or every run day. A chosen day needs a
+    runs/<day> folder on or before the day after it (a watch keeps writing into its start day's folder, through
+    any number of midnights; a folder named by local time can hold lines of the UTC day before)."""
     from . import crosscheck
     root = store.root()
     run = set(crosscheck.run_days(root))
@@ -1834,8 +1834,8 @@ def event_days(dates: list[str] | None) -> list[str]:
             day = datetime.date.fromisoformat(d)
         except ValueError:
             raise SystemExit("dates are YYYY-MM-DD, got %r" % d)
-        if not {(day + datetime.timedelta(days=k)).isoformat() for k in (-1, 0, 1)} & run:
-            raise SystemExit("no runs/%s, nor the day before or after" % d)
+        if not any(r <= (day + datetime.timedelta(days=1)).isoformat() for r in run):
+            raise SystemExit("no runs/%s, nor any folder before it or the day after" % d)
     days = picked or sorted(run)
     if not days:
         raise SystemExit("no run days in runs/")
@@ -1940,9 +1940,10 @@ def cmd_events(args):
         # a folder named by local time can hold lines of the UTC day before
         near = {(datetime.date.fromisoformat(d) + datetime.timedelta(days=k)).isoformat() for d in days for k in (-1, 0, 1)}
         read_days = sorted(near & set(run))
-        # A module's latest earlier run may be on any earlier day: older logs are read for their runs only
-        # (keep_days: nothing of theirs is listed or counted).
-        older = [d for d in run if d < read_days[-1] and d not in read_days]
+        # A module's latest earlier run may be on any earlier day, and a watch writes into its start day's folder
+        # through any number of midnights: older logs are read too, their lines filtered by UTC day like the rest.
+        after = (datetime.date.fromisoformat(days[-1]) + datetime.timedelta(days=1)).isoformat()
+        older = [d for d in run if d < after and d not in read_days]
     found: list[analysis.Change] = []
     stats = analysis.event_stats()
     for day in older + read_days:
@@ -1951,7 +1952,7 @@ def cmd_events(args):
             try:
                 with open(path) as f:
                     found += analysis.did_changes(f, datetime.date.fromisoformat(day), did, name, stats, modules,
-                                                  set() if day in older else keep_days)
+                                                  keep_days)
             except UnicodeDecodeError as e:
                 raise SystemExit("runs/%s: not UTF-8 text (%s); nothing was listed" % (mask(name), e.reason))
             except OSError as e:
@@ -1974,20 +1975,19 @@ def cmd_events(args):
     # The same change with identical stamps in two logs (copies, two watches) is one change; its logs are all listed.
     unique = analysis.dedupe(found)
     logs_of = {(c.module, c.t, c.old, c.new, c.n): logs for c, logs in unique}
-    changes, covered = analysis.drop_covered([c for c, _ in unique])
+    changes, covered = analysis.drop_covered([c for c, _ in unique], stats["cover"])
     across_logs = [c for c in changes if c.why == "logs"]
     if not args.between_logs:
         changes = [c for c in changes if c.why != "logs"]
     counts = {w: sum(c.why == w for c in changes) for w in ("gap", "break", "runs", "logs")}
     groups = analysis.cluster(changes, args.gap)
-    # Marks of exactly the days read, and of the days each listed window reaches back to.
+    # Marks of exactly the days read, and of every day each listed change's mark window reaches.
     mark_day_set = set(read_days)
     for c in changes:
-        if c.since is not None:
-            d = (c.since - datetime.timedelta(seconds=args.window)).date()
-            while d <= c.t.date():
-                mark_day_set.add(d.isoformat())
-                d += datetime.timedelta(days=1)
+        d = ((c.since if c.since is not None and c.since < c.t else c.t) - datetime.timedelta(seconds=args.window)).date()
+        while d <= (c.t + datetime.timedelta(seconds=args.window)).date():
+            mark_day_set.add(d.isoformat())
+            d += datetime.timedelta(days=1)
     marks, bad_marks = all_marks(sorted(mark_day_set & set(run)))
     events = []
     for group in groups:
@@ -2068,8 +2068,8 @@ def cmd_events(args):
         (0 if args.between_logs else len(across_logs), "%s between separate watch logs not listed (--between-logs "
          "lists them)" % plural(len(across_logs), "change")),
         (n_unparsed, "%s of the DID not understood" % plural(n_unparsed, "line")),
-        (len(covered), "%s with no exact time dropped: an exact change of the module to the same value falls in "
-         "%s window" % (plural(len(covered), "change"), "its" if len(covered) == 1 else "their")),
+        (len(covered), "%s with no exact time dropped: the exact changes of the module in %s window, on any day "
+         "read, lead from its old value to its new one" % (plural(len(covered), "change"), "its" if len(covered) == 1 else "their")),
         (span_stats["overlapping"], "%s not compared with the run before: %s before it ended (a part copy of a log)"
          % (plural(span_stats["overlapping"], "watch run"), "it starts" if span_stats["overlapping"] == 1
             else "they start")),
@@ -2986,7 +2986,8 @@ def main(argv=None):
     s.add_argument("did", metavar="DID", help="four hex digits, e.g. DD0A")
     s.add_argument("--date", action="append", metavar="YYYY-MM-DD[,YYYY-MM-DD]",
                    help="days to list, matched in UTC (repeatable or a comma list; default: every run day); the "
-                        "folders of the day before and after are read too, and older logs for the runs they end")
+                        "folders of the day before and after are read too, and older ones (a watch writes into its start "
+                        "day's folder through any number of midnights)")
     s.add_argument("--module", action="append", metavar="MOD[,MOD]", help="only these modules (repeatable or a comma list)")
     s.add_argument("--gap", type=float, default=10, metavar="SECONDS",
                    help="a change with the same old -> new at most this long after the event's latest change joins it, "
