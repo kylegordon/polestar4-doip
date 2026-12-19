@@ -365,7 +365,10 @@ def decodes_to_identifier(hexdata: str) -> bool:
     # 3.66 V, reads as Thai digits).
     texts += [OTHER_DIGITS.sub(".", raw[k:].decode(enc, errors="replace"))
               for enc in ("utf-16-le", "utf-16-be") for k in (0, 1)]
-    texts.append(OTHER_DIGITS.sub(".", raw.decode("utf-8", errors="replace")))  # UTF-8 text (non-ASCII letters)
+    # UTF-8 text (non-ASCII letters and digits). Its digits of other scripts are kept for the mask: a table of
+    # 16-bit words such as 0xD9A5 reads the same as Arabic-Indic digits, and such a value is hidden rather than
+    # risk showing an identifier (none of the values logged to 2026-12-19 is).
+    texts.append(raw.decode("utf-8", errors="replace"))
     return any(mask(t) != t for t in texts)
 
 

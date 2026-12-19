@@ -387,7 +387,7 @@ def test_decodes_to_identifier_reads_every_text_form_and_skips_plain_values():
                     b"\xaa" * 40 + "jo@ko.no".encode("utf-16-be"),  # UTF-16BE in a mostly binary value
                     b"\x01\x02" + b"me@example.com".hex().encode() + b"\x03"):  # hex-wrapped inside binary
         assert privacy.decodes_to_identifier(payload.hex()), payload
-    for text in ("zoë@ex.no", "a@exämple.com"):  # UTF-8 with non-ASCII letters
+    for text in ("zoë@ex.no", "a@exämple.com", "٠١٢٣٤٥٦٧٨٩٠١٢٣", "๐๑๒๓๔๕๖๗๘๙๐๑๒๓"):  # UTF-8: non-ASCII letters, digits
         assert privacy.decodes_to_identifier((b"\xaa" + text.encode("utf-8")).hex()), text
     for text in ("zoë@ex.no", "jörg@mäil.de", "０１２３４５６７８９０"):  # non-ASCII email, full-width digits
         for enc in ("utf-16-le", "utf-16-be"):
