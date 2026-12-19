@@ -217,6 +217,10 @@
 # 20:41 that the session log does not mention. P: what moves 01 to 02 is not pinned down. 0d: marked switch-ons at the 2026-11-11 drive start and the
 # 2026-11-14 15:34 reverse test (plus 2026-11-13 between snapshots); no marked switch-off (the 2026-11-12 21:04-21:05 pair on 1601 alone is not counted:
 # the note beside it gives about 21:02 and other watched modules did not change).
+# 2026-12-19 watch-thermal3.log (1601 DD0A only, parked watch from the in-car laptop, no mark at the time): Home Assistant recorded an unlock
+# at 17:43:42 (the charge cable lock began to release at 17:43:41) and DD0A stayed 01; it went to 02 at 17:43:52, in the same second as
+# our remote climate-off command (Home Assistant switch off 17:43:52) and with the owner at the car (Home Assistant's next update, 17:43:53,
+# showed a door open), and to 0d at 17:44:31 when the owner switched the car on. The cause of the 02 is not separated: not counted.
 - {id: power_mode, module: "1001,1011,1012,1015,1023,1201,1212,1213,1301,1314,1316,1317,1344,1601,1614,1615,1631,1633,1635,1637,1650,1670,1672,1675,1676,1691,1701,1A01,1A11,1A12,1A13,1A15,1A21,1A22,1A27,1A28,1A29,1A30,1BB3,1BB4,1C01", did: "DD0A", name: Power mode (same DID on every module), values: {"01": "locked, or unlocked with nobody in the car (charging and remote climate stay 01)", "02": "not switched on; seen with someone in the car and after a passive-entry unlock", "0d": "on (P, R, N, D or moving; not specific to driving)"}, confidence: P,
    examples: [{raw: "0d", value: "on (P, R, N, D or moving; not specific to driving)"}, {raw: "01", value: "locked, or unlocked with nobody in the car (charging and remote climate stay 01)"}, {raw: "02", value: "not switched on; seen with someone in the car and after a passive-entry unlock"}]}
 # DD01 is not the odometer on 1213 (reads 000000), 1615 (ffffff) or 1635 (a different counter that rises while parked); 1691 answers it (2026-12-07 audit).
@@ -757,8 +761,32 @@
 # At the stops: already falling before all three in watch-thermal.log and went on falling; 2026-11-22 first stop falling, faster
 # in the 9 s read spanning it; 2026-11-22 second stop rising, turned down in the read spanning it; this watch's stop flat, turned down
 # 3 s after. No set level after the stop. Still P.
+# 2026-12-19 third parked watch (watch-thermal3.log, one climate start, marked): falling from 664 at the first read (a short wake run
+# had stopped at 16:47:36) to 517 by 17:18; 517 -> 741 by 17:20:59, within 2 min of the 17:19:17 start, down to 685 by 17:26:19,
+# then 690-699 until the owner came to the car at 17:43:41 with climate still on (no stop watched).
 - {id: climate_rise_4a33, module: "1601", did: "4A33", name: "Rises within a few minutes of a climate start, sometimes again later while it runs; falls slowly after, with no step at the stop (meaning and unit unknown)", type: u, confidence: P,
    examples: [{raw: "00000247", value: 583}, {raw: "000002c7", value: 711}]}
+# 1601 4A31 (2026-11-22 watch-climate-TA.log, read about every 9 s, two marked app starts and stops; 2026-12-19, three parked watches,
+# climate from Home Assistant, marked). At the six starts with the car already awake it rose by 27 to 83 counts. 2026-11-22: 455 -> 504
+# by 10:43:46 (flag on 10:43:30), 447 -> 529 by 10:49:23 (flag 10:49:06). 2026-12-19, at 1 s reads, where the climate-running flag
+# (1A11 9804 byte 3) showed the start, a rise began 6-22 s after it and peaked 10-50 s after it: 454 -> 514 (10:20:38) and
+# 465 -> 492 (10:37:01) in watch-thermal.log, 484 -> 567 (13:45:56) in watch-thermal2.log, 507 -> 589 (17:19:17) in watch-thermal3.log
+# (after a blip to 514 and a dip to 497). Two of these fell back by 12 and 22 counts within 15 s (492 -> 480, 567 -> 545). At the four 2026-12-19 starts
+# the 12 V output current (1650 EE06, not read on 2026-11-22) came back 5-9 s before the flag, and no watch has it coming back without a climate start, so the
+# rise is not separated from the 12 V output restarting. The two starts that woke the car differ: watch-thermal.log (Home Assistant on
+# 10:11:10, first read 10:11:16 at 452) rose 452 -> 487 only at 10:12:15-10:12:25; watch-thermal2.log (on about 13:17:45, first read
+# 13:18:04 at 469) crept up to 479 over 3 minutes with no surge. Mid-run rises with no start: 464 -> 542 at 10:40:55-10:41:04
+# (watch-thermal.log, a minute before a 4A29 surge peaked), 472 -> 532 at 13:29 (watch-thermal2.log); each came after a dip of 13-15.
+# After a rise it eases back over minutes with climate still on (589 -> 539 by 17:34:13 in watch-thermal3.log).
+# At the six stops with reads after them it fell sharply: 2026-12-19 at 1 s reads (10:14:20, 10:28:42, 10:44:14 in watch-thermal.log,
+# 13:38:22 in watch-thermal2.log) the fall began 11-14 s after the stop and reached 32, 18, 20 and 15 counts below the value at the stop
+# within 30 s (440, 452, 467, 470); 2026-11-22 (flag off 10:46:26, 10:53:01) 485 -> 444 and 480 -> 450 within about 30 s. It then
+# partly recovered (watch-thermal2.log ends a second after its 13:46:24 stop). The 2026-12-19 falls come at the climate stop, minutes before the
+# 12 V output current stops, so the stop side follows climate. P: dips of that size also come mid-run (504 -> 477 at 10:42:36-10:42:55,
+# three dips of 15 or more in the first watch's climate runs), only the timing marks the stop, and it returns to no set level; the wake
+# starts do not show the quick rise.
+- {id: climate_rise_4a31, module: "1601", did: "4A31", name: "Rises within about 30 s of a climate start with the car already awake, and in some surges while it runs; falls by 15 to 41 counts from about 10 to 15 s after the stop, to no set level (meaning and unit unknown)", type: u, confidence: P,
+   examples: [{raw: "000001fb", value: 507}, {raw: "0000024d", value: 589}]}
 # 1601 413A, parked 2026-12-19 (watch-thermal.log, climate on/off from Home Assistant, marked): 390 while the 12 V output current
 # (1650 EE06) was above 0. 413A fell to 90 at 10:19:33, 10:33:56 and 10:49:27, within about 1 s of EE06 reaching 0 (10:19:33,
 # 10:33:55, 10:49:26; about 5 min after each climate off), and went back to 390 at 10:20:33 and 10:36:56, 1 s after EE06 came back
@@ -770,6 +798,10 @@
 # went to 390 at 13:45:52. Four falls and three rises over two sessions, the last pair with power mode steady: C. Snapshots agree:
 # of 18 reading 413A, EE06 and DD0A (2026-11-14 to 2026-12-18), 17 read 390 with EE06 above 0 (DD0A 01, 02 and 0d) and the one at 90
 # (snap-lowsoc-1210, 2026-12-10) had EE06 0.
+# 2026-12-19 third parked watch (watch-thermal3.log, DD0A in the watch, charge cable in but not charging, marked): DD0A 01 at both;
+# a short wake run of climate stopped by itself at 16:47:36 (Home Assistant), EE06 reached 0 at 16:55:10 and 413A read 90 in the same
+# second; EE06 came back at 17:19:08 with the climate start and 413A read 390 at 17:19:09. The owner took the car before the next fall.
+# Five falls and four rises over three watches, two of each with power mode steady at 01.
 - {id: twelve_v_follow_413a, module: "1601", did: "413A", name: "Parked: 90 within about 1 s of the 12 V output current reading 0, 390 within about 1 s of it coming back (other values with the car on; meaning unknown)", type: u, confidence: C,
    examples: [{raw: "00000186", value: 390}, {raw: "0000005a", value: 90}]}
 # Matrix segments: 32 bytes of segment brightness, then ff padding (84 bytes). Parked 2026-11-14 (main beam on/off twice, dipped twice, noted):

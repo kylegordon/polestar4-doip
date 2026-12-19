@@ -12,7 +12,7 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 
 ## 2026.12.19 - Power modes and a parked climate warm-up
 
-Every module reports one of three power modes. A reanalysis of every recorded watch and snapshot from 2026-11-11 to 2026-12-18, checked against the session marks and Home Assistant's lock history, ties two of the three modes to locking and unlocking. The central module also counts the minutes spent in each mode. Two parked watches through remote climate starts and stops found a dynamics-module reading that steps with the 12 V output, and another that rises after each climate start. A dynamics-module reading already confirmed to follow climate was renamed to match how it moves.
+Every module reports one of three power modes. A reanalysis of every recorded watch and snapshot from 2026-11-11 to 2026-12-18, checked against the session marks and Home Assistant's lock history, ties two of the three modes to locking and unlocking. The central module also counts the minutes spent in each mode. Three parked watches through remote climate starts and stops found a dynamics-module reading that steps with the 12 V output, and two more that rise after climate starts. A dynamics-module reading already confirmed to follow climate was renamed to match how it moves.
 
 **New Confirmed**
 
@@ -20,11 +20,22 @@ Every module reports one of three power modes. A reanalysis of every recorded wa
 - `1601:413A` parked: 90 within about 1 s of the 12 V output current reading 0, 390 within about 1 s of it coming back
   - Parked on 2026-12-19, with climate switched on and off three times from Home Assistant (a wake and two passes, marked), it fell to 90 within about 1 s of each of the three times the 12 V output current reached 0 (about 5 minutes after each climate stop) and went back to 390 within about 1 s of the two restarts at the climate starts.
   - Power mode was not in that first watch, so a second parked watch later on 2026-12-19 added it. Power mode stayed `01` throughout. The 12 V output current reached 0 about 5 minutes after the climate stop and it fell to 90 1 s later; at the next climate start the current came back and it returned to 390 1 s later.
-  - Four falls and three rises over the two watches, one of each with power mode watched.
+  - A third parked watch that evening, with the charge cable in but not charging, repeated both with power mode `01`. The 12 V output current reached 0 about 7.5 minutes after a short climate run stopped by itself, and it read 90 in the same second. When the current came back with the next climate start, it was 390 1 s later. The owner took the car before the next fall.
+  - Five falls and four rises over the three watches, two of each with power mode watched.
   - Snapshots agree: of the 18 that read it, the 12 V output current and power mode (2026-11-14 to 2026-12-18), 17 read 390 with the current above 0, in all three power modes, and the one at 90 (2026-12-10) had the current at 0.
   - It also reads 530, 670, 700 and 810 with the car on (see Leads).
 
 **New, Provisional**
+
+#### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:4A31` rises within about 30 s of a climate start with the car already awake, and in some surges while it runs; falls by 15 to 41 counts from about 10 to 15 s after the stop
+  - At the six climate starts with the car already awake (two from the app on 2026-11-22 and four from Home Assistant in three parked watches on 2026-12-19) it rose by 27 to 83 counts. At 1 s reads on 2026-12-19 the rise began 6 to 22 s after the start and peaked 10 to 50 s after it; two of those four fell back by 12 and 22 counts within 15 s.
+  - At the four starts on 2026-12-19 the 12 V output current came back 5 to 9 s before climate showed as running, and it has not been seen coming back without a climate start, so the rise could follow either.
+  - The two starts that woke the car did not show it: one rose by 35 counts about a minute after the start, the other crept up by 10 counts over 3 minutes with no surge.
+  - It also rose mid-run with no start, each time after a short dip: by 78 counts four minutes into the second pass of the first watch on 2026-12-19, a minute before a surge in the confirmed climate-following reading peaked, and by 60 counts in the second watch.
+  - After each rise it eased back over minutes with climate still on (589 to 539 over 14 minutes in the third watch).
+  - At all six stops with reads after them it fell by 15 to 41 counts within about 30 s, starting 11 to 14 s after the stop where it was read every second, then partly recovered. On 2026-12-19 these falls came minutes before the 12 V output current stopped, so they follow the climate stop.
+  - It stays Provisional because dips of that size also come while climate runs (three in the first watch's climate runs on 2026-12-19), only the timing marks the stop, it returns to no set level, and the starts do not separate climate from the 12 V output. Meaning and unit unknown.
 
 #### 1A01 Central electronics / body (CEM)
 - `1A01:430F` bytes 3-5, 12-14 and 24-26: minutes in each power mode
@@ -37,8 +48,9 @@ Every module reports one of three power modes. A reanalysis of every recorded wa
 
 #### 1601 Vehicle dynamics / parking brake (VDDM)
 - `1601:4A33` rises within a few minutes of a climate start, sometimes again later while it runs; falls slowly after, with no step at the stop
-  - It rose at both climate starts on 2026-11-22 and at all four in two watches on 2026-12-19, by 45 to 241 counts to a first peak 1.5 to 3.5 minutes after the start. It also rose from 624 to 685 from about 20 s after a fifth start on 2026-12-19, when the watch was cut short.
+  - It rose at both climate starts on 2026-11-22 and at five in three watches on 2026-12-19, by 45 to 241 counts to a first peak 1.5 to 3.5 minutes after the start. It also rose from 624 to 685 from about 20 s after a sixth start on 2026-12-19, when the second watch was cut short.
   - In three of the six climate runs watched to their stop it rose again later by 28 counts or more while climate ran, and by 10 counts in a fourth (the second pass on 2026-11-22): in the second watch's 20-minute pass it fell to 588, then rose to 726 by the stop, together with a later surge in the confirmed climate-following reading. In the other two (the start that woke the car in the first watch on 2026-12-19, and the first pass on 2026-11-22) it fell steadily after its peak, but both stopped within about 1.5 minutes of the peak, so a later rise could have been missed.
+  - In the third watch's run, not watched to its stop, it rose from 517 to 741 within 2 minutes, eased to 685, then rose again by 14 counts within about 3 minutes and held at 695 to 699 until the owner came to the car with climate still on.
   - At 1 s reads on 2026-12-19 there is no step at the stop. At the three stops in the first watch on 2026-12-19 it was already falling and went on falling. At the stop in the second watch it was flat and turned down within about 3 s. On 2026-11-22, read only every 9 s, the faster fall at the first stop and the turn-down at the second both came in the read that spans the stop. The stop can end a rise but returns it to no set level, so it stays Provisional. Meaning and unit unknown.
 
 #### Every module except 1202, 1251, 1656 and 1B61
@@ -49,6 +61,7 @@ Every module reports one of three power modes. A reanalysis of every recorded wa
   - Other unlocks left it at `01`: the key card unlock with no door opened on 2026-12-07 and remote unlocks on 2026-12-11 and 2026-12-16. It also read `01` at 19:36 and 19:40 on 2026-12-16, while the car was unlocked with the owner at the charge inlet.
   - Seven watched remote climate starts on 2026-11-22 and overnight charging with the car locked stayed `01`. The four Home Assistant locks recorded while the car was on left it on (`0d`).
   - Many unattended changes have no recorded cause, for example a change to `02` on 2026-12-16 at 20:42, after an unlock that Home Assistant recorded at 20:41 and the session log does not mention.
+  - On 2026-12-19, read on the dynamics module only and with no mark at the time, Home Assistant recorded an unlock as the owner came to the car and it stayed `01`. It went to `02` 10 s later, in the same second as our remote climate-off command and with a door open by Home Assistant's next update, so the cause is not separated. It went to `0d` when the car was switched on, 39 s after it went to `02`.
   - Still Provisional: what moves it from `01` to `02` (a door opening or someone sitting in) has not been tested, and on (`0d`) has two marked switch-ons (the drive start on 2026-11-11 and the reverse test on 2026-11-14, with a third on 2026-11-13 between two snapshots) and no marked switch-off.
 
 **Corrections**
@@ -66,19 +79,26 @@ Every module reports one of three power modes. A reanalysis of every recorded wa
 - `1601:413A` with the car on
   - In watches that also read the rear motor (2026-11-23 to 2026-12-16), every change came with the rear motor turning. It went from 390 to 700 at speed (15 times) and back to 390 as the car slowed.
   - It went from 390 to 670 (once by way of 810) with the rear motor turning, mostly speeding up, and in 15 of those 17 cases came down through 530 to 390 within about 17 s. Rarer steps (530 to 700, 530 to 670) occurred once each.
-- `1601:4A28` rose from 460 to 608 at the climate start that woke the car on 2026-12-19 and from 547 to 590 at the first pass start, with no step at the second.
+- `1601:4A28` rises at most climate starts
+  - In the first parked watch on 2026-12-19 it rose from 460 to 608 at the climate start that woke the car and from 547 to 590 at the first pass start, with no step at the second.
+  - In the third watch it rose from 582 to 690 about 90 s after the start, dipped to 542 four minutes later and settled at 613 to 628 with climate still on.
 - `1601:4A30` dips while climate runs
   - It dipped by 35 to 65 counts at all three climate starts on 2026-12-19, and again mid-run in the first pass with no start to explain it. It recovered within a few minutes, after the stop in the wake pass. One session only.
-- `1601:4A31` rises with climate
-  - On 2026-12-19 it rose at all three climate starts (by 27 to 62 counts) and by 77 with the surge five minutes into the second pass, then fell back. One session only.
 - `1601:4A32` dips while climate runs
   - It dipped by 21 to 43 counts at the same three starts and again, deeper, mid-run in the first pass, recovering the same way. One session only.
+
+#### 1631, 1637 Drive units (BCM, IEM)
+- `1631:EEB8`, `1637:EEB8` fell while climate ran
+  - Parked on 2026-12-19 the two read within 4 counts of each other. They held at 1727 to 1728 for 30 minutes with climate off, then fell together by about 15 counts over a 24-minute remote climate run.
+  - That fall is small against earlier readings: in earlier watches on 11 days from 2026-11-11 to 2026-12-16 they ranged from about 1426 to 1795, by up to about 258 counts within one watch. One session only.
 
 #### 1635 HV battery (BECM)
 - `1635:4946` toggles while climate runs
   - On 2026-12-19 it toggled by one count 61 times during the three climate-on periods and only twice outside them, within 3 minutes of the stop that ended the first pass. Its level did not change.
 
 #### 1A01 Central electronics / body (CEM)
+- `1A01:42EF` flickers on a dry evening too
+  - Parked on 2026-12-19, on a dry evening by the owner's report, it flickered from `000082` to `000282` 124 times in the 55 minutes before the owner came to the car, each time for a second or less, with climate off and then on. Earlier it flickered the same way in rain with the car on, so the flicker does not show a wet screen.
 - `1A01:E500` bytes 0-6: odometer and clock stamp of a record
   - Bytes 0-2 matched the car's odometer in km and bytes 3-6 are a stamp in the clock all modules share. Seven different stamps were read, dated 2026-11-12 to 2026-12-18, all while the car was parked and with no tool of ours connected.
   - The two stamps inside Home Assistant's history, on 2026-12-13 and 2026-12-18, both fell about three hours after an overnight charge finished, with the cable still in.
