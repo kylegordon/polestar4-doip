@@ -206,8 +206,19 @@
 # Standard, Firm, Standard, Nimble, Standard twice, each change logged 3-7 s before it was marked (watch-chassisrecline.log).
 - {id: chassis_mode, module: "1614", did: "D90F", name: Suspension feel setting, values: {"00": Standard, "40": Firm, "30": Nimble}, confidence: C,
    examples: [{raw: "40", value: Firm}, {raw: "30", value: Nimble}]}
-- {id: power_mode, module: "1001,1011,1012,1015,1023,1201,1212,1213,1301,1314,1316,1317,1344,1601,1614,1615,1631,1633,1635,1637,1650,1670,1672,1675,1676,1691,1701,1A01,1A11,1A12,1A13,1A15,1A21,1A22,1A27,1A28,1A29,1A30,1BB3,1BB4,1C01", did: "DD0A", name: Power mode (same DID on every module), values: {"01": parked, "02": awake, "0d": "on (P, R, N, D or moving; not specific to driving)"}, confidence: P,
-   examples: [{raw: "0d", value: "on (P, R, N, D or moving; not specific to driving)"}]}
+# DD0A (2026-12-19 reanalysis of every watch, local/analysis/power-modes-2026-12-19/): 02 -> 01 at each marked lock from outside (2026-11-11,
+# 2026-11-20 twice, 2026-12-11 remote lock) and within 0-6 s of the five Home Assistant locks recorded at the end of drives
+# (2026-12-12 twice, 2026-12-13, 2026-12-14 twice). A lock from the inside button with the owner in the car (2026-11-14 13:21) left it at 02.
+# 01 -> 02 at a passive-entry unlock (2026-11-20 18:48), when the owner came back to the car (2026-11-11, 2026-11-20 18:42) and when the owner sat in
+# (2026-12-07 18:51). Other unlocks did not change it: the key card unlock with no door opened (2026-12-07 18:46) and remote unlocks (2026-12-11 12:01,
+# 2026-12-16 20:07) read 01, and so did reads at 19:36 and 19:40-19:41 on 2026-12-16 while the car was unlocked with the owner at the charge inlet.
+# The four Home Assistant locks while it read 0d left it at 0d. Remote climate (2026-11-22, seven watched starts) and overnight charging while locked
+# stayed 01. 2026-12-11 12:33 went to 02 about a minute before the owner unplugged the cable. 2026-12-16 20:42 went to 02 after a Home Assistant unlock at
+# 20:41 that the session log does not mention. P: what moves 01 to 02 is not pinned down. 0d: marked switch-ons at the 2026-11-11 drive start and the
+# 2026-11-14 15:34 reverse test (plus 2026-11-13 between snapshots); no marked switch-off (the 2026-11-12 21:04-21:05 pair on 1601 alone is not counted:
+# the note beside it gives about 21:02 and other watched modules did not change).
+- {id: power_mode, module: "1001,1011,1012,1015,1023,1201,1212,1213,1301,1314,1316,1317,1344,1601,1614,1615,1631,1633,1635,1637,1650,1670,1672,1675,1676,1691,1701,1A01,1A11,1A12,1A13,1A15,1A21,1A22,1A27,1A28,1A29,1A30,1BB3,1BB4,1C01", did: "DD0A", name: Power mode (same DID on every module), values: {"01": "locked, or unlocked with nobody in the car (charging and remote climate stay 01)", "02": "not switched on; seen with someone in the car and after a passive-entry unlock", "0d": "on (P, R, N, D or moving; not specific to driving)"}, confidence: P,
+   examples: [{raw: "0d", value: "on (P, R, N, D or moving; not specific to driving)"}, {raw: "01", value: "locked, or unlocked with nobody in the car (charging and remote climate stay 01)"}, {raw: "02", value: "not switched on; seen with someone in the car and after a passive-entry unlock"}]}
 # DD01 is not the odometer on 1213 (reads 000000), 1615 (ffffff) or 1635 (a different counter that rises while parked); 1691 answers it (2026-12-07 audit).
 - {id: odometer, module: "1001,1011,1012,1015,1023,1201,1212,1301,1314,1316,1317,1344,1601,1614,1631,1633,1637,1650,1670,1672,1675,1676,1691,1701,1A01,1A11,1A12,1A13,1A15,1A21,1A22,1A27,1A28,1A29,1A30,1BB3,1BB4,1C01", did: "DD01", name: Odometer (same DID on every module), type: u, unit: " km", confidence: P,
    examples: [{raw: "004254", value: 16980}]}
@@ -747,3 +758,15 @@
 # other (2026-11-22, post-update) read 12.6 against 14.0 V. Meter 12.11 V when it read 12.0-12.1 V. C.
 - {id: supply_v_402a, module: "1A01", did: "402A", name: 12 V supply (0.1 V steps), type: u, scale: 0.1, unit: " V", confidence: C,
    examples: [{raw: "8e", value: 14.2}, {raw: "7c", value: 12.4}]}
+# 430F: nine 3-byte counters. Three went up one count a minute while the car stayed in one power mode (DD0A) and held while it was in the others:
+# bytes 3-5 in 01 (2026-12-16 22:43-23:22: 232 -> 272 in 39 min), bytes 12-14 in 02 (2026-11-14 13:20-14:14: 5 -> 59 in 54 min; 2026-12-18 16:59-17:31:
+# 3 -> 35 in 32 min), bytes 24-26 in 0d (2026-11-14 14:16-14:44: 13 -> 41 in 28 min; 2026-11-20 18:29-18:32: 22 -> 25). They do not count every minute:
+# on 2026-11-22 13:16-15:58 (01 at both ends, a software update between) bytes 3-5 rose only 5 -> 16 and bytes 12-14 0 -> 10. They dropped back to low
+# values at some gaps, not all (e.g. 2026-11-22 09:43 -> 13:16, 01 at both ends); the cause of the reset is not established. The other six counters are
+# not decoded. 104 snapshots, 2026-11-13 to 2026-12-18 (local/analysis/power-modes-2026-12-19/).
+- {id: minutes_mode_01, module: "1A01", did: "430F", name: "Counter that rose once a minute in power mode 01 (drops back at times)", offset: 3, len: 3, type: u, unit: " counts", confidence: P,
+   examples: [{raw: "0000040000e800000b000000000024000000000000000000000000", value: 232}]}
+- {id: minutes_mode_02, module: "1A01", did: "430F", name: "Counter that rose once a minute in power mode 02 (drops back at times)", offset: 12, len: 3, type: u, unit: " counts", confidence: P,
+   examples: [{raw: "00000d00000800000100000000003b00000000000000000000000c", value: 59}]}
+- {id: minutes_mode_0d, module: "1A01", did: "430F", name: "Counter that rose once a minute in power mode 0d (drops back at times)", offset: 24, len: 3, type: u, unit: " counts", confidence: P,
+   examples: [{raw: "00000d00000800000100000000003d000000000000000000000029", value: 41}]}

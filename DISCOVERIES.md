@@ -10,6 +10,50 @@ New Provisional, Stronger, still Provisional, Corrections, Leads, Not found). Wi
 heading per module from catalogue/modules.yaml (a short group name when one heading covers several modules), in address order. Each signal is one bullet, "`MODULE:DID` plain name", in DID order,
 with the evidence as plain sub-bullets that name other signals in words, not codes. -->
 
+## 2026.12.19 - Power modes
+
+Every module reports one of three power modes. A reanalysis of every recorded watch and snapshot from 2026-11-11 to 2026-12-18, checked against the session marks and Home Assistant's lock history, ties two of the three modes to locking and unlocking. The central module also counts the minutes spent in each mode.
+
+**New, Provisional**
+
+#### 1A01 Central electronics / body (CEM)
+- `1A01:430F` bytes 3-5, 12-14 and 24-26: minutes in each power mode
+  - Each of these three counters went up by one a minute while the car stayed in one power mode, and held in the other two: bytes 3-5 in `01` (232 to 272 in 39 minutes on 2026-12-16), bytes 12-14 in `02` (5 to 59 in 54 minutes on 2026-11-14; 3 to 35 in 32 minutes on 2026-12-18), bytes 24-26 in `0d` (13 to 41 in 28 minutes on 2026-11-14).
+  - They do not count every minute: over 162 minutes on 2026-11-22, with a software update in between, they rose by only 11 in `01` and 10 in `02`.
+  - The counters dropped back to low values across some gaps between snapshot days (2026-11-14 to 2026-11-20, 2026-12-05 to 2026-12-10, 2026-12-16 to 2026-12-18) but kept rising across others. What resets them is not established.
+  - Rest of the reply: bytes 0-2, 6-11 and 15-23 (six more 3-byte counters) not decoded.
+
+**Stronger, still Provisional**
+
+#### Every module except 1202, 1251, 1656 and 1B61
+- `DD0A` power mode
+  - It went from `02` to `01` at each marked lock from outside: walking away on 2026-11-11, two walk-aways on 2026-11-20 and a remote lock on 2026-12-11. It did the same within 0 to 6 s of each of the five locks Home Assistant recorded at the end of drives on 2026-12-12, 2026-12-13 and 2026-12-14.
+  - A lock from the inside button on 2026-11-14, with the owner in the car, left it at `02`.
+  - It went from `01` to `02` at a passive-entry unlock on 2026-11-20, when the owner came back to the car on 2026-11-11 and 2026-11-20, and when the owner sat in on 2026-12-07.
+  - Other unlocks left it at `01`: the key card unlock with no door opened on 2026-12-07 and remote unlocks on 2026-12-11 and 2026-12-16. It also read `01` at 19:36 and 19:40 on 2026-12-16, while the car was unlocked with the owner at the charge inlet.
+  - Seven watched remote climate starts on 2026-11-22 and overnight charging with the car locked stayed `01`. The four Home Assistant locks recorded while the car was on left it on (`0d`).
+  - Many unattended changes have no recorded cause, for example a change to `02` on 2026-12-16 at 20:42, after an unlock that Home Assistant recorded at 20:41 and the session log does not mention.
+  - Still Provisional: what moves it from `01` to `02` (a door opening or someone sitting in) has not been tested, and on (`0d`) has two marked switch-ons (the drive start on 2026-11-11 and the reverse test on 2026-11-14, with a third on 2026-11-13 between two snapshots) and no marked switch-off.
+
+**Leads**
+
+#### 1A01 Central electronics / body (CEM)
+- `1A01:E500` bytes 0-6: odometer and clock stamp of a record
+  - Bytes 0-2 matched the car's odometer in km and bytes 3-6 are a stamp in the clock all modules share. Seven different stamps were read, dated 2026-11-12 to 2026-12-18, all while the car was parked and with no tool of ours connected.
+  - The two stamps inside Home Assistant's history, on 2026-12-13 and 2026-12-18, both fell about three hours after an overnight charge finished, with the cable still in.
+  - Rest of the reply: not decoded.
+
+**Not found**
+
+#### The 41 modules that answer D134
+- `D134` one-byte reading that never changed on the 41 modules that answer it.
+  - It read `00` in all 1,461 snapshot and 1,053 watch readings from 2026-11-11 to 2026-12-18: in all three power modes, while charging and during remote climate.
+
+#### 1A01 Central electronics / body (CEM)
+- `1A01:41F8` read `00` in all 104 snapshots, in every power mode.
+- `1A01:4231` read `ff` in all 104 snapshots, in every power mode.
+- `1A01:4232` read `00` in all 104 snapshots, in every power mode.
+
 ## 2026.12.13 - Charge inlet lights, climate, seat heating, windows and drive units
 
 The parked tests on 2026-12-16 and 2026-12-18 add to the drive and charging records. The review covers 26 recorded days from 2026-11-10 to 2026-12-16, including two days when the laptop recorded pack voltage alongside both drive units' current readings.

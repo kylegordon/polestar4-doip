@@ -3,6 +3,11 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-19 - Power modes
+
+- `catalogue/signals.yaml`: `power_mode` values relabelled from parked/awake to what locking and unlocking showed, with the evidence from a reanalysis of every watch (stays P: what moves 01 to 02 and the switch-off are untested). New P entries `minutes_mode_01`, `minutes_mode_02`, `minutes_mode_0d` (`1A01:430F`).
+- `docs/findings.md`: power mode wording, the `430F` counters, an `E500` lead and `D134`/`41F8`/`4231`/`4232` not found.
+
 ## 2026-12-18 — serial copies inside `ED20`, `EDA0` and `F13F` no longer stored
 
 - `tool/p4doip/privacy.py`: `F18C` was stored as zeros, but every module's `ED20` and `EDA0` records hold a copy of it between part numbers, and six modules' records also hold their `F13F` list (12-byte unit-specific entries); both were saved as read. `stored_value` now replaces just those bytes with a stand-in (HMAC-SHA256 under a per-install key in `local/privacy-key`, cut to the field length), so equal identifiers still compare equal and the tags, lengths and part numbers are unchanged; `F13F` read on its own is stored the same way. No key (unreadable, damaged, cannot be created): zeros and one warning, never the value. A record that is not a plain run of known fields has the two tags found by their bytes instead, at every place they occur (more than the identifier may be replaced, never less). The key file is written whole and linked into place; a damaged one is reported, never regenerated. The four masked DIDs are stored as before. Checked across all stored `ED20`/`EDA0` values (45 modules, 24 days): no VIN in any encoding, no `F190`/`F192`/`F198` field.
