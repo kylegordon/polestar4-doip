@@ -735,8 +735,28 @@
    examples: [{raw: "63", value: 99}, {raw: "a9", value: 169}, {raw: "1d", value: 29}]}
 # 1601 4A29 (2026-11-22 T-A, remote climate on/off twice, noted): 361 -> 666 within ~80 s of the first start, back to 360 within ~20 s of the stop;
 # 806 after the second start, 375 after the second stop. Meaning and unit unknown.
-- {id: climate_follow_4a29, module: "1601", did: "4A29", name: "Rises within about a minute of a climate start and falls back within about 20 s of a stop (meaning and unit unknown)", type: u, confidence: C,
+# 2026-12-19 parked thermal watch (watch-thermal.log, target 28, marked): it rose within a minute of each start (366 -> 500+ and
+# 390 -> 468), but the peaks come in surges while climate runs (799 at 10:22:30, back to 393 by 10:26:15 with climate still on;
+# 758 at 10:42:15, five minutes after the start), the first with a 4A33 peak, the second with surges in 4A31 and 4A33. It read 462 and 489 at the stops
+# and was back to about 391 and 401 within about 17 s of each (364 within 30 s of the wake stop). Name corrected for the surges.
+- {id: climate_follow_4a29, module: "1601", did: "4A29", name: "Rises within about a minute of a climate start, in surges while it runs; falls back within about 20 s of the stop (meaning and unit unknown)", type: u, confidence: C,
    examples: [{raw: "0000016a", value: 362}, {raw: "00000326", value: 806}]}
+# 1601 4A33: rose at both climate starts on 2026-11-22 and at all three on 2026-12-19 (watch-thermal.log, target 28, marked; wake 457 -> 690,
+# pass 1 575 -> 711 two minutes after the start, pass 2 535 -> 696 five minutes after, most of it in a surge at 10:41 seen also in
+# 4A29 and 4A31). It then falls slowly with climate still on
+# (711 -> 580 by the pass 1 stop, with a second smaller rise 632 -> 659 in between) and keeps falling after the stop; no step at the
+# stop, only a slower fall, so the return is not tied to an action. P. Also packed in D282 (findings.md).
+- {id: climate_rise_4a33, module: "1601", did: "4A33", name: "Rises within a few minutes of a climate start, then falls slowly (meaning and unit unknown)", type: u, confidence: P,
+   examples: [{raw: "00000247", value: 583}, {raw: "000002c7", value: 711}]}
+# 1601 413A, parked 2026-12-19 (watch-thermal.log, climate on/off from Home Assistant, marked): 390 while the 12 V output current
+# (1650 EE06) was above 0. 413A fell to 90 at 10:19:33, 10:33:56 and 10:49:27, within about 1 s of EE06 reaching 0 (10:19:33,
+# 10:33:55, 10:49:26; about 5 min after each climate off), and went back to 390 at 10:20:33 and 10:36:56, 1 s after EE06 came back
+# (10:20:32, 10:36:55, at the climate starts). Three falls, two rises. Power mode (DD0A) was not in the watch; in earlier wide
+# watches 90 appeared only with DD0A 01 (five watches on 2026-11-12 and 2026-11-13) but 01 also read 390 (four), so a
+# power-mode drop could cause both changes. P until a watch adds DD0A. Drive watches also show 530, 670, 700 and 810 with the rear
+# motor turning (findings.md).
+- {id: twelve_v_follow_413a, module: "1601", did: "413A", name: "Parked: 90 within about 1 s of the 12 V output current reading 0, 390 within about 1 s of it coming back (other values with the car on; meaning unknown)", type: u, confidence: P,
+   examples: [{raw: "00000186", value: 390}, {raw: "0000005a", value: 90}]}
 # Matrix segments: 32 bytes of segment brightness, then ff padding (84 bytes). Parked 2026-11-14 (main beam on/off twice, dipped twice, noted):
 # dipped lights the first 8 segments of row 2, main beam both rows peaking toward the car centre (segments 9-10 left, 7-8 right). Shading in traffic is P (findings.md).
 - {id: matrix_segments, module: "1BB3,1BB4", did: "7022", name: "Matrix headlamp segment brightness (2 rows of 16)", len: 32, repeat: {count: 32, len: 1, type: u}, confidence: C,

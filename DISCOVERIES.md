@@ -10,11 +10,17 @@ New Provisional, Stronger, still Provisional, Corrections, Leads, Not found). Wi
 heading per module from catalogue/modules.yaml (a short group name when one heading covers several modules), in address order. Each signal is one bullet, "`MODULE:DID` plain name", in DID order,
 with the evidence as plain sub-bullets that name other signals in words, not codes. -->
 
-## 2026.12.19 - Power modes
+## 2026.12.19 - Power modes and a parked climate warm-up
 
-Every module reports one of three power modes. A reanalysis of every recorded watch and snapshot from 2026-11-11 to 2026-12-18, checked against the session marks and Home Assistant's lock history, ties two of the three modes to locking and unlocking. The central module also counts the minutes spent in each mode.
+Every module reports one of three power modes. A reanalysis of every recorded watch and snapshot from 2026-11-11 to 2026-12-18, checked against the session marks and Home Assistant's lock history, ties two of the three modes to locking and unlocking. The central module also counts the minutes spent in each mode. A parked watch through two remote climate starts and stops found a dynamics-module reading that steps with the 12 V output, and another that rises after each climate start. A dynamics-module reading already confirmed to follow climate was renamed to match how it moves.
 
 **New, Provisional**
+
+#### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:413A` parked: 90 within about 1 s of the 12 V output current reading 0, 390 within about 1 s of it coming back
+  - Parked on 2026-12-19, with climate switched on and off three times from Home Assistant (a wake and two passes, marked), it fell to 90 within about 1 s of each of the three times the 12 V output current reached 0 (about 5 minutes after each climate stop) and went back to 390 within about 1 s of the two restarts at the climate starts.
+  - Power mode was not in that watch. In earlier wide watches that read both, 90 appeared only in power mode `01` (five watches on 2026-11-12 and 2026-11-13), but mode `01` also read 390 (four watches on 2026-11-12 and 2026-11-13). A power-mode drop about 5 minutes after the climate stop could cause both changes, so it stays Provisional.
+  - It also reads 530, 670, 700 and 810 with the car on (see Leads).
 
 #### 1A01 Central electronics / body (CEM)
 - `1A01:430F` bytes 3-5, 12-14 and 24-26: minutes in each power mode
@@ -24,6 +30,12 @@ Every module reports one of three power modes. A reanalysis of every recorded wa
   - Rest of the reply: bytes 0-2, 6-11 and 15-23 (six more 3-byte counters) not decoded.
 
 **Stronger, still Provisional**
+
+#### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:4A33` rises within a few minutes of a climate start, then falls slowly
+  - It rose at both climate starts on 2026-11-22 and at all three on 2026-12-19, by 136 to 233 counts on 2026-12-19, peaking 2 to 5 minutes after the start.
+  - It then fell with climate still on (711 to 580 before the stop that ended the first pass on 2026-12-19, with a second, smaller rise in between) and went on falling after the stop. There is no step at the stop, only a slower fall after it, so the return is not tied to an action and it stays Provisional.
+  - Meaning and unit unknown.
 
 #### Every module except 1202, 1251, 1656 and 1B61
 - `DD0A` power mode
@@ -35,7 +47,31 @@ Every module reports one of three power modes. A reanalysis of every recorded wa
   - Many unattended changes have no recorded cause, for example a change to `02` on 2026-12-16 at 20:42, after an unlock that Home Assistant recorded at 20:41 and the session log does not mention.
   - Still Provisional: what moves it from `01` to `02` (a door opening or someone sitting in) has not been tested, and on (`0d`) has two marked switch-ons (the drive start on 2026-11-11 and the reverse test on 2026-11-14, with a third on 2026-11-13 between two snapshots) and no marked switch-off.
 
+**Corrections**
+
+#### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:4A29` rises within about a minute of a climate start, in surges while it runs; falls back within about 20 s of the stop (still Confirmed)
+  - Published as rising within about a minute of a climate start and falling back within about 20 s of a stop, from two passes on 2026-11-22.
+  - On 2026-12-19 the start and stop timing held at all three starts and stops: at each stop it fell from 460-630 to its resting value (about 360-400) within about 20 s.
+  - The correction is to what happens while climate runs: its peaks come in surges (799 two minutes into the first pass, 758 five minutes into the second), and in the first pass it dropped back to rest for about a minute 2.5 minutes before the stop, with climate still on.
+
 **Leads**
+
+#### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:413A` with the car on
+  - In watches that also read the rear motor (2026-11-23 to 2026-12-16), every change came with the rear motor turning. It went from 390 to 700 at speed (15 times) and back to 390 as the car slowed.
+  - It went from 390 to 670 (once by way of 810) with the rear motor turning, mostly speeding up, and in 15 of those 17 cases came down through 530 to 390 within about 17 s. Rarer steps (530 to 700, 530 to 670) occurred once each.
+- `1601:4A28` rose from 460 to 608 at the climate start that woke the car on 2026-12-19 and from 547 to 590 at the first pass start, with no step at the second.
+- `1601:4A30` dips while climate runs
+  - It dipped by 35 to 65 counts at all three climate starts on 2026-12-19, and again mid-run in the first pass with no start to explain it. It recovered within a few minutes, after the stop in the wake pass. One session only.
+- `1601:4A31` rises with climate
+  - On 2026-12-19 it rose at all three climate starts (by 27 to 62 counts) and by 77 with the surge five minutes into the second pass, then fell back. One session only.
+- `1601:4A32` dips while climate runs
+  - It dipped by 21 to 43 counts at the same three starts and again, deeper, mid-run in the first pass, recovering the same way. One session only.
+
+#### 1635 HV battery (BECM)
+- `1635:4946` toggles while climate runs
+  - On 2026-12-19 it toggled by one count 61 times during the three climate-on periods and only twice outside them, within 3 minutes of the stop that ended the first pass. Its level did not change.
 
 #### 1A01 Central electronics / body (CEM)
 - `1A01:E500` bytes 0-6: odometer and clock stamp of a record
@@ -44,6 +80,13 @@ Every module reports one of three power modes. A reanalysis of every recorded wa
   - Rest of the reply: not decoded.
 
 **Not found**
+
+#### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:4A34` did not follow climate on 2026-12-19: it crept up by 18 counts over about 40 minutes regardless.
+- `1601:4A35` did not follow climate on 2026-12-19: it never changed.
+
+#### 1635 HV battery (BECM)
+- `1635:4804` did not follow climate on 2026-12-19: over a wake and two climate passes it moved only between 55 and 59.
 
 #### The 41 modules that answer D134
 - `D134` one-byte reading that never changed on the 41 modules that answer it.
