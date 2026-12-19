@@ -125,10 +125,31 @@ def load_checks(path: str | None = None, signal_ids: set[str] | None = None) -> 
     return checks
 
 
+def word(spec: dict) -> Callable[[bytes], bytes | None]:
+    """Payload -> the bytes a spec decodes: the whole payload, or with `byte` (counted from 0) and/or `bytes` that
+    slice of it. None when the payload is too short to hold the slice (or empty): such a reply is never decoded."""
+    start, n = spec.get("byte", 0), spec.get("bytes")
+
+    def cut(b: bytes) -> bytes | None:
+        end = len(b) if n is None else start + n
+        return b[start:end] if b and start < end <= len(b) else None
+    return cut
+
+
 def transform(spec: dict) -> Callable[[bytes], float]:
-    """Payload -> number: the whole payload as a big-endian integer (two's complement if signed) * scale + add."""
+    """Payload -> number: the payload (or the `byte`/`bytes` slice of it, see word) as a big-endian integer (two's
+    complement if signed) * scale + add. ValueError when the payload is too short for the slice."""
     scale, add, signed = spec.get("scale", 1), spec.get("add", 0), bool(spec.get("signed", False))
-    return lambda b: int.from_bytes(b, "big", signed=signed) * scale + add
+    if "byte" not in spec and "bytes" not in spec:
+        return lambda b: int.from_bytes(b, "big", signed=signed) * scale + add
+    cut = word(spec)
+
+    def number(b: bytes) -> float:
+        w = cut(b)
+        if w is None:
+            raise ValueError("payload of %d bytes is too short for the word" % len(b))
+        return int.from_bytes(w, "big", signed=signed) * scale + add
+    return number
 
 
 # -- runs/ -------------------------------------------------------------------
@@ -138,6 +159,7 @@ class Log(NamedTuple):
     readings: list[analysis.Reading]
     unparsed: int = 0               # lines that were neither readings nor known headers
     breaks: tuple = ()              # times of connected:/ERROR lines (polling stopped or restarted)
+    break_info: tuple = ()          # the same lines as (time, "connected", "error" or "baseline", readings before the line, reads per pass)
 
 
 def run_days(root: str) -> list[str]:
@@ -151,15 +173,17 @@ def run_days(root: str) -> list[str]:
     return days
 
 
-def watch_logs(root: str, day: str) -> list[Log]:
+def watch_logs(root: str, day: str, utc: bool = False) -> list[Log]:
+    """Every watch log of a run day, read with analysis.readings (`utc`: see analysis.Clock)."""
     d = os.path.join(root, "runs", day)
     paths = sorted(set(glob.glob(os.path.join(d, "watch-*.log")) + glob.glob(os.path.join(d, "*-watch-*.log"))))
     out = []
     for p in paths:
         st: dict = {}
         with open(p) as f:
-            rs = analysis.readings(f, datetime.date.fromisoformat(day), st)
-        out.append(Log(day, "%s/%s" % (day, os.path.basename(p)), rs, st["unparsed"], tuple(st["breaks"])))
+            rs = analysis.readings(f, datetime.date.fromisoformat(day), st, utc)
+        out.append(Log(day, "%s/%s" % (day, os.path.basename(p)), rs, st["unparsed"], tuple(st["breaks"]),
+                       tuple(st["break_info"])))
     return out
 
 

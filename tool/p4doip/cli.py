@@ -4,6 +4,7 @@ import csv
 import datetime
 import glob
 import json
+import math
 import os
 import re
 import signal
@@ -13,11 +14,11 @@ import time
 
 import yaml
 
-from . import __version__, analysis, decode, hazards, store
+from . import __version__, analysis, decode, hazards, identity, store
 from .client import (NACK_UNKNOWN_TARGET, ActivationRefused, BlockedRead, CautionedRead, ConnectionLost, DoIP, FunctionalTarget,
                      Result, blocked_reason, caution_reason, is_functional, is_transient, nrc_name)
 from .privacy import MASKED_DIDS  # noqa: F401 - re-exported (see below)
-from .privacy import KEY_FILE, export_value, hides_text, private_key, readable_runs, readable_text, stand_in_key, stored_value
+from .privacy import KEY_FILE, export_value, hides_text, mask, private_key, readable_runs, readable_text, stand_in_key, stored_value
 
 IDENTITY_DIDS = [0xF180, 0xF181, 0xF182, 0xF183, 0xF184, 0xF186, 0xF187, 0xF188, 0xF189, 0xF18A, 0xF18B,
                  0xF18C, 0xF18E, 0xF18F, 0xF191, 0xF192, 0xF193, 0xF194, 0xF195, 0xF196, 0xF197, 0xF198,
@@ -1001,6 +1002,249 @@ def cmd_changes(args):
             print("%d %s" % (n, text), file=sys.stderr)
 
 
+def watch_key(text: str) -> str:
+    """MOD:DID as written in watch logs (upper case), or exit with a plain message."""
+    from . import crosscheck
+    try:
+        return crosscheck._key(text.strip())
+    except ValueError as e:
+        raise SystemExit(str(e))
+
+
+def identifier_key(key: str) -> bool:
+    """True for a MOD:DID whose values timein and stepsize never read out: private keys, and on every module the
+    DIDs that carry a serial inside a longer value (a word cut out of one would print it as a number)."""
+    return private_key(key) or int(key.split(":")[1], 16) in identity.EMBEDDED_ID_DIDS
+
+
+def analysis_days(args) -> list[str]:
+    """Run days for timein and stepsize: every day, or --date / --since as in crosscheck."""
+    from . import crosscheck
+    if args.date or args.since:
+        return crosscheck.pick_days(store.root(), args.date, args.since)
+    days = crosscheck.run_days(store.root())
+    if not days:
+        raise SystemExit("no run days in runs/")
+    return days
+
+
+def day_logs(args, unparsed: list[int]):
+    """Every watch log of the chosen days, one day in memory at a time; adds each log's unparsed lines to unparsed[0].
+    A log that is not UTF-8 text ends the command with the file named (timein and stepsize only: crosscheck's own
+    reading is unchanged)."""
+    from . import crosscheck
+    root = store.root()
+    for day in analysis_days(args):
+        try:
+            logs = crosscheck.watch_logs(root, day, utc=True)  # durations only: true across a clock change
+        except UnicodeDecodeError as e:
+            raise SystemExit("%s: not UTF-8 text (%s); nothing was counted" % (undecodable_log(root, day), e.reason))
+        for log in logs:
+            unparsed[0] += log.unparsed
+            yield log
+
+
+def undecodable_log(root: str, day: str) -> str:
+    """The first watch log of a run day that does not read as UTF-8 text, as runs/<day>/<file>."""
+    d = os.path.join(root, "runs", day)
+    for name in sorted(os.listdir(d)):
+        if name.endswith(".log") and "watch-" in name:
+            try:
+                with open(os.path.join(d, name)) as f:
+                    f.read()
+            except UnicodeDecodeError:
+                return "runs/%s/%s" % (day, name)
+    return "runs/%s: a watch log" % day
+
+
+def key_options(items: list[str] | None, option: str, keys: list[str]) -> dict[str, str]:
+    """Repeated KEY=VALUE options, each for one of the keys named on the command line and given once."""
+    out: dict[str, str] = {}
+    for item in items or []:
+        key, sep, value = item.partition("=")
+        if not sep or not value:
+            raise SystemExit("%s takes MOD:DID=VALUE, got %r" % (option, item))
+        key = watch_key(key)
+        if key not in keys:
+            raise SystemExit("%s %s: not one of the DIDs named (%s)" % (option, key, ", ".join(keys)))
+        if key in out:
+            raise SystemExit("%s %s: given twice" % (option, key))
+        out[key] = value
+    return out
+
+
+def shown_number(v) -> str:
+    """A decoded value as printed, in text and in JSON: in full, unless the identifier mask would rewrite it (a
+    run of ten digits or more), then hidden. With identifier_key refused first, that is the only way a value
+    from a watch log could look like an identifier."""
+    text = "%d" % v if isinstance(v, int) or float(v).is_integer() else "%g" % v
+    return text if mask(text) == text else "[number hidden]"
+
+
+TIMEIN_NOTES = [
+    "Time is taken from change-only logs with whole-second stamps: a value counts from its line to the DID's next "
+    "line, the next stop of polling or the last line of the log.",
+    "Time while polling was stopped, and after the last line of a log, is not counted. Time after a failed read is "
+    "in the unknown rows, never under the old value.",
+    "A long interval is one stretch in one state longer than --max-hold: it is counted, but a laptop that slept "
+    "with no ERROR line in the log would look the same.",
+    "This is time in a state, not a repeat test: it does not confirm a signal.",
+]
+
+
+def cmd_timein(args):
+    """Seconds each value of one DID was current, split by the state of others (offline, from watch logs)."""
+    from . import crosscheck
+    keys = [watch_key(args.key)] + [watch_key(k) for k in args.by.split(",") if k.strip()]
+    if len(keys) < 2 or len(set(keys)) != len(keys):
+        raise SystemExit("--by takes one or more other DIDs, each named once")
+    for k in keys:
+        if identifier_key(k):
+            raise SystemExit("%s is private or carries an identifier: its values are never printed" % k)
+    bands, scales = key_options(args.bands, "--bands", keys), key_options(args.scale, "--scale", keys)
+    signed = {watch_key(k) for k in args.signed or []}
+    labellers: dict = {k: analysis.raw_label for k in keys}
+    try:
+        for k in list(scales) + sorted(signed):
+            if k not in bands:
+                raise ValueError("--scale and --signed apply to a banded DID: %s needs --bands %s=..." % (k, k))
+        for k, edges in bands.items():
+            scale = float(scales.get(k, 1))
+            if not math.isfinite(scale) or scale == 0:
+                raise ValueError("--scale %s: the factor must be a finite number other than 0" % k)
+            labellers[k] = analysis.Bands([float(e) for e in edges.split(",")],
+                                          crosscheck.transform({"scale": scale, "signed": k in signed}), k)
+    except ValueError as e:
+        raise SystemExit("%s (edges and scales are numbers, edges rising: --bands 1631:D003=0.001,10,80)" % e)
+    if args.max_hold <= 0 or not math.isfinite(args.max_hold):
+        raise SystemExit("--max-hold is a number of seconds above 0")
+    unparsed = [0]
+    try:  # the logs are read here, outside the option checks: only a reply that cannot be banded is caught
+        res = analysis.timein(((log.day, log.readings, log.break_info) for log in day_logs(args, unparsed)),
+                              keys, labellers, args.max_hold)
+    except analysis.BandError as e:
+        raise SystemExit(str(e))
+    rows = sorted(res["buckets"].items(),
+                  key=lambda kv: [analysis.label_order(labellers[k], s) for k, s in zip(keys, kv[0])])
+    # Rows are keyed by the raw state; a state the identifier mask would rewrite is shown as a numbered stand-in,
+    # so two hidden states stay two rows.
+    hidden = sorted({s for states, _ in rows for s in states if mask(s) != s})
+    shown = {s: "[number hidden] #%d" % (i + 1) for i, s in enumerate(hidden)}
+    total = sum(b["seconds"] for _, b in rows)
+    unknown = sum(b["seconds"] for states, b in rows if analysis.UNKNOWN in states)
+    un, long = res["uncounted"], res["long"]
+    if getattr(args, "json", False):
+        print(json.dumps({"keys": keys, "rows": [{"states": [shown.get(s, s) for s in states], "seconds": b["seconds"],
+                                                  "intervals": b["intervals"], "days": len(b["days"]),
+                                                  "long_intervals": b["long_intervals"], "long_seconds": b["long_seconds"]}
+                                                 for states, b in rows],
+                          "total_seconds": total, "unknown_seconds": unknown, "logs": res["logs"],
+                          "skipped": res["skipped"], "uncounted_seconds": un, "long": long,
+                          "backward_steps": res["backward_steps"], "unparsed_lines": unparsed[0],
+                          "hidden_states": len(hidden), "notes": TIMEIN_NOTES}, indent=1, sort_keys=True))
+        return
+    table = [keys + ["seconds", "intervals", "days", "long", "long_s"]] + [
+        [shown.get(s, s) for s in states] + ["%d" % b["seconds"], "%d" % b["intervals"], "%d" % len(b["days"]),
+                                             "%d" % b["long_intervals"], "%d" % b["long_seconds"]]
+        for states, b in rows]
+    widths = [max(len(r[i]) for r in table) for i in range(len(table[0]))]
+    for r in table:
+        print("  ".join(c.ljust(w) if i < len(keys) else c.rjust(w) for i, (c, w) in enumerate(zip(r, widths))).rstrip())
+    print("total %d s in %d logs (%d s of it with a DID unknown)" % (total, res["logs"], unknown))
+    print("not counted in those logs: %d s while polling was stopped, %d s before every DID had a value, %d s after "
+          "a watch restarted until every DID had a value again" % (un["gaps"], un["before_first"], un["after_restart"]))
+    print("long intervals (over %g s, counted above): %d, holding %d s" % (long["max_hold"], long["intervals"], long["seconds"]))
+    extra = [(res["backward_steps"], "lines or break events stamped earlier than the latest time seen (counted as 0 s)"),
+             (unparsed[0], "lines not understood in the logs read"),
+             (len(hidden), "states hidden by the identifier mask (numbered so distinct states stay apart)")]
+    for line in (["%d %s" % (n, what) for n, what in extra if n]
+                 + ["%d logs skipped: no %s" % (n, k) for k, n in res["skipped"].items()] + TIMEIN_NOTES):
+        print(line)
+
+
+STEPSIZE_NOTES = [
+    "Values come from change-only logs, so a slow signal shows fewer of its small steps.",
+    "No value below a floor is not proof that the unit cannot report lower.",
+    "Signed or unsigned, and the word taken, are the caller's claim: nothing here checks them.",
+]
+
+
+def cmd_stepsize(args):
+    """Per DID: distinct values, common step, smallest non-zero value, count below a floor (offline, from watch logs).
+    Values are printed through shown_number in text and JSON; DIDs that carry an identifier are refused unread."""
+    from collections import Counter
+
+    from . import crosscheck
+    keys = list(dict.fromkeys(watch_key(k) for k in args.keys))
+    if args.byte < 0 or (args.bytes is not None and args.bytes < 1):
+        raise SystemExit("--byte counts from 0 and --bytes is at least 1")
+    skip = {h.strip().lower() for h in (args.skip or "").split(",") if h.strip()}
+    if any(not re.fullmatch(r"(?:[0-9a-f]{2})+", h) for h in skip):
+        raise SystemExit("--skip takes hex words, e.g. ffff,7fff")
+    for h in sorted(skip):
+        if args.bytes is not None and len(h) != 2 * args.bytes:
+            raise SystemExit("--skip %s is %d bytes, the word is %d" % (h, len(h) // 2, args.bytes))
+    spec = {"byte": args.byte} if args.bytes is None else {"byte": args.byte, "bytes": args.bytes}
+    word, number = crosscheck.word(spec), crosscheck.transform({"signed": args.signed})
+    if all(identifier_key(k) for k in keys):
+        raise SystemExit("%s: private or carries an identifier, its values are never printed" % ", ".join(keys))
+    counts: dict[str, Counter] = {k: Counter() for k in keys if not identifier_key(k)}
+    unparsed = [0]
+    for log in day_logs(args, unparsed):  # only value counts are kept
+        for r in log.readings:
+            if r.key in counts:
+                counts[r.key][r.value] += 1
+    rows = []
+    for k in keys:
+        if identifier_key(k):
+            rows.append({"key": k, "refused": True})
+            continue
+        row = {"key": k, "readings": sum(counts[k].values()), **analysis.stepsize(counts[k], word, number, args.floor, skip)}
+        row["smallest_nonzero"] = [shown_number(v) for v in row["smallest_nonzero"]]
+        if row["step"] is not None:
+            row["step"] = shown_number(row["step"])
+        if row["below_floor"] is not None:
+            row["below_floor"]["values"] = [shown_number(v) for v in row["below_floor"]["values"]]
+        rows.append(row)
+    sizes = {n for row in rows for n in row.get("word_lengths", {})}
+    seen = {h for row in rows for h in row.get("sentinels_seen", [])}
+    for h in sorted(skip):  # with no readings at all there is no word size to check against: the rows say so
+        if sizes and h not in seen and len(h) // 2 not in sizes:
+            raise SystemExit("--skip %s is %d bytes: no word of the DIDs named is that long" % (h, len(h) // 2))
+    if getattr(args, "json", False):
+        print(json.dumps({"keys": rows, "signed": args.signed, "byte": args.byte, "bytes": args.bytes,
+                          "skip": sorted(skip), "unparsed_lines": unparsed[0], "notes": STEPSIZE_NOTES},
+                         indent=1, sort_keys=True))
+        return
+    for row in rows:
+        k = row["key"]
+        if row.get("refused"):
+            print("%s: private or carries an identifier, its values are never printed" % k)
+            continue
+        skipped = ", ".join("%d %s" % (n, why) for why, n in row["skipped"].items() if n)
+        if row["mixed"]:
+            print("%s: replies of mixed lengths, not decoded together (%s); give --byte and --bytes" % (
+                k, ", ".join("%d lines of %d bytes" % (n, size) for size, n in row["word_lengths"].items())))
+            continue
+        if not row["lines"]:
+            print("%s: no readings%s" % (k, " used (skipped: %s)" % skipped if skipped else ""))
+            continue
+        print("%s: %d lines used%s; %d distinct values; %d lines at zero" % (
+            k, row["lines"], " (skipped: %s)" % skipped if skipped else "", row["distinct"], row["zero_lines"]))
+        print("  smallest non-zero: %s" % (", ".join(row["smallest_nonzero"]) or "none"))
+        print("  common step: %s" % (row["step_note"] if row["step"] is None else row["step"]))
+        low = row["below_floor"]
+        if low is not None:
+            vals = low["values"]
+            print("  non-zero below %g: %d lines%s" % (
+                low["floor"], low["lines"],
+                " (values %s%s)" % (", ".join(vals[:20]), ", ..." if len(vals) > 20 else "") if vals else ""))
+    if unparsed[0]:
+        print("%d lines not understood in the logs read" % unparsed[0])
+    for line in STEPSIZE_NOTES:
+        print(line)
+
+
 def cmd_findvalue(args):
     """Positions in a snapshot (or two) that decode to a value under the usual encodings."""
     pair = args.b is not None
@@ -1213,8 +1457,8 @@ def cmd_known(args):
         if getattr(args, "json", False):
             doc["%04X" % tgt] = {
                 "tried": len(scans),
-                "ok": [{"did": "%04X" % d, "data": "00" * (len(scans[d].get("data", "")) // 2)
-                        if private_key("%04X:%04X" % (tgt, d)) else scans[d].get("data", ""),
+                "ok": [{"did": "%04X" % d, "data": "00" * (len(scans[d].get("data") or "") // 2)
+                        if private_key("%04X:%04X" % (tgt, d)) else export_value(d, scans[d].get("data") or ""),
                         "name": names.get(d, {}).get("name", "")} for d in ok],
                 "refused": [{"did": "%04X" % d, "code": scans[d]["code"],
                              "nrc": nrc_name(int(scans[d]["code"], 16))} for d in refused],
@@ -1226,8 +1470,8 @@ def cmd_known(args):
         print("%04X: %d tried, %d OK, %d refused (exist, but not readable in this state)" % (tgt, len(scans), len(ok), len(refused)))
         if args.list:
             for d in ok:
-                print("  %04X %s%s" % (d, "(private, %d bytes)" % (len(scans[d].get("data", "")) // 2)
-                                       if private_key("%04X:%04X" % (tgt, d)) else scans[d].get("data", ""),
+                print("  %04X %s%s" % (d, "(private, %d bytes)" % (len(scans[d].get("data") or "") // 2)
+                                       if private_key("%04X:%04X" % (tgt, d)) else export_value(d, scans[d].get("data") or ""),
                                        "  " + names[d].get("name", "") if d in names else ""))
             for d in refused:
                 print("  %04X NRC %s (%s)%s" % (d, scans[d]["code"], nrc_name(int(scans[d]["code"], 16)),
@@ -1344,12 +1588,24 @@ def cmd_read(args):
                             break
                         split.append((did, body[pos + 2:pos + 2 + ln]))
                         pos += 2 + ln
+                    withheld = any(hides_text(d) or private_key("%04X:%04X" % (tgt, d)) for d in dids)
+                    if split is not None and withheld and pos != len(body):
+                        split = None  # lengths that do not fit the reply could put identifier bytes in a neighbour
                     if split is None:
-                        out.append({"module": "%04X" % tgt, "dids": ["%04X" % d for d in dids],
-                                    "status": "ok", "raw": r.data.hex(), "split": False})
+                        # Unsplit, the reply cannot be masked DID by DID: if it holds an identifier DID, give
+                        # only its length.
+                        rec = {"module": "%04X" % tgt, "dids": ["%04X" % d for d in dids], "status": "ok",
+                               "split": False}
+                        if withheld:
+                            rec["raw_len"] = len(r.data)
+                        else:
+                            rec["raw"] = r.data.hex()
+                        out.append(rec)
                         if not getattr(args, "json", False):
-                            print("%04X multi: raw %s (no split: lengths unknown in docs/did-map.csv)"
-                                  % (tgt, r.data.hex()))
+                            print("%04X multi: %s (no split: lengths unknown in docs/did-map.csv or the reply did "
+                                  "not match them)" % (tgt, "raw not shown, %d bytes: it holds an identifier DID; "
+                                                       "read those DIDs on their own" % len(r.data)
+                                                       if withheld else "raw " + r.data.hex()))
                     else:
                         for did, payload in split:
                             rec = {"module": "%04X" % tgt, "did": "%04X" % did, "status": "ok",
@@ -1471,7 +1727,7 @@ def cmd_strings(args):
         for did, rec in sorted(store.load_scans(tgt).items()):
             if rec["status"] != "ok" or private_key("%04X:%04X" % (tgt, did)):
                 continue
-            raw = rec.get("data", "")
+            raw = export_value(did, rec.get("data") or "")  # older runs hold the real identifiers in ED20/EDA0/F13F
             text = readable_text(raw) or " | ".join(readable_runs(raw))
             if text:
                 rows.append({"module": "%04X" % tgt, "did": "%04X" % did, "text": text,
@@ -1582,13 +1838,116 @@ def similar_scores(target: int, refused: bool = False) -> list[tuple[float, str,
         if not pairs:
             print("%s: no answered DIDs in docs/did-map.csv; skipped" % m, file=sys.stderr)
             continue
-        scored.append((len(here & pairs) / len(here | pairs), m, len(here & pairs), len(here - pairs)))
+        scored.append((identity.overlap(here, pairs), m, len(here & pairs), len(here - pairs)))
     return sorted(scored, key=lambda s: (-s[0], s[1]))
+
+
+def full_scan_modules() -> int | None:
+    """How many modules docs/coverage.csv lists with every DID (0000-FFFF) tried, or None without the file."""
+    path = os.path.join(store.root(), "docs", "coverage.csv")
+    if not os.path.exists(path):
+        return None
+    with open(path) as f:
+        return sum(1 for row in csv.DictReader(f) if row["dids_tried"] == "65536")
+
+
+IDENTITY_NOTES = [
+    "Shared DIDs and matching values between two modules are one source, not a second measurement.",
+    "A verdict compares values stored on one run day (named after it) and is only as good as that day's masking: "
+    "masked DIDs are stored as zeros, and a stand-in written in place of a serial compares only within its own day.",
+    "`different` is reliable only when both modules were scanned by the same machine in the same session: a "
+    "stand-in against a real value, or two stand-ins written under different keys, also read as different. "
+    "`equal` cannot arise that way.",
+    "`not read`: no answered record of that DID for one of the modules, or an identity block with no serial field. "
+    "`unreadable`: an identity block that does not parse, or holds more than one serial field. "
+    "`not comparable`: never read on the same "
+    "day, or values of different kinds (a filler against a real value). A filler stored as a stand-in is "
+    "recognised only under this install's key (local/privacy-key); under another key it reads as a real value.",
+    "No serial is printed. Part numbers are the same on every car of a build; catalogue/hardware.yaml lists them.",
+]
+
+
+def similar_identity(args) -> None:
+    """`similar --identity`: per module pair, the fingerprint overlap beside the part-number and serial evidence."""
+    from . import crosscheck
+    didmap = load_didmap()
+    pairs = {m: did_pairs(rows, args.refused) for m, rows in didmap.items()}
+    answered = {m: {d for d, s, _ in rows if s == "ok"} for m, rows in didmap.items()}
+    rare = identity.rare_dids(answered)
+    mods = sorted(m for m in pairs if pairs[m])
+    dropped = len(pairs) - len(mods)
+    tgt = None if args.target is None else "%04X" % args.target
+    if tgt is not None and tgt not in mods:
+        raise SystemExit("%s: no answered DIDs in docs/did-map.csv" % tgt)
+    # cache=False: every module's scan file of every day is read once and only a few records are kept.
+    ev = identity.Evidence(lambda m, day: store.load_scans(m, day, cache=False), crosscheck.run_days(store.root()))
+    scan_days, scanned = ev.coverage(mods)
+    if not scanned:
+        raise SystemExit("no scan records in runs/ for the %d modules of docs/did-map.csv: no part or serial to "
+                         "compare (the overlap alone: ./p4 similar MODULE)" % len(mods))
+    sources = [("F18C", identity.SERIAL_DID)] + [("copy in %04X" % d, d) for d in identity.EMBEDDED_DIDS]
+
+    def said(verdict_day: tuple[str, str | None]) -> dict:
+        return {"verdict": verdict_day[0], "day": verdict_day[1]}
+
+    rows: list[dict] = []
+    below = 0
+    for i, a in enumerate(mods):
+        for b in mods[i + 1:]:
+            if tgt is not None and tgt not in (a, b):
+                continue
+            score = identity.overlap(pairs[a], pairs[b])
+            serial = {name: said(ev.serial(a, b, did)) for name, did in sources}
+            if score < args.min_shared and not any(s["verdict"] == identity.EQUAL for s in serial.values()):
+                below += 1
+                continue
+            rows.append({"a": a, "b": b, "score": round(score, 4), "shared": len(pairs[a] & pairs[b]),
+                         "rare_shared": len(answered[a] & answered[b] & rare),
+                         "parts": {"%04X" % d: said(ev.part(a, b, d)) for d in identity.PART_DIDS}, "serial": serial})
+    rows.sort(key=lambda r: (-r["score"], r["a"], r["b"]))
+    cut = 0 if args.top is None else max(0, len(rows) - args.top)
+    if cut:
+        rows = rows[:args.top]
+    full = full_scan_modules()
+    head = [
+        "%d modules with answered DIDs in docs/did-map.csv (%d more left out: none answered), %s with a full scan "
+        "(docs/coverage.csv); scan records for %d of them over %d run days" % (
+            len(mods), dropped, "an unknown number" if full is None else "%d" % full, scanned, scan_days),
+        "rare = answered by %d modules or fewer; the count depends on how much of each module has been scanned" % identity.RARE_MAX,
+    ]
+    hid = "%d pairs not listed: %d below --min-shared %g with no equal serial, %d past --top" % (
+        below + cut, below, args.min_shared, cut)
+    if getattr(args, "json", False):
+        print(json.dumps({"modules": len(mods), "modules_without_answers": dropped, "full_scans": full,
+                          "modules_with_scans": scanned, "scan_days": scan_days, "rare_max": identity.RARE_MAX,
+                          "min_shared": args.min_shared, "hidden_below_min_shared": below, "hidden_by_top": cut,
+                          "pairs": rows, "notes": IDENTITY_NOTES}, indent=1, sort_keys=True))
+        return
+
+    def words(found: dict) -> list[str]:
+        return ["%s %s%s" % (name, v["verdict"], " (%s)" % v["day"] if v["day"] else "") for name, v in found.items()]
+
+    for line in head:
+        print(line)
+    for r in rows:
+        print("%s+%s  overlap %.2f  %d shared, %d rare" % (r["a"], r["b"], r["score"], r["shared"], r["rare_shared"]))
+        print("  parts: %s" % ", ".join(words(r["parts"])))
+        print("  serial: %s" % "; ".join(words(r["serial"])))
+    print("%d pairs listed; %s" % (len(rows), hid))
+    for line in IDENTITY_NOTES:
+        print(line)
 
 
 def cmd_similar(args):
     """Rank modules by fingerprint overlap with the target (Jaccard over docs/did-map.csv), or with
-    --families print the clusters of modules that pair above --threshold: which modules belong together."""
+    --families print the clusters of modules that pair above --threshold: which modules belong together. With
+    --identity, the overlap of each close pair beside its part-number and serial evidence (similar_identity)."""
+    if args.top is not None and args.top < 1:
+        raise SystemExit("--top is at least 1")
+    if args.identity:
+        if args.families:
+            raise SystemExit("--identity and --families are separate reports: give one")
+        return similar_identity(args)
     if args.families:
         mods = sorted(load_didmap())
         pairs = {m: did_pairs(rows, args.refused) for m, rows in load_didmap().items()}
@@ -1602,7 +1961,7 @@ def cmd_similar(args):
 
         for i, a in enumerate(mods):
             for b in mods[i + 1:]:
-                if pairs[a] and pairs[b] and len(pairs[a] & pairs[b]) / len(pairs[a] | pairs[b]) >= args.threshold:
+                if pairs[a] and pairs[b] and identity.overlap(pairs[a], pairs[b]) >= args.threshold:
                     root_of[find(b)] = find(a)
         groups: dict[str, list[str]] = {}
         for m in mods:
@@ -1618,7 +1977,7 @@ def cmd_similar(args):
         return
     if args.target is None:
         raise SystemExit("give a module address, or --families")
-    rows = similar_scores(args.target, args.refused)[:args.top]
+    rows = similar_scores(args.target, args.refused)[:8 if args.top is None else args.top]
     if getattr(args, "json", False):
         print(json.dumps([{"module": m, "score": round(score, 4), "shared": shared, "only_here": only}
                           for score, m, shared, only in rows], indent=1, sort_keys=True))
@@ -2237,9 +2596,16 @@ def main(argv=None):
     s.set_defaults(fn=cmd_crosscheck)
 
     s = sub.add_parser("similar", help="modules whose answered DIDs look most like a target's (offline)")
-    s.add_argument("target", type=hexint, nargs="?", help="module to match (not needed with --families)")
-    s.add_argument("--top", type=int, default=8, help="how many matches to list")
+    s.add_argument("target", type=hexint, nargs="?", help="module to match (not needed with --families or --identity)")
+    s.add_argument("--top", type=int, metavar="N", help="how many matches to list (default 8; with --identity: every pair found)")
     s.add_argument("--families", action="store_true", help="print the clusters of look-alike modules instead")
+    s.add_argument("--identity", action="store_true",
+                   help="per close pair (all modules, or those with the target): overlap, shared rare DIDs, part-number "
+                        "DIDs equal or not, and a serial verdict in words (equal, different, placeholder, masked, not read, unreadable, "
+                        "not comparable); no serial is printed")
+    s.add_argument("--min-shared", type=float, default=0.8, metavar="SCORE",
+                   help="--identity: minimum overlap score to list a pair (default 0.8); a pair with an equal "
+                        "serial is listed whatever its score")
     s.add_argument("--threshold", type=float, default=0.8, metavar="SCORE",
                    help="--families: minimum Jaccard score to put two modules in one family (default 0.8)")
     s.add_argument("--refused", action="store_true",
@@ -2288,6 +2654,40 @@ def main(argv=None):
     s.add_argument("--significant", type=int, metavar="N",
                    help="drop same-length hex changes of N counts or fewer (per byte or as a whole number)")
     s.set_defaults(fn=cmd_changes)
+
+    s = sub.add_parser("timein", help="seconds each value of one DID was current, split by the state of others; "
+                                      "from change-only logs (offline)")
+    s.add_argument("key", metavar="MOD:DID", help="the DID whose values are timed")
+    s.add_argument("--by", required=True, metavar="MOD:DID[,MOD:DID]", help="the DIDs whose state splits the time")
+    s.add_argument("--bands", action="append", metavar="MOD:DID=EDGES",
+                   help="put a numeric DID into ranges instead of raw values (repeatable): "
+                        "--bands 1631:D003=0.001,10,80 gives <0.001, 0.001 to <10, 10 to <80 and >=80")
+    s.add_argument("--scale", action="append", metavar="MOD:DID=FACTOR",
+                   help="multiply a banded DID's raw value before banding (repeatable): --scale 1631:D003=0.0140625")
+    s.add_argument("--signed", action="append", metavar="MOD:DID",
+                   help="read a banded DID's reply as two's complement (repeatable)")
+    s.add_argument("--max-hold", type=float, default=analysis.MAX_HOLD, metavar="SECONDS",
+                   help="flag (and still count) a single stretch in one state longer than this (default 600)")
+    g = s.add_mutually_exclusive_group()
+    g.add_argument("--date", metavar="YYYY-MM-DD", help="one run day (default: every run day)")
+    g.add_argument("--since", metavar="YYYY-MM-DD", help="every run day from this one on")
+    add_json(s)
+    s.set_defaults(fn=cmd_timein)
+
+    s = sub.add_parser("stepsize", help="per DID: distinct values, common step, smallest non-zero value, count below "
+                                        "a floor (offline)")
+    s.add_argument("keys", nargs="+", metavar="MOD:DID")
+    s.add_argument("--signed", action="store_true", help="read the word as two's complement")
+    s.add_argument("--byte", type=int, default=0, metavar="N", help="first byte of the word, counted from 0 (default 0)")
+    s.add_argument("--bytes", type=int, metavar="N", help="length of the word (default: the rest of the reply)")
+    s.add_argument("--floor", type=float, metavar="N", help="count the non-zero values with a magnitude below N")
+    s.add_argument("--skip", metavar="HEX[,HEX]",
+                   help="'not available' words to leave out, tested on the raw word before decoding, e.g. ffff,7fff")
+    g = s.add_mutually_exclusive_group()
+    g.add_argument("--date", metavar="YYYY-MM-DD", help="one run day (default: every run day)")
+    g.add_argument("--since", metavar="YYYY-MM-DD", help="every run day from this one on")
+    add_json(s)
+    s.set_defaults(fn=cmd_stepsize)
 
     s = sub.add_parser("findvalue", help="positions that decode to X in snapshot A and Y in B, or X in one snapshot (offline)")
     s.add_argument("a")

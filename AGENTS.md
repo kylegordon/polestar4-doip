@@ -94,7 +94,8 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
 - New runs (a drive, a parked test, a pull from the in-car laptop): without being asked, (1) run
   `./p4 crosscheck --date <day> --write` (it evaluates the checks queued in `catalogue/checks.yaml`, the home of
   pairwise open questions, and writes `runs/<day>/crosscheck.md`); (2) compare every DID they touch with all earlier
-  `runs/` that read it (the report's per-DID section; go further by hand where it stops); (3) re-check
+  `runs/` that read it (the report's per-DID section; go further by hand where it stops: `./p4 timein` gives the seconds a value
+  was current in each state of other DIDs and `./p4 stepsize` a DID's value resolution, both from the change-only logs); (3) re-check
   every P signal and lead those DIDs bear on, plus any C signal the new data contradicts; (4) decide and apply the
   catalogue changes yourself (new P entries, upgrades, downgrades, corrections) under the Evidence rules, then tell
   the owner what changed with counts and logs. Do not ask the owner to make grading calls; ask only for actions at
@@ -126,7 +127,8 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   the parked rotation and never ran on the drive).
 - Before every unattended drive, pick the scan and watch candidates yourself: open checks and leads, P signals one
   or two passes from C, and every open module-identity guess (poll the candidate's known DIDs next to the module it
-  should match). Keep the car awake during any scan (watch for "waiting for the gateway", wake as below).
+  should match). `./p4 similar --identity` lists what the scans already say about such a pair (DID overlap, shared
+  rare DIDs, part numbers, a same-day serial verdict in words); it is one source, not a test. Keep the car awake during any scan (watch for "waiting for the gateway", wake as below).
 - New DIDs: research them when the scan reports them (past readings, neighbours, the same DID on other modules,
   the session log), not in a later batch. Sweep readable strings across all modules after each scan batch and
   research the non-identifier ones. Never put serials or VIN-like values into web searches.
