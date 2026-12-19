@@ -18,7 +18,7 @@ from . import __version__, analysis, decode, hazards, identity, store
 from .client import (NACK_UNKNOWN_TARGET, ActivationRefused, BlockedRead, CautionedRead, ConnectionLost, DoIP, FunctionalTarget,
                      Result, blocked_reason, caution_reason, is_functional, is_transient, nrc_name)
 from .privacy import MASKED_DIDS  # noqa: F401 - re-exported (see below)
-from .privacy import KEY_FILE, export_value, hides_text, mask, private_key, readable_runs, readable_text, stand_in_key, stored_value
+from .privacy import KEY_FILE, PRIVATE_KEYS, export_value, hides_text, mask, private_key, readable_runs, readable_text, stand_in_key, stored_value
 
 IDENTITY_DIDS = [0xF180, 0xF181, 0xF182, 0xF183, 0xF184, 0xF186, 0xF187, 0xF188, 0xF189, 0xF18A, 0xF18B,
                  0xF18C, 0xF18E, 0xF18F, 0xF191, 0xF192, 0xF193, 0xF194, 0xF195, 0xF196, 0xF197, 0xF198,
@@ -1805,6 +1805,296 @@ def cmd_correlate(args):
             print("  %+4ds %s  (%s)" % ((t - mt).total_seconds(), text, log))
 
 
+def hex_list(items: list[str] | None, what: str) -> list[str]:
+    """Repeated or comma-separated four-digit hex codes (module addresses or DIDs), upper case, in order given."""
+    out: list[str] = []
+    for item in items or []:
+        for code in (c.strip().upper() for c in item.split(",")):
+            if not re.fullmatch(r"[0-9A-F]{4}", code):
+                raise SystemExit("%s takes four hex digits, got %r" % (what, code))
+            if code not in out:
+                out.append(code)
+    return out
+
+
+def event_days(dates: list[str] | None) -> list[str]:
+    """Run days for `events`: each --date (repeatable or a comma list), or every run day. A chosen day needs its own
+    runs/<day> or one of the days either side (a watch started before midnight writes the next day's first hours
+    into the day before's folder)."""
+    from . import crosscheck
+    root = store.root()
+    run = set(crosscheck.run_days(root))
+    picked = sorted({d for item in dates or [] for d in (x.strip() for x in item.split(",")) if d})
+    if dates and not picked:
+        raise SystemExit("--date takes YYYY-MM-DD")
+    for d in picked:
+        try:
+            if not re.fullmatch(r"\d{4}-\d\d-\d\d", d):
+                raise ValueError(d)
+            day = datetime.date.fromisoformat(d)
+        except ValueError:
+            raise SystemExit("dates are YYYY-MM-DD, got %r" % d)
+        if not {(day + datetime.timedelta(days=k)).isoformat() for k in (-1, 0, 1)} & run:
+            raise SystemExit("no runs/%s, nor the day before or after" % d)
+    days = picked or sorted(run)
+    if not days:
+        raise SystemExit("no run days in runs/")
+    return days
+
+
+def _mark_records(path: str) -> tuple[list, int]:
+    """The records of one marks.jsonl, and how many lines were JSON but not an object. A file with no such line is
+    read by store.read_jsonl; otherwise line by line here with read_jsonl's rule for a line that is not JSON (kept
+    out with a warning when it is the last line or followed by the repair marker, otherwise an error)."""
+    with open(path) as f:
+        lines = f.readlines()
+
+    def parsed(line: str):
+        try:
+            return json.loads(line)
+        except json.JSONDecodeError:
+            return {}
+    if all(isinstance(parsed(line), dict) for line in lines if line.strip()):
+        return store.read_jsonl(path), 0
+    out, bad = [], 0
+    for i, line in enumerate(lines):
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            rec = json.loads(line)
+        except json.JSONDecodeError as e:
+            following = lines[i + 1].strip() if i + 1 < len(lines) else ""
+            if all(not rest.strip() for rest in lines[i + 1:]) or following == store.REPAIR_MARKER.decode():
+                print("warning: %s line %d: ignoring a truncated record (%s)" % (path, i + 1, e), file=sys.stderr)
+                continue
+            raise ValueError("%s line %d is not JSON: %s" % (path, i + 1, e)) from e
+        if not isinstance(rec, dict):
+            bad += 1
+        elif not rec.get("_p4_repaired"):
+            out.append(rec)
+    return out, bad
+
+
+def all_marks(days: list[str]) -> tuple[list[tuple[datetime.datetime, str]], int]:
+    """Every mark of the given run days (marks.jsonl and copies such as pi-marks.jsonl) as (naive UTC time, text),
+    each (time, text) once, and how many records were left out (not an object, no non-empty text, or a time that is
+    not a full ISO date and time)."""
+    root = store.root()
+    marks: set[tuple[datetime.datetime, str]] = set()
+    bad = 0
+    for day in days:
+        d = os.path.join(root, "runs", day)
+        for path in sorted(set(glob.glob(os.path.join(d, "marks.jsonl")) + glob.glob(os.path.join(d, "*-marks.jsonl")))):
+            name = "runs/%s/%s" % (day, os.path.basename(path))
+            try:
+                records, n = _mark_records(path)
+            except UnicodeDecodeError as e:
+                raise SystemExit("%s: not UTF-8 text (%s); nothing was listed" % (name, e.reason))
+            except (OSError, ValueError) as e:
+                raise SystemExit("%s: cannot be read (%s); nothing was listed" % (name, e))
+            bad += n
+            for rec in records:
+                t, text = (rec.get("t"), rec.get("mark")) if isinstance(rec, dict) else (None, None)
+                if not (isinstance(t, str) and "T" in t and isinstance(text, str) and text.strip()):
+                    bad += 1
+                    continue
+                try:
+                    marks.add((analysis.utc_naive(t), text))
+                except ValueError:
+                    bad += 1
+    return sorted(marks), bad
+
+
+MARKS_SHOWN = 10  # marks printed per event (the nearest to its time); --json keeps them all
+
+
+def private_did(did: str) -> bool:
+    """True when a DID's values are hidden on some module (private keys, masked DIDs) or carry a serial inside a
+    longer value: `events` then hides it on every module, so no module shows what another hides."""
+    n = int(did, 16)
+    return n in MASKED_DIDS or n in identity.EMBEDDED_ID_DIDS or any(k.split(":")[1] == did for k in PRIVATE_KEYS)
+
+
+def plural(n: int, word: str, many: str | None = None) -> str:
+    return "%d %s" % (n, word if n == 1 else many or word + "s")
+
+
+def cmd_events(args):
+    """One DID's CHANGE lines on every module, grouped into car-wide events, each with the marks near its start."""
+    from . import crosscheck
+    dids = hex_list([args.did], "DID")
+    if len(dids) != 1:
+        raise SystemExit("events takes one DID, e.g. DD0A")
+    did = dids[0]
+    modules = set(hex_list(args.module, "--module"))
+    if not all(math.isfinite(v) and v >= 0 for v in (args.gap, args.window)):
+        raise SystemExit("--gap and --window take a number of seconds, 0 or more")
+    root = store.root()
+    days = event_days(args.date)
+    keep_days = {datetime.date.fromisoformat(d) for d in days} if args.date else None
+    run = crosscheck.run_days(root)
+    read_days = days
+    older: list[str] = []
+    if args.date:  # a watch started before midnight writes the first hours of a day into the day before's folder;
+        # a folder named by local time can hold lines of the UTC day before
+        near = {(datetime.date.fromisoformat(d) + datetime.timedelta(days=k)).isoformat() for d in days for k in (-1, 0, 1)}
+        read_days = sorted(near & set(run))
+        # A module's latest earlier run may be on any earlier day: older logs are read for their runs only
+        # (keep_days: nothing of theirs is listed or counted).
+        older = [d for d in run if d < read_days[-1] and d not in read_days]
+    found: list[analysis.Change] = []
+    stats = analysis.event_stats()
+    for day in older + read_days:
+        for path in crosscheck.watch_log_paths(root, day):
+            name = "%s/%s" % (day, os.path.basename(path))
+            try:
+                with open(path) as f:
+                    found += analysis.did_changes(f, datetime.date.fromisoformat(day), did, name, stats, modules,
+                                                  set() if day in older else keep_days)
+            except UnicodeDecodeError as e:
+                raise SystemExit("runs/%s: not UTF-8 text (%s); nothing was listed" % (mask(name), e.reason))
+            except OSError as e:
+                raise SystemExit("runs/%s: cannot be read (%s); nothing was listed" % (mask(name), e.strerror or e))
+    span_stats: dict = {}
+    found += analysis.between_logs(stats["spans"], keep_days, span_stats)
+    hide = private_did(did)
+    masked_values: set[str] = set()
+
+    def shown(v: str) -> str:
+        if hide:
+            return "[hidden]"
+        if mask(v) != v:  # a fragment of a masked value could still be read, or two values look alike
+            masked_values.add(v)
+            return "[number hidden]"
+        return v
+
+    # The same change with identical stamps in two logs (copies, two watches) is one change; its logs are all listed.
+    unique = analysis.dedupe(found)
+    logs_of = {(c.module, c.t, c.old, c.new, c.n): logs for c, logs in unique}
+    changes, covered = analysis.drop_covered([c for c, _ in unique])
+    across_logs = [c for c in changes if c.why == "logs"]
+    if not args.between_logs:
+        changes = [c for c in changes if c.why != "logs"]
+    counts = {w: sum(c.why == w for c in changes) for w in ("gap", "break", "runs", "logs")}
+    groups = analysis.cluster(changes, args.gap)
+    # Marks of exactly the days read, and of the days each listed window reaches back to.
+    mark_day_set = set(read_days)
+    for c in changes:
+        if c.since is not None:
+            d = (c.since - datetime.timedelta(seconds=args.window)).date()
+            while d <= c.t.date():
+                mark_day_set.add(d.isoformat())
+                d += datetime.timedelta(days=1)
+    marks, bad_marks = all_marks(sorted(mark_day_set & set(run)))
+    events = []
+    for group in groups:
+        first = group[0]
+        froms = [c.since for c in group if c.since is not None]
+        since = min(froms) if froms else None
+        events.append({
+            "t": first.t.isoformat() + "Z", "old": shown(first.old), "new": shown(first.new),
+            "modules": sorted({c.module for c in group}),
+            "logs": sorted({mask(log) for c in group for log in logs_of[(c.module, c.t, c.old, c.new, c.n)]}),
+            "uncertain": len(froms),
+            "uncertain_from": since.isoformat() + "Z" if since else None,
+            "bare_stamps": any(c.bare for c in group),
+            "marks": [{"offset_s": off, "mark": mask(text)}
+                      for off, text in analysis.marks_near(marks, first.t, args.window, since)],
+        })
+    seen = sorted(stats["modules_seen"])
+    where_hidden = {k: sorted((m, mask(log)) for m, log in stats["hidden_where"][k]) for k in analysis.HIDDEN_KINDS}
+    muted = sorted((m, mask(log)) for m, log in stats["muted_where"])
+    hidden = {k: len(v) for k, v in stats["hidden"].items()}
+    n_hidden, n_gap, n_unparsed = sum(hidden.values()), len(stats["gap_lines"]), len(stats["unparsed"])
+    bare = sum(e["bare_stamps"] for e in events)
+    masked = len(masked_values)
+    baseline_ok = sorted((m, mask(log)) for m, log in stats["baseline_ok"])
+    where = "%s on %s" % (did, ", ".join(sorted(modules)) if modules else "any module")
+    if getattr(args, "json", False):
+        print(json.dumps({"did": did, "modules": sorted(modules), "days": days, "gap_s": args.gap,
+                          "window_s": args.window, "logs_read": stats["logs_read"], "modules_seen": seen,
+                          "changes": len(changes), "gap_lines": n_gap, "across_gap": counts["gap"],
+                          "after_break": counts["break"], "between_runs": counts["runs"],
+                          "between_logs": len(across_logs), "between_logs_listed": bool(args.between_logs),
+                          "unparsed": n_unparsed, "values_masked": masked, "hidden_lines": hidden,
+                          "hidden_where": {k: [{"module": m, "log": log} for m, log in v] for k, v in where_hidden.items()},
+                          "muted_where": [{"module": m, "log": log} for m, log in muted],
+                          "baseline_ok": [{"module": m, "log": log} for m, log in baseline_ok],
+                          "bare_stamp_events": bare, "covered_dropped": len(covered),
+                          "overlapping_runs": span_stats["overlapping"],
+                          "marks_skipped": bad_marks, "events": events}, indent=1, sort_keys=True))
+        return
+    span = "%s (%s to %s)" % (plural(len(days), "run day"), days[0], days[-1])
+    if not events:
+        if not stats["logs_read"]:
+            print("no watch-log lines on %s (UTC)" % ", ".join(days) if args.date else "no watch logs on %s" % span)
+        elif not stats["read"] and n_unparsed:
+            print("lines of %s were found in %s but none could be read" % (where, span))
+        elif not seen:
+            print("%s was in none of the %s of %s" % (where, plural(stats["logs_read"], "watch log"), span))
+        elif across_logs:
+            print("%s was watched on %s in %s; it changed only between separate watch logs (%d), which "
+                  "--between-logs lists" % (where, " ".join(seen), span, len(across_logs)))
+        elif n_hidden:
+            print("%s was watched on %s in %s; its changes were logged only as noisy or baseline-noise lines "
+                  "(%d), which are not listed" % (where, " ".join(seen), span, n_hidden))
+        else:
+            print("%s was watched on %s in %s but never changed%s" % (
+                where, " ".join(seen), span, " (gap lines are counted on stderr)" if n_gap else ""))
+    for ev in events:
+        print("%s %s -> %s  %s: %s  (%s)%s" % (
+            ev["t"], ev["old"], ev["new"], plural(len(ev["modules"]), "module"), " ".join(ev["modules"]),
+            ", ".join(ev["logs"]),
+            "  [%d with no exact time: changed somewhere from %s]" % (ev["uncertain"], ev["uncertain_from"])
+            if ev["uncertain"] else ""))
+        near = sorted(sorted(ev["marks"], key=lambda m: abs(m["offset_s"]))[:MARKS_SHOWN], key=lambda m: m["offset_s"])
+        for m in near:
+            print("    mark %+ds %s" % (m["offset_s"], m["mark"]))
+        if len(ev["marks"]) > len(near):
+            print("    ... %s in the window" % plural(len(ev["marks"]) - len(near), "more mark"))
+    if events:
+        print("%s from %s of %s; times UTC" % (plural(len(events), "event"), plural(len(changes), "change"), where))
+    notes = [
+        (n_gap, "%s to or from no response or NACK (gateway gaps; %s across them listed)" % (
+            plural(n_gap, "line"), plural(counts["gap"], "change"))),
+        (counts["break"], "%s in the first pass after polling stopped and restarted: listed with no exact time"
+         % plural(counts["break"], "change")),
+        (counts["runs"], "%s between watch runs appended to one log (a run's first value differs from the run "
+         "before): listed with no exact time" % plural(counts["runs"], "change")),
+        (counts["logs"], "%s between separate watch logs: listed with no exact time" % plural(counts["logs"], "change")),
+        (0 if args.between_logs else len(across_logs), "%s between separate watch logs not listed (--between-logs "
+         "lists them)" % plural(len(across_logs), "change")),
+        (n_unparsed, "%s of the DID not understood" % plural(n_unparsed, "line")),
+        (len(covered), "%s with no exact time dropped: an exact change of the module to the same value falls in "
+         "%s window" % (plural(len(covered), "change"), "its" if len(covered) == 1 else "their")),
+        (span_stats["overlapping"], "%s not compared with the run before: %s before it ended (a part copy of a log)"
+         % (plural(span_stats["overlapping"], "watch run"), "it starts" if span_stats["overlapping"] == 1
+            else "they start")),
+        (masked, "%s shown as [number hidden]: the identifier mask would change %s" % (
+            plural(masked, "value"), "it" if masked == 1 else "them")),
+        *((hidden[k], "%s of the DID not listed" % plural(hidden[k], k + " line")) for k in analysis.HIDDEN_KINDS),
+        (bad_marks, "%s without a readable time or text skipped" % plural(bad_marks, "mark record")),
+    ]
+    for n, text in notes:
+        if n:
+            print(text, file=sys.stderr)
+    for m, log in muted:
+        print("%s:%s was muted in %s (the MUTED line is listed as a change): later changes were logged as noisy "
+              "lines and are not listed" % (m, did, log), file=sys.stderr)
+    for m, log in baseline_ok:
+        print("%s:%s changed during the baseline in %s: later changes of that key were logged as noisy lines and are "
+              "not listed" % (m, did, log), file=sys.stderr)
+    named = set(muted) | set(baseline_ok)
+    for k in analysis.HIDDEN_KINDS:
+        for m, log in where_hidden[k]:
+            if (m, log) not in named:
+                print("%s:%s has %s lines in %s, not listed" % (m, did, k, log), file=sys.stderr)
+    if bare:
+        print("%s from logs with bare HH:MM:SS stamps: wall-clock time taken as UTC, right while the UK is on GMT "
+              "(2026-10-25 to 2027-03-28)" % plural(bare, "event"), file=sys.stderr)
+
+
 def load_didmap() -> dict[str, list[tuple[str, str, int]]]:
     """docs/did-map.csv rows per module: (did, status, length_bytes)."""
     path = os.path.join(store.root(), "docs", "did-map.csv")
@@ -2688,6 +2978,25 @@ def main(argv=None):
     g.add_argument("--since", metavar="YYYY-MM-DD", help="every run day from this one on")
     add_json(s)
     s.set_defaults(fn=cmd_stepsize)
+
+    s = sub.add_parser("events", help="one DID's changes on every module grouped into car-wide events, with the "
+                                      "marks near each (offline)")
+    s.add_argument("did", metavar="DID", help="four hex digits, e.g. DD0A")
+    s.add_argument("--date", action="append", metavar="YYYY-MM-DD[,YYYY-MM-DD]",
+                   help="days to list, matched in UTC (repeatable or a comma list; default: every run day); the "
+                        "folders of the day before and after are read too, and older logs for the runs they end")
+    s.add_argument("--module", action="append", metavar="MOD[,MOD]", help="only these modules (repeatable or a comma list)")
+    s.add_argument("--gap", type=float, default=10, metavar="SECONDS",
+                   help="a change with the same old -> new at most this long after the event's latest change joins it, "
+                        "unless its module is already in it: a flapping module starts a new event (default 10)")
+    s.add_argument("--between-logs", action="store_true",
+                   help="also list changes between separate watch logs (a run's first value differs from the end value "
+                        "of the module's latest earlier run, in another log; no exact time). Counted, not listed, by default")
+    s.add_argument("--window", type=float, default=120, metavar="SECONDS",
+                   help="list the marks this close to an event's start, either side; for an event with no exact time, "
+                        "from this long before the start of its window (default 120; the text shows the nearest 10)")
+    add_json(s)
+    s.set_defaults(fn=cmd_events)
 
     s = sub.add_parser("findvalue", help="positions that decode to X in snapshot A and Y in B, or X in one snapshot (offline)")
     s.add_argument("a")
