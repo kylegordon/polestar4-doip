@@ -365,6 +365,7 @@ def decodes_to_identifier(hexdata: str) -> bool:
     # 3.66 V, reads as Thai digits).
     texts += [OTHER_DIGITS.sub(".", raw[k:].decode(enc, errors="replace"))
               for enc in ("utf-16-le", "utf-16-be") for k in (0, 1)]
+    texts.append(OTHER_DIGITS.sub(".", raw.decode("utf-8", errors="replace")))  # UTF-8 text (non-ASCII letters)
     return any(mask(t) != t for t in texts)
 
 

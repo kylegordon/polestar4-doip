@@ -594,6 +594,8 @@ class LogSpan(NamedTuple):
     bare: bool
     run_end: datetime.datetime | None = None    # when the run stopped polling (ERROR line, else last reading)
     reads_per_pass: int | None = None           # of the run's connection then
+    seq: int = 0                                # the connection it started in: file order within its log
+    lines: int = 0                              # its lines of the DID (a part copy cut short has fewer)
 
 
 def _module_of(line: str, did: str) -> str | None:
@@ -681,7 +683,8 @@ def did_changes(lines, day: datetime.date, did: str, log: str, stats: dict | Non
         while k > sp["conns"] and (k not in conn_end or not conn_full.get(k)):  # it may not have reached the DID
             k -= 1
         st["spans"].append(LogSpan(mod, log, sp["first_t"], sp["end_t"], sp["entry_t"], sp["entry"], last.pop(mod, None),
-                                   gap_from.pop(mod, None), sp["bare"], conn_end.get(k), conn_pp.get(k)))
+                                   gap_from.pop(mod, None), sp["bare"], conn_end.get(k), conn_pp.get(k), sp["conns"],
+                                   sp.get("lines", 0)))
 
     for raw in lines:
         line = raw.rstrip("\n")
@@ -780,6 +783,7 @@ def did_changes(lines, day: datetime.date, did: str, log: str, stats: dict | Non
         into_gap, out_of_gap = new.startswith(GAP_VALUES), old.startswith(GAP_VALUES)
         sp = span.setdefault(mod, {"first_t": t, "entry_t": None, "entry": None, "bare": bare, "conns": conns})
         sp["end_t"] = t
+        sp["lines"] = sp.get("lines", 0) + 1
         if sp["entry"] is None:
             known = old if kind != "first" and old and not out_of_gap else None if into_gap else new
             if known is not None:
@@ -837,8 +841,11 @@ def between_logs(spans: list[LogSpan], keep_days: set[datetime.date] | None = No
     st = stats if stats is not None else {}
     st.setdefault("overlapping", 0)
     groups: dict[LogSpan, set[str]] = {}
+    seqs: dict[tuple[LogSpan, str], int] = {}
     for s in spans:
-        groups.setdefault(s._replace(log=""), set()).add(s.log)
+        key = s._replace(log="", seq=0)
+        groups.setdefault(key, set()).add(s.log)
+        seqs[(key, s.log)] = s.seq
     by_mod: dict[str, list[LogSpan]] = {}
     for s in groups:
         by_mod.setdefault(s.module, []).append(s)
@@ -852,11 +859,29 @@ def between_logs(spans: list[LogSpan], keep_days: set[datetime.date] | None = No
 
     for mod, group in by_mod.items():
         latest: datetime.datetime | None = None   # the latest end of any earlier run
+        latest_logs: set[str] = set()             # the logs of the run(s) that end then
         base: LogSpan | None = None               # the latest earlier run with a value at its end
-        # Same start: the longer run first, so a part copy that stops early is the one counted as overlapping.
-        for s in sorted(group, key=lambda s: (s.first_t, datetime.datetime.max - run_end(s),
-                                               datetime.datetime.max - s.end_t)):
-            overlapping = latest is not None and s.first_t <= latest
+        # Same start: the longer run first, so a part copy that stops early is the one counted as overlapping;
+        # but runs of one log keep their file order (back-to-back runs can start in the same second).
+        order = sorted(group, key=lambda s: (s.first_t, datetime.datetime.max - run_end(s),
+                                             datetime.datetime.max - s.end_t, -s.lines))
+        i = 0
+        while i < len(order):
+            j = i
+            while j < len(order) and order[j].first_t == order[i].first_t:
+                j += 1
+            block = order[i:j]
+            for lg in sorted({x for s in block for x in groups[s]}):
+                slots = [k for k, s in enumerate(block) if lg in groups[s]]
+                for k, s in zip(slots, sorted((block[k] for k in slots), key=lambda s: seqs[(s, lg)])):
+                    block[k] = s
+            order[i:j] = block
+            i = j
+        for s in order:
+            # Stamps are whole seconds: a run appended to the same log can start in the second the one before ended;
+            # a run of another log starting then is taken as overlapping (a part copy), so it is not compared.
+            overlapping = latest is not None and (s.first_t < latest or (s.first_t == latest
+                                                                         and not groups[s] & latest_logs))
             if overlapping:
                 if on_days(s.first_t):
                     st["overlapping"] += 1
@@ -867,7 +892,10 @@ def between_logs(spans: list[LogSpan], keep_days: set[datetime.date] | None = No
                 assert s.entry_t is not None
                 out.append(Change(s.entry_t, mod, base.end, s.entry, sorted(groups[s])[-1], s.bare,
                                   since, "runs" if groups[s] & groups[base] else "logs"))
-            latest = run_end(s) if latest is None else max(latest, run_end(s))
+            if latest is None or run_end(s) > latest:
+                latest, latest_logs = run_end(s), set(groups[s])
+            elif run_end(s) == latest:
+                latest_logs |= groups[s]
             if s.end is not None and not overlapping and (base is None or s.end_t >= base.end_t):
                 base = s  # a run that overlaps an earlier one (a part copy) never replaces it as the base
     return out
@@ -894,24 +922,34 @@ def dedupe(changes: list[Change]) -> list[tuple[Change, list[str]]]:
     return list(seen.values())
 
 
-def drop_covered(changes: list[Change], evidence: list[Change] | None = None) -> tuple[list[Change], list[Change]]:
+def drop_covered(changes: list[Change], evidence: list[Change] | None = None,
+                 logs_of: dict[tuple, list[str]] | None = None) -> tuple[list[Change], list[Change]]:
     """(kept, dropped): a change with no exact time is dropped when the exact changes of the same module in its
-    window (since, t] lead from its old value to its new one (the earliest goes from the same old value, the latest
-    to the same new value): that is the same change, seen when it happened. `evidence`: more exact changes (on days
-    not listed) that can cover one but are not returned."""
-    exact: dict[str, list[tuple[datetime.datetime, str, str]]] = {}
-    for c in changes + (evidence or []):
-        if c.since is None:
-            exact.setdefault(c.module, []).append((c.t, c.old, c.new))
+    window (since, t], in time and file order, form one unbroken chain from its old value to its new one: that is
+    the same change, seen when it happened. Changes from two logs in the same second have no known order, so such a
+    window keeps its change. `evidence`: more exact changes (on days not listed) that can cover one but are not
+    returned. `changes` and `evidence` are each in file order within a log; `logs_of` gives every log a change was
+    found in (dedupe), so two lines of one second are ordered when any log holds both."""
+
+    def logs(c: Change) -> set[str]:
+        return {c.log, *((logs_of or {}).get((c.module, c.t, c.old, c.new, c.n), ()))}
+
+    exact: dict[str, dict[tuple, tuple[int, Change]]] = {}
+    for seq, c in enumerate(changes + (evidence or [])):
+        if c.since is None:  # copies of one line are one change
+            exact.setdefault(c.module, {}).setdefault((c.t, c.old, c.new, c.n), (seq, c))
     kept, dropped = [], []
     for c in changes:
+        if c.since is None:
+            kept.append(c)
+            continue
         # After `since`: a line at `since` is the module's own last line (usually the change into the old value).
-        inside = [e for e in exact.get(c.module, []) if c.since is not None and c.since < e[0] <= c.t]
-        first = min((e[0] for e in inside), default=None)
-        latest = max((e[0] for e in inside), default=None)
-        # Changes logged in the same second have no order: any of them can be the first or the last.
-        if latest is not None and c.new in {e[2] for e in inside if e[0] == latest} \
-                and c.old in {e[1] for e in inside if e[0] == first}:
+        inside = sorted((e for e in exact.get(c.module, {}).values() if c.since < e[1].t <= c.t),
+                        key=lambda e: (e[1].t, e[0]))
+        chain = [e[1] for e in inside]
+        ordered = all(a.t < b.t or logs(a) & logs(b) for a, b in zip(chain, chain[1:]))
+        if chain and ordered and chain[0].old == c.old and chain[-1].new == c.new \
+                and all(a.new == b.old for a, b in zip(chain, chain[1:])):
             dropped.append(c)
         else:
             kept.append(c)
@@ -944,12 +982,14 @@ def utc_naive(text: str) -> datetime.datetime:
 
 
 def marks_near(marks: list[tuple[datetime.datetime, str]], t0: datetime.datetime,
-               window: float, since: datetime.datetime | None = None) -> list[tuple[int, str]]:
+               window: float, since: datetime.datetime | None = None,
+               until: datetime.datetime | None = None) -> list[tuple[int, str]]:
     """(seconds from t0, text) for each mark within `window` seconds of t0 either side, in time order. With `since`
-    (the change fell somewhere from `since` to t0), from `window` seconds before `since` instead."""
+    (the change fell somewhere from `since` to t0), from `window` seconds before `since` instead; with `until` (the
+    event's latest change), up to `window` seconds after it."""
     near = []
     lo = (since if since is not None and since < t0 else t0) - datetime.timedelta(seconds=window)
-    hi = t0 + datetime.timedelta(seconds=window)
+    hi = (until if until is not None and until > t0 else t0) + datetime.timedelta(seconds=window)
     for mt, text in sorted(marks):
         if lo <= mt <= hi:
             near.append((int(round((mt - t0).total_seconds())), text))

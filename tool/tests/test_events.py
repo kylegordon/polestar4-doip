@@ -65,11 +65,11 @@ def test_interleaved_transitions_do_not_split_an_event(root, capsys):
                        "2026-12-16T10:00:02Z 0b -> 02  1 module: 1650  (2026-12-16/watch-a.log)"]
 
 
-@pytest.mark.parametrize("value", ["nan", "inf", "-1"])
+@pytest.mark.parametrize("value", ["nan", "inf", "-1", "1e15"])
 def test_gap_and_window_must_be_finite(root, capsys, value):
     log(root, "2026-12-16", "watch-a.log", [])
     for opt in ("--gap", "--window"):
-        with pytest.raises(SystemExit, match="0 or more"):
+        with pytest.raises(SystemExit, match="0 to 30 days"):
             run(capsys, "DD0A", opt, value)
 
 
@@ -161,7 +161,7 @@ def test_date_and_module_filters(root, capsys):
         run(capsys, "DD0A", "--module", "16")
     with pytest.raises(SystemExit, match="one DID"):
         run(capsys, "DD0A,DD0B")
-    with pytest.raises(SystemExit, match="0 or more"):
+    with pytest.raises(SystemExit, match="0 to 30 days"):
         run(capsys, "DD0A", "--gap", "-1")
 
 
@@ -785,7 +785,7 @@ def test_an_uncertain_change_holding_an_exact_one_is_dropped(root, capsys):
     assert res.out.splitlines() == ["2026-12-19T10:05:00Z 01 -> 02  1 module: 1A01  (2026-12-19/pi-watch-b.log)",
                                     "1 event from 1 change of DD0A on any module; times UTC"]
     assert "1 change with no exact time dropped: the exact changes of the module in its window, on any day " \
-           "read, lead from its old value to its new one" in res.err
+           "read, form one unbroken chain from its old value to its new one" in res.err
     assert json.loads(run(capsys, "DD0A", "--json").out)["covered_dropped"] == 1
 
 
@@ -924,7 +924,7 @@ def test_date_reads_marks_of_the_days_read_and_of_each_window(root, capsys):
         "2026-12-19T23:59:30+00:00 connected: 1 reads per pass -> x",
         "2026-12-19T23:59:30+00:00 1A01:DD0A 0d"])
     marks(root, "2026-12-17", [{"t": "2026-12-17T23:59:50+00:00", "mark": "before the window's day"}])
-    marks(root, "2026-12-21", [{"t": "2026-12-19T23:59:55+00:00", "mark": "misfiled two days later"}])
+    marks(root, "2026-12-22", [{"t": "2026-12-19T23:59:55+00:00", "mark": "misfiled two days later"}])
     out = run(capsys, "DD0A", "--date", "2026-12-19", "--between-logs").out
     assert "before the window's day" in out and "misfiled" not in out
     assert "before the window's day" not in run(capsys, "DD0A", "--date", "2026-12-19").out
@@ -1318,3 +1318,153 @@ def test_a_new_watch_stalling_in_its_first_read_does_not_end_the_run_before(root
     ])
     data = json.loads(run(capsys, "DD0A", "--json").out)
     assert data["events"][0]["uncertain_from"] == "2026-12-19T10:00:00Z"
+
+
+def test_a_run_appended_in_the_second_the_one_before_ended_is_compared(root, capsys):
+    log(root, "2026-12-19", "watch-gate.log", [
+        "2026-12-19T10:00:00+00:00 connected: 1 reads per pass -> x",
+        "2026-12-19T10:00:00+00:00 1201:D938 01",
+        "2026-12-19T10:00:01+00:00 1631:D003 05",  # the run's last read, in the second the next run starts
+        "2026-12-19T10:00:01+00:00 connected: 1 reads per pass -> x",
+        "2026-12-19T10:00:01+00:00 1201:D938 02",
+    ])
+    data = json.loads(run(capsys, "D938", "--json").out)
+    assert data["between_runs"] == 1 and data["overlapping_runs"] == 0
+
+
+def test_exact_changes_must_chain_in_order_to_cover(root, capsys):
+    log(root, "2026-12-19", "watch-a.log", [
+        "2026-12-19T10:00:00+00:00 1650:DD0A 01",
+        "2026-12-19T10:01:00+00:00 1650:DD0A CHANGE 01 -> no response",
+        "2026-12-19T10:10:00+00:00 1650:DD0A CHANGE no response -> 02",
+    ])
+    log(root, "2026-12-19", "watch-b.log", [  # 01 -> 02 -> 01 in one second: ends at 01, so a later 02 is new
+        "2026-12-19T10:02:00+00:00 1650:DD0A 01",
+        "2026-12-19T10:03:00+00:00 1650:DD0A CHANGE 01 -> 02",
+        "2026-12-19T10:03:00+00:00 1650:DD0A CHANGE 02 -> 01",
+    ])
+    assert json.loads(run(capsys, "DD0A", "--json").out)["covered_dropped"] == 0
+
+
+def test_marks_reach_past_the_events_latest_change(root, capsys):
+    log(root, "2026-12-19", "watch-a.log", [
+        "2026-12-19T10:00:00+00:00 1650:DD0A 01",
+        "2026-12-19T10:00:00+00:00 1A01:DD0A 01",
+        "2026-12-19T10:05:00+00:00 1650:DD0A CHANGE 01 -> 02",
+        "2026-12-19T10:05:08+00:00 1A01:DD0A CHANGE 01 -> 02",
+    ])
+    marks(root, "2026-12-19", [{"t": "2026-12-19T10:05:05+00:00", "mark": "between"}])
+    data = json.loads(run(capsys, "DD0A", "--json", "--window", "0").out)
+    assert [m["mark"] for m in data["events"][0]["marks"]] == ["between"]
+
+
+def test_marks_filed_by_local_date_a_day_after_the_window_are_read(root, capsys):
+    log(root, "2026-06-19", "watch-a.log", [
+        "2026-06-19T23:09:00+00:00 1650:DD0A 01",
+        "2026-06-19T23:10:00+00:00 1650:DD0A CHANGE 01 -> 02",
+    ])
+    marks(root, "2026-06-21", [{"t": "2026-06-20T23:05:00+00:00", "mark": "local 00:05"}])  # BST: next local day
+    data = json.loads(run(capsys, "DD0A", "--json", "--date", "2026-06-19", "--window", "86400").out)
+    assert [m["mark"] for m in data["events"][0]["marks"]] == ["local 00:05"]
+
+
+def test_exact_changes_from_two_logs_in_one_second_do_not_cover(root, capsys):
+    log(root, "2026-12-19", "watch-a.log", [  # a gap window 01 -> 03 from 10:00 to 10:10
+        "2026-12-19T10:00:00+00:00 1650:DD0A 01",
+        "2026-12-19T10:01:00+00:00 1650:DD0A CHANGE 01 -> no response",
+        "2026-12-19T10:10:00+00:00 1650:DD0A CHANGE no response -> 03",
+    ])
+    log(root, "2026-12-19", "watch-b.log", ["2026-12-19T10:02:00+00:00 1650:DD0A 01",
+                                            "2026-12-19T10:03:00+00:00 1650:DD0A CHANGE 01 -> 02"])
+    log(root, "2026-12-19", "watch-c.log", ["2026-12-19T10:02:30+00:00 1650:DD0A 02",
+                                            "2026-12-19T10:03:00+00:00 1650:DD0A CHANGE 02 -> 03"])
+    data = json.loads(run(capsys, "DD0A", "--json").out)
+    assert data["covered_dropped"] == 0
+    assert ("2026-12-19T10:10:00Z", "01", "03") in [(e["t"], e["old"], e["new"]) for e in data["events"]]
+
+
+def test_a_part_copy_starting_in_the_second_the_run_ended_lists_nothing(root, capsys):
+    run_lines = [
+        "2026-12-19T10:00:00+00:00 connected: 1 reads per pass -> x",
+        "2026-12-19T10:00:00+00:00 1201:D938 01",
+        "2026-12-19T10:00:01+00:00 1631:D003 05",
+    ]
+    log(root, "2026-12-19", "watch-gate.log", run_lines)
+    log(root, "2026-12-19", "pi-watch-part.log", ["2026-12-19T10:00:01+00:00 1201:D938 01"])  # same value: a copy
+    data = json.loads(run(capsys, "D938", "--json", "--between-logs").out)
+    assert data["between_logs"] == 0 and data["between_runs"] == 0 and data["events"] == []
+
+
+def test_marks_are_bounded_by_the_events_latest_change(root, capsys):
+    log(root, "2026-12-19", "watch-a.log", [
+        "2026-12-19T23:59:00+00:00 1650:DD0A 01",
+        "2026-12-19T23:59:50+00:00 1650:DD0A CHANGE 01 -> 02",
+    ])
+    marks(root, "2026-12-19", [{"t": "2026-12-19T23:59:51+00:00", "mark": "a second late"},
+                               {"t": "2026-12-20T00:01:30+00:00", "mark": "past the window"}])
+    assert json.loads(run(capsys, "DD0A", "--json", "--window", "0").out)["events"][0]["marks"] == []
+    data = json.loads(run(capsys, "DD0A", "--json", "--window", "60").out)
+    assert [m["mark"] for m in data["events"][0]["marks"]] == ["a second late"]
+
+
+def test_a_marks_copy_filed_under_another_day_is_read(root, capsys):
+    log(root, "2026-12-17", "watch-a.log", ["2026-12-17T10:05:00+00:00 1650:DD0A CHANGE 01 -> 02"])
+    marks(root, "2026-12-18", [{"t": "2026-12-17T10:05:05+00:00", "mark": "pulled a day later"}])
+    data = json.loads(run(capsys, "DD0A", "--json").out)
+    assert [m["mark"] for m in data["events"][0]["marks"]] == ["pulled a day later"]
+
+
+def test_a_part_copy_ending_mid_second_does_not_break_a_chain(root, capsys):
+    full = ["2026-12-19T10:02:00+00:00 1650:DD0A 01",
+            "2026-12-19T10:03:00+00:00 1650:DD0A CHANGE 01 -> 02",
+            "2026-12-19T10:03:00+00:00 1650:DD0A CHANGE 02 -> 03"]
+    log(root, "2026-12-19", "watch-x.log", full)
+    log(root, "2026-12-19", "pi-watch-x.log", full[:2])  # pulled while the watch was still writing
+    log(root, "2026-12-19", "watch-a.log", [
+        "2026-12-19T10:00:00+00:00 1650:DD0A 01",
+        "2026-12-19T10:01:00+00:00 1650:DD0A CHANGE 01 -> no response",
+        "2026-12-19T10:10:00+00:00 1650:DD0A CHANGE no response -> 03",
+    ])
+    assert json.loads(run(capsys, "DD0A", "--json").out)["covered_dropped"] == 1
+
+
+def test_runs_of_one_log_meeting_in_one_second_are_compared_in_file_order(root, capsys):
+    log(root, "2026-12-16", "watch-gate.log", [  # back-to-back runs of one log, both reading DD0A in one second
+        "2026-12-16T10:00:00+00:00 connected: 2 reads per pass -> x",
+        "2026-12-16T10:00:00+00:00 1201:D938 00",
+        "2026-12-16T10:00:01+00:00 1650:DD0B 01",
+        "2026-12-16T10:00:01+00:00 connected: 2 reads per pass -> x",
+        "2026-12-16T10:00:01+00:00 1650:DD0B 02",
+        "2026-12-16T10:00:02+00:00 1201:D938 00",
+    ])
+    data = json.loads(run(capsys, "DD0B", "--json").out)
+    assert [(e["t"], e["old"], e["new"]) for e in data["events"]] == [("2026-12-16T10:00:01Z", "01", "02")]
+
+
+def test_a_part_copy_cut_inside_the_runs_last_second_is_not_the_base(root, capsys):
+    full = [
+        "2026-12-16T10:00:00+00:00 connected: 1 reads per pass -> x",
+        "2026-12-16T10:00:00+00:00 1650:DD0A 0d",
+        "2026-12-16T10:00:05+00:00 1650:DD0A CHANGE 0d -> 02",
+        "2026-12-16T10:00:05+00:00 1650:DD0A CHANGE 02 -> 01",
+    ]
+    log(root, "2026-12-16", "watch-drive.log", full)
+    log(root, "2026-12-16", "pi-watch-drive.log", full[:3])
+    log(root, "2026-12-16", "watch-b.log", ["2026-12-16T11:00:00+00:00 connected: 1 reads per pass -> x",
+                                            "2026-12-16T11:00:00+00:00 1650:DD0A 02"])
+    data = json.loads(run(capsys, "DD0A", "--json", "--between-logs").out)
+    assert ("2026-12-16T11:00:00Z", "01", "02") in [(e["t"], e["old"], e["new"]) for e in data["events"]]
+
+
+def test_a_steady_watch_starting_in_the_second_another_stopped_lists_one_change(root, capsys):
+    log(root, "2026-12-19", "watch-a.log", ["2026-12-19T10:00:00+00:00 connected: 1 reads per pass -> x",
+                                            "2026-12-19T10:00:00+00:00 1201:D938 00",
+                                            "2026-12-19T10:00:10+00:00 1201:D938 CHANGE 00 -> 01"])
+    log(root, "2026-12-19", "watch-b.log", ["2026-12-19T10:00:10+00:00 connected: 2 reads per pass -> x",
+                                            "2026-12-19T10:00:10+00:00 1201:D938 02",
+                                            "2026-12-19T10:00:10+00:00 1631:D003 05",
+                                            "2026-12-19T10:40:00+00:00 1631:D003 CHANGE 05 -> 06"])
+    log(root, "2026-12-19", "watch-c.log", ["2026-12-19T11:00:00+00:00 connected: 1 reads per pass -> x",
+                                            "2026-12-19T11:00:00+00:00 1201:D938 02"])
+    data = json.loads(run(capsys, "D938", "--json", "--between-logs").out)
+    assert [(e["old"], e["new"]) for e in data["events"] if e["uncertain"]].count(("01", "02")) <= 1

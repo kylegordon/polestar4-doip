@@ -1928,8 +1928,8 @@ def cmd_events(args):
         raise SystemExit("events takes one DID, e.g. DD0A")
     did = dids[0]
     modules = set(hex_list(args.module, "--module"))
-    if not all(math.isfinite(v) and v >= 0 for v in (args.gap, args.window)):
-        raise SystemExit("--gap and --window take a number of seconds, 0 or more")
+    if not all(math.isfinite(v) and 0 <= v <= 30 * 86400 for v in (args.gap, args.window)):
+        raise SystemExit("--gap and --window take a number of seconds, 0 to 30 days")
     root = store.root()
     days = event_days(args.date)
     keep_days = {datetime.date.fromisoformat(d) for d in days} if args.date else None
@@ -1975,7 +1975,7 @@ def cmd_events(args):
     # The same change with identical stamps in two logs (copies, two watches) is one change; its logs are all listed.
     unique = analysis.dedupe(found)
     logs_of = {(c.module, c.t, c.old, c.new, c.n): logs for c, logs in unique}
-    changes, covered = analysis.drop_covered([c for c, _ in unique], stats["cover"])
+    changes, covered = analysis.drop_covered([c for c, _ in unique], stats["cover"], logs_of)
     across_logs = [c for c in changes if c.why == "logs"]
     if not args.between_logs:
         changes = [c for c in changes if c.why != "logs"]
@@ -1985,7 +1985,8 @@ def cmd_events(args):
     mark_day_set = set(read_days)
     for c in changes:
         d = ((c.since if c.since is not None and c.since < c.t else c.t) - datetime.timedelta(seconds=args.window)).date()
-        while d <= (c.t + datetime.timedelta(seconds=args.window)).date():
+        # +1 day: mark folders go by local date, which in summer is a day ahead of UTC late in the evening
+        while d <= (c.t + datetime.timedelta(seconds=args.window)).date() + datetime.timedelta(days=1):
             mark_day_set.add(d.isoformat())
             d += datetime.timedelta(days=1)
     marks, bad_marks = all_marks(sorted(mark_day_set & set(run)))
@@ -2002,7 +2003,8 @@ def cmd_events(args):
             "uncertain_from": since.isoformat() + "Z" if since else None,
             "bare_stamps": any(c.bare for c in group),
             "marks": [{"offset_s": off, "mark": mask(text)}
-                      for off, text in analysis.marks_near(marks, first.t, args.window, since)],
+                      for off, text in analysis.marks_near(marks, first.t, args.window, since,
+                                                                    max(c.t for c in group))],
         })
     seen = sorted(stats["modules_seen"])
     where_hidden = {k: sorted((m, mask(log)) for m, log in stats["hidden_where"][k]) for k in analysis.HIDDEN_KINDS}
@@ -2069,7 +2071,7 @@ def cmd_events(args):
          "lists them)" % plural(len(across_logs), "change")),
         (n_unparsed, "%s of the DID not understood" % plural(n_unparsed, "line")),
         (len(covered), "%s with no exact time dropped: the exact changes of the module in %s window, on any day "
-         "read, lead from its old value to its new one" % (plural(len(covered), "change"), "its" if len(covered) == 1 else "their")),
+         "read, form one unbroken chain from its old value to its new one" % (plural(len(covered), "change"), "its" if len(covered) == 1 else "their")),
         (span_stats["overlapping"], "%s not compared with the run before: %s before it ended (a part copy of a log)"
          % (plural(span_stats["overlapping"], "watch run"), "it starts" if span_stats["overlapping"] == 1
             else "they start")),
@@ -2996,8 +2998,9 @@ def main(argv=None):
                    help="also list changes between separate watch logs (a run's first value differs from the end value "
                         "of the module's latest earlier run, in another log; no exact time). Counted, not listed, by default")
     s.add_argument("--window", type=float, default=120, metavar="SECONDS",
-                   help="list the marks this close to an event's start, either side; for an event with no exact time, "
-                        "from this long before the start of its window (default 120; the text shows the nearest 10)")
+                   help="list the marks from this long before an event's start (for an event with no exact time, the "
+                        "start of its window) to this long after its latest change (default 120; the text shows the "
+                        "nearest 10)")
     add_json(s)
     s.set_defaults(fn=cmd_events)
 
