@@ -6,6 +6,8 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 ## 2026-12-19 - Power modes
 
 - `catalogue/signals.yaml`: `power_mode` values relabelled from parked/awake to what locking and unlocking showed, with the evidence from a reanalysis of every watch (stays P: what moves 01 to 02 and the switch-off are untested). New P entries `minutes_mode_01`, `minutes_mode_02`, `minutes_mode_0d` (`1A01:430F`).
+- `catalogue/signals.yaml`: from two parked climate watches, new `climate_rise_4a33` (P, renamed after the second watch) and `twelve_v_follow_413a` (P, then C once the second watch held power mode steady for one fall and one rise); `climate_follow_4a29` renamed (stays C).
+- `docs/findings.md`: the 2026-12-19 climate signals and leads.
 - `docs/findings.md`: power mode wording, the `430F` counters, an `E500` lead and `D134`/`41F8`/`4231`/`4232` not found.
 
 ## 2026-12-18 - Offline analysis: `timein`, `stepsize`, `similar --identity`

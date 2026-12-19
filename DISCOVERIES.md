@@ -12,15 +12,19 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 
 ## 2026.12.19 - Power modes and a parked climate warm-up
 
-Every module reports one of three power modes. A reanalysis of every recorded watch and snapshot from 2026-11-11 to 2026-12-18, checked against the session marks and Home Assistant's lock history, ties two of the three modes to locking and unlocking. The central module also counts the minutes spent in each mode. A parked watch through two remote climate starts and stops found a dynamics-module reading that steps with the 12 V output, and another that rises after each climate start. A dynamics-module reading already confirmed to follow climate was renamed to match how it moves.
+Every module reports one of three power modes. A reanalysis of every recorded watch and snapshot from 2026-11-11 to 2026-12-18, checked against the session marks and Home Assistant's lock history, ties two of the three modes to locking and unlocking. The central module also counts the minutes spent in each mode. Two parked watches through remote climate starts and stops found a dynamics-module reading that steps with the 12 V output, and another that rises after each climate start. A dynamics-module reading already confirmed to follow climate was renamed to match how it moves.
 
-**New, Provisional**
+**New Confirmed**
 
 #### 1601 Vehicle dynamics / parking brake (VDDM)
 - `1601:413A` parked: 90 within about 1 s of the 12 V output current reading 0, 390 within about 1 s of it coming back
   - Parked on 2026-12-19, with climate switched on and off three times from Home Assistant (a wake and two passes, marked), it fell to 90 within about 1 s of each of the three times the 12 V output current reached 0 (about 5 minutes after each climate stop) and went back to 390 within about 1 s of the two restarts at the climate starts.
-  - Power mode was not in that watch. In earlier wide watches that read both, 90 appeared only in power mode `01` (five watches on 2026-11-12 and 2026-11-13), but mode `01` also read 390 (four watches on 2026-11-12 and 2026-11-13). A power-mode drop about 5 minutes after the climate stop could cause both changes, so it stays Provisional.
+  - Power mode was not in that first watch, so a second parked watch later on 2026-12-19 added it. Power mode stayed `01` throughout. The 12 V output current reached 0 about 5 minutes after the climate stop and it fell to 90 1 s later; at the next climate start the current came back and it returned to 390 1 s later.
+  - Four falls and three rises over the two watches, one of each with power mode watched.
+  - Snapshots agree: of the 18 that read it, the 12 V output current and power mode (2026-11-14 to 2026-12-18), 17 read 390 with the current above 0, in all three power modes, and the one at 90 (2026-12-10) had the current at 0.
   - It also reads 530, 670, 700 and 810 with the car on (see Leads).
+
+**New, Provisional**
 
 #### 1A01 Central electronics / body (CEM)
 - `1A01:430F` bytes 3-5, 12-14 and 24-26: minutes in each power mode
@@ -32,10 +36,10 @@ Every module reports one of three power modes. A reanalysis of every recorded wa
 **Stronger, still Provisional**
 
 #### 1601 Vehicle dynamics / parking brake (VDDM)
-- `1601:4A33` rises within a few minutes of a climate start, then falls slowly
-  - It rose at both climate starts on 2026-11-22 and at all three on 2026-12-19, by 136 to 233 counts on 2026-12-19, peaking 2 to 5 minutes after the start.
-  - It then fell with climate still on (711 to 580 before the stop that ended the first pass on 2026-12-19, with a second, smaller rise in between) and went on falling after the stop. There is no step at the stop, only a slower fall after it, so the return is not tied to an action and it stays Provisional.
-  - Meaning and unit unknown.
+- `1601:4A33` rises within a few minutes of a climate start, sometimes again later while it runs; falls slowly after, with no step at the stop
+  - It rose at both climate starts on 2026-11-22 and at all four in two watches on 2026-12-19, by 45 to 241 counts to a first peak 1.5 to 3.5 minutes after the start. It also rose from 624 to 685 from about 20 s after a fifth start on 2026-12-19, when the watch was cut short.
+  - In three of the six climate runs watched to their stop it rose again later by 28 counts or more while climate ran, and by 10 counts in a fourth (the second pass on 2026-11-22): in the second watch's 20-minute pass it fell to 588, then rose to 726 by the stop, together with a later surge in the confirmed climate-following reading. In the other two (the start that woke the car in the first watch on 2026-12-19, and the first pass on 2026-11-22) it fell steadily after its peak, but both stopped within about 1.5 minutes of the peak, so a later rise could have been missed.
+  - At 1 s reads on 2026-12-19 there is no step at the stop. At the three stops in the first watch on 2026-12-19 it was already falling and went on falling. At the stop in the second watch it was flat and turned down within about 3 s. On 2026-11-22, read only every 9 s, the faster fall at the first stop and the turn-down at the second both came in the read that spans the stop. The stop can end a rise but returns it to no set level, so it stays Provisional. Meaning and unit unknown.
 
 #### Every module except 1202, 1251, 1656 and 1B61
 - `DD0A` power mode
@@ -54,6 +58,7 @@ Every module reports one of three power modes. A reanalysis of every recorded wa
   - Published as rising within about a minute of a climate start and falling back within about 20 s of a stop, from two passes on 2026-11-22.
   - On 2026-12-19 the start and stop timing held at all three starts and stops: at each stop it fell from 460-630 to its resting value (about 360-400) within about 20 s.
   - The correction is to what happens while climate runs: its peaks come in surges (799 two minutes into the first pass, 758 five minutes into the second), and in the first pass it dropped back to rest for about a minute 2.5 minutes before the stop, with climate still on.
+  - A second watch later on 2026-12-19 showed the same: 399 to 803 within 2 minutes of the start that also woke the car, back to rest for under a minute six minutes in, then about 500 for nearly 5 minutes, another surge from about twelve minutes in peaking at 767, and 739 to 427 within 16 s of the stop.
 
 **Leads**
 
