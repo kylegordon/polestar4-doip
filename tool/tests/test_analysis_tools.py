@@ -348,6 +348,49 @@ def test_embedded_copy_is_read_from_its_field_only():
         assert identity.embedded_verdict(bad, bad) == "unreadable"
 
 
+def test_embedded_copy_verdicts_on_values_as_stored(tmp_path, monkeypatch):
+    """The copies as privacy.mask_embedded writes them: a stand-in block still parses, stand-ins under one key keep
+    equal and different, and the zeros written without a key are masked, never equal."""
+    monkeypatch.setenv("P4_ROOT", str(tmp_path))  # no install key in this tree
+    def stored(serial, key):
+        return privacy.mask_embedded(0xED20, bytes.fromhex("f1aa" + "ab" * 8 + "f18c" + serial), key).hex()
+    key = b"k" * 32
+    assert stored(SERIAL, key) != stored(SERIAL, None)  # the stand-in path ran
+    assert identity.embedded_verdict(stored(SERIAL, key), stored(SERIAL, key)) == "equal"
+    assert identity.embedded_verdict(stored(SERIAL, key), stored(OTHER, key)) == "different"
+    assert identity.embedded_verdict(stored(SERIAL, None), stored(SERIAL, None)) == "masked"
+    assert identity.embedded_verdict(stored(SERIAL, key), stored(SERIAL, None)) == "masked"
+    # a filler stored under another key is not recognised: there is no key in this test's tree
+    assert identity.embedded_verdict(stored("99999999", key), stored("99999999", key)) == "equal"
+
+
+def test_a_damaged_key_is_warned_about_once(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("P4_ROOT", str(tmp_path))
+    monkeypatch.setattr(identity, "_key_warned", set())
+    (tmp_path / "local").mkdir()
+    (tmp_path / "local" / "privacy-key").write_text("not a key\n")
+    block = "f1aa" + "ab" * 8 + "f18c" + SERIAL
+    for _ in range(2):
+        assert identity.embedded_verdict(block, block) == "equal"
+    err = capsys.readouterr().err
+    assert err.count("warning:") == 1 and "not a 64-digit hex key" in err and SERIAL not in err
+
+
+def test_filler_stored_as_a_stand_in_is_still_a_filler(tmp_path, monkeypatch):
+    monkeypatch.setenv("P4_ROOT", str(tmp_path))
+
+    def stored(serial):  # as a scan writes it, under this install's key (made on first use)
+        return privacy.stored_value(0xED20, bytes.fromhex("f1aa" + "ab" * 8 + "f18c" + serial))
+    assert "99999999" not in stored("99999999")
+    assert identity.embedded_verdict(stored("99999999"), stored("99999999")) == "placeholder"
+    assert identity.embedded_verdict(stored("12345678"), stored("12345678")) == "placeholder"
+    assert identity.embedded_verdict(stored("99999999"), stored("12345678")) == "not comparable"
+    assert identity.embedded_verdict(stored("99999999"), stored(SERIAL)) == "not comparable"
+    assert identity.embedded_verdict(stored(SERIAL), stored(SERIAL)) == "equal"
+    assert identity.embedded_verdict(stored(SERIAL), stored(OTHER)) == "different"
+    assert len(identity._fillers(4)) == 25 and all(identity._kind(f) == "placeholder" for f in identity._fillers(4) if any(f))
+
+
 def test_identity_compares_within_one_day_only(root, capsys):
     mods = {m: ["F18C", "ED20", "EDA0", "D001"] for m in ("1A01", "1A02", "1A03", "1A04")}
     mods["1A09"] = ["F18C", "ED20", "E001", "E002", "E003", "E004", "E005", "E006"]

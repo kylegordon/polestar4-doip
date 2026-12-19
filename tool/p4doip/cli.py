@@ -1848,7 +1848,8 @@ IDENTITY_NOTES = [
     "`not read`: no answered record of that DID for one of the modules, or an identity block with no serial field. "
     "`unreadable`: an identity block that does not parse, or holds more than one serial field. "
     "`not comparable`: never read on the same "
-    "day, or values of different kinds (a filler against a real value).",
+    "day, or values of different kinds (a filler against a real value). A filler stored as a stand-in is "
+    "recognised only under this install's key (local/privacy-key); under another key it reads as a real value.",
     "No serial is printed. Part numbers are the same on every car of a build; catalogue/hardware.yaml lists them.",
 ]
 

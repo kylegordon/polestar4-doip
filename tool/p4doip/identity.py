@@ -8,6 +8,8 @@ in ED20/EDA0 is stored as a keyed stand-in (raw in records written before that c
 equal or different against another one written the same day, but not against a value from an earlier day. So a verdict
 is only as good as that day's masking.
 """
+import functools
+import sys
 from typing import Callable, Iterable
 
 from . import privacy
@@ -34,11 +36,52 @@ def overlap(a: set, b: set) -> float:
     return len(a & b) / len(a | b) if a or b else 0.0
 
 
+def _fillers(n: int) -> list[bytes]:
+    """Every n-byte value _kind calls a filler: one hex digit repeated, or a run of rising digits."""
+    digits = 2 * n
+    return ([bytes.fromhex(c * digits) for c in _RISING]
+            + [bytes.fromhex(_RISING[i:i + digits]) for i in range(len(_RISING) - digits + 1)])
+
+
+_key_warned: set[str] = set()
+
+
+@functools.lru_cache(maxsize=4)
+def _filler_stand_ins_for(key: bytes) -> frozenset[bytes]:
+    tag = SERIAL_DID.to_bytes(2, "big")
+    return frozenset(privacy.mask_embedded(EMBEDDED_DIDS[0], tag + f, key)[2:] for f in _fillers(SERIAL_LEN))
+
+
+def _filler_stand_ins() -> frozenset[bytes]:
+    """The stand-ins privacy.mask_embedded writes for the filler serials under this install's key: since that
+    change a stored filler copy no longer looks like one. Empty when there is no readable key (none is made here),
+    so fillers stored under another install's key still read as real values. A key file that is there but cannot
+    be used is warned about once: filler copies stored under it would read as real values, and two of them as equal."""
+    path = privacy._key_path()
+    why = "is not a 64-digit hex key"
+    try:
+        key = privacy._read_key(path)
+    except FileNotFoundError:
+        return frozenset()
+    except OSError as e:
+        key, why = None, "cannot be read (%s)" % e.strerror
+    except ValueError:  # not text: the message would quote a byte of the file
+        key = None
+    if key is None:
+        if path not in _key_warned:
+            _key_warned.add(path)
+            print("warning: %s %s; filler serials stored as stand-ins read as real values" % (path, why), file=sys.stderr)
+        return frozenset()
+    return _filler_stand_ins_for(key)
+
+
 def _kind(raw: bytes) -> str:
     text = raw.hex()
     if not any(raw):
         return MASKED
     if len(raw) >= 2 and (len(set(text)) == 1 or text in _RISING):
+        return PLACEHOLDER
+    if len(raw) == SERIAL_LEN and raw in _filler_stand_ins():
         return PLACEHOLDER
     return "real"
 
