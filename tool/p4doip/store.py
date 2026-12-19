@@ -162,19 +162,20 @@ def hazard_clears(files: list[tuple[str, float]] | None = None) -> set[tuple[str
     return out
 
 
-def load_scans(target: int, day: str | None = None) -> dict[int, dict]:
+def load_scans(target: int, day: str | None = None, cache: bool = True) -> dict[int, dict]:
     """Best recorded result per DID for a module, across every run day (or just one day with `day`).
 
     A DID that has ever answered OK stays OK (later refusals or timeouts are the car's state, not
     the DID going away); a timeout never replaces a definite answer. Among equals the latest wins.
     A hazard record outranks everything unless `p4 clear-hazard` cleared that record (see hazard_clears).
-    Cached against the scan files' mtimes (new appends invalidate): do not mutate the returned dict.
+    Cached against the scan files' mtimes (new appends invalidate): do not mutate the returned dict. `cache=False`
+    keeps the result out of the cache, for a reader that walks every module and day once and keeps little of it.
     """
     files = [(p, os.stat(p).st_mtime) for p in sorted(glob.glob(os.path.join(root(), "runs", day or "*", "scan-%04X.jsonl" % target)))]
     clear_files = _clear_files()  # from every day: a clear written today applies to an older day's record
     key = (root(), target, day)
     hit = _SCANS_CACHE.get(key)
-    if hit is not None and files + clear_files == hit[0]:
+    if cache and hit is not None and files + clear_files == hit[0]:
         return hit[1]
     cleared = hazard_clears(clear_files)
     out: dict[int, dict] = {}
@@ -194,7 +195,8 @@ def load_scans(target: int, day: str | None = None) -> dict[int, dict]:
                 out[did] = rec
             elif retryable(out[did]) and rec["status"] == "nrc" and not retryable(rec):
                 out[did] = rec  # a definitive refusal replaces an older transient one
-    _SCANS_CACHE[key] = (files + clear_files, out)
+    if cache:
+        _SCANS_CACHE[key] = (files + clear_files, out)
     return out
 
 

@@ -71,6 +71,8 @@ Speed, wheel-speed and brake-pressure readings that agree across modules (`1601`
 decodes, but they cannot be shown to be independent measurements, so they are counted as one source when grading.
 `1601:E3E4`-`E3E7` and `1631:D003` share one scale and the same low-speed floor (`1601:E36E` has the same floor on its
 own scale), and the `1675` and `1701` pressure words differ by a near-constant offset.
+The offline commands for these comparisons are `./p4 stepsize` (a DID's value resolution and floor), `./p4 timein`
+(seconds in a state) and `./p4 similar --identity` (overlap, part numbers and a serial verdict per module pair); see `README.md`.
 
 ## Divergence traps: never transfer across these
 
