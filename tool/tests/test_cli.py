@@ -737,7 +737,7 @@ def test_strings_reads_utf16_and_hexwrapped_and_identity_dids(root, capsys):
     (["strings", "all"], False), (["--retries", "3", "correlate", "2026-11-11"], False), (["mark", "x"], False),
     (["known", "1316"], False), (["diff", "a", "b"], False), (["signals"], False), (["--help"], False),
     (["similar", "1316"], False), (["similar", "--identity"], False), (["timein", "1601:E3B5", "--by", "1601:E37B"], False),
-    (["stepsize", "1601:E3E4"], False), (["scandiff", "1601"], False), (["dtcdiff"], False), (["ranges", "--all"], False),
+    (["stepsize", "1601:E3E4"], False), (["events", "DD0A"], False), (["scandiff", "1601"], False), (["dtcdiff"], False), (["ranges", "--all"], False),
     (["whois", "1316"], True), (["sweep", "--plan", "plan.yaml"], True), (["read", "1601:E37B"], True),
     (["doctor"], True), (["hazards"], False), (["did", "E37B"], False), (["runs"], False), (["tree"], False),
     (["export"], False), (["report"], False), (["crosscheck"], False), (["crosscheck", "--write"], False),

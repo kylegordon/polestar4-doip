@@ -173,12 +173,16 @@ def run_days(root: str) -> list[str]:
     return days
 
 
+def watch_log_paths(root: str, day: str) -> list[str]:
+    """The watch logs of a run day (`watch-*.log`, and `*-watch-*.log` pulled from another machine), sorted."""
+    d = os.path.join(root, "runs", day)
+    return sorted(set(glob.glob(os.path.join(d, "watch-*.log")) + glob.glob(os.path.join(d, "*-watch-*.log"))))
+
+
 def watch_logs(root: str, day: str, utc: bool = False) -> list[Log]:
     """Every watch log of a run day, read with analysis.readings (`utc`: see analysis.Clock)."""
-    d = os.path.join(root, "runs", day)
-    paths = sorted(set(glob.glob(os.path.join(d, "watch-*.log")) + glob.glob(os.path.join(d, "*-watch-*.log"))))
     out = []
-    for p in paths:
+    for p in watch_log_paths(root, day):
         st: dict = {}
         with open(p) as f:
             rs = analysis.readings(f, datetime.date.fromisoformat(day), st, utc)

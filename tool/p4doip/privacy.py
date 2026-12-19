@@ -42,6 +42,8 @@ PHONE = re.compile(r"\+[1-9][0-9]{1,2}[ -]?[0-9]{2,4}[ -]?[0-9]{3,4}[ -]?[0-9]{3
 
 PRINTABLE_RUN = re.compile(rb"[\x20-\x7e]{4,}")
 HEX_RUN = re.compile(rb"(?:[0-9a-fA-F]{2}){4,}")
+OTHER_DIGITS = re.compile(r"[^\W0-9\uff10-\uff19_\D]")  # a decimal digit, not ASCII or full-width
+FAILURE_TEXT = re.compile(r"(?:NRC|NACK) [0-9a-fA-F]{2}|no response")
 
 
 # DIDs that carry identifiers next to public part numbers. ED20 and EDA0 are tagged identity records: a run of
@@ -338,6 +340,38 @@ def _hex_runs(raw: bytes, min_len: int) -> list[str]:
     return out
 
 
+def _raw_runs(raw: bytes, min_len: int) -> list[str]:
+    """Unmasked printable runs: plain ASCII, UTF-16LE/BE and hex-wrapped text anywhere in a payload."""
+    return ([m.group().decode("ascii") for m in PRINTABLE_RUN.finditer(raw)]
+            + _utf16_runs(raw, min_len) + _hex_runs(raw, min_len))
+
+
+def decodes_to_identifier(hexdata: str) -> bool:
+    """True when any text this value decodes to would be changed by `mask`: an identifier carried as text in a DID
+    that is not on the private lists. It reads what `readable_text` and `readable_runs` read, before masking, and
+    also UTF-16 text at any offset or in any share of the value. Fails closed: a value that is not hex, nor a
+    watch's `NRC xx`, `NACK xx` or `no response`, counts as holding one."""
+    try:
+        raw = bytes.fromhex(hexdata)
+    except ValueError:
+        return not FAILURE_TEXT.fullmatch(hexdata)
+    whole = hexwrapped(utf16_ascii(raw)).strip(b"\x00\xff\x20")
+    texts = _raw_runs(raw, 4)
+    if whole and sum(1 for c in whole if 32 <= c < 127) / len(whole) >= 0.9:  # the whole-text reading, as readable_text
+        texts.append("".join(chr(c) if 32 <= c < 127 else "." for c in whole))
+    # UTF-16 text at any byte offset and in any share of the payload (_utf16_runs needs half a lane of zeros), whole
+    # and not split into ASCII runs, so an email with non-ASCII letters or full-width digits is matched too.
+    # Digits of other scripts become "." (a table of 16-bit values 0x0E50-0x0E59, such as cell voltages of about
+    # 3.66 V, reads as Thai digits).
+    texts += [OTHER_DIGITS.sub(".", raw[k:].decode(enc, errors="replace"))
+              for enc in ("utf-16-le", "utf-16-be") for k in (0, 1)]
+    # UTF-8 text (non-ASCII letters and digits). Its digits of other scripts are kept for the mask: a table of
+    # 16-bit words such as 0xD9A5 reads the same as Arabic-Indic digits, and such a value is hidden rather than
+    # risk showing an identifier (none of the values logged to 2026-12-19 is).
+    texts.append(raw.decode("utf-8", errors="replace"))
+    return any(mask(t) != t for t in texts)
+
+
 def readable_runs(hexdata: str, min_len: int = 4) -> list[str]:
     """Every printable text run anywhere in a DID value, masked and de-duplicated.
 
@@ -349,9 +383,7 @@ def readable_runs(hexdata: str, min_len: int = 4) -> list[str]:
         raw = bytes.fromhex(hexdata)
     except ValueError:
         return []
-    runs = [m.group().decode("ascii") for m in PRINTABLE_RUN.finditer(raw)]
-    runs += _utf16_runs(raw, min_len)
-    runs += _hex_runs(raw, min_len)
+    runs = _raw_runs(raw, min_len)
     out: list[str] = []
     for run in runs:
         run = run.strip()

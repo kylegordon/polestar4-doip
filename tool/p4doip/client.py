@@ -34,6 +34,7 @@ def nrc_name(code: int) -> str:
 # A test module that keeps saying "response pending" must not hold the tool forever: cap the replies
 # per request and turn the cap into an ordinary timeout (the DID stays retryable for the next run).
 MAX_PENDING = 8
+DRAIN_LIMIT_S = 2.0  # longest the client swallows late answers after a timed-out read (_drain)
 
 # NRCs that mean "ask again", not "this DID does not exist": busyRepeatRequest and requestSequenceError
 # (the latter after a dropped reply). They must never become a permanent answer in runs/.
@@ -244,7 +245,7 @@ class DoIP:
                 self._lost("gateway closed the connection")
             self.buf += chunk
 
-    def _drain(self, quiet: float = 0.25, limit: float = 2.0) -> None:
+    def _drain(self, quiet: float = 0.25, limit: float = DRAIN_LIMIT_S) -> None:
         """After a timeout, swallow late answers so they are not mistaken for the next request's."""
         end = time.monotonic() + limit
         while time.monotonic() < end and self._recv(min(end, time.monotonic() + quiet)) is not None:
