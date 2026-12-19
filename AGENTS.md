@@ -2,7 +2,8 @@
 
 Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHANGELOG.md` first.
 
-- Only `./p4` talks to the car. No raw sockets, no ad hoc scripts against the gateway. The read-only guard
+- Only `./p4` talks to the car. No raw sockets, no ad hoc scripts against the gateway. After any edit under `tool/` or `catalogue/hazards.yaml`, the full
+  suite (`./p4 test`) passes before the next car-facing `./p4` command and before code is synced to the in-car laptop. The read-only guard
   (`ALLOWED_SIDS` in `tool/p4doip/client.py`, hazards in `catalogue/hazards.yaml`) runs from the working
   tree, so treat any edit under `tool/` or `catalogue/hazards.yaml` as a change to what reaches the car.
 - Hazards: never read `1301:EE13` or `1301:EE14` (blocked); `1251` (head-up display) `D110`, `D904`, `D905`, `D992`, `D993`, `D995`-`D998` are caution (needs `--allow-caution` or
@@ -44,10 +45,17 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   move the tag to the new HEAD and edit the release so the tagged code matches its notes. Before releasing, apply the
   Open questions rule below to the new entry and to any older caveat met along the way: answer it from the data in the
   same pass; never ship or report it as "not checked yet".
-- Before every push: `scripts/prepublish-check.sh` (run it after `git add`: it checks the index and
+- Before every push: `scripts/prepublish-check.sh` (run it after `git add` and the commit: it checks the index and
   history, not the working tree), the tests (`./p4 test`, or `pytest tool/tests` on a
   host) and, after code changes, `ruff check tool/p4doip web scripts`, `mypy tool/p4doip`,
   `shellcheck p4 scripts/*.sh web/start.sh`. CI runs all of them plus the image build.
+  Run this list once per push, last: after the final review fixes, `git add -A` and the commit, just
+  before `git push`. Any change to tracked files, the index or HEAD after this run means running it again, and a failure in it
+  reopens review for the fix hunks. CI runs after the push, when the commit is already public, so it is
+  no substitute. During fix rounds run only the affected test modules, as one `-k` expression
+  (`./p4 test -k "test_privacy or test_client"`); an edit under `tool/` or `catalogue/hazards.yaml`
+  always includes `test_client` and `test_hazards`. These subsets never replace the full run. Review subagents read the diff rather
+  than running the suite (2026-12-19: these runs were about 35% of the agent's time on commits).
 - Never commit `local/`, `runs/`, `captures/`, `external/` or `NEXT.md`, the VIN, or the name of any
   third-party diagnostic tool.
 - Saved readings: `privacy.stored_value` writes zeros for `MASKED_DIDS` and, in `ED20`, `EDA0` and `F13F`
