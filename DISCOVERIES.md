@@ -10,11 +10,22 @@ New Provisional, Stronger, still Provisional, Corrections, Leads, Not found). Wi
 heading per module from catalogue/modules.yaml (a short group name when one heading covers several modules), in address order. Each signal is one bullet, "`MODULE:DID` plain name", in DID order,
 with the evidence as plain sub-bullets that name other signals in words, not codes. -->
 
-## 2026.12.20 - Climate air routing, face vents, mirror defrost and vehicle-to-load
+## 2026.12.20 - Power modes, climate air routing, face vents, mirror defrost and vehicle-to-load
+
+Every module reports one of three power modes. A reanalysis of every recorded watch and snapshot from 2026-11-11 to 2026-12-18, checked against the session marks and Home Assistant's lock history, ties two of the three modes to locking and unlocking. The central module also counts the minutes spent in each mode. Three parked watches through remote climate starts and stops found a dynamics-module reading that steps with the 12 V output, and two more that rise after climate starts. A dynamics-module reading already confirmed to follow climate was renamed to match how it moves.
 
 The owner sat in the parked car and worked through the climate screen while the climate module was watched: front air distribution, max defrost, recirculation, the temperature ends, front and rear modes, and all four electronic face vents, each step at least twice each way where the screen allowed. A vehicle-to-load (V2L) session with a lamp on the inlet adaptor, and a mirror defrost test with the body module watched, followed. A reanalysis of the logs found that the drive units carry the pack voltage in a second reading that holds with high voltage off.
 
 **New Confirmed**
+
+#### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:413A` parked: 90 within about 1 s of the 12 V output current reading 0, 390 within about 1 s of it coming back
+  - Parked on 2026-12-19, with climate switched on and off three times from Home Assistant (a wake and two passes, marked), it fell to 90 within about 1 s of each of the three times the 12 V output current reached 0 (about 5 minutes after each climate stop) and went back to 390 within about 1 s of the two restarts at the climate starts.
+  - Power mode was not in that first watch, so a second parked watch later on 2026-12-19 added it. Power mode stayed `01` throughout. The 12 V output current reached 0 about 5 minutes after the climate stop and it fell to 90 1 s later; at the next climate start the current came back and it returned to 390 1 s later.
+  - A third parked watch that evening, with the charge cable in but not charging, repeated both with power mode `01`. The 12 V output current reached 0 about 7.5 minutes after a short climate run stopped by itself, and it read 90 in the same second. When the current came back with the next climate start, it was 390 1 s later. The owner took the car before the next fall.
+  - Five falls and four rises over the three watches, two of each with power mode watched.
+  - Snapshots agree: of the 18 that read it, the 12 V output current and power mode (2026-11-14 to 2026-12-18), 17 read 390 with the current above 0, in all three power modes, and the one at 90 (2026-12-10) had the current at 0.
+  - It also reads 530, 670, 700 and 810 with the car on (see Leads).
 
 #### 1650 Charger and charge inlet (CDD)
 - `1650:EE18` bytes 0-1: AC voltage at the inlet (0.1 V), charging and vehicle-to-load
@@ -84,6 +95,16 @@ The owner sat in the parked car and worked through the climate screen while the 
 
 **New, Provisional**
 
+#### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:4A31` rises within about 30 s of a climate start with the car already awake, and in some surges while it runs; falls by 15 to 41 counts from about 10 to 15 s after the stop
+  - At the six climate starts with the car already awake (two from the app on 2026-11-22 and four from Home Assistant in three parked watches on 2026-12-19) it rose by 27 to 83 counts. At 1 s reads on 2026-12-19 the rise began 6 to 22 s after the start and peaked 10 to 50 s after it; two of those four fell back by 12 and 22 counts within 15 s.
+  - At the four starts on 2026-12-19 the 12 V output current came back 5 to 9 s before climate showed as running, and it has not been seen coming back without a climate start, so the rise could follow either.
+  - The two starts that woke the car did not show it: one rose by 35 counts about a minute after the start, the other crept up by 10 counts over 3 minutes with no surge.
+  - It also rose mid-run with no start, each time after a short dip: by 78 counts four minutes into the second pass of the first watch on 2026-12-19, a minute before a surge in the confirmed climate-following reading peaked, and by 60 counts in the second watch.
+  - After each rise it eased back over minutes with climate still on (589 to 539 over 14 minutes in the third watch).
+  - At all six stops with reads after them it fell by 15 to 41 counts within about 30 s, starting 11 to 14 s after the stop where it was read every second, then partly recovered. On 2026-12-19 these falls came minutes before the 12 V output current stopped, so they follow the climate stop.
+  - It stays Provisional because dips of that size also come while climate runs (three in the first watch's climate runs on 2026-12-19), only the timing marks the stop, it returns to no set level, and the starts do not separate climate from the 12 V output. Meaning and unit unknown.
+
 #### 1631, 1637 Drive units (BCM, IEM)
 - `1631:EEB8`, `1637:EEB8` high-voltage battery voltage at the drive unit, in quarter volts
   - In all 33 snapshots that read it with the confirmed pack voltage (eight days from 2026-11-11 to 2026-12-18, 391.8 to 457.0 V), each count was 0.2494 to 0.2500 V, at the front and the rear.
@@ -100,6 +121,11 @@ The owner sat in the parked car and worked through the climate screen while the 
 - `1A01:421E` set with mirror defrost (`80` on, `00` off)
   - It followed the same three ons and two offs as the door mirror heaters on 2026-12-20.
   - Provisional: in a snapshot taken with remote climate on, on 2026-11-22 before the 4.3.0 update, it read `80` while both door mirror heaters were off.
+- `1A01:430F` bytes 3-5, 12-14 and 24-26: minutes in each power mode
+  - Each of these three counters went up by one a minute while the car stayed in one power mode, and held in the other two: bytes 3-5 in `01` (232 to 272 in 39 minutes on 2026-12-16), bytes 12-14 in `02` (5 to 59 in 54 minutes on 2026-11-14; 3 to 35 in 32 minutes on 2026-12-18), bytes 24-26 in `0d` (13 to 41 in 28 minutes on 2026-11-14).
+  - They do not count every minute: over 162 minutes on 2026-11-22, with a software update in between, they rose by only 11 in `01` and 10 in `02`.
+  - The counters dropped back to low values across some gaps between snapshot days (2026-11-14 to 2026-11-20, 2026-12-05 to 2026-12-10, 2026-12-16 to 2026-12-18) but kept rising across others. What resets them is not established.
+  - Rest of the reply: bytes 0-2, 6-11 and 15-23 (six more 3-byte counters) not decoded.
 - `1A01:4443` bit `0x40`: set with mirror defrost
   - The same three ons and two offs on 2026-12-20, and the same 2026-11-22 reading as above.
   - Rest of the reply: not decoded (the door bits stay a lead).
@@ -115,108 +141,6 @@ The owner sat in the parked car and worked through the climate screen while the 
 - `1A11:D961` byte 1: passenger left (door-side) face vent, left/right position
   - Here left is high: 65 for fully left and 4 for fully right. It moved right twice but left only once as a change, because the second "fully left" found it already there.
   - Rest of the reply: byte 0 target, byte 2 moving flag.
-
-**Stronger**
-
-#### 1650 Charger and charge inlet (CDD)
-- `1650:EE19` bytes 0-1: charger DC output current: about 0.6 to 2 A while V2L ran, 0 at both stops
-  - The lamp's own load was too small to see.
-  - Rest of the reply: bytes 2-7 not decoded.
-- `1650:EE1C` AC charge power: a fixed 3215 the whole time V2L runs
-  - It did not move with the lamp off or on. It read 0 at both V2L stops and 3215 at both starts.
-- `1650:EE24` charge cable lock: V2L locks the adaptor 2 to 3 s after power starts (both starts) and unlocks it within a second of the stop button with the car unlocked
-  - With the car locked (it had locked itself with the owner inside), the adaptor stayed locked after the stop until the car was unlocked. It also locked once with no V2L start, between that unlock and the adaptor being pulled out.
-- `1650:EE32` charge inlet LEDs: `00000100` is blue; it alternates with off about once a second all the time V2L runs, so the LED flashes
-  - The toggling stopped within a second of both V2L stops and resumed within 6 s of both starts. The owner saw the inlet flashing deep blue.
-
-#### 1A11 Climate (CCM)
-- `1A11:D927` byte 1, `1A11:D929` byte 1: front temperature flaps reach their ends at LO and HI
-  - LO took both to 2 and HI to 97 (the target byte to 0 and 100), twice each way on 2026-12-20.
-  - Rest of `D927` and `D929`: byte 0 the moving command, byte 2 `21` settled and `20` moving (not decoded as signals).
-
-**Corrections**
-
-#### 1650 Charger and charge inlet (CDD)
-- `1650:EE12` is not the AC supply voltage
-  - With the V2L adaptor in it read 356 to 368 whether V2L ran or not, apart from short spikes,, while the inlet voltage read 230 V. It reads about 232 on AC charges and about 1530 on DC, and is unavailable with nothing plugged in. Renamed for what it shows, a reading that depends on what is plugged in, unit not known. Still Provisional.
-- `1650:EE18`: the earlier lead "moves with AC charge power (about 0.54 x it)" was a coincidence at 20 A; it is the inlet voltage (above).
-
-#### 1A11 Climate (CCM)
-- `1A11:9804` byte 3: climate running follows climate starting, not the in-car off button
-  - Switching the front and rear off in the car (twice on 2026-12-20) left it on, and the blower reading's on flag stayed on too.
-  - Rest of the reply: bytes 0-2 and 4-5 not decoded.
-
-**Leads**
-
-#### 1601, 1691 Vehicle dynamics / parking brake (VDDM, ?)
-- `1691:E3E9` moved with the rear motor speed for the first time
-  - On earlier days it only read its resting value. In a minute of driving on 2026-12-20 it tracked the provisional rear motor speed reading over 25 paired reads, lagging a little while the car slowed hard. One minute on one day.
-
-#### 1635 HV battery (BECM)
-- `1635:4027` only rises, about one a day
-  - It rose by 39 from 2026-11-11 to 2026-12-20, about one a day on average, at no fixed time (on 2026-12-18 between 17:31 and 17:45).
-
-#### 1650 Charger and charge inlet (CDD)
-- `1650:EE12` plateau follows what is plugged in
-  - About 232 with an AC cable, 1530 on DC, 362 with the V2L adaptor and unavailable with nothing plugged in, with short spikes at V2L starts and stops and at other times. One V2L session.
-- Ten more charger values read differently in the one snapshot taken with V2L running than in every earlier snapshot. A watch through a V2L start and stop, with a bigger load, is needed to see which follow it.
-
-#### 1A01 Central electronics / body (CEM)
-- `1A01:4027` only rises, about one a day
-  - It rose from 459 on 2026-11-20 to 489 on 2026-12-20, about one a day, at no fixed time (on 2026-12-16 between 19:40 and 22:43).
-- `1A01:42EF` flicker does not follow rain or speed
-  - Driving with no wiper movement it flickered the same way, 15 to 19 times in each of three 5-minute slots (2026-12-19, and twice on 2026-12-20 under a dry forecast), from a standstill to 113 km/h with no link to speed.
-- `1A01:460B` rose by 2 to 3 counts with mirror defrost on and fell at the off
-  - Earlier snapshots read it higher with the steering wheel heat on and with the fog lamps on, so it may be a 12 V load reading. One session.
-- `1A01:EFAD` pulses from `0000` to `0004` for about a second
-  - 12 to 18 times in each of the same three 5-minute drive slots, at times no closer to the flicker above than chance would give.
-
-#### 1A11 Climate (CCM)
-- `1A11:D910` follows the front blower
-  - On 2026-12-20 it moved with the blower level at most blower changes, sometimes a read ahead of it, which on 2026-11-22 kept the two from lining up read for read.
-- `1A11:D959`, `1A11:D95D`: the side-window preset makes the driver vents swing
-  - The driver's "all to side windows" preset made both driver left/right targets alternate between two values (37 and 83, 22 and 81) at every read, in step. The reads were about 7 s apart, so the real swing period is not known. One pass.
-
-**Not found**
-
-#### 1A11 Climate (CCM)
-- Rear climate auto against manual: both read the same in the rear climate byte, and nothing else on the climate module changed at the two rear auto steps.
-- Sync and Eco (one press each): no change on the climate module beyond the blower easing down, which it was already doing.
-- Mirror defrost: no change on the climate module at any on or off.
-
-## 2026.12.19 - Power modes and a parked climate warm-up
-
-Every module reports one of three power modes. A reanalysis of every recorded watch and snapshot from 2026-11-11 to 2026-12-18, checked against the session marks and Home Assistant's lock history, ties two of the three modes to locking and unlocking. The central module also counts the minutes spent in each mode. Three parked watches through remote climate starts and stops found a dynamics-module reading that steps with the 12 V output, and two more that rise after climate starts. A dynamics-module reading already confirmed to follow climate was renamed to match how it moves.
-
-**New Confirmed**
-
-#### 1601 Vehicle dynamics / parking brake (VDDM)
-- `1601:413A` parked: 90 within about 1 s of the 12 V output current reading 0, 390 within about 1 s of it coming back
-  - Parked on 2026-12-19, with climate switched on and off three times from Home Assistant (a wake and two passes, marked), it fell to 90 within about 1 s of each of the three times the 12 V output current reached 0 (about 5 minutes after each climate stop) and went back to 390 within about 1 s of the two restarts at the climate starts.
-  - Power mode was not in that first watch, so a second parked watch later on 2026-12-19 added it. Power mode stayed `01` throughout. The 12 V output current reached 0 about 5 minutes after the climate stop and it fell to 90 1 s later; at the next climate start the current came back and it returned to 390 1 s later.
-  - A third parked watch that evening, with the charge cable in but not charging, repeated both with power mode `01`. The 12 V output current reached 0 about 7.5 minutes after a short climate run stopped by itself, and it read 90 in the same second. When the current came back with the next climate start, it was 390 1 s later. The owner took the car before the next fall.
-  - Five falls and four rises over the three watches, two of each with power mode watched.
-  - Snapshots agree: of the 18 that read it, the 12 V output current and power mode (2026-11-14 to 2026-12-18), 17 read 390 with the current above 0, in all three power modes, and the one at 90 (2026-12-10) had the current at 0.
-  - It also reads 530, 670, 700 and 810 with the car on (see Leads).
-
-**New, Provisional**
-
-#### 1601 Vehicle dynamics / parking brake (VDDM)
-- `1601:4A31` rises within about 30 s of a climate start with the car already awake, and in some surges while it runs; falls by 15 to 41 counts from about 10 to 15 s after the stop
-  - At the six climate starts with the car already awake (two from the app on 2026-11-22 and four from Home Assistant in three parked watches on 2026-12-19) it rose by 27 to 83 counts. At 1 s reads on 2026-12-19 the rise began 6 to 22 s after the start and peaked 10 to 50 s after it; two of those four fell back by 12 and 22 counts within 15 s.
-  - At the four starts on 2026-12-19 the 12 V output current came back 5 to 9 s before climate showed as running, and it has not been seen coming back without a climate start, so the rise could follow either.
-  - The two starts that woke the car did not show it: one rose by 35 counts about a minute after the start, the other crept up by 10 counts over 3 minutes with no surge.
-  - It also rose mid-run with no start, each time after a short dip: by 78 counts four minutes into the second pass of the first watch on 2026-12-19, a minute before a surge in the confirmed climate-following reading peaked, and by 60 counts in the second watch.
-  - After each rise it eased back over minutes with climate still on (589 to 539 over 14 minutes in the third watch).
-  - At all six stops with reads after them it fell by 15 to 41 counts within about 30 s, starting 11 to 14 s after the stop where it was read every second, then partly recovered. On 2026-12-19 these falls came minutes before the 12 V output current stopped, so they follow the climate stop.
-  - It stays Provisional because dips of that size also come while climate runs (three in the first watch's climate runs on 2026-12-19), only the timing marks the stop, it returns to no set level, and the starts do not separate climate from the 12 V output. Meaning and unit unknown.
-
-#### 1A01 Central electronics / body (CEM)
-- `1A01:430F` bytes 3-5, 12-14 and 24-26: minutes in each power mode
-  - Each of these three counters went up by one a minute while the car stayed in one power mode, and held in the other two: bytes 3-5 in `01` (232 to 272 in 39 minutes on 2026-12-16), bytes 12-14 in `02` (5 to 59 in 54 minutes on 2026-11-14; 3 to 35 in 32 minutes on 2026-12-18), bytes 24-26 in `0d` (13 to 41 in 28 minutes on 2026-11-14).
-  - They do not count every minute: over 162 minutes on 2026-11-22, with a software update in between, they rose by only 11 in `01` and 10 in `02`.
-  - The counters dropped back to low values across some gaps between snapshot days (2026-11-14 to 2026-11-20, 2026-12-05 to 2026-12-10, 2026-12-16 to 2026-12-18) but kept rising across others. What resets them is not established.
-  - Rest of the reply: bytes 0-2, 6-11 and 15-23 (six more 3-byte counters) not decoded.
 
 **Stronger, still Provisional**
 
@@ -238,6 +162,24 @@ Every module reports one of three power modes. A reanalysis of every recorded wa
   - On 2026-12-19, read on the dynamics module only and with no mark at the time, Home Assistant recorded an unlock as the owner came to the car and it stayed `01`. It went to `02` 10 s later, in the same second as our remote climate-off command and with a door open by Home Assistant's next update, so the cause is not separated. It went to `0d` when the car was switched on, 39 s after it went to `02`.
   - Still Provisional: what moves it from `01` to `02` (a door opening or someone sitting in) has not been tested, and on (`0d`) has two marked switch-ons (the drive start on 2026-11-11 and the reverse test on 2026-11-14, with a third on 2026-11-13 between two snapshots) and no marked switch-off.
 
+**Stronger, already Confirmed**
+
+#### 1650 Charger and charge inlet (CDD)
+- `1650:EE19` bytes 0-1: charger DC output current: about 0.6 to 2 A while V2L ran, 0 at both stops
+  - The lamp's own load was too small to see.
+  - Rest of the reply: bytes 2-7 not decoded.
+- `1650:EE1C` AC charge power: a fixed 3215 the whole time V2L runs
+  - It did not move with the lamp off or on. It read 0 at both V2L stops and 3215 at both starts.
+- `1650:EE24` charge cable lock: V2L locks the adaptor 2 to 3 s after power starts (both starts) and unlocks it within a second of the stop button with the car unlocked
+  - With the car locked (it had locked itself with the owner inside), the adaptor stayed locked after the stop until the car was unlocked. It also locked once with no V2L start, between that unlock and the adaptor being pulled out.
+- `1650:EE32` charge inlet LEDs: `00000100` is blue; it alternates with off about once a second all the time V2L runs, so the LED flashes
+  - The toggling stopped within a second of both V2L stops and resumed within 6 s of both starts. The owner saw the inlet flashing deep blue.
+
+#### 1A11 Climate (CCM)
+- `1A11:D927` byte 1, `1A11:D929` byte 1: front temperature flaps reach their ends at LO and HI
+  - LO took both to 2 and HI to 97 (the target byte to 0 and 100), twice each way on 2026-12-20.
+  - Rest of `D927` and `D929`: byte 0 the moving command, byte 2 `21` settled and `20` moving (not decoded as signals).
+
 **Corrections**
 
 #### 1601 Vehicle dynamics / parking brake (VDDM)
@@ -246,6 +188,16 @@ Every module reports one of three power modes. A reanalysis of every recorded wa
   - On 2026-12-19 the start and stop timing held at all three starts and stops: at each stop it fell from 460-630 to its resting value (about 360-400) within about 20 s.
   - The correction is to what happens while climate runs: its peaks come in surges (799 two minutes into the first pass, 758 five minutes into the second), and in the first pass it dropped back to rest for about a minute 2.5 minutes before the stop, with climate still on.
   - A second watch later on 2026-12-19 showed the same: 399 to 803 within 2 minutes of the start that also woke the car, back to rest for under a minute six minutes in, then about 500 for nearly 5 minutes, another surge from about twelve minutes in peaking at 767, and 739 to 427 within 16 s of the stop.
+
+#### 1650 Charger and charge inlet (CDD)
+- `1650:EE12` is not the AC supply voltage
+  - With the V2L adaptor in it read 356 to 368 whether V2L ran or not, apart from short spikes, while the inlet voltage read 230 V. It reads about 232 on AC charges and about 1530 on DC, and is unavailable with nothing plugged in. Renamed for what it shows, a reading that depends on what is plugged in, unit not known. Still Provisional.
+- `1650:EE18`: the earlier lead "moves with AC charge power (about 0.54 x it)" was a coincidence at 20 A; it is the inlet voltage (above).
+
+#### 1A11 Climate (CCM)
+- `1A11:9804` byte 3: climate running follows climate starting, not the in-car off button
+  - Switching the front and rear off in the car (twice on 2026-12-20) left it on, and the blower reading's on flag stayed on too.
+  - Rest of the reply: bytes 0-2 and 4-5 not decoded.
 
 **Leads**
 
@@ -261,17 +213,41 @@ Every module reports one of three power modes. A reanalysis of every recorded wa
 - `1601:4A32` dips while climate runs
   - It dipped by 21 to 43 counts at the same three starts and again, deeper, mid-run in the first pass, recovering the same way. One session only.
 
+#### 1601, 1691 Vehicle dynamics / parking brake (VDDM, ?)
+- `1691:E3E9` moved with the rear motor speed for the first time
+  - On earlier days it only read its resting value. In a minute of driving on 2026-12-20 it tracked the provisional rear motor speed reading over 25 paired reads, lagging a little while the car slowed hard. One minute on one day.
+
 #### 1635 HV battery (BECM)
+- `1635:4027` only rises, about one a day
+  - It rose by 39 from 2026-11-11 to 2026-12-20, about one a day on average, at no fixed time (on 2026-12-18 between 17:31 and 17:45).
 - `1635:4946` toggles while climate runs
   - On 2026-12-19 it toggled by one count 61 times during the three climate-on periods and only twice outside them, within 3 minutes of the stop that ended the first pass. Its level did not change.
 
+#### 1650 Charger and charge inlet (CDD)
+- `1650:EE12` plateau follows what is plugged in
+  - About 232 with an AC cable, 1530 on DC, 362 with the V2L adaptor and unavailable with nothing plugged in, with short spikes at V2L starts and stops and at other times. One V2L session.
+- Ten more charger values read differently in the one snapshot taken with V2L running than in every earlier snapshot. A watch through a V2L start and stop, with a bigger load, is needed to see which follow it.
+
 #### 1A01 Central electronics / body (CEM)
-- `1A01:42EF` flickers on a dry evening too
+- `1A01:4027` only rises, about one a day
+  - It rose from 459 on 2026-11-20 to 489 on 2026-12-20, about one a day, at no fixed time (on 2026-12-16 between 19:40 and 22:43).
+- `1A01:42EF` flicker does not follow rain or speed
   - Parked on 2026-12-19, on a dry evening by the owner's report, it flickered from `000082` to `000282` 124 times in the 55 minutes before the owner came to the car, each time for a second or less, with climate off and then on. Earlier it flickered the same way in rain with the car on, so the flicker does not show a wet screen.
+  - Driving with no wiper movement it flickered the same way, 15 to 19 times in each of three 5-minute slots (2026-12-19, and twice on 2026-12-20 under a dry forecast), from a standstill to 113 km/h with no link to speed.
+- `1A01:460B` rose by 2 to 3 counts with mirror defrost on and fell at the off
+  - Earlier snapshots read it higher with the steering wheel heat on and with the fog lamps on, so it may be a 12 V load reading. One session.
 - `1A01:E500` bytes 0-6: odometer and clock stamp of a record
   - Bytes 0-2 matched the car's odometer in km and bytes 3-6 are a stamp in the clock all modules share. Seven different stamps were read, dated 2026-11-12 to 2026-12-18, all while the car was parked and with no tool of ours connected.
   - The two stamps inside Home Assistant's history, on 2026-12-13 and 2026-12-18, both fell about three hours after an overnight charge finished, with the cable still in.
   - Rest of the reply: not decoded.
+- `1A01:EFAD` pulses from `0000` to `0004` for about a second
+  - 12 to 18 times in each of the same three 5-minute drive slots, at times no closer to the flicker above than chance would give.
+
+#### 1A11 Climate (CCM)
+- `1A11:D910` follows the front blower
+  - On 2026-12-20 it moved with the blower level at most blower changes, sometimes a read ahead of it, which on 2026-11-22 kept the two from lining up read for read.
+- `1A11:D959`, `1A11:D95D`: the side-window preset makes the driver vents swing
+  - The driver's "all to side windows" preset made both driver left/right targets alternate between two values (37 and 83, 22 and 81) at every read, in step. The reads were about 7 s apart, so the real swing period is not known. One pass.
 
 **Not found**
 
@@ -282,14 +258,19 @@ Every module reports one of three power modes. A reanalysis of every recorded wa
 #### 1635 HV battery (BECM)
 - `1635:4804` did not follow climate on 2026-12-19: over a wake and two climate passes it moved only between 55 and 59.
 
-#### The 41 modules that answer D134
-- `D134` one-byte reading that never changed on the 41 modules that answer it.
-  - It read `00` in all 1,461 snapshot and 1,053 watch readings from 2026-11-11 to 2026-12-18: in all three power modes, while charging and during remote climate.
-
 #### 1A01 Central electronics / body (CEM)
 - `1A01:41F8` read `00` in all 104 snapshots, in every power mode.
 - `1A01:4231` read `ff` in all 104 snapshots, in every power mode.
 - `1A01:4232` read `00` in all 104 snapshots, in every power mode.
+
+#### 1A11 Climate (CCM)
+- Rear climate auto against manual: both read the same in the rear climate byte, and nothing else on the climate module changed at the two rear auto steps.
+- Sync and Eco (one press each): no change on the climate module beyond the blower easing down, which it was already doing.
+- Mirror defrost: no change on the climate module at any on or off.
+
+#### The 41 modules that answer D134
+- `D134` one-byte reading that never changed on the 41 modules that answer it.
+  - It read `00` in all 1,461 snapshot and 1,053 watch readings from 2026-11-11 to 2026-12-18: in all three power modes, while charging and during remote climate.
 
 ## 2026.12.13 - Charge inlet lights, climate, seat heating, windows and drive units
 
