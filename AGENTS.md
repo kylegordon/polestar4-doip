@@ -53,7 +53,7 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   earlier drives, charges and days. Check each hit against the raw lines and the catalogue, grade it under the Evidence
   rules (a log correlation is a lead, or P with repeated clean steps against a C reference; never C without marked
   actions), and put what it finds into the same push or release. Keep the scripts and output in
-  `local/analysis/sweep-<day>/`. Skip it only for pushes that change no signal (code, wording, tests).
+  `local/analysis/sweep-<day>/`, run as part of the one analysis script (New runs). Skip it only for pushes that change no signal (code, wording, tests).
 - Before every push: `scripts/prepublish-check.sh` (run it after `git add` and the commit: it checks the index and
   history, not the working tree), the tests (`./p4 test`, or `pytest tool/tests` on a
   host) and, after code changes, `ruff check tool/p4doip web scripts`, `mypy tool/p4doip`,
@@ -78,7 +78,8 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   these is fixed whenever found, even after the caps below. Anything else (an edge case no real watch, scan, copy, export or
   site build would produce, or a change that alters no output) goes on a follow-up list for the owner, not into the change.
   The Before every push checks are never deferred. At most two Copilot reviews of a PR on GitHub, and one adversarial
-  concrete-input agent per PR (not per push); for this repo these caps replace any per-push rule in other instructions.
+  concrete-input agent per PR (not per push). Any commit or PR gets at most three local review rounds: the first
+  full round, one round scoped to the fix hunks, and the final full round before the push. For this repo these caps replace any per-push rule in other instructions.
   A fix made after the caps still gets a review scoped to its hunks and the Before every push checks; out-of-scope
   findings are then reported, not fixed.
 - Commit straight to `main`, one coherent change at a time; stage the whole tree (`git add -A`) so a docs
@@ -121,6 +122,9 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   excluded, restart `p4-run`), and (6) tell the owner, after each run or at the end of the day, the findings,
   what to do on the next drive, what the in-car laptop will scan and watch next (and why), and whether the unreleased changes are worth a release now (with the reason). Queue a new pairwise question in `catalogue/checks.yaml`
   (our own wording, no confidence field) rather than in notes; keep extra scripts in `local/analysis/<run>/`.
+  To save tokens (owner 2026-12-20), steps (1)-(3) and the reference sweep run as one script that writes a short
+  report of hits: reuse and extend the latest `local/analysis/` script rather than writing a new one each time, read
+  the report once, and open raw `runs/` lines only for the hits being graded.
 - Open questions before grading or release: before writing "not tested", "unknown" or "whether ... is not known" into
   `catalogue/`, `docs/` or `DISCOVERIES.md`, and again before `scripts/release.sh`, check whether DIDs already in `runs/` (or
   the owner's Home Assistant history) can answer it, and run that analysis first. Only questions that need the car stay open.
