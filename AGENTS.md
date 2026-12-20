@@ -82,6 +82,14 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   full round, one round scoped to the fix hunks, and the final full round before the push. For this repo these caps replace any per-push rule in other instructions.
   A fix made after the caps still gets a review scoped to its hunks and the Before every push checks; out-of-scope
   findings are then reported, not fixed.
+- Token budget (owner 2026-12-20: sessions of 400-1,100 turns cost 70-250M input tokens; tool output was small):
+  - One session per job: a live car session, one analysis day, a code change or a release. Start a fresh session
+    between jobs rather than carrying a car session's context into catalogue or release work.
+  - Commits that change no code (only `catalogue/` other than `hazards.yaml`, `docs/`, `DISCOVERIES.md`,
+    `CHANGELOG.md`, `README.md`) skip the review subagents, the concrete-input agent and Copilot; the Before every
+    push checks still run. Code changes and any edit to `catalogue/hazards.yaml` keep the full review.
+  - Tests: the full `./p4 test` runs once before a car-facing command, a laptop sync or a push, not after each edit.
+  - Batch shell work: combine searches and reads into one call rather than many single `grep`/`sed` calls.
 - Commit straight to `main`, one coherent change at a time; stage the whole tree (`git add -A`) so a docs
   migration cannot leave replacements untracked.
 - Two sites. `web/` is the PRIVATE status site (raw `runs/`/`local/` data, GPS, VIN-bearing records): trusted
