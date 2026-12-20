@@ -157,3 +157,13 @@
   bar: {min_days: 2, min_pairs: 30, r_min: 0.98, slope: [0.9, 1.1]}
   opened: 2026-12
   note: A met bar shows a speed, not which wheel. All four wheels move together in a straight line, so the wheel needs tight turns in both directions with the steering angle. Agreement between modules on speed is one source, not a second measurement.
+
+- id: eeb8-pack-voltage
+  signal: drive_unit_pack_voltage
+  hypothesis: 1631:EEB8 at 0.25 V per count reads the same as the pack voltage 1635:497C.
+  kind: linear
+  a: {did: "1631:EEB8", scale: 0.25}
+  b: {did: "1635:497C", scale: 0.01}
+  bar: {min_days: 2, min_pairs: 30, r_min: 0.98, slope: [0.98, 1.02]}
+  opened: 2026-12
+  note: No watch has read both yet (snapshots only; the CHARGE suite reads both from 2026-12-20 evening). A met bar shows a shared scale, not the step C needs; C needs a marked charge start and stop twice with both watched. Check that the Intercept is near zero. 1637:EEB8 reads the same as 1631 (median difference 0 on 11 days).

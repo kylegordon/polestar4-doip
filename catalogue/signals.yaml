@@ -83,6 +83,8 @@
 # the car before unplugging), each within 6 s of the door lock 1A12:4054. No cable: two unlock/relock cycles left it at 00000202. 101 and 002
 # were seen briefly at an AC charge start and stop on 2026-11-20, not on 2026-12-11. Published until then as "AC charge state" (P).
 # Both intermediate pairs repeated in order with audible clicks on two wallbox stops and resumes (2026-12-16, watch-ledcolour).
+# V2L (2026-12-20, marked, watch-v2l): locked the adaptor 2-3 s after power started at both starts (0202 -> 0101 -> 0201); unlocked within
+# 1 s of the stop button with the car unlocked; with the car locked it stayed 0201 after the stop until the car was unlocked.
 - {id: charge_cable_lock, module: "1650", did: "EE24", name: "Charge cable lock", values: {"00000202": "not locked (or no cable)", "00000201": "locked (cable locked in the inlet)", "00000001": "unlocking (first transition)", "00000002": "unlocking (second transition)", "00000102": "locking (first transition)", "00000101": "locking (second transition)"}, confidence: C,
    examples: [{raw: "00000201", value: "locked (cable locked in the inlet)"}, {raw: "00000202", value: "not locked (or no cable)"}]}
 # EE32 labels corrected 2026-12-15: 01010100 began within 11 s of the lid opening at four earlier openings (2026-11-14, three on
@@ -90,7 +92,9 @@
 # so it is not the lid state. 00000100 seen once (2026-12-13 04:00:12, as the charge state went from charging to paused).
 # 2026-12-16 watch-ledcolour: owner saw steady green at both wallbox stops and flashing green on both resumes.
 # 2026-12-16 watch-ledblue: solid teal/blue at two openings without a cable, back to zero at both closures.
-- {id: inlet_leds, module: "1650", did: "EE32", name: Charge inlet LEDs, values: {"00000000": "off", "01010100": "solid teal/blue after the lid opens (times out after about 3 min)", "00010000": "green on", "00000100": "seen once, at a charge pause"}, confidence: C,
+# 2026-12-20 V2L (marked): 00000100/00000000 alternated about once a second all the time V2L ran, stopped within 1 s of both stops and
+# resumed within 6 s of both starts; the owner saw the inlet flashing deep blue.
+- {id: inlet_leds, module: "1650", did: "EE32", name: Charge inlet LEDs, values: {"00000000": "off", "01010100": "solid teal/blue after the lid opens (times out after about 3 min)", "00010000": "green on", "00000100": "blue (alternates with off about once a second while V2L runs, so the LED flashes; also seen once at a charge pause)"}, confidence: C,
    examples: [{raw: "01010100", value: "solid teal/blue after the lid opens (times out after about 3 min)"}, {raw: "00010000", value: "green on"}]}
 
 # -- body (CEM 1A01) -------------------------------------------------------
@@ -194,10 +198,84 @@
    examples: [{raw: "c003fc", value: []}]}
 
 # -- climate (CCM 1A11) ----------------------------------------------------
+# 2026-12-20 LO/HI both sides twice: LO -> byte 0 = 0, actual 2; HI -> byte 0 = 100, actual 97.
 - {id: temp_flap_fl, module: "1A11", did: "D927", name: Front-left (passenger) temperature flap position (actual), offset: 1, len: 1, type: u, confidence: C,
    examples: [{raw: "434421", value: 68}]}
 - {id: temp_flap_fr, module: "1A11", did: "D929", name: Front-right (driver) temperature flap position (actual), offset: 1, len: 1, type: u, confidence: C,
    examples: [{raw: "5a5b21", value: 91}]}
+
+# -- added 2026-12-20 owner in car, climate air routing (local/session-log.md 19:54-20:23, runs/2026-12-20/watch-climroute.log;
+# MAX AC watch-maxac.log 20:38-20:41). Byte 0 of these 3-byte flap replies is the moving command, byte 1 the actual position,
+# byte 2 21 settled / 20 moving. Driver flap held: face 69, feet 28, windscreen only 0, max defrost 99 (54 once with face+feet,
+# 14 briefly with feet+windscreen; auto put it at 14 and the passenger flap at 83 four times, at feet once). Face<->feet, feet<->windscreen, max defrost on/off: twice each way, marked. Switching the driver's feet
+# outlet off (20:02:29) moved D92B and not D931, which fixes the side.
+- {id: front_distribution_driver, module: "1A11", did: "D92B", name: "Driver-side front air distribution flap position (actual)", offset: 1, len: 1, type: u, confidence: C,
+   examples: [{raw: "454521", value: 69}, {raw: "1c1c21", value: 28}, {raw: "000021", value: 0}]}
+# Passenger flap held: face 29, feet 73, feet+windscreen 83, max defrost 0-1 (the scale runs the other way from the driver's).
+- {id: front_distribution_passenger, module: "1A11", did: "D931", name: "Passenger-side front air distribution flap position (actual)", offset: 1, len: 1, type: u, confidence: C,
+   examples: [{raw: "1d1d21", value: 29}, {raw: "494921", value: 73}, {raw: "535321", value: 83}]}
+# 980A bytes 0-1 follow D931 and D92B, intermediate values included, at every step above (byte 3 is the rear flap).
+- {id: front_distribution_passenger_2, module: "1A11", did: "980A", name: "Passenger-side front air distribution flap position (second reading)", offset: 0, len: 1, type: u, confidence: C,
+   examples: [{raw: "1d450039", value: 29}, {raw: "491c0039", value: 73}]}
+- {id: front_distribution_driver_2, module: "1A11", did: "980A", name: "Driver-side front air distribution flap position (second reading)", offset: 1, len: 1, type: u, confidence: C,
+   examples: [{raw: "1d450039", value: 69}, {raw: "491c0039", value: 28}]}
+# Recirculation on 50-51, off 0 (twice each way); 99 with max defrost (twice) and with the front off (twice); 50 with MAX AC.
+# 25-28 through the 2026-11-22 remote starts; 99 for the last 12 minutes of the 2026-11-21 one, in 24 of 26 snapshots on
+# 2026-11-14 with the front in auto or manual and in all 7 on 2026-11-11 (front mode 0b): 99 is not only max defrost or front off. Which end is outside air is not established.
+- {id: recirc_flap, module: "1A11", did: "D925", name: "Front air flap moved by recirculation (actual position)", offset: 1, len: 1, type: u, confidence: C,
+   examples: [{raw: "333221", value: 50}, {raw: "000021", value: 0}, {raw: "646321", value: 99}]}
+- {id: recirc_flap_2, module: "1A11", did: "980B", name: "Front air flap moved by recirculation (second reading)", offset: 1, len: 1, type: u, confidence: C,
+   examples: [{raw: "0033005f0f3f0f415d0461", value: 51}, {raw: "0000005f0f3f0f415d0461", value: 0}]}
+# Front mode: manual<->auto, off<->on, max defrost and MAX AC on/off twice each way (2026-12-20). 00 also all through the
+# remote starts of 2026-11-21 and 2026-11-22 with climate running; 0b in 8 reads, all on 2026-11-11 (7 snapshots and the
+# drive start at 16:51:15), not decoded.
+- {id: front_climate_mode, module: "1A11", did: "D922", name: Front climate mode set in the car, offset: 0, len: 1,
+   values: {"00": "off (also during remote starts)", "01": manual, "0a": auto, "09": "max defrost or max AC", "0b": "not decoded (read only on 2026-11-11)"}, confidence: C,
+   examples: [{raw: "010c", value: manual}, {raw: "0a0c", value: auto}, {raw: "090c", value: "max defrost or max AC"}, {raw: "0000", value: "off (also during remote starts)"}]}
+# Rear off/on twice each way; rear auto and manual both read 0c.
+- {id: rear_climate_on, module: "1A11", did: "D922", name: Rear climate on, offset: 1, len: 1, values: {"0c": "on", "00": "off"}, confidence: C,
+   examples: [{raw: "0a0c", value: "on"}, {raw: "0a00", value: "off"}]}
+
+# Electronic face vents (2026-12-20 owner in car, local/session-log.md 20:25-20:36 "vents"; watch-climroute.log): one left/right
+# and one up/down motor per vent. Byte 0 target, byte 1 actual (follows within one 7 s pass), byte 2 21 settled / 20 moving.
+# The sense differs by vent (up is low on the driver side, high on the passenger side; left is high only on D961). All four go
+# to a parked set (left/right 50, D95B/D95F 0, D963 80, D967 90) when windscreen air or max defrost comes on (2+2, 19:58-20:09), the
+# value also read with climate off. D959/D95B (driver centre) and D965/D967 (passenger centre) placed by elimination (never moved alone).
+- {id: vent_driver_left_lr, module: "1A11", did: "D959", name: "Driver left (centre) face vent, left/right position (low = left)", offset: 1, len: 1, type: u, confidence: C,
+   examples: [{raw: "1a1a21", value: 26}, {raw: "5f5f21", value: 95}]}
+- {id: vent_driver_left_ud, module: "1A11", did: "D95B", name: "Driver left (centre) face vent, up/down position (low = up)", offset: 1, len: 1, type: u, confidence: C,
+   examples: [{raw: "0f0f21", value: 15}, {raw: "5d5d21", value: 93}]}
+- {id: vent_driver_right_lr, module: "1A11", did: "D95D", name: "Driver right (door-side) face vent, left/right position (low = left)", offset: 1, len: 1, type: u, confidence: C,
+   examples: [{raw: "040421", value: 4}, {raw: "3f3f21", value: 63}]}
+- {id: vent_driver_right_ud, module: "1A11", did: "D95F", name: "Driver right (door-side) face vent, up/down position (low = up)", offset: 1, len: 1, type: u, confidence: C,
+   examples: [{raw: "0f0f21", value: 15}, {raw: "5a5a21", value: 90}]}
+# D961: right twice (20:33:07, 20:35:53), left once as a marked change (20:35:24); round 2 "left" found it already left.
+- {id: vent_pass_left_lr, module: "1A11", did: "D961", name: "Passenger left (door-side) face vent, left/right position (high = left)", offset: 1, len: 1, type: u, confidence: P,
+   examples: [{raw: "414121", value: 65}, {raw: "040421", value: 4}]}
+- {id: vent_pass_left_ud, module: "1A11", did: "D963", name: "Passenger left (door-side) face vent, up/down position (high = up)", offset: 1, len: 1, type: u, confidence: C,
+   examples: [{raw: "5d5d21", value: 93}, {raw: "0c0c21", value: 12}]}
+- {id: vent_pass_right_lr, module: "1A11", did: "D965", name: "Passenger right (centre) face vent, left/right position (low = left)", offset: 1, len: 1, type: u, confidence: C,
+   examples: [{raw: "040421", value: 4}, {raw: "464621", value: 70}]}
+- {id: vent_pass_right_ud, module: "1A11", did: "D967", name: "Passenger right (centre) face vent, up/down position (high = up)", offset: 1, len: 1, type: u, confidence: C,
+   examples: [{raw: "616121", value: 97}, {raw: "0f0f21", value: 15}]}
+# Even DIDs D958-D966: bytes 4-5 rise with target changes of the next odd DID (more steps than changes seen at 7 s reads; one session) and rose
+# over the whole month (D958 ebb5 on 2026-11-10 to ed80 on 2026-12-20). Bytes 0-1 vary between days, not decoded.
+- {id: vent_move_count_d958, module: "1A11", did: "D958", name: "Face vent motor movement count (driver left (centre) vent left/right)", offset: 4, len: 2, type: u, confidence: P,
+   examples: [{raw: "093f0000ed80", value: 60800}]}
+- {id: vent_move_count_d95a, module: "1A11", did: "D95A", name: "Face vent motor movement count (driver left (centre) vent up/down)", offset: 4, len: 2, type: u, confidence: P,
+   examples: [{raw: "057e00000db0", value: 3504}]}
+- {id: vent_move_count_d95c, module: "1A11", did: "D95C", name: "Face vent motor movement count (driver right (door-side) vent left/right)", offset: 4, len: 2, type: u, confidence: P,
+   examples: [{raw: "08870000eed3", value: 61139}]}
+- {id: vent_move_count_d95e, module: "1A11", did: "D95E", name: "Face vent motor movement count (driver right (door-side) vent up/down)", offset: 4, len: 2, type: u, confidence: P,
+   examples: [{raw: "05c600000d12", value: 3346}]}
+- {id: vent_move_count_d960, module: "1A11", did: "D960", name: "Face vent motor movement count (passenger left (door-side) vent left/right)", offset: 4, len: 2, type: u, confidence: P,
+   examples: [{raw: "087e00000a72", value: 2674}]}
+- {id: vent_move_count_d962, module: "1A11", did: "D962", name: "Face vent motor movement count (passenger left (door-side) vent up/down)", offset: 4, len: 2, type: u, confidence: P,
+   examples: [{raw: "06bc00000907", value: 2311}]}
+- {id: vent_move_count_d964, module: "1A11", did: "D964", name: "Face vent motor movement count (passenger right (centre) vent left/right)", offset: 4, len: 2, type: u, confidence: P,
+   examples: [{raw: "095d0000081a", value: 2074}]}
+- {id: vent_move_count_d966, module: "1A11", did: "D966", name: "Face vent motor movement count (passenger right (centre) vent up/down)", offset: 4, len: 2, type: u, confidence: P,
+   examples: [{raw: "05c4000008e8", value: 2280}]}
 
 # -- added 2026-11-11 (drives + full scan; evidence in local/references.md) ------------------
 - {id: vehicle_speed, module: "1631", did: "D003", name: Vehicle speed, type: u, scale: 0.0140625, unit: " km/h", confidence: C,
@@ -295,6 +373,21 @@
 # Bonnet: same byte, bit 80, seen once each way on 2026-11-12 (42 -> c2 open; e2 -> 62 shut).
 - {id: bonnet_ajar, module: "1A01", did: "42F2", name: Bonnet open, bits: {"80": bonnet}, confidence: P,
    examples: [{raw: "c2", value: [bonnet]}, {raw: "62", value: []}]}
+# Mirror defrost 2026-12-20 (watch-mirrordef, watch-mirrordef2): 00 -> 80 at 3 marked ons, back to 00 at 2 marked offs, with both
+# door mirror heaters (1A12/1A13 4051), all within a second in the fast watch; 00 on every other read since 2026-11-12.
+- {id: mirror_defrost_4219, module: "1A01", did: "4219", name: Mirror defrost on, values: {"00": "off", "80": "on"}, confidence: C,
+   examples: [{raw: "80", value: "on"}, {raw: "00", value: "off"}]}
+- {id: mirror_defrost_421a, module: "1A01", did: "421A", name: Mirror defrost on (second copy), values: {"00": "off", "80": "on"}, confidence: C,
+   examples: [{raw: "80", value: "on"}, {raw: "00", value: "off"}]}
+# Same 3 ons / 2 offs, but on 2026-11-22 13:16 (4.2.11, remote climate on) read 80 with the door mirror heaters off: P.
+- {id: mirror_defrost_421e, module: "1A01", did: "421E", name: Set with mirror defrost, values: {"00": "off", "80": "on"}, confidence: P,
+   examples: [{raw: "80", value: "on"}, {raw: "00", value: "off"}]}
+# 4443/4446 bit 40: same 3 ons / 2 offs and the same 2026-11-22 reading as 421E (4446 also read 4e in the 2026-11-10 scan);
+# the other bits are the door lead in docs/findings.md.
+- {id: mirror_defrost_4443, module: "1A01", did: "4443", name: Set with mirror defrost, bits: {"40": mirror defrost}, confidence: P,
+   examples: [{raw: "40", value: [mirror defrost]}, {raw: "00", value: []}]}
+- {id: mirror_defrost_4446, module: "1A01", did: "4446", name: Set with mirror defrost (second copy), bits: {"40": mirror defrost}, confidence: P,
+   examples: [{raw: "40", value: [mirror defrost]}, {raw: "00", value: []}]}
 
 # -- suspension 1614 (drives 2026-11-11; P) and outside temperature (issue #2 offset, checked here) ------------------
 # D93A: four per-corner bytes, ~0x28 in Standard, ~0x30-0x57 in Firm, brief spikes on road inputs: damper command?
@@ -521,11 +614,13 @@
 # with 03 -> 02 until the car relocked ~47 s later, then 02 -> 03. All in step with the pack current.
 # 01 is also read plugged in before a charge starts (2026-11-20), through a whole DC charge (2026-11-15) and after a charge ends on its own (2026-11-21).
 # 00 with no cable: two unplugs (2026-11-14, 2026-11-15) and two plug-ins (2026-11-14, 2026-11-20), noted.
+# 07 read once, in a snapshot with V2L running (2026-12-20, snap-v2l_on); not yet seen at a V2L start or stop: the value is P.
 - {id: charge_state, module: "1650", did: "EE31", name: "AC charge state (00 no cable)", len: 1,
-   values: {"00": "no cable", "01": "cable in, not AC charging (charger stopped, not yet started, charge finished, or a DC charge)", "02": "paused (car unlocked; also briefly on resume)", "03": "charging"}, confidence: C,
+   values: {"00": "no cable", "01": "cable in, not AC charging (charger stopped, not yet started, charge finished, or a DC charge)", "02": "paused (car unlocked; also briefly on resume)", "03": "charging", "07": "seen once, with V2L running (2026-12-20)"}, confidence: C,
    examples: [{raw: "03", value: "charging"}, {raw: "01", value: "cable in, not AC charging (charger stopped, not yet started, charge finished, or a DC charge)"}, {raw: "02", value: "paused (car unlocked; also briefly on resume)"}, {raw: "00", value: "no cable"}]}
-- {id: ac_charge_power, module: "1650", did: "EE1C", name: AC charge power, len: 2, type: u, unit: " W", confidence: C,
-   examples: [{raw: "1ac6", value: 6854}, {raw: "0000", value: 0}]}
+# V2L (2026-12-20, marked): a fixed 3215 the whole time V2L ran (did not move with the load), 0 at both stops, 3215 at both starts.
+- {id: ac_charge_power, module: "1650", did: "EE1C", name: "AC charge power (a fixed 3215 while V2L runs)", len: 2, type: u, unit: " W", confidence: C,
+   examples: [{raw: "1ac6", value: 6854}, {raw: "0000", value: 0}, {raw: "0c8f", value: 3215}]}
 - {id: charger_dc_voltage, module: "1650", did: "EE00", name: "Charger DC voltage (reads ~1 % above the 1635 pack voltage)", len: 2, type: u, scale: 0.1, unit: " V", confidence: P,
    examples: [{raw: "112b", value: 439.5}]}
 - {id: horn_sounding, module: "1A01", did: "41F2", name: Horn sounding, values: {"00": "off", "80": "sounding"}, confidence: C,
@@ -626,10 +721,14 @@
    examples: [{raw: "0427", value: 54.79765}, {raw: "00d9", value: 11.18635}]}
 # AC supply voltage while charging (2026-11-21/2026-11-22 overnight AC charge): 232-237 vs the app's charging voltage 225-233 (r 0.74, ~6 V
 # higher); ffff with no cable (2026-11-14); 1527-1539 through the 2026-11-15 DC charge (not a voltage then).
-- {id: ac_supply_voltage, module: "1650", did: "EE12", len: 2, name: "AC supply voltage while plugged in (also while the wallbox pauses; about 1530 and flat through a DC charge, so not a DC voltage)", type: u, unit: " V", unavailable: ["ffff"], confidence: P,
-   examples: [{raw: "00e8", value: 232}, {raw: "ffff", value: "not available"}]}
+# 2026-12-20 V2L: 356-368 (short spikes aside) the whole time the V2L adaptor was in (running or stopped) while EE18 read 230 V; ffff with the adaptor out;
+# 1-2 s spikes (381-19724) at each V2L start and stop, the unplug and the re-plug, and at other times. Not the line voltage: renamed (id kept), unit dropped.
+- {id: ac_supply_voltage, module: "1650", did: "EE12", len: 2, name: "Inlet reading that depends on what is plugged in (about 232 AC charging, 1530 DC, 362 V2L adaptor; ffff with nothing plugged in; unit not known)", type: u, unavailable: ["ffff"], confidence: P,
+   examples: [{raw: "00e8", value: 232}, {raw: "016b", value: 363}, {raw: "ffff", value: "not available"}]}
 # Climate on/off via the app (2026-11-22 10:43-10:53, two on and two off, nobody in the car; later starts in the setpoint and seat tests agree): 9804 byte 3 and 980E byte 3 go
 # 00 -> 01 with climate on and back with off.
+# 2026-12-20: front and rear switched off in the car twice (D922 0000) left byte 3 at 01 (980E byte 3 too): it follows climate
+# starting (app or switch-on), not the in-car off button.
 - {id: climate_running, module: "1A11", did: "9804", offset: 3, len: 1, name: Climate running, values: {"00": "off", "01": "on"}, confidence: C,
    examples: [{raw: "6b1400000000", value: "off"}, {raw: "6b0000010000", value: "on"}]}
 # 2026-12-16 watch-climate-manual: front fan 1 to 9 and back twice, first ascent through every setting.
@@ -668,8 +767,16 @@
 # current went 0.79 -> 2.19 -> 0.78 -> 3.54 -> 0.67 A; EE1C stayed 4363-4371 W. The gap rises with DC load: mostly load, not a fixed offset. Changes seen twice each way: C.
 - {id: charge_current_ee17, module: "1650", did: "EE17", len: 2, name: "AC charge current (0.1 A; 0 when not charging; follows the current the wallbox measures, below its limit)", type: u, scale: 0.1, unit: " A", confidence: C,
    examples: [{raw: "013000000000", value: 30.4}, {raw: "000000000000", value: 0.0}]}
+# V2L 2026-12-20: about 0.6-2 A while V2L ran, 0 at both stops; a lamp load (off and on once) was not resolved.
 - {id: charge_current_ee19, module: "1650", did: "EE19", len: 2, name: "Charger DC output current (0.1 A; the pack current plus the car's DC loads while charging; x pack voltage sums to EE74)", type: u, scale: 0.1, unit: " A", confidence: C,
    examples: [{raw: "0060005f00000000", value: 9.6}]}
+# EE18 (2026-12-20 V2L test, marked; watch-v2l.log): bytes 0-1 read 229.6-230.5 V while V2L ran and 0 at both stops (within 1 s of EE1C
+# reading 0), back to about 230 at both starts (5-6 s after EE1C; ramping up once, overshooting to 248 once). On AC charges about 223-246; in the 2026-12-05 current
+# steps (two rounds) 231.5/232.0 at about 30 A, 241.0 at 11 A, 243.7/243.2 at 6 A: it falls as current rises (supply sag) while power moved
+# fivefold. 0 on a DC charge. The earlier lead (about 0.54 x AC power) was a coincidence at 20 A. Bytes 2-3 not decoded (non-zero for one
+# read at transitions).
+- {id: ac_inlet_voltage, module: "1650", did: "EE18", offset: 0, len: 2, name: "AC voltage at the inlet (0.1 V; charging and V2L; 0 with no AC)", type: u, scale: 0.1, unit: " V", confidence: C,
+   examples: [{raw: "08fc00000000", value: 230.0}, {raw: "094500000000", value: 237.3}, {raw: "000000000000", value: 0}]}
 # E300 on both drive units (P, 2026-12-15, from the logs): x 0.25 V it matches the pack voltage 1635:497C in all 23 snapshots taken with
 # the high-voltage system on (five days, 415.9-457.0 V): 0.2497-0.2501 V per count at the front, 0.2512-0.2528 at the rear (the rear reads
 # about 1 % low at 0.25). With high voltage off it collapses while the pack stays up: 2026-12-10 23:37 snapshot front 109, rear 156 counts
@@ -677,6 +784,14 @@
 # "parked, user walking away with keys" (19:47:14), and 006e -> 06c7 at 20:02:00, 45 s after "user back at car" (20:01:15). One round: P.
 - {id: drive_unit_hv_voltage, module: "1631,1637", did: "E300", name: "High voltage at the drive unit (matches the pack voltage with the high-voltage system on; collapses when it is off)", type: u, scale: 0.25, unit: " V", confidence: P,
    examples: [{raw: "070c", value: 451.0}, {raw: "006d", value: 27.25}]}
+# EEB8 on both drive units (P, 2026-12-20, from the logs): x 0.25 V it reads the pack voltage 1635:497C in all 33 snapshots that read
+# both (eight days, 2026-11-11 to 2026-12-18, 391.8-457.0 V): 0.2497-0.2500 V per count at the front, 0.2494-0.2500 at the rear. Unlike
+# E300 it holds with the high-voltage system off: 2026-12-10 23:37 snapshot 1568 front and rear with the pack at 391.8 V, E300 at 109
+# and 156. Driving, it moves with 1631:E300 on every watch day that read both (r 0.907-0.998, 2026-12-08 to 2026-12-20); front and
+# rear read alike (median difference 0 on all 11 days; 15 of 33 snapshots differ by 1-3 counts). The 2026-12-19 fall of about 15 counts over a parked climate run is
+# about 3.75 V of pack sag. No marked step yet: P.
+- {id: drive_unit_pack_voltage, module: "1631,1637", did: "EEB8", name: "HV battery voltage at the drive unit (matches the pack voltage, also with the high-voltage system off)", type: u, scale: 0.25, unit: " V", confidence: P,
+   examples: [{raw: "06bf", value: 431.75}, {raw: "0620", value: 392.0}]}
 # 1631 E303: 0x4000 + motor speed, about 83 counts per km/h against D003 (2026-11-11 drives); tracks 1637:E303 at median ratios 0.998, 1.000 and 0.99
 # (2026-11-23 and 2026-12-07 leads watches, pairs within 5 s with both above 100 counts, i.e. while both motors turn). 2026-12-08 leads watch, the first log with both it and 1601:E3E8 (C front motor) while moving:
 # 0 for all 275 s that E3E8 read 0 with E307 01, non-zero for the one 17 s spell that E3E8 turned with E307 02 (5 more

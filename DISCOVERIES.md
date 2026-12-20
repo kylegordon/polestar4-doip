@@ -10,6 +10,180 @@ New Provisional, Stronger, still Provisional, Corrections, Leads, Not found). Wi
 heading per module from catalogue/modules.yaml (a short group name when one heading covers several modules), in address order. Each signal is one bullet, "`MODULE:DID` plain name", in DID order,
 with the evidence as plain sub-bullets that name other signals in words, not codes. -->
 
+## 2026.12.20 - Climate air routing, face vents, mirror defrost and vehicle-to-load
+
+The owner sat in the parked car and worked through the climate screen while the climate module was watched: front air distribution, max defrost, recirculation, the temperature ends, front and rear modes, and all four electronic face vents, each step at least twice each way where the screen allowed. A vehicle-to-load (V2L) session with a lamp on the inlet adaptor, and a mirror defrost test with the body module watched, followed. A reanalysis of the logs found that the drive units carry the pack voltage in a second reading that holds with high voltage off.
+
+**New Confirmed**
+
+#### 1650 Charger and charge inlet (CDD)
+- `1650:EE18` bytes 0-1: AC voltage at the inlet (0.1 V), charging and vehicle-to-load
+  - In the V2L test on 2026-12-20 (adaptor in the inlet powering a lamp, stopped and started from the adaptor's button, marked) it read about 230 V while V2L ran. It went to 0 at both stops, within a second of the AC charge power reading 0, and came back to about 230 V within 6 s of both starts.
+  - On AC charges it reads about 223 to 246 V. In the 2026-12-05 current steps it fell as the current rose, in both rounds (about 243 V at 6 A, 232 V at 30 A), while the power moved fivefold: a voltage, not a power.
+  - It reads 0 through a DC charge.
+  - Rest of the reply: bytes 2-3 not decoded (non-zero for single reads at both V2L stops and on two charge days); bytes 4-5 always zero.
+
+#### 1A01 Central electronics / body (CEM)
+- `1A01:4219` mirror defrost on (`80` on, `00` off)
+  - On 2026-12-20 it went from `00` to `80` each of the three times the owner turned mirror defrost on from the climate screen, and back to `00` at both clean offs, within a second of both door mirror heaters in the fast watch.
+  - It read `00` on every other read from 2026-11-12 to 2026-12-18.
+- `1A01:421A` mirror defrost on, second copy (`80` on, `00` off)
+  - The same three ons and two offs, in the same second as the reading above; `00` on every other read since 2026-11-12.
+
+#### 1A11 Climate (CCM)
+- `1A11:980A` byte 0: passenger-side front air distribution flap position, second reading
+  - It followed the passenger flap's actual position at every air distribution change on 2026-12-20, intermediate positions included: face to feet and back, feet to feet and windscreen and back, and max defrost on and off, each twice.
+  - Rest of the reply: byte 1 is the driver-side flap, second reading (Confirmed); byte 2 not decoded; byte 3 is the rear air distribution flap, second reading (Confirmed).
+- `1A11:980A` byte 1: driver-side front air distribution flap position, second reading
+  - It followed the driver flap's actual position at the same steps, twice each way.
+  - Rest of the reply: byte 0 is the passenger-side flap, second reading (Confirmed); byte 2 not decoded; byte 3 is the rear air distribution flap, second reading (Confirmed).
+- `1A11:980B` byte 1: front air flap moved by recirculation, second reading
+  - It read 50 to 51 with recirculation on and 0 with it off (twice each way), and 99 with max defrost and with the front switched off, at the same moments as the actual position.
+  - Rest of the reply: bytes 0 and 2-10 not decoded.
+- `1A11:D922` byte 0: front climate mode set in the car
+  - `01` manual and `0a` auto, switched twice each way; `00` with the front switched off in the car (twice each way, once from auto and once from manual); `09` for max defrost and for max AC (on and off twice each).
+  - `00` was also read all through the remote climate starts of 2026-11-21 and 2026-11-22, with climate running, so it means no mode set from the car.
+  - Rest of the reply: byte 1 is rear climate on (Confirmed).
+- `1A11:D922` byte 1: rear climate on
+  - `0c` with the rear on and `00` with it off, twice each way; switching the front off also set it to `00`. Rear auto and manual read the same.
+  - Rest of the reply: byte 0 is the front climate mode (Confirmed).
+- `1A11:D925` byte 1: front air flap moved by recirculation, actual position
+  - It went to 50 to 51 when recirculation was switched on and back to 0 when it was switched off, twice each way. It went to 99 with max defrost (on and off twice) and with the front switched off (twice), and to 50 with max AC.
+  - Remote climate starts on 2026-11-22 held it at 25 to 28; the 2026-11-21 start had it at 99 for its last 12 minutes. It also read 99 in 24 of 26 snapshots on 2026-11-14 with the front in auto or manual, and in all seven on 2026-11-11, so 99 does not by itself mean max defrost or front off. Which end lets in outside air is not established.
+  - Rest of the reply: byte 0 leads byte 1 while it moves; byte 2 reads `21` settled and `20` moving (not decoded as signals).
+- `1A11:D92B` byte 1: driver-side front air distribution flap position, actual
+  - Positions held on 2026-12-20: face 69, feet 28, windscreen only 0, max defrost 99. Face to feet and back, feet to windscreen and back, and max defrost on and off, each twice, at the owner's marked steps. It also held 54 once with face and feet, and 14 for a moment with feet and windscreen before the driver's feet outlet went off; auto put it at 14 four times and at 28 once.
+  - Switching the driver's feet outlet off moved this flap and not the passenger one, which fixes the side on this right-hand-drive car.
+  - Rest of the reply: byte 0 leads byte 1 while it moves; byte 2 reads `21` settled and `20` moving.
+- `1A11:D931` byte 1: passenger-side front air distribution flap position, actual
+  - Positions held: face 29, feet 73, feet and windscreen 83 (also where auto put it four times), max defrost 0 to 1, the scale running the other way from the driver flap's. The same marked steps, twice each way.
+  - Rest of the reply: byte 0 leads byte 1 while it moves; byte 2 reads `21` settled and `20` moving.
+- `1A11:D959` byte 1: driver left (centre) face vent, left/right position
+  - Set from the touch screen on 2026-12-20 it went to 26 for fully left and 95 for fully right, twice each way.
+  - With windscreen air or max defrost on, all four vents went to a fixed parked position (twice each) and came back when face air was chosen again. Auto parked them four times, each time with the flaps at feet and windscreen; at other auto steps they did not move. Max AC moved them to a different set.
+  - Placed on the driver centre vent by elimination: the driver presets moved only this and the door-side vent, which was also moved on its own.
+  - Rest of the reply: byte 0 is the target, which byte 1 follows within one read; byte 2 reads `21` still and `20` moving.
+- `1A11:D95B` byte 1: driver left (centre) face vent, up/down position
+  - 15 for fully up and 93 for fully down, twice each way; placed by elimination like the reading above.
+  - Rest of the reply: byte 0 target, byte 2 moving flag.
+- `1A11:D95D` byte 1: driver right (door-side) face vent, left/right position
+  - 4 for fully left and 63 for fully right, three times each way: once moving that vent alone, twice with all four.
+  - Rest of the reply: byte 0 target, byte 2 moving flag.
+- `1A11:D95F` byte 1: driver right (door-side) face vent, up/down position
+  - 15 for fully up and 90 for fully down, three times each way, once moving that vent alone.
+  - Rest of the reply: byte 0 target, byte 2 moving flag.
+- `1A11:D963` byte 1: passenger left (door-side) face vent, up/down position
+  - Here up is high: 93 for fully up and 12 for fully down, twice each way, once moving the door-side vent alone.
+  - Rest of the reply: byte 0 target, byte 2 moving flag.
+- `1A11:D965` byte 1: passenger right (centre) face vent, left/right position
+  - 4 for fully left and 70 for fully right, twice each way. It was only moved with all four vents, so it is placed on the passenger centre vent by elimination.
+  - Rest of the reply: byte 0 target, byte 2 moving flag.
+- `1A11:D967` byte 1: passenger right (centre) face vent, up/down position
+  - Up is high: 97 for fully up and 15 for fully down, twice each way; placed by elimination like the reading above.
+  - Rest of the reply: byte 0 target, byte 2 moving flag.
+
+**New, Provisional**
+
+#### 1631, 1637 Drive units (BCM, IEM)
+- `1631:EEB8`, `1637:EEB8` high-voltage battery voltage at the drive unit, in quarter volts
+  - In all 33 snapshots that read it with the confirmed pack voltage (eight days from 2026-11-11 to 2026-12-18, 391.8 to 457.0 V), each count was 0.2494 to 0.2500 V, at the front and the rear.
+  - Unlike the drive unit's other high-voltage reading, it holds with the high-voltage system off: at 23:37 on 2026-12-10 both units read 392.0 V with the pack at 391.8 V, while the other reading had fallen to about 27 and 39 V.
+  - While driving it moved with that other reading on every watch day from 2026-12-08 to 2026-12-20, and the front and rear units read alike (a median difference of 0 counts on all 11 days; 15 of the 33 snapshots differ by 1 to 3 counts).
+  - The fall of about 15 counts during a parked climate run on 2026-12-19, a lead until now, is the pack voltage dropping by about 3.75 V.
+  - Provisional: no marked step yet.
+
+#### 1650 Charger and charge inlet (CDD)
+- `1650:EE31` charge state: a new value `07`, read once, in a snapshot taken with V2L running
+  - Not yet seen at a V2L start or stop.
+
+#### 1A01 Central electronics / body (CEM)
+- `1A01:421E` set with mirror defrost (`80` on, `00` off)
+  - It followed the same three ons and two offs as the door mirror heaters on 2026-12-20.
+  - Provisional: in a snapshot taken with remote climate on, on 2026-11-22 before the 4.3.0 update, it read `80` while both door mirror heaters were off.
+- `1A01:4443` bit `0x40`: set with mirror defrost
+  - The same three ons and two offs on 2026-12-20, and the same 2026-11-22 reading as above.
+  - Rest of the reply: not decoded (the door bits stay a lead).
+- `1A01:4446` bit `0x40`: set with mirror defrost, second copy
+  - The same passes and the same 2026-11-22 reading; it also read with this bit set in the 2026-11-10 scan.
+  - Rest of the reply: not decoded.
+
+#### 1A11 Climate (CCM)
+- `1A11:D958`, `D95A`, `D95C`, `D95E`, `D960`, `D962`, `D964`, `D966` bytes 4-5: face vent movement count
+  - Each rises with the moves of the vent reading that follows it: on 2026-12-20 it went up at every target change, with more steps than the changes seen at reads about 7 s apart.
+  - The counts rose steadily between 2026-11-10 and 2026-12-20. One session.
+  - Rest of `D958` to `D966`: bytes 0-1 not decoded (they differ from day to day); bytes 2-3 always zero.
+- `1A11:D961` byte 1: passenger left (door-side) face vent, left/right position
+  - Here left is high: 65 for fully left and 4 for fully right. It moved right twice but left only once as a change, because the second "fully left" found it already there.
+  - Rest of the reply: byte 0 target, byte 2 moving flag.
+
+**Stronger**
+
+#### 1650 Charger and charge inlet (CDD)
+- `1650:EE19` bytes 0-1: charger DC output current: about 0.6 to 2 A while V2L ran, 0 at both stops
+  - The lamp's own load was too small to see.
+  - Rest of the reply: bytes 2-7 not decoded.
+- `1650:EE1C` AC charge power: a fixed 3215 the whole time V2L runs
+  - It did not move with the lamp off or on. It read 0 at both V2L stops and 3215 at both starts.
+- `1650:EE24` charge cable lock: V2L locks the adaptor 2 to 3 s after power starts (both starts) and unlocks it within a second of the stop button with the car unlocked
+  - With the car locked (it had locked itself with the owner inside), the adaptor stayed locked after the stop until the car was unlocked. It also locked once with no V2L start, between that unlock and the adaptor being pulled out.
+- `1650:EE32` charge inlet LEDs: `00000100` is blue; it alternates with off about once a second all the time V2L runs, so the LED flashes
+  - The toggling stopped within a second of both V2L stops and resumed within 6 s of both starts. The owner saw the inlet flashing deep blue.
+
+#### 1A11 Climate (CCM)
+- `1A11:D927` byte 1, `1A11:D929` byte 1: front temperature flaps reach their ends at LO and HI
+  - LO took both to 2 and HI to 97 (the target byte to 0 and 100), twice each way on 2026-12-20.
+  - Rest of `D927` and `D929`: byte 0 the moving command, byte 2 `21` settled and `20` moving (not decoded as signals).
+
+**Corrections**
+
+#### 1650 Charger and charge inlet (CDD)
+- `1650:EE12` is not the AC supply voltage
+  - With the V2L adaptor in it read 356 to 368 whether V2L ran or not, apart from short spikes,, while the inlet voltage read 230 V. It reads about 232 on AC charges and about 1530 on DC, and is unavailable with nothing plugged in. Renamed for what it shows, a reading that depends on what is plugged in, unit not known. Still Provisional.
+- `1650:EE18`: the earlier lead "moves with AC charge power (about 0.54 x it)" was a coincidence at 20 A; it is the inlet voltage (above).
+
+#### 1A11 Climate (CCM)
+- `1A11:9804` byte 3: climate running follows climate starting, not the in-car off button
+  - Switching the front and rear off in the car (twice on 2026-12-20) left it on, and the blower reading's on flag stayed on too.
+  - Rest of the reply: bytes 0-2 and 4-5 not decoded.
+
+**Leads**
+
+#### 1601, 1691 Vehicle dynamics / parking brake (VDDM, ?)
+- `1691:E3E9` moved with the rear motor speed for the first time
+  - On earlier days it only read its resting value. In a minute of driving on 2026-12-20 it tracked the provisional rear motor speed reading over 25 paired reads, lagging a little while the car slowed hard. One minute on one day.
+
+#### 1635 HV battery (BECM)
+- `1635:4027` only rises, about one a day
+  - It rose by 39 from 2026-11-11 to 2026-12-20, about one a day on average, at no fixed time (on 2026-12-18 between 17:31 and 17:45).
+
+#### 1650 Charger and charge inlet (CDD)
+- `1650:EE12` plateau follows what is plugged in
+  - About 232 with an AC cable, 1530 on DC, 362 with the V2L adaptor and unavailable with nothing plugged in, with short spikes at V2L starts and stops and at other times. One V2L session.
+- Ten more charger values read differently in the one snapshot taken with V2L running than in every earlier snapshot. A watch through a V2L start and stop, with a bigger load, is needed to see which follow it.
+
+#### 1A01 Central electronics / body (CEM)
+- `1A01:4027` only rises, about one a day
+  - It rose from 459 on 2026-11-20 to 489 on 2026-12-20, about one a day, at no fixed time (on 2026-12-16 between 19:40 and 22:43).
+- `1A01:42EF` flicker does not follow rain or speed
+  - Driving with no wiper movement it flickered the same way, 15 to 19 times in each of three 5-minute slots (2026-12-19, and twice on 2026-12-20 under a dry forecast), from a standstill to 113 km/h with no link to speed.
+- `1A01:460B` rose by 2 to 3 counts with mirror defrost on and fell at the off
+  - Earlier snapshots read it higher with the steering wheel heat on and with the fog lamps on, so it may be a 12 V load reading. One session.
+- `1A01:EFAD` pulses from `0000` to `0004` for about a second
+  - 12 to 18 times in each of the same three 5-minute drive slots, at times no closer to the flicker above than chance would give.
+
+#### 1A11 Climate (CCM)
+- `1A11:D910` follows the front blower
+  - On 2026-12-20 it moved with the blower level at most blower changes, sometimes a read ahead of it, which on 2026-11-22 kept the two from lining up read for read.
+- `1A11:D959`, `1A11:D95D`: the side-window preset makes the driver vents swing
+  - The driver's "all to side windows" preset made both driver left/right targets alternate between two values (37 and 83, 22 and 81) at every read, in step. The reads were about 7 s apart, so the real swing period is not known. One pass.
+
+**Not found**
+
+#### 1A11 Climate (CCM)
+- Rear climate auto against manual: both read the same in the rear climate byte, and nothing else on the climate module changed at the two rear auto steps.
+- Sync and Eco (one press each): no change on the climate module beyond the blower easing down, which it was already doing.
+- Mirror defrost: no change on the climate module at any on or off.
+
 ## 2026.12.19 - Power modes and a parked climate warm-up
 
 Every module reports one of three power modes. A reanalysis of every recorded watch and snapshot from 2026-11-11 to 2026-12-18, checked against the session marks and Home Assistant's lock history, ties two of the three modes to locking and unlocking. The central module also counts the minutes spent in each mode. Three parked watches through remote climate starts and stops found a dynamics-module reading that steps with the 12 V output, and two more that rise after climate starts. A dynamics-module reading already confirmed to follow climate was renamed to match how it moves.
@@ -86,11 +260,6 @@ Every module reports one of three power modes. A reanalysis of every recorded wa
   - It dipped by 35 to 65 counts at all three climate starts on 2026-12-19, and again mid-run in the first pass with no start to explain it. It recovered within a few minutes, after the stop in the wake pass. One session only.
 - `1601:4A32` dips while climate runs
   - It dipped by 21 to 43 counts at the same three starts and again, deeper, mid-run in the first pass, recovering the same way. One session only.
-
-#### 1631, 1637 Drive units (BCM, IEM)
-- `1631:EEB8`, `1637:EEB8` fell while climate ran
-  - Parked on 2026-12-19 the two read within 4 counts of each other. They held at 1727 to 1728 for 30 minutes with climate off, then fell together by about 15 counts over a 24-minute remote climate run.
-  - That fall is small against earlier readings: in earlier watches on 11 days from 2026-11-11 to 2026-12-16 they ranged from about 1426 to 1795, by up to about 258 counts within one watch. One session only.
 
 #### 1635 HV battery (BECM)
 - `1635:4946` toggles while climate runs
