@@ -17,7 +17,7 @@ from p4doip.site.inputs import Inputs  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # What the builder reads; a tree holding only these (plus poisoned private dirs) must build.
-INPUTS = ["catalogue/signals.yaml", "catalogue/hazards.yaml", "catalogue/modules.yaml", "catalogue/software.yaml", "docs/coverage.csv", "docs/findings.md",
+INPUTS = ["catalogue/signals.yaml", "catalogue/hazards.yaml", "catalogue/modules.yaml", "catalogue/software.yaml", "catalogue/checks.yaml", "docs/coverage.csv", "docs/findings.md",
           "scripts/patterns.txt"]
 
 
@@ -34,8 +34,8 @@ def page(site, name):
 
 
 def test_builds_the_phase1_pages(site):
-    assert site[1] == ["index.html", "modules.html", "hazards.html", "signals.html", "findings.html", "contribute.html",
-                       "glossary.html"]
+    assert site[1] == ["index.html", "modules.html", "hazards.html", "signals.html", "findings.html", "help.html",
+                       "contribute.html", "glossary.html"]
 
 
 def test_reads_only_the_named_inputs(site):
@@ -327,3 +327,120 @@ def test_banner_on_every_page_follows_the_timeline(site):
     for name in site[1]:
         assert car in page(site, name), name
 
+
+
+def test_help_wanted_lists_open_work(site):
+    text = page(site, "help.html")
+    for must in ("Data items not decoded yet", "Modules not identified", "Provisional signals", "Leads",
+                 "Open questions", "Looked for, not found", "How you can help"):
+        assert must in text
+    sigs = decode.load(os.path.join(REPO, "catalogue/signals.yaml"))
+    assert "%d signals are" % sum(1 for s in sigs if s["confidence"] == "P") in text
+    checks = yaml.safe_load(open(os.path.join(REPO, "catalogue/checks.yaml")))
+    assert text.count("(queued ") == len(checks)
+    assert 'href="findings.html#1001-gateway"' in text  # leads link to their findings section
+    mods = yaml.safe_load(open(os.path.join(REPO, "catalogue/modules.yaml")))
+    assert "%d of %d modules are not confirmed" % (
+        sum(1 for m in mods if m.get("status") in ("unverified", "unknown")), len(mods)) in text
+
+
+def test_help_wanted_fails_without_leads(tmp_path):
+    root = tmp_path / "repo"
+    for rel in INPUTS:
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(os.path.join(REPO, rel), root / rel)
+    f = root / "docs/findings.md"
+    f.write_text("# Findings\n\n## 1001 Gateway\n\n- **Leads**: one\n\n## Open questions\n\n- **Tyre pressure**: none\n")
+    with pytest.raises(ValueError, match="Help wanted"):  # no Not found item
+        site_build.build(Inputs(str(root), frozenset(INPUTS)), str(tmp_path / "out"))
+
+
+def test_help_wanted_counts_every_lead_and_not_found_block(site):
+    text = page(site, "help.html")
+    findings = open(os.path.join(REPO, "docs/findings.md")).read()
+    findings = findings[findings.index("\n## "):]  # the key above the first module defines "Lead"; it is not one
+    kinds = re.findall(r"^- \*\*(Leads?|Not found)\b", findings, re.M)
+    n_leads = sum(1 for k in kinds if k.startswith("Lead"))
+    n_nf = len(kinds) - n_leads
+    got_leads = int(re.search(r"(\d+) groups of leads", text).group(1))
+    got_nf = int(re.search(r"(\d+) searches that found nothing", text).group(1))
+    assert n_leads and n_nf and got_leads >= n_leads and got_nf >= n_nf
+    help_body = text[text.index("<h2>Leads</h2>"):]
+    # nested and plain-label forms are found too, with their sub-lines
+    for nested in ("<code>E500</code> begins with the odometer", "<code>41F8</code>", "<code>460B</code> rose",
+                   "Rear auto against manual", "one-pedal level"):
+        assert nested.lower() in help_body.lower(), nested
+    assert "Tyre pressure" in text  # findings' own Open questions section
+
+
+def test_findings_blocks_keep_blank_lines_and_continuations():
+    lines = ["- **Leads**:", "", "  - first", "  - second", "lazy text", "- **Signals**: x", "  - Not found: y"]
+    got = site_build.Site._blocks(lines, site_build.Site._kind)
+    assert got[0] == ("- **Leads**:\n\n  - first\n  - second\nlazy text", "lead")
+    assert got[1] == ("- Not found: y", "nf")
+
+
+def test_help_wanted_anchors_exist_on_the_findings_page(site):
+    help_text, findings = page(site, "help.html"), page(site, "findings.html")
+    anchors = set(re.findall(r'href="findings\.html#([^"]+)"', help_text))
+    assert anchors
+    for a in anchors:
+        assert 'id="%s"' % a in findings, a
+
+
+def test_help_wanted_table_rows_and_order(tmp_path):
+    root = tmp_path / "repo"
+    for rel in INPUTS:
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(os.path.join(REPO, rel), root / rel)
+    out = tmp_path / "out"
+    site_build.build(Inputs(str(root), frozenset(INPUTS)), str(out))
+    text = (out / "help.html").read_text()
+    sigs = decode.load(os.path.join(REPO, "catalogue/signals.yaml"))
+    dec: dict = {}
+    for s in sigs:
+        for a in {m.strip().upper() for m in s["module"].split(",")}:
+            dec.setdefault(a, set()).add(str(s["did"]).upper())
+    cov = {r["module"].upper(): int(r["dids_answering"]) for r in csv.DictReader(open(root / "docs/coverage.csv"))}
+    mods = {str(m["addr"]).upper() for m in yaml.safe_load(open(root / "catalogue/modules.yaml"))}
+    left = {a: max(cov.get(a, 0) - len(dec.get(a, ())), 0) for a in mods}
+    rows = re.findall(r'<tr><td data-label="Module"><code>([0-9A-F]{4})</code>.*?data-label="Not decoded">(\d+)</td>',
+                      text, re.S)
+    assert len(rows) == len(mods)
+    assert {a: int(n) for a, n in rows} == left
+    assert [int(n) for _, n in rows] == sorted(left.values(), reverse=True)
+
+
+def test_help_wanted_open_questions_are_cleaned(tmp_path):
+    root = tmp_path / "repo"
+    for rel in INPUTS:
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(os.path.join(REPO, rel), root / rel)
+    checks = yaml.safe_load((root / "catalogue/checks.yaml").read_text())[:1]
+    checks[0]["hypothesis"] = "Seen on 2026-12-20 when the lid opened."
+    (root / "catalogue/checks.yaml").write_text(yaml.safe_dump(checks))
+    out = tmp_path / "out"
+    site_build.build(Inputs(str(root), frozenset(INPUTS)), str(out))
+    text = (out / "help.html").read_text()
+    assert "December 2026" in text and "2026-12-20" not in text
+    (root / "catalogue/checks.yaml").write_text("id: x\n")
+    with pytest.raises(ValueError, match="checks.yaml"):
+        site_build.build(Inputs(str(root), frozenset(INPUTS)), str(tmp_path / "out2"))
+
+
+def test_findings_blocks_nested_kinds_lazy_lines_and_unlabelled_questions():
+    lines = ["- **Leads**:", "  - Lead: a", "  - Not found: y", "- **Signals**:", "  - **Leads**: b", "lazy c"]
+    got = site_build.Site._blocks(lines, site_build.Site._kind)
+    assert [k for _, k in got] == ["lead", "nf", "lead"]
+    assert got[1][0] == "- Not found: y"
+    assert got[2][0].endswith("\nlazy c")
+    qs = site_build.Site._blocks(["- **Tyre**: a", "  - sub", "- Why does X change?"],
+                                 lambda label: "top", any_bullet=True)
+    assert [b for b, _ in qs] == ["- **Tyre**: a\n  - sub", "- Why does X change?"]
+
+
+def test_plain_labels_with_code_and_lowercase_are_found():
+    lines = ["- Leads (`D211`, seen once): moves before the lock.", "- **12 V lead-acid battery**: x",
+             "- **Signals**:", "  - lead: y"]
+    got = site_build.Site._blocks(lines, site_build.Site._kind)
+    assert [b for b, _ in got] == ["- Leads (`D211`, seen once): moves before the lock.", "- lead: y"]

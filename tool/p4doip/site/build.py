@@ -11,9 +11,10 @@ import shutil
 import sys
 
 import markdown
+from markdown.extensions.toc import slugify as toc_slug
 import yaml
 
-from .. import decode, hazards
+from .. import crosscheck, decode, hazards
 from ..render import BAR_CSS, DID_SPACE, TOKENS, coverage_bar, e
 from . import gate
 from .inputs import Inputs
@@ -39,7 +40,8 @@ def car_release(timeline: list) -> str:
 
 
 NAV = (("index.html", "Start here"), ("modules.html", "Modules"), ("hazards.html", "Hazards"), ("signals.html", "Signals"),
-       ("findings.html", "Findings"), ("contribute.html", "Contribute"), ("glossary.html", "Glossary"))
+       ("findings.html", "Findings"), ("help.html", "Help wanted"), ("contribute.html", "Contribute"),
+       ("glossary.html", "Glossary"))
 
 COVERAGE_COLUMNS = ["module", "dids_tried", "dids_answering", "refused"]  # counts only; see `p4 didmap`
 LABEL = {"C": "Confirmed", "P": "Provisional"}
@@ -126,7 +128,15 @@ class Site:
 
     def _modules(self) -> dict[str, dict]:
         doc = yaml.safe_load(self.inputs.read_input("catalogue/modules.yaml")) or []
-        return {str(m["addr"]).upper(): m for m in doc}
+        mods: dict[str, dict] = {}
+        for m in doc:
+            addr = str(m["addr"]).upper()
+            if addr in mods:
+                raise ValueError("catalogue/modules.yaml: module %s appears twice" % addr)
+            if m.get("status") not in ("confirmed", "unverified", "unknown"):
+                raise ValueError("catalogue/modules.yaml: %s: status must be confirmed, unverified or unknown" % addr)
+            mods[addr] = m
+        return mods
 
     def _coverage(self) -> dict[str, dict[str, int]]:
         """docs/coverage.csv: per module counts of DIDs tried / answering / refused, for catalogued modules.
@@ -225,6 +235,7 @@ what an answer means is a separate, slower job. The <a href="modules.html">Modul
 <ul>
 <li><a href="modules.html">Modules</a>: every module, how much of it has been tried and how many signals are decoded.</li>
 <li><a href="findings.html">Findings</a>: what each module is and what has been learned, including leads.</li>
+<li><a href="help.html">Help wanted</a>: what is not decoded yet, open leads and questions, and how you can help.</li>
 <li><a href="signals.html">Signals</a>: every decoded value, searchable, with how sure we are.</li>
 <li><a href="hazards.html">Hazards</a>: reads to avoid and how to recover if a module stops answering.</li>
 <li><a href="contribute.html">Contribute</a>: compare with your car, report a correction, or run a scan.</li>
@@ -404,9 +415,190 @@ r.hidden=!ok;if(ok)n++;});out.textContent=n+" of "+rows.length+" signals shown";
                 '<details class="card"><summary>Contents</summary>%s</details>\n%s') % (unconfirmed(), getattr(md, "toc", ""), html_text)  # set by the toc extension
         self.write("findings.html", "Findings", body, ["docs/findings.md"])
 
+    OPEN_SECTION = "Open questions"
+    LABEL_RX = re.compile(r"(\s*)[-*] +(?:\*\*([^*]+)\*\*|([A-Za-z][^:*]{0,60}):)")
+
+    def _findings_sections(self) -> tuple[list[tuple[str, str, list[str], list[str]]], list[str]]:
+        """docs/findings.md, cleaned: per module section (heading, anchor, lead blocks, not-found blocks) as Markdown,
+        and the bullets of its own "Open questions" section.
+
+        A block is a bullet at any depth whose label (bold, or plain text before a colon) names a lead or something
+        not found, with every line under it: deeper lines, blank lines inside it and continuation lines."""
+        src = gate.clean(self.inputs.read_input("docs/findings.md"))
+        parts = re.split(r"^## (.+)\n", src, flags=re.M)
+        sections: list[tuple[str, str, list[str], list[str]]] = []
+        open_qs: list[str] = []
+        for head, body in zip(parts[1::2], parts[2::2]):
+            head = head.strip()
+            lines = body.split("\n")
+            if head == self.OPEN_SECTION:
+                open_qs = [b for b, _ in self._blocks(lines, lambda label: "top", any_bullet=True)]
+                continue
+            leads: list[str] = []
+            nf: list[str] = []
+            for blk, kind in self._blocks(lines, self._kind):
+                (nf if kind == "nf" else leads).append(blk)
+            sections.append((head, toc_slug(head, "-"), leads, nf))
+        if not open_qs:
+            raise ValueError("docs/findings.md: no bullets under '## %s' for the Help wanted page" % self.OPEN_SECTION)
+        return sections, open_qs
+
+    @staticmethod
+    def _kind(label: str) -> str | None:
+        low = label.lower()
+        return "nf" if "not found" in low else "lead" if re.search(r"\bleads?\b(?!-)", low) else None
+
+    @classmethod
+    def _blocks(cls, lines: list[str], kind_of, any_bullet: bool = False) -> list[tuple[str, str]]:
+        """(Markdown block, kind) for each bullet kind_of(label) accepts (with any_bullet, every top-level bullet).
+        A nested bullet of another kind inside a block is also listed on its own, so it is counted under its kind."""
+        out = []
+        i = 0
+        while i < len(lines):
+            m = cls.LABEL_RX.match(lines[i])
+            if any_bullet:
+                bullet = re.match(r"[-*] ", lines[i])
+                kind = "top" if bullet else None
+                indent = ""
+            else:
+                kind = kind_of(m.group(2) or m.group(3)) if m else None
+                indent = m.group(1) if m else ""
+            if kind is None:
+                i += 1
+                continue
+            depth = len(indent.expandtabs(4))
+            j = i + 1
+            while j < len(lines):
+                line = lines[j]
+                if line.startswith("#"):
+                    break
+                if not line.strip():
+                    nxt = next((x for x in lines[j + 1:] if x.strip()), "").expandtabs(4)
+                    if len(nxt) - len(nxt.lstrip()) <= depth:
+                        break
+                    j += 1
+                    continue
+                ind = len(line.expandtabs(4)) - len(line.expandtabs(4).lstrip())
+                if ind <= depth and re.match(r"\s*[-*] ", line):
+                    break
+                j += 1
+            block = []
+            for x in lines[i:j]:
+                x = x.expandtabs(4)
+                block.append(x[min(depth, len(x) - len(x.lstrip())):] if x.strip() else "")
+            out.append(("\n".join(block).rstrip(), kind))
+            if not any_bullet:  # another kind nested inside (a Not found under a Leads list): list it under its kind too
+                out.extend(b for b in cls._blocks(lines[i + 1:j], kind_of) if b[1] != kind)
+            i = j
+        return out
+
+    def _checks(self) -> list[dict]:
+        return crosscheck.load_checks(self.inputs.input_path("catalogue/checks.yaml"), {s["id"] for s in self.signals})
+
+    def help_page(self) -> None:
+        def md(text: str) -> str:
+            return self._github_links(markdown.markdown(text, extensions=["sane_lists"]), "docs")
+
+        decoded: dict[str, set[str]] = {a: set() for a in self.modules}
+        for sig in self.signals:
+            for addr in {a.strip().upper() for a in sig["module"].split(",")}:
+                decoded[addr].add(str(sig["did"]).upper())
+        rows = []
+        for addr, m in sorted(self.modules.items(),
+                              key=lambda kv: -max(self.coverage.get(kv[0], {}).get("answering", 0) - len(decoded[kv[0]]), 0)):
+            cov = self.coverage.get(addr, {"tried": 0, "answering": 0, "refused": 0})
+            left = max(cov["answering"] - len(decoded[addr]), 0)
+            # One cell per line: the output scan's joined-text view would read adjacent numbers as one.
+            rows.append('<tr><td data-label="Module"><code>%s</code> <span class="mut">%s</span></td>'
+                        '\n<td data-label="Answering">%d</td>\n<td data-label="With a signal">%d</td>'
+                        '\n<td data-label="Not decoded">%d</td>\n<td data-label="Tried">%s</td></tr>' % (
+                            e(addr), t(m.get("label", "")) if m.get("label") not in (None, "", "?") else "no label",
+                            cov["answering"], min(len(decoded[addr]), cov["answering"]), left,
+                            coverage_bar(cov["tried"])))
+        unid = ['<li><code>%s</code> %s: %s%s</li>' % (
+                    e(addr), t(m["label"]) if m.get("label") not in (None, "", "?") else "", "label only, from related cars" if m.get("status") == "unverified"
+                    else "no label anywhere", (" (%s)" % t(m["role"])) if m.get("role") not in (None, "", "?") else "")
+                for addr, m in self.modules.items() if m.get("status") in ("unverified", "unknown")]
+        prov = ['<tr><td data-label="Signal">%s</td><td data-label="Module"><code>%s</code></td>'
+                '<td data-label="DID"><code>%s</code></td></tr>' % (
+                    t(s["name"]), e(", ".join(a.strip().upper() for a in s["module"].split(","))), e(str(s["did"]).upper()))
+                for s in sorted(self.signals, key=lambda s: (s["module"], s["did"], s["id"])) if s["confidence"] == "P"]
+        checks = ['<li>%s <span class="mut">(queued %s)</span></li>' % (t(c["hypothesis"]), t(c["opened"]))
+                  for c in self._checks()]
+        leads_html, nf_html, n_leads, n_nf = [], [], 0, 0
+        sections, open_qs = self._findings_sections()
+        for head, anchor, leads, nf in sections:
+            link = '<a href="findings.html#%s">%s</a>' % (e(anchor), t(head))
+            if leads:
+                n_leads += len(leads)
+                leads_html.append('<details class="card"><summary>%s: %d</summary>%s</details>' % (
+                    link, len(leads), "".join(md(b) for b in leads)))
+            if nf:
+                n_nf += len(nf)
+                nf_html.append('<h3>%s</h3>%s' % (link, "".join(md(b) for b in nf)))
+        if not n_leads or not n_nf:  # the page promises both; a findings format change must not empty them silently
+            raise ValueError("docs/findings.md: no '**Leads**' or '**Not found**' items found for the Help wanted page")
+        body = """
+<p>What this project has not worked out yet, gathered in one place for anyone who wants to help. You do not
+need to connect anything to help with most of it: comparing a finding with your own car, or knowing what a part
+or module is, is useful on its own. See <a href="contribute.html">Contribute</a> for how to send what you find.</p>
+<h2>How you can help</h2>
+<ul>
+<li><b>Repeat a test on your car.</b> A Provisional signal or a lead below needs the same change seen again,
+both ways. If you can do the action and watch the same data item on your car, tell us what you saw and which
+market and software your car has. It counts for your car; we still repeat it on ours.</li>
+<li><b>Identify a module.</b> Manufacturer documents (technical bulletins, manuals, certification pages) that
+name a part or module are welcome, with a link.</li>
+<li><b>Find something we could not.</b> The "Looked for, not found" list is features we searched for and did not
+find. If your scan or test turns one up, say how.</li>
+<li><b>Scan your car.</b> Scans from other cars show which data items differ by market or software
+(<a href="contribute.html">how to scan and what to send</a>).</li>
+</ul>
+<h2>Data items not decoded yet</h2>
+<p>%(answering)d data items answer on this car; %(decoded)d of them carry a decoded signal. Per module, most
+undecoded first. The full list of what answers is in <a href="%(src)sdocs/did-map.csv">docs/did-map.csv</a>
+(addresses and lengths, no values).</p>
+<div class="table"><table class="cards"><thead><tr><th>Module</th><th>Answering</th><th>With a signal</th>
+<th>Not decoded</th><th>Tried</th></tr></thead><tbody>
+%(rows)s
+</tbody></table></div>
+<h2>Modules not identified</h2>
+<p>%(n_unid)d of %(modules)d modules are not confirmed on this car: the name is a guess from related cars, or
+there is none.</p>
+<ul>%(unid)s</ul>
+<h2>Provisional signals: one more test away</h2>
+<p>%(n_prov)d signals are %(p)s: seen once, or the meaning fits but has not been repeated both ways.</p>
+<div class="table"><table class="cards"><thead><tr><th>Signal</th><th>Module</th><th>DID</th></tr></thead><tbody>
+%(prov)s
+</tbody></table></div>
+<h2>Leads</h2>
+<p>%(n_leads)d groups of leads, %(u)s: something moved once or at a plausible time. Grouped by module, from the
+<a href="findings.html">Findings</a> page. Smaller leads mentioned inside other findings are only on that page.</p>
+%(leads)s
+<h2>Open questions</h2>
+<p>The features we set out to find and where each one stands, from the
+<a href="findings.html#%(open_anchor)s">Findings</a> page. Some are found; the rest are still open.</p>
+%(open_qs)s
+<h3>Waiting for more recorded data</h3>
+<p>Pairwise checks: one data item against another, tested on every new recording.</p>
+<ul>%(checks)s</ul>
+<h2>Looked for, not found</h2>
+<p>%(n_nf)d searches that found nothing on this car.</p>
+%(nf)s
+""" % {"answering": sum(c["answering"] for c in self.coverage.values()),
+       "decoded": sum(min(len(decoded[a]), c["answering"]) for a, c in self.coverage.items()), "src": SOURCE_URL, "rows": "\n".join(rows),
+       "n_unid": len(unid), "modules": len(self.modules), "unid": "".join(unid), "n_prov": len(prov), "p": badge("P"),
+       "prov": "\n".join(prov), "n_leads": n_leads, "u": unconfirmed(), "leads": "\n".join(leads_html),
+       "checks": "".join(checks), "open_anchor": e(toc_slug(self.OPEN_SECTION, "-")),
+       "open_qs": "".join(md(b) for b in open_qs), "n_nf": n_nf, "nf": "\n".join(nf_html)}
+        self.write("help.html", "Help wanted", body,
+                   ["docs/findings.md", "catalogue/signals.yaml", "catalogue/modules.yaml", "catalogue/checks.yaml",
+                    "docs/coverage.csv"])
+
     def contribute_page(self) -> None:
         body = """
-<p>You can help without connecting anything. If you do want to scan your own car, be honest with yourself
+<p>You can help without connecting anything. The <a href="help.html">Help wanted</a> page lists what is still
+open: data items nobody has decoded, modules not identified, leads and questions. If you do want to scan your own car, be honest with yourself
 about the prerequisites below; the guide assumes them.</p>
 <h2>Without a scan</h2>
 <ul>
@@ -508,6 +700,7 @@ and the privacy check.</p>
         self.hazards_page()
         self.signals_page()
         self.findings_page()
+        self.help_page()
         self.contribute_page()
         self.glossary_page()
         with open(os.path.join(self.out, ".nojekyll"), "w") as f:

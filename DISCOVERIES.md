@@ -10,6 +10,45 @@ New Provisional, Stronger, still Provisional, Corrections, Leads, Not found). Wi
 heading per module from catalogue/modules.yaml (a short group name when one heading covers several modules), in address order. Each signal is one bullet, "`MODULE:DID` plain name", in DID order,
 with the evidence as plain sub-bullets that name other signals in words, not codes. -->
 
+## 2026.12.20.2 - Reference sweep: second pack voltage and AC charging values
+
+A sweep of every recorded watch and snapshot, taking each signal confirmed or changed in release 2026.12.20 as a reference, found a second high-voltage pack voltage reading on the battery module and four charger values that are set while charging from AC. It also turned up two leads, and a look at the charge inlet light readings suggests one on/off light per byte. Nothing found contradicts a Confirmed signal. The public site gains a Help wanted page listing what is still open.
+
+**New, Provisional**
+
+#### 1635 HV battery (BECM)
+- `1635:4803`: HV pack voltage, second reading (x 0.01 V)
+  - Read 0.2 to 0.6 V above the confirmed pack voltage in all 37 snapshots that read both (9 days, 388 to 457 V).
+  - Matched the drive units' pack voltage reading in 3618 watch reads over 10 days.
+  - A level match only; a watch through a charger stop and start would confirm it.
+
+#### 1650 Charger / charge inlet (CDD)
+- `1650:EE28` byte 0: 01 while charging from AC
+  - 01 in 632 of 635 reads with AC at the inlet and 00 in all 49 without, over 11 days.
+  - Changed in the same second as the cable unlock at each of five charge ends; read 02 once while charging.
+  - Rest of the reply: bytes 1-2 not decoded.
+- `1650:EE2A`: 010101 while charging from AC
+  - 010101 in 631 of 633 reads with AC at the inlet and 000000 in 49 of 50 without; the same five charge ends.
+- `1650:EE2F` byte 0: 01 while charging from AC
+  - 01 in all 630 reads with AC at the inlet and 00 in 49 of 51 without; the same five charge ends.
+  - Rest of the reply: byte 1 not decoded.
+- `1650:EE30`: 02 while charging from AC
+  - 02 in 631 of 633 reads with AC at the inlet; 0a after the cable unlock (48 of 56 without AC); other values a few times.
+  - The vehicle-to-load snapshot read other values in three of these four, so they are not a plain "AC present" flag.
+
+**Leads**
+
+#### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:4A28` moves with the climate-rise value
+  - Rank correlation 0.92 over 22 days; five more undecoded values on this module follow it less closely (0.84 to 0.89, 11 days). All are slow levels, so a shared drift may explain them.
+
+#### 1650 Charger / charge inlet (CDD)
+- `1650:D211` changes 1 to 2 s before the charge cable lock moves
+  - At 8 of 9 lock changes over 4 days, and at other times. It looks like an event log.
+- `1650:EE32` the charge inlet light, one on/off light per byte
+  - Byte 1 is green and byte 2 blue in every reading; teal is both plus byte 0, which is lit only while the charge lid is open. Byte 3 has never been set. No byte has read anything but 00 or 01, so flashing shows only as the value switching about once a second.
+  - Whether byte 0 is a third colour, a separate light or a lid flag needs a test at the car.
+
 ## 2026.12.20 - Power modes, climate air routing, face vents, mirror defrost and vehicle-to-load
 
 Every module reports one of three power modes. A reanalysis of every recorded watch and snapshot from 2026-11-11 to 2026-12-18, checked against the session marks and Home Assistant's lock history, ties two of the three modes to locking and unlocking. The central module also counts the minutes spent in each mode. Three parked watches through remote climate starts and stops found a dynamics-module reading that steps with the 12 V output, and two more that rise after climate starts. A dynamics-module reading already confirmed to follow climate was renamed to match how it moves.

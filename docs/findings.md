@@ -125,6 +125,7 @@ What has been learned about one car, module by module, including leads that are 
 - **Near empty (2026-12-11)**: with the app at 6 %, `E4A1` read 6.0 and `E37A` 6.1, while `1635:4801` read 13.58 %. While AC charging `E4A1` moved in tenths (up to 7.5) and fell back to the whole percent at each of three wallbox stops (noted): within about 7 s at the first two, 1.5-3 min after the third.
 - **Both directions (2026-12-11)**: on the evening drive `E4A1` fell to 12 and 9 % within 1 s of the app (15 % within 12 s); on the overnight AC charge it reached nine whole percents between 8 and 22 % each within 7 s of the app. The app's figure comes from the car, so this ties `E4A1` to the app's battery level. `displayed_soc` is C.
 - **Creep byte in D (2026-12-12 sweep)**: `E3B5` follows the parking brake within 1 s at a standstill in D (03 released, 02 applied; 2026-11-20 settings watch, two releases and one apply). While driving it reads 03 in 61 of 70 samples below 60 km/h and 02 in 170 of 195 above 80 km/h (75 s passes, too slow for switch points). Meaning while driving not known; queued for a fast drive watch.
+- **Leads (2026-12-20 reference sweep)**: `4A28` moves with the climate-rise value `4A33` (rank correlation 0.92 over 22 days of watches), and `E39D`, `E362`, `EE29`, `EE2B` and `EE2C` follow `4A33` less closely (0.84 to 0.89, 11 days). All are slow levels, so a shared drift (temperature, time of day) may explain them.
 
 ## 1614 Suspension
 
@@ -176,6 +177,7 @@ What has been learned about one car, module by module, including leads that are 
   - `DD01` here is not the odometer: it runs ahead of the other modules' `DD01` and rises while parked (not decoded).
 - **Not found**: `F45B` is a constant `FF` here (SoC on the US car); `F4B2` (battery health), `F49A` and `F80A` are not supported.
 - **`49DD` (2026-12-12 sweep)**: set within one pass of each AC charge start: 79-88 at 14-22 % state of charge, 66 at 29 %, 50 at 54 %, 36 at 60-68 %, 23 at 81 %; it changed mid-charge twice, at read gaps. It fits about 100 minus the state of charge at the start. Not read on a DC charge. The fit is P; a charge-limit change would test it.
+- **Second pack voltage (2026-12-20 reference sweep, P)**: `4803` x 0.01 V read 0.2 to 0.6 V above `pack_voltage` (`497C`) in all 37 snapshots that read both (9 days, 388 to 457 V), and matched the drive units' `EEB8` reading in 3618 watch reads over 10 days (median ratio 0.9999). Level match only: a watch through a charger stop and start would confirm it. Catalogued as `pack_voltage_2`.
 
 ## 1637 Rear inverter / e-machine
 
@@ -225,6 +227,8 @@ What has been learned about one car, module by module, including leads that are 
   - `EE31` read a new value `07` in the one snapshot taken with V2L running (P).
   - `EE12` read 356-368 with the adaptor in (short spikes aside), running or not, while `EE18` read 230 V: it is not the supply voltage (renamed; P). Its plateau seems to depend on what is plugged in (about 232 AC cable, 1530 DC, 362 V2L adaptor, `ffff` nothing): lead.
   - `1635:49EF` (charging flag) stayed idle. Ten more 1650 values (`EE28`, `EE2A`, `EE30`, `EE51`, `EE6A`-`EE6D`, `EE76`, `EE78`) read differently in the V2L snapshot from every earlier one: leads for a watch through a V2L start and stop with a bigger load.
+- **Set while charging from AC (2026-12-20 reference sweep, P)**: split by `ac_inlet_voltage` (`EE18`, C) over 11 days, `EE28` byte 0 read `01` in 632 of 635 reads with AC at the inlet and `00` in all 49 without; `EE2A` `010101` / `000000` (631 of 633, 49 of 50); `EE2F` byte 0 `01` / `00` (630 of 630, 49 of 51); `EE30` `02` with AC and `0a` after the cable unlock (631 of 633, 48 of 56; also `00`, `01`, `07` and `09` a few times). All four changed in the same second as the cable unlock at each of five charge ends (2026-12-11, 2026-12-16 and 2026-12-20). The V2L snapshot read other values in `EE28`, `EE2A` and `EE30` (`EE2F` read `0101`, as when charging), so they are not plain "AC present". Catalogued as `ac_charging_ee28`, `_ee2a`, `_ee2f`, `_ee30`.
+- **Leads (2026-12-20)**: `D211` changed 1 to 2 s before the cable lock (`EE24`) at 8 of 9 lock changes (4 days), and at other times; its layout (`05`/`04` markers around a rising 4-byte number) looks like the event logs on `1A01` and `1A11`. `inlet_leds` (`EE32`) reads as one on/off light per byte: byte 1 green and byte 2 blue in every reading (2,968 green and 371 blue reads, no contradiction), teal is green and blue plus byte 0, which is lit only while the lid is open; byte 3 has never been set and no byte has read anything but `00` or `01`, so flashing shows only as the value switching about once a second. Whether byte 0 is a third colour, a separate light or a lid flag is not settled: a test at the car in the dark (lid open, no cable, twice) would.
 
 ## 1656 Unknown, charging-related
 

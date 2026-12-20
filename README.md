@@ -2,7 +2,17 @@
 
 Read-only mapping of a Polestar 4's diagnostic data over DoIP (ISO 13400) through the OBD port: which modules answer, which DIDs they hold, and what the DIDs mean. Mapped on one 2026 UK car; other markets and software versions may differ.
 
-**The data:**
+## Public site
+
+[kylegordon.github.io/polestar4-doip](https://kylegordon.github.io/polestar4-doip/) is the plain-English, anonymised view of this repository for other owners: Start here, Modules (discovery bars and decoded-signal counts per module), Hazards, Signals, Findings, Help wanted (what is not decoded yet, unidentified modules, Provisional signals, leads, open questions and what was looked for but not found), Contribute and a Glossary. The bars come from `docs/coverage.csv` (counts only, regenerated with `./p4 didmap`), so the site is as current as the last commit of that file. It is built by `.github/workflows/pages.yml` on every push to `main` from git-tracked files only (`tool/p4doip/site/`), shows session dates as month and year, and fails the build if any page matches `scripts/patterns.txt` or would be changed by the identifier masking. Design: [`docs/site-design.md`](docs/site-design.md). Build it locally:
+
+```sh
+git ls-files > .site-files && docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/w -w /w -e PYTHONPATH=tool --entrypoint python p4doip:local -m p4doip.site build --manifest .site-files --out _site
+```
+
+The image has no git, so the tracked-file list is passed in (`.site-files` and `_site/` are git-ignored). This reads the working-tree copies of tracked files; CI builds from `git archive HEAD`. After pulling this change, `./p4 build` once so the image has the Markdown package.
+
+## The data
 
 - [`catalogue/signals.yaml`](catalogue/signals.yaml): decoded signals (module, DID, encoding, real examples), each marked C (confirmed) or P (provisional)
 - [`catalogue/modules.yaml`](catalogue/modules.yaml): every module address that answers, with a label and status confirmed / unverified / unknown
@@ -148,16 +158,6 @@ docker run --rm --name p4-web -p 127.0.0.1:8088:8088 \
 ```
 
 **It shows raw car data unfiltered, including the GPS position, records that contain the VIN, and the TPMS sensor IDs. Run it only on a trusted private network; never publish it or forward its port to the internet.** It regenerates every 20 s from `runs/` (`sweep.progress.json`, `sweep.log`, scans, watches, marks) and serves the live DID view from the newest watch log. Inside the container it binds `0.0.0.0` so Docker can publish it; publish it on `127.0.0.1` only unless you intend the LAN to see the pages. The generator and server take `P4_WEB_W`, `P4_WEB_OUT`, `P4_WEB_SCANLOG`, `P4_WEB_HOST` and `P4_WEB_PORT` if you run them directly.
-
-## Public site
-
-[kylegordon.github.io/polestar4-doip](https://kylegordon.github.io/polestar4-doip/) is the plain-English, anonymised view of this repository for other owners: Start here, Modules (discovery bars and decoded-signal counts per module), Hazards, Signals, Findings, Contribute and a Glossary. The bars come from `docs/coverage.csv` (counts only, regenerated with `./p4 didmap`), so the site is as current as the last commit of that file. It is built by `.github/workflows/pages.yml` on every push to `main` from git-tracked files only (`tool/p4doip/site/`), shows session dates as month and year, and fails the build if any page matches `scripts/patterns.txt` or would be changed by the identifier masking. Design: [`docs/site-design.md`](docs/site-design.md). Build it locally:
-
-```sh
-git ls-files > .site-files && docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/w -w /w -e PYTHONPATH=tool --entrypoint python p4doip:local -m p4doip.site build --manifest .site-files --out _site
-```
-
-The image has no git, so the tracked-file list is passed in (`.site-files` and `_site/` are git-ignored). This reads the working-tree copies of tracked files; CI builds from `git archive HEAD`. After pulling this change, `./p4 build` once so the image has the Markdown package.
 
 ## Development
 

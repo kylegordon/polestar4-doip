@@ -309,6 +309,11 @@
 # 497C C (2026-12-05): fell 0.6-0.9 V 2-6 s after each of two charger stops and rose at each of two resumes, in step with 4802.
 - {id: pack_voltage, module: "1635", did: "497C", name: HV pack voltage, type: u, scale: 0.01, unit: " V", confidence: C,
    examples: [{raw: "a83e", value: 430.7}]}
+# 4803 P (2026-12-20 reference sweep): x 0.01 V read 0.2 to 0.6 V above 497C in all 37 snapshots that read both (9 days, 2026-11-11
+# to 2026-12-20, 388 to 457 V), and matched 1631 EEB8 x 0.25 V in 3618 watch reads over 10 days (median ratio 0.9999). Level match only,
+# no marked step: P.
+- {id: pack_voltage_2, module: "1635", did: "4803", name: "HV pack voltage, second reading (0.2 to 0.6 V above the confirmed one)", type: u, scale: 0.01, unit: " V", confidence: P,
+   examples: [{raw: "a848", value: 430.8}]}
 - {id: cell_v_mean, module: "1635", did: "DA1D", name: Mean cell voltage, type: u, scale: 0.000001, unit: " V", confidence: P,
    examples: [{raw: "003bb140", value: 3.912}]}
 # 4907/4908, EE02, 489C/489E: decodes from a US owner (issue 2), checked against this car's 2026-11-11 snapshots
@@ -618,6 +623,18 @@
 - {id: charge_state, module: "1650", did: "EE31", name: "AC charge state (00 no cable)", len: 1,
    values: {"00": "no cable", "01": "cable in, not AC charging (charger stopped, not yet started, charge finished, or a DC charge)", "02": "paused (car unlocked; also briefly on resume)", "03": "charging", "07": "seen once, with V2L running (2026-12-20)"}, confidence: C,
    examples: [{raw: "03", value: "charging"}, {raw: "01", value: "cable in, not AC charging (charger stopped, not yet started, charge finished, or a DC charge)"}, {raw: "02", value: "paused (car unlocked; also briefly on resume)"}, {raw: "00", value: "no cable"}]}
+# EE28/EE2A/EE2F/EE30 P (2026-12-20 reference sweep): split by EE18 (AC inlet voltage, C) above 0 or 0 over 11 days (2026-11-21 to
+# 2026-12-20): EE28 010000 in 632 of 635 reads with AC at the inlet, 000000 in 49 of 49 without; EE2A 010101 / 000000; EE2F 0101 / 0001;
+# EE30 02 / 0a. All four changed in the same second as the cable unlock at each of five charge ends (2026-12-11 twice, 2026-12-16 twice,
+# 2026-12-20). The 2026-12-20 V2L snapshot read other values in EE28, EE2A and EE30 (EE2F 0101 as when charging), so they are not plain "AC present". No test targeted them: P.
+- {id: ac_charging_ee28, module: "1650", did: "EE28", offset: 0, len: 1, name: "01 while charging from AC (00 with no AC at the inlet; 02 once while charging, 03 with V2L running)", type: u, confidence: P,
+   examples: [{raw: "010000", value: 1}]}
+- {id: ac_charging_ee2a, module: "1650", did: "EE2A", name: "010101 while charging from AC (000000 with no AC at the inlet)", values: {"010101": "charging from AC", "000000": "no AC at the inlet"}, confidence: P,
+   examples: [{raw: "010101", value: "charging from AC"}]}
+- {id: ac_charging_ee2f, module: "1650", did: "EE2F", offset: 0, len: 1, name: "01 while charging from AC (00 with no AC at the inlet)", type: u, confidence: P,
+   examples: [{raw: "0101", value: 1}]}
+- {id: ac_charging_ee30, module: "1650", did: "EE30", name: "02 while charging from AC (0a after the cable unlock; 00, 01, 07 and 09 seen a few times)", values: {"02": "charging from AC", "0a": "after the cable unlock"}, confidence: P,
+   examples: [{raw: "02", value: "charging from AC"}]}
 # V2L (2026-12-20, marked): a fixed 3215 the whole time V2L ran (did not move with the load), 0 at both stops, 3215 at both starts.
 - {id: ac_charge_power, module: "1650", did: "EE1C", name: "AC charge power (a fixed 3215 while V2L runs)", len: 2, type: u, unit: " W", confidence: C,
    examples: [{raw: "1ac6", value: 6854}, {raw: "0000", value: 0}, {raw: "0c8f", value: 3215}]}

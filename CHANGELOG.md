@@ -3,6 +3,14 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-20 - Help wanted page, reference sweep
+
+- Public site: new Help wanted page (undecoded data items per module, unidentified modules, Provisional signals, leads and not-found items from `docs/findings.md`, its open questions and the `catalogue/checks.yaml` checks). The builder now refuses a duplicate module or an unknown module status in `catalogue/modules.yaml`, and validates `checks.yaml` through `crosscheck.load_checks`.
+- `README.md`: the Public site section moved to the top; "The data" is a heading.
+- `AGENTS.md`: reference sweep before any release or signal push.
+- `catalogue/signals.yaml`: new P `pack_voltage_2` (`1635:4803`) and `ac_charging_ee28`, `_ee2a`, `_ee2f`, `_ee30` (`1650`), from the reference sweep.
+- `docs/findings.md`: the sweep's entries and leads (`1601:4A28`, `1650:D211`) and the `EE32` per-byte reading.
+
 ## 2026-12-20 - Climate air routing, vents, mirror defrost, V2L
 
 - `catalogue/signals.yaml`: from the 2026-12-20 owner-in-car tests, new C entries for the front air distribution flaps (`front_distribution_driver`, `front_distribution_passenger` and their `980A` second readings), the recirculation flap (`recirc_flap`, `recirc_flap_2`), `front_climate_mode` and `rear_climate_on` (`D922`), seven face vent positions (`vent_*`, `D961` P) and eight P vent movement counts; `mirror_defrost_4219`/`_421a` (C) and `_421e`/`_4443`/`_4446` (P); `ac_inlet_voltage` (`1650:EE18`, C). `ac_supply_voltage` (`EE12`) renamed (id kept, unit dropped). `charge_state` gains `07` (seen once), `inlet_leds` relabels `00000100`, and `ac_charge_power`, `charge_cable_lock`, `charge_current_ee19`, `climate_running` and the front temperature flaps gain evidence.
