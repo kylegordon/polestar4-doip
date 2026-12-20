@@ -14,7 +14,7 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 
 Every module reports one of three power modes. A reanalysis of every recorded watch and snapshot from 2026-11-11 to 2026-12-18, checked against the session marks and Home Assistant's lock history, ties two of the three modes to locking and unlocking. The central module also counts the minutes spent in each mode. Three parked watches through remote climate starts and stops found a dynamics-module reading that steps with the 12 V output, and two more that rise after climate starts. A dynamics-module reading already confirmed to follow climate was renamed to match how it moves.
 
-The owner sat in the parked car and worked through the climate screen while the climate module was watched: front air distribution, max defrost, recirculation, the temperature ends, front and rear modes, and all four electronic face vents, each step at least twice each way where the screen allowed. A vehicle-to-load (V2L) session with a lamp on the inlet adaptor, and a mirror defrost test with the body module watched, followed. A reanalysis of the logs found that the drive units carry the pack voltage in a second reading that holds with high voltage off.
+A vehicle-to-load (V2L) session came first, with a lamp on the inlet adaptor and the owner outside the car. The owner then sat in the parked car and worked through the climate screen while the climate module was watched: front air distribution, max defrost, recirculation, the temperature ends, front and rear modes, and all four electronic face vents, each step at least twice each way where the screen allowed. A mirror defrost test with the body module watched followed. A reanalysis of the logs found that the drive units carry the pack voltage in a second reading that holds with high voltage off.
 
 **New Confirmed**
 
@@ -171,7 +171,7 @@ The owner sat in the parked car and worked through the climate screen while the 
 - `1650:EE1C` AC charge power: a fixed 3215 the whole time V2L runs
   - It did not move with the lamp off or on. It read 0 at both V2L stops and 3215 at both starts.
 - `1650:EE24` charge cable lock: V2L locks the adaptor 2 to 3 s after power starts (both starts) and unlocks it within a second of the stop button with the car unlocked
-  - With the car locked (it had locked itself with the owner inside), the adaptor stayed locked after the stop until the car was unlocked. It also locked once with no V2L start, between that unlock and the adaptor being pulled out.
+  - With the car locked (it had locked itself, with the owner outside), the adaptor stayed locked after the stop until the car was unlocked. It also locked once with no V2L start, between that unlock and the adaptor being pulled out.
 - `1650:EE32` charge inlet LEDs: `00000100` is blue; it alternates with off about once a second all the time V2L runs, so the LED flashes
   - The toggling stopped within a second of both V2L stops and resumed within 6 s of both starts. The owner saw the inlet flashing deep blue.
 
