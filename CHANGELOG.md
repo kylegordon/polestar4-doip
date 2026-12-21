@@ -3,6 +3,12 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-21 - Leads check
+
+- Public site build: fails when a `docs/findings.md` Leads bullet's subject opens with a catalogued signal id, alone or first in brackets (a graded signal left as a lead shows as Unconfirmed and on Help wanted); limits in `AGENTS.md`.
+- `docs/findings.md`: `matrix_segments` (`1BB3:7022`, C since 2026-12-07), `cell_group_voltages`/`pack_temperatures` (`1635`, P) and `ac_supply_voltage` (`1650:EE12`, P) moved out of the Leads lists.
+- `AGENTS.md`: a grade change updates every record; the release check includes Help wanted.
+
 ## 2026-12-21 - A second owner's results (issue #2)
 
 - Correction after the release: `right_door_temp_raw` (`4196`) removed from the catalogue; both cars' evidence is a correlation with a Provisional reference, so it is a lead.

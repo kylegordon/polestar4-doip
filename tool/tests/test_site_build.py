@@ -459,3 +459,52 @@ def test_signals_from_another_car_are_labelled(site):
     for x in tested:
         assert "tested on another car: %s" % x["tested_on"] in signals
     assert "read on another car" in page(site, "help.html")  # the Provisional list marks it too
+
+
+@pytest.mark.parametrize("bullet, fails", [
+    ("  - `E3B7` (`pilot_assist_state`): moves with the other two.", True),        # a graded signal left as a lead
+    ("  - Health (`battery_health_2051`, P): constant.", True),
+    ("  - `E3B7` (`pilot_assist_state`; seen: 2026-11-15, C): switch together.", True),  # a colon inside brackets
+    ("  - `D211` moves with `charge_cable_lock`: 2 s before.", False),                  # a reference in the subject
+    ("  - `EE18` bytes 2-3 (bytes 0-1 are `ac_inlet_voltage`, C): move with AC power.", False),
+    ("  - **Leads (P, `pilot_assist_state`)**: moves together.", True),                # an id in a bold label
+    ("  1. `E3B7` (`pilot_assist_state`): moves.", True),                            # a numbered item
+    ("    - `E3B7` (`pilot_assist_state`): one level deeper.", True),
+    ("  - `D211`: changes 1 to 2 s before `charge_cable_lock` moves.", False),        # a reference after the colon
+    ("  - `D211` moves with `charge_cable_lock` (C), see above.", False),             # no colon: not checked
+    ("  - `D211` moves; `charge_cable_lock` (C): see above.", False),                 # colon after the first sentence
+    ("  - **Not found**: nothing new.\n    - `X123` (`pilot_assist_state`): no change.", False),  # a Not found inside
+])
+def test_a_catalogued_signal_left_under_leads_fails_the_build(tmp_path, bullet, fails):
+    root = _tree(tmp_path)
+    f = root / "docs" / "findings.md"
+    text = f.read_text()
+    anchor = "## 1601 Vehicle dynamics / parking brake\n"
+    assert anchor in text
+    i = text.index("- **Leads**:\n", text.index(anchor)) + len("- **Leads**:\n")
+    f.write_text(text[:i] + bullet + "\n" + text[i:])
+    if fails:
+        with pytest.raises(ValueError, match="catalogued signal"):
+            site_build.build(Inputs(str(root), frozenset(INPUTS)), str(tmp_path / "out"))
+    else:
+        site_build.build(Inputs(str(root), frozenset(INPUTS)), str(tmp_path / "out"))
+
+
+@pytest.mark.parametrize("line, fails", [
+    ("- **Leads (2026-12-21)**: `E3B7` (`pilot_assist_state`, C): switch together on drives.", True),
+    ("- Lead: `E3B7` (`pilot_assist_state`, P): begins with it.", True),
+    ("- **Leads (2026-12-21)**: `D211` changes before `charge_cable_lock` moves.", False),
+])
+def test_a_catalogued_signal_on_the_leads_label_line_fails_the_build(tmp_path, line, fails):
+    root = _tree(tmp_path)
+    f = root / "docs" / "findings.md"
+    text = f.read_text()
+    anchor = "## 1601 Vehicle dynamics / parking brake\n\n"
+    assert anchor in text
+    i = text.index(anchor) + len(anchor)
+    f.write_text(text[:i] + line + "\n" + text[i:])
+    if fails:
+        with pytest.raises(ValueError, match="catalogued signal"):
+            site_build.build(Inputs(str(root), frozenset(INPUTS)), str(tmp_path / "out"))
+    else:
+        site_build.build(Inputs(str(root), frozenset(INPUTS)), str(tmp_path / "out"))

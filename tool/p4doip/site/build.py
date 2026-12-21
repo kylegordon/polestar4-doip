@@ -450,11 +450,56 @@ r.hidden=!ok;if(ok)n++;});out.textContent=n+" of "+rows.length+" signals shown";
             leads: list[str] = []
             nf: list[str] = []
             for blk, kind in self._blocks(lines, self._kind):
+                if kind == "lead":
+                    self._no_catalogued_lead(head, blk)
                 (nf if kind == "nf" else leads).append(blk)
             sections.append((head, toc_slug(head, "-"), leads, nf))
         if not open_qs:
             raise ValueError("docs/findings.md: no bullets under '## %s' for the Help wanted page" % self.OPEN_SECTION)
         return sections, open_qs
+
+    def _no_catalogued_lead(self, head: str, blk: str) -> None:
+        """A lead bullet whose subject names a catalogued signal id is a signal left in a Leads list after it was graded:
+        the site would show it as Unconfirmed and on Help wanted. The subject is the text, after any leading label such
+        as **Leads (date)**: or Lead:, before the first ': ' outside brackets within the first sentence, as in
+        `E3B7` (`some_id`, C): ... on the label's own line or nested. Only an id that opens the subject or opens a bracket
+        group in it, or any id in the bold label, counts. Not checked: a bullet whose first sentence has no such colon, mentions
+        after it or later inside the subject (leads about, or references to, catalogued signals), a signal named only
+        by its DID, and Not found bullets nested in the block."""
+        ids = {str(s["id"]) for s in self.signals}
+        skip_deeper = None
+        for line in blk.split("\n"):
+            m = re.match(r"(\s*)(?:[-*+]|\d+\.) (.*)", line)
+            if not m:
+                continue
+            indent = len(m.group(1))
+            if skip_deeper is not None:
+                if indent > skip_deeper:
+                    continue
+                skip_deeper = None
+            text = re.sub(r"^(?:\*\*[^*]+\*\*|[^:`*]{0,60}\bleads?\b[^:`*]{0,40}):\s*", "", m.group(2), flags=re.I)
+            if re.match(r"(?:\*\*)?not found\b", text, re.I) or re.match(r"(?:\*\*)?not found\b", m.group(2), re.I):
+                skip_deeper = indent
+                continue
+            depth, subject = 0, None
+            for i, ch in enumerate(text):
+                depth += ch in "([" and 1 or ch in ")]" and -1 or 0
+                if depth > 0:
+                    continue
+                if text.startswith(": ", i):
+                    subject = text[:i]
+                    break
+                if text.startswith(". ", i) or text.startswith("; ", i):
+                    break
+            # The signal itself is written first, or first inside a bracket: `E3B7` (`some_id`, C) or Health (`some_id`, P).
+            # A signal named later inside the subject (bytes 0-1 are `other_id`) is a reference, not the lead's subject.
+            label = m.group(2)[:len(m.group(2)) - len(text)]
+            heads = re.findall(r"(?:^|[(\[])\s*`([A-Za-z][A-Za-z0-9_]*)`", subject or "")
+            heads += re.findall(r"`([A-Za-z][A-Za-z0-9_]*)`", label)
+            named = sorted(set(heads) & ids)
+            if named:
+                raise ValueError("docs/findings.md, %s: a Leads bullet names catalogued signal %s; move it to a Signals "
+                                 "line (AGENTS.md, a grade change touches every record)" % (head, ", ".join(named)))
 
     @staticmethod
     def _kind(label: str) -> str | None:
