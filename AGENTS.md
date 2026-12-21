@@ -117,6 +117,9 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   when it last ran and what it found; a test that found nothing is a retest, not new. One simple step at a
   time; if the car cuts a test short (auto-P, sleep), offer to redo it at once. When a candidate is one or
   two passes from C, go straight into the extra passes. Never suggest ending the session.
+  After every marked step, count each candidate DID's marked changes in each direction. A step where the DID was already
+  at the target is not a change. Before the owner finishes or pauses, ask for the exact step that any candidate still
+  lacks (2026-12-20: `1A11:D961` was already left at the round 2 "all left" mark, so it stayed P and needed another trip to the car).
 - New runs (a drive, a parked test, a pull from the in-car laptop): without being asked, (1) run
   `./p4 crosscheck --date <day> --write` (it evaluates the checks queued in `catalogue/checks.yaml`, the home of
   pairwise open questions, and writes `runs/<day>/crosscheck.md`); (2) compare every DID they touch with all earlier
