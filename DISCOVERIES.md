@@ -10,6 +10,72 @@ New Provisional, Stronger, still Provisional, Corrections, Leads, Not found). Wi
 heading per module from catalogue/modules.yaml (a short group name when one heading covers several modules), in address order. Each signal is one bullet, "`MODULE:DID` plain name", in DID order,
 with the evidence as plain sub-bullets that name other signals in words, not codes. -->
 
+## 2026.12.21.2 - Wallbox stop and start: pack voltage readings and AC charging values confirmed; face vent tests
+
+Two marked tests on this car. With the car charging at home, the wallbox was stopped three times and started twice from Home Assistant (it also restarted once by itself) while the drive units' and battery module's pack voltage readings and the charger's AC charging values were watched. Every watched value moved at every marked step, which confirms three pack voltage readings and four charger values and shows the order the charger steps through as a charge stops and starts. The owner then moved the passenger door-side vent and the driver door-side vent through marked rounds and switched vent swing on and off twice: that confirms the last face vent position and four of the vent motor movement counts, and corrects what the earlier swing observation was. A sweep of all recorded runs with these signals as references found a counter of charge starts and stops on the charger.
+
+**Now Confirmed**
+
+#### 1631, 1637 Drive units (BCM, IEM)
+- `1631:EEB8`, `1637:EEB8`: HV battery voltage at the drive unit (x 0.25 V)
+  - Both fell 0.9 to 1.1 V at each of three marked wallbox stops and rose 1.0 to 1.05 V at each of two marked starts, in step with the confirmed pack voltage, against 0.1 to 0.2 V of spread in the 40 s either side.
+  - 1095 paired reads with the confirmed pack voltage on the day: r 0.980, slope 0.994.
+
+#### 1635 HV battery (BECM)
+- `1635:4803`: HV pack voltage, second reading (x 0.01 V)
+  - Fell 0.9 to 1.0 V at each of the three marked stops and rose about 1.0 V at each of the two marked starts, with the confirmed pack voltage.
+
+#### 1650 Charger and charge inlet (CDD)
+- `1650:EE28` byte 0: 01 while charging from AC, 00 with no AC at the inlet
+  - Left 01 within 1 s of each of the three marked stops and came back 7 to 8 s after each of the two marked starts; passed through 02 for about a second at two of the stops.
+  - With the charger stopped and the cable in, the inlet voltage reads under 10 V in all runs, so the stopped value also means no AC at the inlet.
+  - Rest of the reply: bytes 1-2 not decoded.
+- `1650:EE2A`: 010101 while charging from AC, 000000 with no AC at the inlet
+  - Settled at 000000 within 3 s of each marked stop (flicking back to 010101 once on the way) and back to 010101 about 6 s after each marked start.
+- `1650:EE2F` byte 0: 01 while charging from AC, 00 with no AC at the inlet
+  - 00 within 3 to 4 s of each marked stop, 01 about 6 to 7 s after each marked start.
+  - Rest of the reply: byte 1 not decoded.
+- `1650:EE30`: the AC charging step (02 charging, 0a stopped)
+  - At each marked stop it went 02, 07, 02, 0a within 3 s; at each start 0a, 00, 01 (about 4 s later), 02 (3 to 4 s after that). The same at the restart the wallbox made by itself.
+  - 0a was published as "after the cable unlock"; it is the stopped value whether the wallbox or the unlock ends the charge.
+
+#### 1A11 Climate (CCM)
+- `1A11:D958` bytes 4-5: movement count of the driver centre vent's left/right motor
+  - Read about once a second, it rose by one at 26 of the vent's 27 target changes, and counted only while vent swing ran: two marked rounds of swing on and off.
+  - Rest of the reply: bytes 0-3 not decoded.
+- `1A11:D959`, `1A11:D95D`: vent swing sweeps the driver vents
+  - With swing on, both left/right targets sweep between about 20 and 85 at every read; they stop within about 3 s of swing off. Two marked rounds each way.
+  - This corrects 2026.12.20, which put the sweep down to a side-window preset: the setting used then was also vent swing (a fan symbol with left and right arrows).
+- `1A11:D95C` bytes 4-5: movement count of the driver door-side vent's left/right motor
+  - Rose by one at each of the vent's 25 target changes, counting only while swing ran (the same two rounds).
+  - Rest of the reply: bytes 0-3 not decoded.
+- `1A11:D95E` bytes 4-5: movement count of the driver door-side vent's up/down motor
+  - Rose by one at each of the vent's 10 target changes, including two marked rounds of fully up and fully down.
+  - Rest of the reply: bytes 0-3 not decoded.
+- `1A11:D960` bytes 4-5: movement count of the passenger door-side vent's left/right motor
+  - Rose by one at each of the vent's 6 target changes, including two marked rounds of fully right and fully left.
+  - Rest of the reply: bytes 0-3 not decoded.
+- `1A11:D961` byte 1: passenger door-side vent, left/right position (high = left)
+  - 4 at fully right and 65 at fully left, at two marked rounds each way (the 2026-12-20 test had only one marked move to the left).
+  - Rest of the reply: byte 0 the target position and byte 2 settled or moving, as for the other vents (not catalogued).
+
+**New, Provisional**
+
+#### 1650 Charger and charge inlet (CDD)
+- `1650:EE50`: count of AC charge starts and stops
+  - Rose by one within 10 s of each charge start (3) and stop (10) that a watch read it across, 2026-12-11 to 2026-12-21, and at no other time.
+  - Rose by six across the wallbox test (three stops, three starts); the test did not read it, so no single step is marked.
+
+**Leads**
+
+#### 1650 Charger and charge inlet (CDD)
+- `1650:EE73` is set at each charge end
+  - Reads 0000 while charging and takes a small number (2 to 16) at each charge end, in the same second as the last charge's average power; what it counts is not known.
+
+#### 1A11 Climate (CCM)
+- `1A11:D922` byte 0 read 04, a front climate mode value not seen before
+  - Once, in a snapshot straight after the vent swing test; it was not watched, so what set it is not known.
+
 ## 2026.12.21 - Pilot Assist, steering feel and more from a second owner's car
 
 [Voytech00](https://github.com/Voytech00), who owns a US-spec car, sent more results from tests on that car in [issue #2](https://github.com/kylegordon/polestar4-doip/issues/2) (software 4.3.0, drives into mid-December 2026). The catalogue is shared by every car, so their tested results are graded here under the same rules as this car's: Pilot Assist is Confirmed from their two marked engagements, and the steering feel setting, the accelerator pedal, three battery health values, and the displayed charge on US-spec cars are Provisional; a right-hand door temperature reading is a lead. Each was also checked against this car's recorded data, which agrees wherever it reaches. A sweep of all recorded data with the new signals as references found more leads.

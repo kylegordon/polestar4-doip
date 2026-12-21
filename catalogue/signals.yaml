@@ -233,7 +233,7 @@
 # remote starts of 2026-11-21 and 2026-11-22 with climate running; 0b in 8 reads, all on 2026-11-11 (7 snapshots and the
 # drive start at 16:51:15), not decoded.
 - {id: front_climate_mode, module: "1A11", did: "D922", name: Front climate mode set in the car, offset: 0, len: 1,
-   values: {"00": "off (also during remote starts)", "01": manual, "0a": auto, "09": "max defrost or max AC", "0b": "not decoded (read only on 2026-11-11)"}, confidence: C,
+   values: {"00": "off (also during remote starts)", "01": manual, "0a": auto, "09": "max defrost or max AC", "0b": "not decoded (read only on 2026-11-11)", "04": "not decoded (one snapshot, 2026-12-21, after a vent swing test)"}, confidence: C,
    examples: [{raw: "010c", value: manual}, {raw: "0a0c", value: auto}, {raw: "090c", value: "max defrost or max AC"}, {raw: "0000", value: "off (also during remote starts)"}]}
 # Rear off/on twice each way; rear auto and manual both read 0c.
 - {id: rear_climate_on, module: "1A11", did: "D922", name: Rear climate on, offset: 1, len: 1, values: {"0c": "on", "00": "off"}, confidence: C,
@@ -244,6 +244,8 @@
 # The sense differs by vent (up is low on the driver side, high on the passenger side; left is high only on D961). All four go
 # to a parked set (left/right 50, D95B/D95F 0, D963 80, D967 90) when windscreen air or max defrost comes on (2+2, 19:58-20:09), the
 # value also read with climate off. D959/D95B (driver centre) and D965/D967 (passenger centre) placed by elimination (never moved alone).
+# Vent swing (2026-12-21 venttest, two marked rounds on and off; the setting is a fan symbol with left and right arrows, which the
+# 2026-12-20 notes took for a side-window preset): while on, the D959 and D95D targets sweep about 20-85 every read; they stop within about 3 s of off.
 - {id: vent_driver_left_lr, module: "1A11", did: "D959", name: "Driver left (centre) face vent, left/right position (low = left)", offset: 1, len: 1, type: u, confidence: C,
    examples: [{raw: "1a1a21", value: 26}, {raw: "5f5f21", value: 95}]}
 - {id: vent_driver_left_ud, module: "1A11", did: "D95B", name: "Driver left (centre) face vent, up/down position (low = up)", offset: 1, len: 1, type: u, confidence: C,
@@ -253,7 +255,8 @@
 - {id: vent_driver_right_ud, module: "1A11", did: "D95F", name: "Driver right (door-side) face vent, up/down position (low = up)", offset: 1, len: 1, type: u, confidence: C,
    examples: [{raw: "0f0f21", value: 15}, {raw: "5a5a21", value: 90}]}
 # D961: right twice (20:33:07, 20:35:53), left once as a marked change (20:35:24); round 2 "left" found it already left.
-- {id: vent_pass_left_lr, module: "1A11", did: "D961", name: "Passenger left (door-side) face vent, left/right position (high = left)", offset: 1, len: 1, type: u, confidence: P,
+# C (2026-12-21 venttest, watch-venttest.log): target 04 (right) and 41 (left) at two marked rounds each way (marks 14:11:20-14:12:00).
+- {id: vent_pass_left_lr, module: "1A11", did: "D961", name: "Passenger left (door-side) face vent, left/right position (high = left)", offset: 1, len: 1, type: u, confidence: C,
    examples: [{raw: "414121", value: 65}, {raw: "040421", value: 4}]}
 - {id: vent_pass_left_ud, module: "1A11", did: "D963", name: "Passenger left (door-side) face vent, up/down position (high = up)", offset: 1, len: 1, type: u, confidence: C,
    examples: [{raw: "5d5d21", value: 93}, {raw: "0c0c21", value: 12}]}
@@ -263,15 +266,18 @@
    examples: [{raw: "616121", value: 97}, {raw: "0f0f21", value: 15}]}
 # Even DIDs D958-D966: bytes 4-5 rise with target changes of the next odd DID (more steps than changes seen at 7 s reads; one session) and rose
 # over the whole month (D958 ebb5 on 2026-11-10 to ed80 on 2026-12-20). Bytes 0-1 vary between days, not decoded.
-- {id: vent_move_count_d958, module: "1A11", did: "D958", name: "Face vent motor movement count (driver left (centre) vent left/right)", offset: 4, len: 2, type: u, confidence: P,
+# 2026-12-21 venttest (16 DIDs, about 1 s reads): each rose by one at each target change of its vent: D95C 25 of 25, D95E 10 of 10,
+# D960 6 of 6, D95A 6 of 6, D962-D966 1 of 1, D958 26 for 27. C for D960 (two marked rounds of D961 each way), D95E (two marked rounds
+# of D95F up and down), D958 and D95C (counting only while vent swing ran: two marked swing on/off rounds). The other four stay P.
+- {id: vent_move_count_d958, module: "1A11", did: "D958", name: "Face vent motor movement count (driver left (centre) vent left/right)", offset: 4, len: 2, type: u, confidence: C,
    examples: [{raw: "093f0000ed80", value: 60800}]}
 - {id: vent_move_count_d95a, module: "1A11", did: "D95A", name: "Face vent motor movement count (driver left (centre) vent up/down)", offset: 4, len: 2, type: u, confidence: P,
    examples: [{raw: "057e00000db0", value: 3504}]}
-- {id: vent_move_count_d95c, module: "1A11", did: "D95C", name: "Face vent motor movement count (driver right (door-side) vent left/right)", offset: 4, len: 2, type: u, confidence: P,
+- {id: vent_move_count_d95c, module: "1A11", did: "D95C", name: "Face vent motor movement count (driver right (door-side) vent left/right)", offset: 4, len: 2, type: u, confidence: C,
    examples: [{raw: "08870000eed3", value: 61139}]}
-- {id: vent_move_count_d95e, module: "1A11", did: "D95E", name: "Face vent motor movement count (driver right (door-side) vent up/down)", offset: 4, len: 2, type: u, confidence: P,
+- {id: vent_move_count_d95e, module: "1A11", did: "D95E", name: "Face vent motor movement count (driver right (door-side) vent up/down)", offset: 4, len: 2, type: u, confidence: C,
    examples: [{raw: "05c600000d12", value: 3346}]}
-- {id: vent_move_count_d960, module: "1A11", did: "D960", name: "Face vent motor movement count (passenger left (door-side) vent left/right)", offset: 4, len: 2, type: u, confidence: P,
+- {id: vent_move_count_d960, module: "1A11", did: "D960", name: "Face vent motor movement count (passenger left (door-side) vent left/right)", offset: 4, len: 2, type: u, confidence: C,
    examples: [{raw: "087e00000a72", value: 2674}]}
 - {id: vent_move_count_d962, module: "1A11", did: "D962", name: "Face vent motor movement count (passenger left (door-side) vent up/down)", offset: 4, len: 2, type: u, confidence: P,
    examples: [{raw: "06bc00000907", value: 2311}]}
@@ -313,9 +319,10 @@
 - {id: pack_voltage, module: "1635", did: "497C", name: HV pack voltage, type: u, scale: 0.01, unit: " V", confidence: C,
    examples: [{raw: "a83e", value: 430.7}]}
 # 4803 P (2026-12-20 reference sweep): x 0.01 V read 0.2 to 0.6 V above 497C in all 37 snapshots that read both (9 days, 2026-11-11
-# to 2026-12-20, 388 to 457 V), and matched 1631 EEB8 x 0.25 V in 3618 watch reads over 10 days (median ratio 0.9999). Level match only,
-# no marked step: P.
-- {id: pack_voltage_2, module: "1635", did: "4803", name: "HV pack voltage, second reading (0.2 to 0.6 V above the confirmed one)", type: u, scale: 0.01, unit: " V", confidence: P,
+# to 2026-12-20, 388 to 457 V), and matched 1631 EEB8 x 0.25 V in 3618 watch reads over 10 days (median ratio 0.9999).
+# C (2026-12-21 walltest, watch-walltest.log): fell 0.88-1.03 V at each of three marked wallbox stops and rose 0.98-1.04 V at each of
+# two marked starts, with 497C, against 0.04-0.16 V spread within 40 s either side.
+- {id: pack_voltage_2, module: "1635", did: "4803", name: "HV pack voltage, second reading (0.2 to 0.6 V above the confirmed one)", type: u, scale: 0.01, unit: " V", confidence: C,
    examples: [{raw: "a848", value: 430.8}]}
 - {id: cell_v_mean, module: "1635", did: "DA1D", name: Mean cell voltage, type: u, scale: 0.000001, unit: " V", confidence: P,
    examples: [{raw: "003bb140", value: 3.912}]}
@@ -629,15 +636,26 @@
 # EE28/EE2A/EE2F/EE30 P (2026-12-20 reference sweep): split by EE18 (AC inlet voltage, C) above 0 or 0 over 11 days (2026-11-21 to
 # 2026-12-20): EE28 010000 in 632 of 635 reads with AC at the inlet, 000000 in 49 of 49 without; EE2A 010101 / 000000; EE2F 0101 / 0001;
 # EE30 02 / 0a. All four changed in the same second as the cable unlock at each of five charge ends (2026-12-11 twice, 2026-12-16 twice,
-# 2026-12-20). The 2026-12-20 V2L snapshot read other values in EE28, EE2A and EE30 (EE2F 0101 as when charging), so they are not plain "AC present". No test targeted them: P.
-- {id: ac_charging_ee28, module: "1650", did: "EE28", offset: 0, len: 1, name: "01 while charging from AC (00 with no AC at the inlet; 02 once while charging, 03 with V2L running)", type: u, confidence: P,
+# 2026-12-20). The 2026-12-20 V2L snapshot read other values in EE28, EE2A and EE30 (EE2F 0101 as when charging), so they are not plain "AC present".
+# C (2026-12-21 walltest, wallbox stopped and started from Home Assistant, cable left in; watch-walltest.log): all four left their charging
+# value 0-4 s after each of three marked stops and returned 2-8 s after each of two marked starts (and one unmarked restart by the wallbox).
+# The same order every time: at a stop EE30 02 -> 07 -> 02 -> 0a within 3 s, EE2A 010101 -> 000000 -> 010101 -> 000000, EE28 01 -> 02 -> 00
+# at two of the three; at a start EE30 0a -> 00 -> 01 (4 s) -> 02. With EE31 at 01 (charger stopped, cable in) EE18 reads under 10 V for
+# 3815 of 3824 s in all runs, so the stopped value also means no AC at the inlet.
+- {id: ac_charging_ee28, module: "1650", did: "EE28", offset: 0, len: 1, name: "01 while charging from AC (00 with no AC at the inlet; 02 for about a second as a charge stops, 03 with V2L running)", type: u, confidence: C,
    examples: [{raw: "010000", value: 1}]}
-- {id: ac_charging_ee2a, module: "1650", did: "EE2A", name: "010101 while charging from AC (000000 with no AC at the inlet)", values: {"010101": "charging from AC", "000000": "no AC at the inlet"}, confidence: P,
+- {id: ac_charging_ee2a, module: "1650", did: "EE2A", name: "010101 while charging from AC (000000 with no AC at the inlet)", values: {"010101": "charging from AC", "000000": "no AC at the inlet"}, confidence: C,
    examples: [{raw: "010101", value: "charging from AC"}]}
-- {id: ac_charging_ee2f, module: "1650", did: "EE2F", offset: 0, len: 1, name: "01 while charging from AC (00 with no AC at the inlet)", type: u, confidence: P,
+- {id: ac_charging_ee2f, module: "1650", did: "EE2F", offset: 0, len: 1, name: "01 while charging from AC (00 with no AC at the inlet)", type: u, confidence: C,
    examples: [{raw: "0101", value: 1}]}
-- {id: ac_charging_ee30, module: "1650", did: "EE30", name: "02 while charging from AC (0a after the cable unlock; 00, 01, 07 and 09 seen a few times)", values: {"02": "charging from AC", "0a": "after the cable unlock"}, confidence: P,
+- {id: ac_charging_ee30, module: "1650", did: "EE30", name: "AC charging step (02 charging; 0a stopped, by the wallbox or the cable unlock)", values: {"02": "charging from AC", "0a": "stopped (wallbox stop or cable unlock)", "07": "for about a second as a charge stops", "00": "starting (first about 4 s)", "01": "starting (next 3-4 s)"}, confidence: C,
    examples: [{raw: "02", value: "charging from AC"}]}
+# EE50 P (2026-12-21 reference sweep): a 3-byte number that rose by one within 10 s of each AC charge start (3) and stop (10) that a watch
+# read it across (charge state EE31 01 <-> 03, 2026-12-11 to 2026-12-21; every one of its 13 steps), and by six across the 2026-12-21
+# walltest (000383 before, 000389 after: three stops, two marked starts and one restart by the wallbox). The charge watches read it about
+# every 2 minutes and the walltest did not read it, so no single step is marked: P. Pauses at unlock and unplug ends were never read across it.
+- {id: ac_charge_start_stop_count, module: "1650", did: "EE50", name: "Count of AC charge starts and stops (+1 at each)", type: u, confidence: P,
+   examples: [{raw: "000389", value: 905}]}
 # V2L (2026-12-20, marked): a fixed 3215 the whole time V2L ran (did not move with the load), 0 at both stops, 3215 at both starts.
 - {id: ac_charge_power, module: "1650", did: "EE1C", name: "AC charge power (a fixed 3215 while V2L runs)", len: 2, type: u, unit: " W", confidence: C,
    examples: [{raw: "1ac6", value: 6854}, {raw: "0000", value: 0}, {raw: "0c8f", value: 3215}]}
@@ -809,8 +827,11 @@
 # E300 it holds with the high-voltage system off: 2026-12-10 23:37 snapshot 1568 front and rear with the pack at 391.8 V, E300 at 109
 # and 156. Driving, it moves with 1631:E300 on every watch day that read both (r 0.907-0.998, 2026-12-08 to 2026-12-20); front and
 # rear read alike (median difference 0 on all 11 days; 15 of 33 snapshots differ by 1-3 counts). The 2026-12-19 fall of about 15 counts over a parked climate run is
-# about 3.75 V of pack sag. No marked step yet: P.
-- {id: drive_unit_pack_voltage, module: "1631,1637", did: "EEB8", name: "HV battery voltage at the drive unit (matches the pack voltage, also with the high-voltage system off)", type: u, scale: 0.25, unit: " V", confidence: P,
+# about 3.75 V of pack sag. C (2026-12-21 walltest, wallbox stopped and started from Home Assistant while charging at about 4.6 kW,
+# runs/2026-12-21/watch-walltest.log): both fell 0.9-1.1 V at each of three marked stops and rose 1.0-1.05 V at each of two marked starts
+# (and 1.1 V at one restart the wallbox made by itself), in step with 497C (0.9-1.06 V), against 0.1-0.2 V spread within 40 s on either
+# side. 1095 paired reads that day: r 0.980, slope 0.994 against 497C.
+- {id: drive_unit_pack_voltage, module: "1631,1637", did: "EEB8", name: "HV battery voltage at the drive unit (matches the pack voltage, also with the high-voltage system off)", type: u, scale: 0.25, unit: " V", confidence: C,
    examples: [{raw: "06bf", value: 431.75}, {raw: "0620", value: 392.0}]}
 # 1631 E303: 0x4000 + motor speed, about 83 counts per km/h against D003 (2026-11-11 drives); tracks 1637:E303 at median ratios 0.998, 1.000 and 0.99
 # (2026-11-23 and 2026-12-07 leads watches, pairs within 5 s with both above 100 counts, i.e. while both motors turn). 2026-12-08 leads watch, the first log with both it and 1601:E3E8 (C front motor) while moving:

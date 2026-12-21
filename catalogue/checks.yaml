@@ -166,7 +166,7 @@
   b: {did: "1635:497C", scale: 0.01}
   bar: {min_days: 2, min_pairs: 30, r_min: 0.98, slope: [0.98, 1.02]}
   opened: 2026-12
-  note: No watch has read both yet (snapshots only; the CHARGE suite reads both from 2026-12-20 evening). A met bar shows a shared scale, not the step C needs; C needs a marked charge start and stop twice with both watched. Check that the Intercept is near zero. 1637:EEB8 reads the same as 1631 (median difference 0 on 11 days).
+  note: The 2026-12-21 walltest watch met the bar (1095 pairs); signals.yaml has the grade from its marked wallbox steps. The check stays open for a second day. Check that the intercept is near zero. 1637:EEB8 reads the same as 1631 (median difference 0 on 11 days).
 
 - id: right-door-4196-outside-temp
   signal: lead:1A12:4196
