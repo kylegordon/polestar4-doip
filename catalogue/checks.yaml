@@ -167,3 +167,13 @@
   bar: {min_days: 2, min_pairs: 30, r_min: 0.98, slope: [0.98, 1.02]}
   opened: 2026-12
   note: No watch has read both yet (snapshots only; the CHARGE suite reads both from 2026-12-20 evening). A met bar shows a shared scale, not the step C needs; C needs a marked charge start and stop twice with both watched. Check that the Intercept is near zero. 1637:EEB8 reads the same as 1631 (median difference 0 on 11 days).
+
+- id: right-door-4196-outside-temp
+  signal: lead:1A12:4196
+  hypothesis: 1A12:4196 falls as the battery module's outside temperature rises, on drives as well as parked (a is negated so r is positive).
+  kind: linear
+  a: {did: "1A12:4196", scale: -1}
+  b: {did: "1635:EE07", scale: 0.01, add: -50}
+  bar: {min_days: 2, min_pairs: 20, r_min: 0.7}
+  opened: 2026-12
+  note: the reference 1635:EE07 is itself P and holds flat for long spells, so a met bar is not enough for P; a test with the right mirror heater on (1A12:4051) is the next step.

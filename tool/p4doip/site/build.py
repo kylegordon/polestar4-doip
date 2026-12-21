@@ -247,7 +247,8 @@ what an answer means is a separate, slower job. The <a href="modules.html">Modul
 <li>%(p)s seen once, or the meaning fits but has not been repeated.</li>
 <li>%(u)s a lead: something moved once or at a plausible time. Not in the catalogue yet.</li>
 </ul>
-<p>All of this comes from one car. Your car may run different software and answer differently.</p>
+<p>Most of this comes from one car; signals read or tested on another owner's car say so in their name. Your car may run
+different software and answer differently.</p>
 """ % dict(c, **cov, bar=coverage_bar(cov["tried"], cov["space"]), box=self.hazard_box(), c=badge("C"), p=badge("P"), u=unconfirmed())
         self.write("index.html", "Start here", body,
                    ["README.md", "catalogue/signals.yaml", "catalogue/modules.yaml", "docs/coverage.csv"])
@@ -255,6 +256,8 @@ what an answer means is a separate, slower job. The <a href="modules.html">Modul
     def modules_page(self) -> None:
         per_conf: dict[str, dict[str, int]] = {a: {"C": 0, "P": 0} for a in self.modules}
         for sig in self.signals:
+            if sig.get("other_car"):
+                continue  # read only on another car: not one of this car's modules' signals
             for addr in {a.strip().upper() for a in sig["module"].split(",")}:
                 if sig["confidence"] in per_conf[addr]:
                     per_conf[addr][sig["confidence"]] += 1
@@ -347,6 +350,16 @@ Entries recorded in the tool code as well hold even if the catalogue file is mis
 """ % ("\n".join(rows), e("\n".join(rules)))
         self.write("hazards.html", "Hazards", body, ["catalogue/hazards.yaml", "tool/p4doip/hazards.py"])
 
+    @staticmethod
+    def signal_name(s: dict) -> str:
+        """The signal's name, marked when it was read only on another owner's car (other_car) or its grade rests on tests
+        there (tested_on)."""
+        if s.get("other_car"):
+            return "%s (read on another car: %s)" % (s["name"], s["other_car"])
+        if s.get("tested_on"):
+            return "%s (tested on another car: %s)" % (s["name"], s["tested_on"])
+        return s["name"]
+
     def signals_page(self) -> None:
         rows = []
         mods = sorted({m.strip().upper() for s in self.signals for m in s["module"].split(",")})
@@ -357,7 +370,7 @@ Entries recorded in the tool code as well hold even if the catalogue file is mis
                 '<tr data-mod="%s" data-conf="%s"><td data-label="Signal">%s<br><code class="mut">%s</code></td>'
                 '<td data-label="Module"><code>%s</code> <span class="mut">%s</span></td><td data-label="DID"><code>%s</code></td>'
                 '<td data-label="Unit">%s</td><td data-label="How sure">%s</td></tr>' % (
-                    e(",".join(addrs)), s["confidence"], t(s["name"]), e(s["id"]), e(", ".join(addrs)), t(labels),
+                    e(",".join(addrs)), s["confidence"], t(self.signal_name(s)), e(s["id"]), e(", ".join(addrs)), t(labels),
                     e(str(s["did"]).upper()), t(str(s.get("unit", "")).strip()), badge(s["confidence"])))
         options = "".join('<option value="%s">%s %s</option>' % (m, m, t(self.modules.get(m, {}).get("label", "")))
                           for m in mods)
@@ -501,6 +514,8 @@ r.hidden=!ok;if(ok)n++;});out.textContent=n+" of "+rows.length+" signals shown";
 
         decoded: dict[str, set[str]] = {a: set() for a in self.modules}
         for sig in self.signals:
+            if sig.get("other_car"):
+                continue  # read only on another car: not a decoded DID of this car's scans
             for addr in {a.strip().upper() for a in sig["module"].split(",")}:
                 decoded[addr].add(str(sig["did"]).upper())
         rows = []
@@ -521,7 +536,7 @@ r.hidden=!ok;if(ok)n++;});out.textContent=n+" of "+rows.length+" signals shown";
                 for addr, m in self.modules.items() if m.get("status") in ("unverified", "unknown")]
         prov = ['<tr><td data-label="Signal">%s</td><td data-label="Module"><code>%s</code></td>'
                 '<td data-label="DID"><code>%s</code></td></tr>' % (
-                    t(s["name"]), e(", ".join(a.strip().upper() for a in s["module"].split(","))), e(str(s["did"]).upper()))
+                    t(self.signal_name(s)), e(", ".join(a.strip().upper() for a in s["module"].split(","))), e(str(s["did"]).upper()))
                 for s in sorted(self.signals, key=lambda s: (s["module"], s["did"], s["id"])) if s["confidence"] == "P"]
         checks = ['<li>%s <span class="mut">(queued %s)</span></li>' % (t(c["hypothesis"]), t(c["opened"]))
                   for c in self._checks()]
@@ -546,7 +561,8 @@ or module is, is useful on its own. See <a href="contribute.html">Contribute</a>
 <ul>
 <li><b>Repeat a test on your car.</b> A Provisional signal or a lead below needs the same change seen again,
 both ways. If you can do the action and watch the same data item on your car, tell us what you saw and which
-market and software your car has. It counts for your car; we still repeat it on ours.</li>
+market and software your car has. The catalogue is shared: your marked test counts towards the grade, credited
+and labelled as from your car.</li>
 <li><b>Identify a module.</b> Manufacturer documents (technical bulletins, manuals, certification pages) that
 name a part or module are welcome, with a link.</li>
 <li><b>Find something we could not.</b> The "Looked for, not found" list is features we searched for and did not

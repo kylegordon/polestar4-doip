@@ -41,6 +41,11 @@ def load(path: str | None = None) -> list[dict]:
                 raise ValueError("signal %s: %s must be a quoted hex string" % (s["id"], key))
         if s["confidence"] not in ("C", "P"):
             raise ValueError("signal %s: confidence must be C or P" % s["id"])
+        for key in ("other_car", "tested_on"):
+            if key in s and not (isinstance(s[key], str) and s[key].strip()):
+                raise ValueError("signal %s: %s must name the car and source, e.g. \"US-spec, issue #2\"" % (s["id"], key))
+        if "other_car" in s and "tested_on" in s:
+            raise ValueError("signal %s: use other_car or tested_on, not both (other_car already says where it was read)" % s["id"])
         if "unavailable" in s.get("repeat", {}):
             raise ValueError("signal %s: unavailable is not supported inside repeat" % s["id"])
         if "unavailable" in s:

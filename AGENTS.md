@@ -26,6 +26,10 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   name: it may be quoted with a link to say what a module label or part is, worded as "per <source>" (owner 2026-11-22).
   Untested borrowed names stay in `local/`: never in any tracked file (e.g. `catalogue/`, findings leads,
   `docs/did-leads.md`, `DISCOVERIES.md`), commit message, PR or issue, not even as Unconfirmed.
+  The catalogue is shared by every car (owner 2026-12-21): another owner's marked tests on their own car (e.g. issue #2) are not
+  borrowed names. Grade them under the same C/P rules, credit and label them as from their car, and note what this car's runs/ show.
+  Credit submitters by their GitHub name with a link to their profile and to the issue (e.g. `[Voytech00](https://github.com/Voytech00)`)
+  in DISCOVERIES.md and release notes (owner 2026-12-21).
 - DISCOVERIES.md is the project's purpose: any commit that adds or changes what we know about the car
   (catalogue signals or confidence, hazards, findings, corrections) adds or updates the matching
   DISCOVERIES.md entry in the same commit. One entry per session or release; update today's entry

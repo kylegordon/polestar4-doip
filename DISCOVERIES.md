@@ -10,6 +10,98 @@ New Provisional, Stronger, still Provisional, Corrections, Leads, Not found). Wi
 heading per module from catalogue/modules.yaml (a short group name when one heading covers several modules), in address order. Each signal is one bullet, "`MODULE:DID` plain name", in DID order,
 with the evidence as plain sub-bullets that name other signals in words, not codes. -->
 
+## 2026.12.21 - Pilot Assist, steering feel and more from a second owner's car
+
+[Voytech00](https://github.com/Voytech00), who owns a US-spec car, sent more results from tests on that car in [issue #2](https://github.com/kylegordon/polestar4-doip/issues/2) (software 4.3.0, drives into mid-December 2026). The catalogue is shared by every car, so their tested results are graded here under the same rules as this car's: Pilot Assist is Confirmed from their two marked engagements, and the steering feel setting, the accelerator pedal, three battery health values, the displayed charge on US-spec cars and a right-hand door temperature reading are Provisional. Each was also checked against this car's recorded data, which agrees wherever it reaches. A sweep of all recorded data with the new signals as references found more leads.
+
+**New, Confirmed**
+
+#### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:E3B7`: Pilot Assist state (00 off, 09 requested but not active, 0f active)
+  - US car: two engagements and disengagements, and 09 at a request refused for obscured sensors in heavy rain.
+  - Here: the same three states on drives on 2026-11-15, 2026-11-19, 2026-12-10 and 2026-12-13, together with the two values below. Pilot Assist was marked back on at 16:44 on 2026-11-15, and the next read (16:46) was 0f.
+- `1601:E451`: Pilot Assist active (05 while active)
+  - US car: the same two engagements. Here 05 with the state at 0f and 00 with it at 09 or 00 on the same four drive days.
+- `1601:E47D`: Pilot Assist requested (01 while the request is on)
+  - US car: the same two engagements. Here 01 through each 0f and 09 spell on the same four drive days.
+
+#### 1670, 1676 Power steering (PSCM, ?)
+- `1670:D906`, `1676:D906`: Pilot Assist steering (00 while active, ff otherwise)
+  - US car: ff to 00 on both modules while active, at the same two engagements.
+  - Here: ff to 00 at 16:57:13 on 2026-11-11, 9 s before Pilot Assist was marked on, and back at 17:01:13, 5 s before it was marked off. ff in every snapshot.
+
+**New, Provisional**
+
+#### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:D3A5` byte 2: accelerator pedal, %
+  - US car: parked and driving on 2026-12-11; bytes 0-1 little-endian are the raw sensor, about 1812 at rest plus about 215 per %.
+  - Here: bytes 0-1 read 1812 in all 52 reads with byte 2 at 0, and byte 2 fits that scale within 2 in 90 % of 162 drive reads. A press and release in Park, twice, would confirm it on this car.
+  - Rest of the reply: bytes 0-1 the raw sensor (as above, not catalogued); bytes 3-4 not decoded.
+
+#### 1635 HV battery (BECM)
+- `1635:2051`: battery health as a whole percent
+  - US car: 97 in every log, with 97 % shown. Here 96 in every snapshot from 2026-11-11 to 2026-12-20.
+- `1635:DA03`: battery health as a whole percent, second copy
+  - US car: 97, as above. Here 97 in every snapshot over the same dates; this car's displayed health has not yet been compared.
+- `1635:F4B2`: battery health on US-spec cars (x 100/255)
+  - US car: 247 or 248 (96.9 or 97.3 %), flipping by one count between reads, with 97 % shown; two public OBD-on-UDS documents name it as the battery state of health. Not answered on this car.
+- `1635:F45B`: displayed state of charge on US-spec cars (x 100/255)
+  - US car: matched the shown charge at four readings (for example 67.8 % with 68 % shown). A constant FF on this car, which the catalogue shows as not available.
+
+#### 1670, 1676 Power steering (PSCM, ?)
+- `1670:330A`, `1676:330A`: steering feel setting (04 Firm, 05 Standard, 06 Light, 07 while Pilot Assist is active)
+  - US car: Standard, Light, Firm and Standard again on 2026-12-15, about 2 minutes each, both modules following every change. The setting can only be changed out of Park.
+  - Here: 05 in all 18 snapshots from 2026-11-22 to 2026-12-18; no watch has read it while the setting changed.
+
+#### 1A12, 1A13 Front doors (DDM, PDM)
+- `1A12:4196`, `1A13:4196`: right-hand door temperature reading, raw counts (lower is warmer)
+  - US car (left-hand drive, so the passenger door): counts fall as it warms, change while the battery module's outside temperature holds flat, and rise at motorway speed; the left door reads a fixed 4048.
+  - Here (right-hand drive, so the driver's door): 1297 to 1646 across 18 snapshots on 8 days, falling as the battery module's outside temperature rose (rank correlation -0.92); the left door read a fixed 4048 to 4053.
+
+**Leads**
+
+#### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:D3A0`, `1601:D94B`, `1601:D94C`, `1601:EFA4`: move with the accelerator pedal
+  - The first three change with it far more often than by chance on four or five drive days; four bytes of the last follow its level (rank correlation 0.85, 8 days).
+- `1601:E3A6` byte 3: bit 0x02 set 1 to 2 s after a full stop, cleared about 3 s after pulling away (US car)
+  - Here 30 of the 31 reads with that bit set were taken stopped.
+- `1601:E396`, `1601:E430`, `1601:EE18`, `1601:EE1C`, `1601:EE1D`, `1601:EE1E`, `1601:EE28`, `1601:EE31`, `1601:EE32`, `1601:988A`, `1601:D28C`, `1601:E44F`: switch with climate on and off, parked (US car, one run)
+- `1601:E422`, `1601:E425`-`1601:E428`: change with the Pilot Assist values far more often than by chance, on all four drive days.
+- `1601:E42D`: 0185 in Performance and 0002 in Range, plus 0800 while accelerating and 2000 while regenerating (US car)
+  - Here 0002, 0802 and 2002 fit, but values ending 0085 and 0885 were also read in Range.
+- `1601:E4CA`-`1601:E4CE`, `1601:EF17`: a resting value with Pilot Assist not requested and others while it is requested (set speed or gap candidates).
+
+#### 1614 Suspension (SUM)
+- `1614:D93A`: level by setting and speed, and raised steps in the cold (US car)
+  - Front left, warm: Standard 40 to 50, Nimble 46 to 58, Firm 51 to 101 as speed rises; the rear a few counts lower. All four read 190 for 0.3 to 1.0 s at each pull-away.
+  - At about 5 to 35 km/h in the cold, steps of about 52, 63, 74, 85 and 95 that follow the right-hand door temperature reading, the same in every setting. Too few drive reads here hold both to test it.
+
+#### 1631 Front drive motor controller (BCM)
+- `1631:E303`: front motor share in Range rises with pedal (US car)
+  - Always turning in Performance; in Range on 9 to 26 % of a drive, more with more pedal, and on for 6 to 29 s after leaving Performance.
+
+#### 1635 HV battery (BECM)
+- `1635:EE16`, `1635:EE53`: 96, and 97 twice, in every snapshot here (96 and 98 twice on the US car).
+- About 88 kWh per 100 % of the displayed charge on one US drive.
+
+#### 1656 Charging-related (?)
+- `1656:EE30` bytes 0-1: a steady reading near 2490
+  - 2457 to 2505 in 9460 watch reads over 10 days, the same with no cable, at plug-in and while charging at each charge current; the US car reads 2485 to 2502. Not an AC voltage.
+  - Rest of the reply: byte 2 read 00.
+
+#### 1701 Brake system (BSCM)
+- `1701:FE08` pair 2: comes in only above about 170 on pair 1 in a parked hard press (US car)
+  - Rest at about -4 until then, rising to within 1 % of pair 1 at the top of a hard press.
+
+#### 1A01, 1A12 Central electronics and driver door (CEM, DDM)
+- `1A01:DD05`, `1A12:DD05`: rise as the right-hand door temperature reading falls
+  - Rank correlation -0.98 and -0.95 over 7 days: an outside temperature candidate.
+
+**Not found**
+
+#### Whole car
+- One-pedal level and tyre pressures: not found on the US car either, in the known DIDs of 11 and 19 modules.
+
 ## 2026.12.20.2 - Reference sweep: second pack voltage and AC charging values
 
 A sweep of every recorded watch and snapshot, taking each signal confirmed or changed in release 2026.12.20 as a reference, found a second high-voltage pack voltage reading on the battery module and four charger values that are set while charging from AC. It also turned up two leads, and a look at the charge inlet light readings suggests one on/off light per byte. Nothing found contradicts a Confirmed signal. The public site gains a Help wanted page listing what is still open.

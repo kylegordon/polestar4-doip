@@ -311,7 +311,8 @@ def _span(sig):
     return need
 
 
-SIG_MODULES = [(s, m) for s in SIGNALS for m in s["module"].split(",")]
+# other_car: a signal read only on another owner's car (it does not answer here), so this car's did-map cannot check it.
+SIG_MODULES = [(s, m) for s in SIGNALS if "other_car" not in s for m in s["module"].split(",")]
 
 
 @pytest.mark.parametrize("sig,mod", SIG_MODULES, ids=["%s@%s" % (s["id"], m) for s, m in SIG_MODULES])
@@ -324,7 +325,7 @@ def test_signal_did_answers_on_each_listed_module_and_fits(sig, mod):
 def test_whole_payload_examples_match_a_recorded_length():
     bad = []
     for s, ex in EXAMPLES:
-        if "len" in s:
+        if "len" in s or "other_car" in s:
             continue
         lengths = {int(DIDMAP[(m, s["did"])]["length_bytes"]) for m in s["module"].split(",")
                    if (m, s["did"]) in DIDMAP}
@@ -348,3 +349,37 @@ def test_power_mode_lists_every_module_that_answers_dd0a():
 def test_odometer_lists_every_dd01_module_except_the_known_odd_ones():
     assert ODOMETER_EXCLUDED <= _answering("DD01")
     assert _modules_of("odometer") == _answering("DD01") - ODOMETER_EXCLUDED
+
+
+def test_other_car_signals_do_not_answer_here():
+    # other_car is only for DIDs this car does not answer; a DID that answers here is checked like any other.
+    for s in SIGNALS:
+        if "other_car" in s:
+            for m in s["module"].split(","):
+                row = DIDMAP.get((m.strip().upper(), s["did"].strip().upper()))
+                assert row is None or row["status"] != "ok", "%s: %s:%s answers here, drop other_car" % (s["id"], m, s["did"])
+
+
+@pytest.mark.parametrize("key", ["other_car", "tested_on"])
+@pytest.mark.parametrize("bad", ['""', '"  "', "true", "null", "1"])
+def test_other_car_must_be_a_non_empty_string(tmp_path, bad, key):
+    from p4doip import decode
+    p = tmp_path / "signals.yaml"
+    p.write_text('- {id: x, module: "1635", did: "F4B2", name: x, confidence: P, %s: %s}\n' % (key, bad))
+    with pytest.raises(ValueError, match=key):
+        decode.load(str(p))
+
+
+def test_other_car_names_the_car(tmp_path):
+    from p4doip import decode
+    p = tmp_path / "signals.yaml"
+    p.write_text('- {id: x, module: "1635", did: "F4B2", name: x, confidence: P, other_car: "US-spec, issue #2"}\n')
+    assert decode.load(str(p))[0]["other_car"] == "US-spec, issue #2"
+
+
+def test_other_car_and_tested_on_are_not_both_set(tmp_path):
+    from p4doip import decode
+    p = tmp_path / "signals.yaml"
+    p.write_text('- {id: x, module: "1635", did: "F4B2", name: x, confidence: P, other_car: "a", tested_on: "b"}\n')
+    with pytest.raises(ValueError, match="not both"):
+        decode.load(str(p))

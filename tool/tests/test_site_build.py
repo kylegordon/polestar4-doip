@@ -259,7 +259,7 @@ def test_module_signal_counts_match_the_catalogue(site):
         sigs = yaml.safe_load(f)
     for m in yaml.safe_load(open(os.path.join(REPO, "catalogue", "modules.yaml"))):
         addr = str(m["addr"]).upper()
-        want = {k: sum(1 for s in sigs if s["confidence"] == k and addr in [a.strip().upper() for a in s["module"].split(",")])
+        want = {k: sum(1 for s in sigs if s["confidence"] == k and not s.get("other_car") and addr in [a.strip().upper() for a in s["module"].split(",")])
                 for k in "CP"}
         row = re.search(r'<tr><td data-label="Module"><code>%s</code>.*?</tr>' % addr, text, re.S).group(0)
         assert re.search(r'data-label="Confirmed">%d<' % want["C"], row), addr
@@ -399,6 +399,8 @@ def test_help_wanted_table_rows_and_order(tmp_path):
     sigs = decode.load(os.path.join(REPO, "catalogue/signals.yaml"))
     dec: dict = {}
     for s in sigs:
+        if s.get("other_car"):
+            continue  # read only on another car: not decoded here
         for a in {m.strip().upper() for m in s["module"].split(",")}:
             dec.setdefault(a, set()).add(str(s["did"]).upper())
     cov = {r["module"].upper(): int(r["dids_answering"]) for r in csv.DictReader(open(root / "docs/coverage.csv"))}
@@ -444,3 +446,16 @@ def test_plain_labels_with_code_and_lowercase_are_found():
              "- **Signals**:", "  - lead: y"]
     got = site_build.Site._blocks(lines, site_build.Site._kind)
     assert [b for b, _ in got] == ["- Leads (`D211`, seen once): moves before the lock.", "- lead: y"]
+
+
+def test_signals_from_another_car_are_labelled(site):
+    sigs = decode.load(os.path.join(REPO, "catalogue", "signals.yaml"))
+    other = [x for x in sigs if x.get("other_car")]
+    tested = [x for x in sigs if x.get("tested_on") and not x.get("other_car")]
+    assert other and tested, "the catalogue has both kinds to test with"
+    signals = page(site, "signals.html").replace("&quot;", '"').replace("&#x27;", "'")
+    for x in other:
+        assert "read on another car: %s" % x["other_car"] in signals
+    for x in tested:
+        assert "tested on another car: %s" % x["tested_on"] in signals
+    assert "read on another car" in page(site, "help.html")  # the Provisional list marks it too

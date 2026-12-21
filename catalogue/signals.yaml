@@ -4,9 +4,12 @@
 #   values: {"hex": label}   bits: {"hexmask": label}   type: u|s with scale and add (value = raw * scale + add)
 #   encoding: ascii-hex (the bytes are ASCII hex digits, e.g. the release in 1001 D0D0; hex-decode them, then read as text)
 #   or raw (a hex string, e.g. log entries with no per-field decode yet).
+# other_car: "<car>, <source>" marks a signal read only on another owner's car (the DID does not answer on this one).
+# tested_on: "<car>, <source>" marks a signal whose grade rests on another owner's tests on their car. Use one key, not both; the site labels either.
 # unavailable: ["ffff"] lists raw patterns (of the selected bytes) the module sends when it has no value; they decode to "not available".
 # An array: repeat: {count: N, len: bytes per element, plus any value keys above} decodes N fixed elements and returns a list.
-# confidence: C = same change seen at least twice, in both directions, action noted in session-log.md. P = anything less.
+# confidence: C = same change seen at least twice, in both directions, action noted in session-log.md (or in another owner's report of
+# tests on their car, credited in the comment; the catalogue is shared by every car). P = anything less.
 # A C signal's module must be status: confirmed in modules.yaml (the tests check).
 # examples are real readings; the tests check every one decodes to the value given.
 # Evidence and timestamps: local/references.md (not committed). Decoder: tool/p4doip/decode.py.
@@ -969,3 +972,45 @@
    examples: [{raw: "00000d00000800000100000000003b00000000000000000000000c", value: 59}]}
 - {id: minutes_mode_0d, module: "1A01", did: "430F", name: "Counter that rose once a minute in power mode 0d (drops back at times)", offset: 24, len: 3, type: u, unit: " counts", confidence: P,
    examples: [{raw: "00000d00000800000100000000003d000000000000000000000029", value: 41}]}
+
+# -- from a US-spec car (issue #2; that owner's tests, release 4.3.0; graded under the same rules) ------------------------
+# The catalogue is shared by every car: a grade can rest on another owner's marked tests. Where this car's runs/ can test the same
+# DID, the comment says what they show here (DISCOVERIES 2026.12.21; local/analysis/issue2-2026-12-21/report.txt).
+# E3B7/E451/E47D/D906: two Pilot Assist engagements and disengagements on the US car (2026-12-15), plus one refused request (09).
+# Here: the same three states together on drives on 2026-11-15, 2026-11-19, 2026-12-10 and 2026-12-13; marked Pilot Assist on at
+# 2026-11-15 16:44:31, next read 0f/05/01. 1670 D906 here: ff -> 00 at 16:57:13 and back at 17:01:13 on 2026-11-11, 9 s before the marked
+# Pilot Assist on (16:57:22) and 5 s before the marked off (17:01:18); ff in every snapshot.
+- {id: pilot_assist_state, module: "1601", did: "E3B7", name: "Pilot Assist state", values: {"00": "off", "09": "requested, not active", "0f": "active"}, tested_on: "US-spec, issue #2", confidence: C,
+   examples: [{raw: "0f", value: active}]}
+- {id: pilot_assist_active_e451, module: "1601", did: "E451", name: "Pilot Assist active", values: {"00": "not active", "05": "active"}, tested_on: "US-spec, issue #2", confidence: C,
+   examples: [{raw: "05", value: active}]}
+- {id: pilot_assist_request, module: "1601", did: "E47D", name: "Pilot Assist requested", values: {"00": "off", "01": "requested"}, tested_on: "US-spec, issue #2", confidence: C,
+   examples: [{raw: "01", value: requested}]}
+- {id: pilot_assist_psc, module: "1670,1676", did: "D906", name: "Pilot Assist steering (00 while active)", values: {"ff": "not active", "00": "active"}, tested_on: "US-spec, issue #2", confidence: C,
+   examples: [{raw: "ff", value: not active}]}
+# 330A: one marked pass on the US car (2026-12-15: Standard, Light, Firm, Standard, about 2 min each; both modules followed every change;
+# 07 while Pilot Assist active). Each change seen once: P. Here 05 in all 18 snapshots (2026-11-22 to 2026-12-18), never read while it changed.
+- {id: steering_feel, module: "1670,1676", did: "330A", name: "Steering feel setting", values: {"04": Firm, "05": Standard, "06": Light, "07": "Pilot Assist active"}, tested_on: "US-spec, issue #2", confidence: P,
+   examples: [{raw: "05", value: Standard}]}
+# D3A5 byte 2: accelerator pedal % on the US car (parked and driving, 2026-12-11; bytes 0-1 little-endian raw, about 1812 + 215 per %).
+# Here: bytes 0-1 read 1812 in all 52 reads with byte 2 at 0, and byte 2 fits that scale within 2 in 90 % of 162 drive reads. No marked press: P.
+- {id: accelerator_pedal, module: "1601", did: "D3A5", offset: 2, len: 1, name: "Accelerator pedal", type: u, unit: "%", tested_on: "US-spec, issue #2", confidence: P,
+   examples: [{raw: "66292a5d00", value: 42}]}
+# 2051 and DA03: plain-percent battery health on the US car (97, constant; the car showed 97 %). Here 96 and 97 in every snapshot from
+# 2026-11-11 to 2026-12-20; not yet compared with this car's displayed battery health.
+- {id: battery_health_2051, module: "1635", did: "2051", name: "Battery health (as a whole percent)", type: u, unit: "%", tested_on: "US-spec, issue #2", confidence: P,
+   examples: [{raw: "0060", value: 96}]}
+- {id: battery_health_da03, module: "1635", did: "DA03", name: "Battery health (as a whole percent), second copy", type: u, unit: "%", tested_on: "US-spec, issue #2", confidence: P,
+   examples: [{raw: "61", value: 97}]}
+# F4B2 and F45B: OBD-on-UDS values on the US car (F4B2 247-248 against 96.9-97.3 % shown; F45B matched the shown charge at four
+# readings). F4B2 does not answer on this EMEA car (other_car); F45B is a constant FF here. F4B2 never changed on the US car (it flips
+# by one count between reads), so P; the US owner cites two public OBD-on-UDS documents naming F4B2 as the battery state of health.
+- {id: battery_health_obd, module: "1635", did: "F4B2", name: "Battery health (OBD; US-spec cars)", len: 1, type: u, scale: 0.392157, unit: "%", other_car: "US-spec, issue #2", confidence: P,
+   examples: [{raw: "f8", value: 97.254936}]}
+- {id: displayed_soc_obd, module: "1635", did: "F45B", name: "Displayed state of charge (OBD; US-spec cars, FF on EMEA)", len: 1, type: u, scale: 0.392157, unit: "%", unavailable: ["ff"], tested_on: "US-spec, issue #2", confidence: P,
+   examples: [{raw: "ad", value: 67.843161}]}
+# 4196: on the US car (left-hand drive, 1A13) counts fall as it warms (about 1250-1290 at 11 C, 1527 at 4 C), change while 1635 EE07
+# holds flat, and rise at motorway speed; the left door reads a fixed 4048. Here (right-hand drive) 1A12 reads 1297-1646 and falls as
+# 1635 EE07 rises (rank -0.92, 18 snapshots, 8 days); 1A13 reads 4048-4053. Both cars: the right-hand door. P.
+- {id: right_door_temp_raw, module: "1A12,1A13", did: "4196", name: "Door temperature reading, raw counts (lower = warmer; real on the right-hand door: 1A12 on right-hand drive, 1A13 on left-hand drive; the left-hand door reads a fixed 4048-4053)", type: u, unit: " counts", tested_on: "US-spec, issue #2", confidence: P,
+   examples: [{raw: "066e", value: 1646}]}

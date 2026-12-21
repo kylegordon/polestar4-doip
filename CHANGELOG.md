@@ -3,6 +3,16 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-21 - A second owner's results (issue #2)
+
+- `catalogue/signals.yaml`: new C `pilot_assist_state`, `pilot_assist_active_e451`, `pilot_assist_request` (`1601`) and `pilot_assist_psc` (`1670`/`1676` `D906`); new P `steering_feel` (`330A`), `accelerator_pedal` (`1601:D3A5` byte 2), `battery_health_2051`, `battery_health_da03`, `battery_health_obd` (`1635:F4B2`, US-spec only), `displayed_soc_obd` (`1635:F45B`) and `right_door_temp_raw` (`1A12`/`1A13` `4196`). Graded from the US-spec owner's tests with this car's data noted; the header says grades can rest on another owner's report.
+- Signals may carry `other_car: "<car>, <source>"` for a DID that answers only on another owner's car; the did-map tests skip those and check they really do not answer here.
+- Signals may carry `tested_on: "<car>, <source>"` when the grade rests on another owner's tests. The public site labels both in the signal's name (signals page, Provisional list), and Help wanted and the Modules page leave `other_car` signals out of this car's counts. A signal takes one of the two keys, not both.
+- Public site: the start page no longer says everything comes from one car, and Help wanted says another owner's marked test counts towards the grade.
+- `catalogue/checks.yaml`: queue `1A12:4196` against outside temperature.
+- `AGENTS.md`: the catalogue is shared by every car; other owners' marked tests are graded under the same rules.
+- `docs/findings.md`: the checks against this car and the US car's `EE24` values.
+
 ## 2026-12-20 - Help wanted page, reference sweep
 
 - Public site: new Help wanted page (undecoded data items per module, unidentified modules, Provisional signals, leads and not-found items from `docs/findings.md`, its open questions and the `catalogue/checks.yaml` checks). The builder now refuses a duplicate module or an unknown module status in `catalogue/modules.yaml`, and validates `checks.yaml` through `crosscheck.load_checks`.
