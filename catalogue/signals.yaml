@@ -268,10 +268,12 @@
 # over the whole month (D958 ebb5 on 2026-11-10 to ed80 on 2026-12-20). Bytes 0-1 vary between days, not decoded.
 # 2026-12-21 venttest (16 DIDs, about 1 s reads): each rose by one at each target change of its vent: D95C 25 of 25, D95E 10 of 10,
 # D960 6 of 6, D95A 6 of 6, D962-D966 1 of 1, D958 26 for 27. C for D960 (two marked rounds of D961 each way), D95E (two marked rounds
-# of D95F up and down), D958 and D95C (counting only while vent swing ran: two marked swing on/off rounds). The other four stay P.
+# of D95F up and down), D958 and D95C (counting only while vent swing ran: two marked swing on/off rounds). D95A, D962, D964 and D966 from
+# 2026-12-20 watch-climroute.log: one step at each target change of their vent through the marked rounds 2 and 3 (all four vents fully
+# up, down, left, right, 20:31-20:36): D95A 6 for 6, D962 6 for 6, D964 8 for 8, D966 6 for 6. All eight C.
 - {id: vent_move_count_d958, module: "1A11", did: "D958", name: "Face vent motor movement count (driver left (centre) vent left/right)", offset: 4, len: 2, type: u, confidence: C,
    examples: [{raw: "093f0000ed80", value: 60800}]}
-- {id: vent_move_count_d95a, module: "1A11", did: "D95A", name: "Face vent motor movement count (driver left (centre) vent up/down)", offset: 4, len: 2, type: u, confidence: P,
+- {id: vent_move_count_d95a, module: "1A11", did: "D95A", name: "Face vent motor movement count (driver left (centre) vent up/down)", offset: 4, len: 2, type: u, confidence: C,
    examples: [{raw: "057e00000db0", value: 3504}]}
 - {id: vent_move_count_d95c, module: "1A11", did: "D95C", name: "Face vent motor movement count (driver right (door-side) vent left/right)", offset: 4, len: 2, type: u, confidence: C,
    examples: [{raw: "08870000eed3", value: 61139}]}
@@ -279,11 +281,11 @@
    examples: [{raw: "05c600000d12", value: 3346}]}
 - {id: vent_move_count_d960, module: "1A11", did: "D960", name: "Face vent motor movement count (passenger left (door-side) vent left/right)", offset: 4, len: 2, type: u, confidence: C,
    examples: [{raw: "087e00000a72", value: 2674}]}
-- {id: vent_move_count_d962, module: "1A11", did: "D962", name: "Face vent motor movement count (passenger left (door-side) vent up/down)", offset: 4, len: 2, type: u, confidence: P,
+- {id: vent_move_count_d962, module: "1A11", did: "D962", name: "Face vent motor movement count (passenger left (door-side) vent up/down)", offset: 4, len: 2, type: u, confidence: C,
    examples: [{raw: "06bc00000907", value: 2311}]}
-- {id: vent_move_count_d964, module: "1A11", did: "D964", name: "Face vent motor movement count (passenger right (centre) vent left/right)", offset: 4, len: 2, type: u, confidence: P,
+- {id: vent_move_count_d964, module: "1A11", did: "D964", name: "Face vent motor movement count (passenger right (centre) vent left/right)", offset: 4, len: 2, type: u, confidence: C,
    examples: [{raw: "095d0000081a", value: 2074}]}
-- {id: vent_move_count_d966, module: "1A11", did: "D966", name: "Face vent motor movement count (passenger right (centre) vent up/down)", offset: 4, len: 2, type: u, confidence: P,
+- {id: vent_move_count_d966, module: "1A11", did: "D966", name: "Face vent motor movement count (passenger right (centre) vent up/down)", offset: 4, len: 2, type: u, confidence: C,
    examples: [{raw: "05c4000008e8", value: 2280}]}
 
 # -- added 2026-11-11 (drives + full scan; evidence in local/references.md) ------------------

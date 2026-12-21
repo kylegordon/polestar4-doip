@@ -12,7 +12,7 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 
 ## 2026.12.21.2 - Wallbox stop and start: pack voltage readings and AC charging values confirmed; face vent tests
 
-Two marked tests on this car. With the car charging at home, the wallbox was stopped three times and started twice from Home Assistant (it also restarted once by itself) while the drive units' and battery module's pack voltage readings and the charger's AC charging values were watched. Every watched value moved at every marked step, which confirms three pack voltage readings and four charger values and shows the order the charger steps through as a charge stops and starts. The owner then moved the passenger door-side vent and the driver door-side vent through marked rounds and switched vent swing on and off twice: that confirms the last face vent position and four of the vent motor movement counts, and corrects what the earlier swing observation was. A sweep of all recorded runs with these signals as references found a counter of charge starts and stops on the charger.
+Two marked tests on this car. With the car charging at home, the wallbox was stopped three times and started twice from Home Assistant (it also restarted once by itself) while the drive units' and battery module's pack voltage readings and the charger's AC charging values were watched. Every watched value moved at every marked step, which confirms three pack voltage readings and four charger values and shows the order the charger steps through as a charge stops and starts. The owner then moved the passenger door-side vent and the driver door-side vent through marked rounds and switched vent swing on and off twice: that confirms the last face vent position, and with the earlier vent test's records all eight vent motor movement counts, and corrects what the earlier swing observation was. A sweep of all recorded runs with these signals as references found a counter of charge starts and stops on the charger.
 
 **Now Confirmed**
 
@@ -46,6 +46,9 @@ Two marked tests on this car. With the car charging at home, the wallbox was sto
 - `1A11:D959`, `1A11:D95D`: vent swing sweeps the driver vents
   - With swing on, both left/right targets sweep between about 20 and 85 at every read; they stop within about 3 s of swing off. Two marked rounds each way.
   - This corrects 2026.12.20, which put the sweep down to a side-window preset: the setting used then was also vent swing (a fan symbol with left and right arrows).
+- `1A11:D95A`, `1A11:D962`, `1A11:D964`, `1A11:D966` bytes 4-5: movement counts of the driver centre vent's up/down, the passenger door-side vent's up/down, the passenger centre vent's left/right and its up/down motors
+  - In the 2026-12-20 vent test (all four vents fully up, down, left and right, two marked rounds), each rose by one at every target change of its vent: 6 of 6, 6 of 6, 8 of 8 and 6 of 6.
+  - Rest of the reply: bytes 0-3 not decoded.
 - `1A11:D95C` bytes 4-5: movement count of the driver door-side vent's left/right motor
   - Rose by one at each of the vent's 25 target changes, counting only while swing ran (the same two rounds).
   - Rest of the reply: bytes 0-3 not decoded.
