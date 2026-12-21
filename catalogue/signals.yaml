@@ -1009,8 +1009,3 @@
    examples: [{raw: "f8", value: 97.254936}]}
 - {id: displayed_soc_obd, module: "1635", did: "F45B", name: "Displayed state of charge (OBD; US-spec cars, FF on EMEA)", len: 1, type: u, scale: 0.392157, unit: "%", unavailable: ["ff"], tested_on: "US-spec, issue #2", confidence: P,
    examples: [{raw: "ad", value: 67.843161}]}
-# 4196: on the US car (left-hand drive, 1A13) counts fall as it warms (about 1250-1290 at 11 C, 1527 at 4 C), change while 1635 EE07
-# holds flat, and rise at motorway speed; the left door reads a fixed 4048. Here (right-hand drive) 1A12 reads 1297-1646 and falls as
-# 1635 EE07 rises (rank -0.92, 18 snapshots, 8 days); 1A13 reads 4048-4053. Both cars: the right-hand door. P.
-- {id: right_door_temp_raw, module: "1A12,1A13", did: "4196", name: "Door temperature reading, raw counts (lower = warmer; real on the right-hand door: 1A12 on right-hand drive, 1A13 on left-hand drive; the left-hand door reads a fixed 4048-4053)", type: u, unit: " counts", tested_on: "US-spec, issue #2", confidence: P,
-   examples: [{raw: "066e", value: 1646}]}

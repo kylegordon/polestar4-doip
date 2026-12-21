@@ -12,7 +12,7 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 
 ## 2026.12.21 - Pilot Assist, steering feel and more from a second owner's car
 
-[Voytech00](https://github.com/Voytech00), who owns a US-spec car, sent more results from tests on that car in [issue #2](https://github.com/kylegordon/polestar4-doip/issues/2) (software 4.3.0, drives into mid-December 2026). The catalogue is shared by every car, so their tested results are graded here under the same rules as this car's: Pilot Assist is Confirmed from their two marked engagements, and the steering feel setting, the accelerator pedal, three battery health values, the displayed charge on US-spec cars and a right-hand door temperature reading are Provisional. Each was also checked against this car's recorded data, which agrees wherever it reaches. A sweep of all recorded data with the new signals as references found more leads.
+[Voytech00](https://github.com/Voytech00), who owns a US-spec car, sent more results from tests on that car in [issue #2](https://github.com/kylegordon/polestar4-doip/issues/2) (software 4.3.0, drives into mid-December 2026). The catalogue is shared by every car, so their tested results are graded here under the same rules as this car's: Pilot Assist is Confirmed from their two marked engagements, and the steering feel setting, the accelerator pedal, three battery health values, and the displayed charge on US-spec cars are Provisional; a right-hand door temperature reading is a lead. Each was also checked against this car's recorded data, which agrees wherever it reaches. A sweep of all recorded data with the new signals as references found more leads.
 
 **New, Confirmed**
 
@@ -53,11 +53,6 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
   - US car: Standard, Light, Firm and Standard again on 2026-12-15, about 2 minutes each, both modules following every change. The setting can only be changed out of Park.
   - Here: 05 in all 18 snapshots from 2026-11-22 to 2026-12-18; no watch has read it while the setting changed.
 
-#### 1A12, 1A13 Front doors (DDM, PDM)
-- `1A12:4196`, `1A13:4196`: right-hand door temperature reading, raw counts (lower is warmer)
-  - US car (left-hand drive, so the passenger door): counts fall as it warms, change while the battery module's outside temperature holds flat, and rise at motorway speed; the left door reads a fixed 4048.
-  - Here (right-hand drive, so the driver's door): 1297 to 1646 across 18 snapshots on 8 days, falling as the battery module's outside temperature rose (rank correlation -0.92); the left door read a fixed 4048 to 4053.
-
 **Leads**
 
 #### 1601 Vehicle dynamics / parking brake (VDDM)
@@ -96,6 +91,12 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 #### 1A01, 1A12 Central electronics and driver door (CEM, DDM)
 - `1A01:DD05`, `1A12:DD05`: rise as the right-hand door temperature reading falls
   - Rank correlation -0.98 and -0.95 over 7 days: an outside temperature candidate.
+
+#### 1A12, 1A13 Front doors (DDM, PDM)
+- `1A12:4196`, `1A13:4196`: right-hand door temperature reading, raw counts (lower is warmer)
+  - US car (left-hand drive, so the passenger door): counts fall as it warms, change while the battery module's outside temperature holds flat, and rise at motorway speed; the left door reads a fixed 4048.
+  - Here (right-hand drive, so the driver's door): 1297 to 1646 across 18 snapshots on 8 days, falling as the battery module's outside temperature rose (rank correlation -0.92); the left door read a fixed 4048 to 4053.
+  - Both cars' evidence is a correlation with a Provisional reference; the right mirror heater on and off, twice, would test it.
 
 **Not found**
 
