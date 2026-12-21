@@ -654,18 +654,18 @@
    examples: [{raw: "0101", value: 1}]}
 - {id: ac_charging_ee30, module: "1650", did: "EE30", name: "AC charging step (02 charging; 0a stopped, by the wallbox or the cable unlock)", values: {"02": "charging from AC", "0a": "stopped (wallbox stop or cable unlock)", "07": "for about a second as a charge stops", "00": "starting (first about 4 s)", "01": "starting (next 3-4 s)"}, confidence: C,
    examples: [{raw: "02", value: "charging from AC"}]}
-# EE50 P (2026-12-21 reference sweep, recounted the same day): a 3-byte number that rose by one within 10 s of all 3 AC charge starts and 11
-# of the 15 charge ends that a watch read it across (charge state EE31, 2026-11-21 to 2026-12-21; all 14 of its steps). Not at four ends:
+# EE50 C (2026-12-21 walltest2, watch-walltest2.log, wallbox stopped and started from Home Assistant): a 3-byte number that rose by one 1 s
+# after each of three marked stops and 8 s after each of three marked starts (00038b to 000391), and at nothing else in 39 minutes. In all
+# watches that read it across (charge state EE31, 2026-11-21 to 2026-12-21) it rose at all 6 starts and 14 of 18 ends. Not at four ends:
 # EE31 03 -> 01 on 2026-11-21 05:26 and 2026-12-19 22:00, 03 -> 00 on 2026-12-11 18:25 and 2026-12-20 12:47; no other 1650 value read at the
-# ends separates them. It rose by six across the 2026-12-21
-# walltest (000383 before, 000389 after: three stops, two marked starts and one restart by the wallbox). The charge watches read it about
-# every 2 minutes and the walltest did not read it, so no single step is marked: P.
-- {id: ac_charge_start_stop_count, module: "1650", did: "EE50", name: "Count of AC charge starts and ends (+1 at each start seen and at most ends)", type: u, confidence: P,
+# ends separates them. It also rose by six across the first 2026-12-21 walltest (three stops, two marked starts, one restart by the wallbox).
+- {id: ac_charge_start_stop_count, module: "1650", did: "EE50", name: "Count of AC charge starts and ends (+1 at each start seen and at most ends)", type: u, confidence: C,
    examples: [{raw: "000389", value: 905}]}
-# EE73 P (2026-12-21): set in the same second as EE72 and EE74 at a charge end; at all 12 ends that set it (2026-12-11 to 2026-12-21) it
-# equals EE74 / EE72 (energy / average power, both C) in whole 6-minute steps, rounded down: 2 to 64 for charges of 12 to 390 minutes. Two
-# charges under 2 minutes (2026-12-11) left it at 0. Can hold into the next charge; 0 after a longer time with no reads. Never read at a marked step: P.
-- {id: last_charge_duration, module: "1650", did: "EE73", name: "Length of the last charge (6-minute steps, rounded down; as read at the charge end, 0 after a longer time with no reads)", type: u, scale: 0.1, unit: " h", confidence: P,
+# EE73 C (2026-12-21 walltest2): set in the same second as EE72 and EE74 at a charge end. Three marked stops after charges of 119.7, 13.8 and
+# 20.4 minutes gave 19, 2 and 3. At all 15 ends that set it (2026-12-11 to 2026-12-21) it equals EE74 / EE72 (energy / average power, both C)
+# in whole 6-minute steps, rounded down, up to 64 for 390 minutes. Two charges under 2 minutes (2026-12-11) left it at 0. Holds through the next
+# charge while the car is read; 0 after a longer time with no reads.
+- {id: last_charge_duration, module: "1650", did: "EE73", name: "Length of the last charge (6-minute steps, rounded down; as read at the charge end, 0 after a longer time with no reads)", type: u, scale: 0.1, unit: " h", confidence: C,
    examples: [{raw: "0040", value: 6.4}, {raw: "0002", value: 0.2}]}
 # V2L (2026-12-20, marked): a fixed 3215 the whole time V2L ran (did not move with the load), 0 at both stops, 3215 at both starts.
 - {id: ac_charge_power, module: "1650", did: "EE1C", name: "AC charge power (a fixed 3215 while V2L runs)", len: 2, type: u, unit: " W", confidence: C,

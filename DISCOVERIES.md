@@ -12,7 +12,7 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 
 ## 2026.12.21.2 - Wallbox stop and start: pack voltage readings and AC charging values confirmed; face vent tests
 
-Two marked tests on this car. With the car charging at home, the wallbox was stopped three times and started twice from Home Assistant (it also restarted once by itself) while the drive units' and battery module's pack voltage readings and the charger's AC charging values were watched. Every watched value moved at every marked step, which confirms three pack voltage readings and four charger values and shows the order the charger steps through as a charge stops and starts. Earlier the same day the owner moved the passenger door-side vent and the driver door-side vent through marked rounds and switched vent swing on and off twice: that confirms the last face vent position, and with the earlier vent test's records all eight vent motor movement counts, and corrects what the earlier swing observation was. A sweep of all recorded runs with these signals as references found two more charger values: a counter that steps at charge starts and ends, and the length of the last charge.
+Three marked tests on this car. With the car charging at home, the wallbox was stopped three times and started twice from Home Assistant (it also restarted once by itself) while the drive units' and battery module's pack voltage readings and the charger's AC charging values were watched. Every watched value moved at every marked step, which confirms three pack voltage readings and four charger values and shows the order the charger steps through as a charge stops and starts. Earlier the same day the owner moved the passenger door-side vent and the driver door-side vent through marked rounds and switched vent swing on and off twice: that confirms the last face vent position, and with the earlier vent test's records all eight vent motor movement counts, and corrects what the earlier swing observation was. A sweep of all recorded runs with these signals as references found two more charger values: a counter that steps at charge starts and ends, and the length of the last charge. A second wallbox test that evening, three stops and three starts with charges of different lengths between them, confirmed both.
 
 **Now Confirmed**
 
@@ -60,16 +60,17 @@ Two marked tests on this car. With the car charging at home, the wallbox was sto
   - 4 at fully right and 65 at fully left, at two marked rounds each way (the 2026-12-20 test had only one marked move to the left).
   - Rest of the reply: byte 0 the target position and byte 2 settled or moving, as for the other vents (not catalogued).
 
-**New, Provisional**
+**New, Confirmed**
 
 #### 1650 Charger and charge inlet (CDD)
 - `1650:EE50`: a count that steps at AC charge starts and ends
-  - Rose by one within 10 s of all 3 charge starts and 11 of the 15 charge ends that a watch read it across, 2026-11-21 to 2026-12-21, and at no other time within a watch.
-  - The other four ends did not move it: two with the cable left in (2026-11-21 and 2026-12-19) and two where the cable came out (2026-12-11 and 2026-12-20). No other charger value read at the ends separates them from the eleven.
-  - Rose by six across the wallbox test (three stops, three starts); the test did not read it, so no single step is marked.
+  - Rose by one at each of three marked wallbox stops (1 s after) and three marked starts (8 s after, 2 to 3 s after charging began), and at nothing else in the 39-minute test.
+  - In all recorded watches it rose by one at all 6 charge starts and 14 of the 18 charge ends read, 2026-11-21 to 2026-12-21, so it is not an exact count of charges.
+  - The four ends that did not move it: two with the cable left in (2026-11-21 and 2026-12-19) and two where the cable came out (2026-12-11 and 2026-12-20). No other charger value read at the ends separates them from the rest.
 - `1650:EE73`: length of the last charge (x 0.1 h, rounded down)
-  - Set at the charge end, in the same second as the last charge's energy and average power. At all 12 ends that set it, 2026-12-11 to 2026-12-21, it equals that energy divided by that power in whole 6-minute steps, from 2 (12 minutes) to 64 (6.5 hours).
-  - Two charges of under 2 minutes left it at 0. It can hold its value into the next charge, and reads 0 after a longer time with no reads.
+  - Set at the charge end, in the same second as the last charge's energy and average power. Three marked stops after charges of 119.7, 13.8 and 20.4 minutes gave 19, 2 and 3: whole 6-minute steps.
+  - At all 15 charge ends that set it, 2026-12-11 to 2026-12-21, it equals that energy divided by that power in 6-minute steps, up to 64 (6.5 hours). Two charges of under 2 minutes left it at 0.
+  - It holds its value through the next charge while the car is being read, and reads 0 after a longer time with no reads.
 
 **Corrections**
 
