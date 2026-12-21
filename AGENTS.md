@@ -22,8 +22,9 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   Other owners' cars: a grade from one car stands for the shared catalogue; matching bytes on another car are not a test,
   and a signal already C from any car's marked tests needs no repeat here (owner 2026-12-21). Differences between cars on the same software release are variant notes, not software
   changes. Car software over time is in `catalogue/software.yaml`; contributed scans keep no DID values (`--no-data`).
-  Manufacturer documentation (Volvo/Polestar technical bulletins, including the copies NHTSA publishes, manuals, certification pages) is not a borrowed
-  name: it may be quoted with a link to say what a module label or part is, worded as "per <source>" (owner 2026-11-22). The SAE J2012 standard's generic fault code descriptions count the same way: cite them "per SAE J2012" in `catalogue/dtc.yaml` (owner 2026-12-21).
+  Manufacturer documentation (Volvo/Polestar technical bulletins, including the copies NHTSA publishes, wiring schematics, manuals, certification pages)
+  is not a borrowed name: it may be quoted or cited with a link in any tracked file, worded as "per <source>" (owner 2026-11-22, widened 2026-12-21).
+  A document for another model (e.g. Polestar 2, XC40) says so in the citation. Third-party pages that only host or repeat it are not the source: cite the manufacturer document. The SAE J2012 standard's generic fault code descriptions count the same way: cite them "per SAE J2012" in `catalogue/dtc.yaml` (owner 2026-12-21).
   Untested borrowed names stay in `local/`: never in any tracked file (e.g. `catalogue/`, findings leads,
   `docs/did-leads.md`, `DISCOVERIES.md`), commit message, PR or issue, not even as Unconfirmed.
   The catalogue is shared by every car (owner 2026-12-21): another owner's marked tests on their own car (e.g. issue #2) are not
