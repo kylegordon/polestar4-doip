@@ -12,7 +12,7 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 
 ## 2026.12.21.2 - Wallbox stop and start: pack voltage readings and AC charging values confirmed; face vent tests
 
-Two marked tests on this car. With the car charging at home, the wallbox was stopped three times and started twice from Home Assistant (it also restarted once by itself) while the drive units' and battery module's pack voltage readings and the charger's AC charging values were watched. Every watched value moved at every marked step, which confirms three pack voltage readings and four charger values and shows the order the charger steps through as a charge stops and starts. The owner then moved the passenger door-side vent and the driver door-side vent through marked rounds and switched vent swing on and off twice: that confirms the last face vent position, and with the earlier vent test's records all eight vent motor movement counts, and corrects what the earlier swing observation was. A sweep of all recorded runs with these signals as references found a counter of charge starts and stops on the charger.
+Two marked tests on this car. With the car charging at home, the wallbox was stopped three times and started twice from Home Assistant (it also restarted once by itself) while the drive units' and battery module's pack voltage readings and the charger's AC charging values were watched. Every watched value moved at every marked step, which confirms three pack voltage readings and four charger values and shows the order the charger steps through as a charge stops and starts. Earlier the same day the owner moved the passenger door-side vent and the driver door-side vent through marked rounds and switched vent swing on and off twice: that confirms the last face vent position, and with the earlier vent test's records all eight vent motor movement counts, and corrects what the earlier swing observation was. A sweep of all recorded runs with these signals as references found two more charger values: a counter that steps at charge starts and ends, and the length of the last charge.
 
 **Now Confirmed**
 
@@ -41,16 +41,14 @@ Two marked tests on this car. With the car charging at home, the wallbox was sto
 
 #### 1A11 Climate (CCM)
 - `1A11:D958` bytes 4-5: movement count of the driver centre vent's left/right motor
-  - Read about once a second, it rose by one at 26 of the vent's 27 target changes, and counted only while vent swing ran: two marked rounds of swing on and off.
+  - Read about once a second, it rose by one at 26 of the vent's 27 target changes. Two marked rounds of vent swing: it counted each sweep while swing ran and held once swing was off, until the vents were next moved.
   - Rest of the reply: bytes 0-3 not decoded.
-- `1A11:D959`, `1A11:D95D`: vent swing sweeps the driver vents
-  - With swing on, both left/right targets sweep between about 20 and 85 at every read; they stop within about 3 s of swing off. Two marked rounds each way.
-  - This corrects 2026.12.20, which put the sweep down to a side-window preset: the setting used then was also vent swing (a fan symbol with left and right arrows).
 - `1A11:D95A`, `1A11:D962`, `1A11:D964`, `1A11:D966` bytes 4-5: movement counts of the driver centre vent's up/down, the passenger door-side vent's up/down, the passenger centre vent's left/right and its up/down motors
-  - In the 2026-12-20 vent test (all four vents fully up, down, left and right, two marked rounds), each rose by one at every target change of its vent: 6 of 6, 6 of 6, 8 of 8 and 6 of 6.
+  - In the 2026-12-20 vent test (all four vents fully up, down, left and right, two marked rounds), each rose at every target change seen on its vent: 7 of 7, 7 of 7, 9 of 9 and 7 of 7 (the last one as the vents parked after the rounds).
+  - Each rise was by one, except at the first move of the first round, where the last three rose by 3, 4 and 3: the reads were about 7 s apart, so moves in between were not seen.
   - Rest of the reply: bytes 0-3 not decoded.
 - `1A11:D95C` bytes 4-5: movement count of the driver door-side vent's left/right motor
-  - Rose by one at each of the vent's 25 target changes, counting only while swing ran (the same two rounds).
+  - Rose by one at each of the vent's 25 target changes, most of them the sweeps of the same two rounds of vent swing; it held while swing was off, until the vents were next moved.
   - Rest of the reply: bytes 0-3 not decoded.
 - `1A11:D95E` bytes 4-5: movement count of the driver door-side vent's up/down motor
   - Rose by one at each of the vent's 10 target changes, including two marked rounds of fully up and fully down.
@@ -65,15 +63,23 @@ Two marked tests on this car. With the car charging at home, the wallbox was sto
 **New, Provisional**
 
 #### 1650 Charger and charge inlet (CDD)
-- `1650:EE50`: count of AC charge starts and stops
-  - Rose by one within 10 s of each charge start (3) and stop (10) that a watch read it across, 2026-12-11 to 2026-12-21, and at no other time.
+- `1650:EE50`: a count that steps at AC charge starts and ends
+  - Rose by one within 10 s of all 3 charge starts and 11 of the 15 charge ends that a watch read it across, 2026-11-21 to 2026-12-21, and at no other time within a watch.
+  - The other four ends did not move it: two with the cable left in (2026-11-21 and 2026-12-19) and two where the cable came out (2026-12-11 and 2026-12-20). No other charger value read at the ends separates them from the eleven.
   - Rose by six across the wallbox test (three stops, three starts); the test did not read it, so no single step is marked.
+- `1650:EE73`: length of the last charge (x 0.1 h, rounded down)
+  - Set at the charge end, in the same second as the last charge's energy and average power. At all 12 ends that set it, 2026-12-11 to 2026-12-21, it equals that energy divided by that power in whole 6-minute steps, from 2 (12 minutes) to 64 (6.5 hours).
+  - Two charges of under 2 minutes left it at 0. It can hold its value into the next charge, and reads 0 after a longer time with no reads.
+
+**Corrections**
+
+#### 1A11 Climate (CCM)
+- `1A11:D959`, `1A11:D95D`: it is vent swing, not a side-window preset, that sweeps the driver vents
+  - 2026.12.20 put the sweep down to a side-window preset; the setting used then was also vent swing (a fan symbol with left and right arrows).
+  - With swing on, the targets switch between two ends about every 9 s (37 and 83 on the centre vent, 22 and 81 on the door-side vent) and the vents follow, so a full sweep there and back takes about 18 s. At 7 s reads the period could not be told.
+  - Switched off, each vent goes to one fixed position and settles within about 4 s. Two marked rounds on and off.
 
 **Leads**
-
-#### 1650 Charger and charge inlet (CDD)
-- `1650:EE73` is set at each charge end
-  - Reads 0000 while charging and takes a small number (2 to 16) at each charge end, in the same second as the last charge's average power; what it counts is not known.
 
 #### 1A11 Climate (CCM)
 - `1A11:D922` byte 0 read 04, a front climate mode value not seen before

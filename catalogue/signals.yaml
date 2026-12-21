@@ -245,7 +245,8 @@
 # to a parked set (left/right 50, D95B/D95F 0, D963 80, D967 90) when windscreen air or max defrost comes on (2+2, 19:58-20:09), the
 # value also read with climate off. D959/D95B (driver centre) and D965/D967 (passenger centre) placed by elimination (never moved alone).
 # Vent swing (2026-12-21 venttest, two marked rounds on and off; the setting is a fan symbol with left and right arrows, which the
-# 2026-12-20 notes took for a side-window preset): while on, the D959 and D95D targets sweep about 20-85 every read; they stop within about 3 s of off.
+# 2026-12-20 notes took for a side-window preset): while on, the targets switch between two ends about every 9 s
+# (D959 37/83, D95D 22/81) and the vents follow; switched off, each goes to one fixed position and settles within about 4 s.
 - {id: vent_driver_left_lr, module: "1A11", did: "D959", name: "Driver left (centre) face vent, left/right position (low = left)", offset: 1, len: 1, type: u, confidence: C,
    examples: [{raw: "1a1a21", value: 26}, {raw: "5f5f21", value: 95}]}
 - {id: vent_driver_left_ud, module: "1A11", did: "D95B", name: "Driver left (centre) face vent, up/down position (low = up)", offset: 1, len: 1, type: u, confidence: C,
@@ -268,9 +269,10 @@
 # over the whole month (D958 ebb5 on 2026-11-10 to ed80 on 2026-12-20). Bytes 0-1 vary between days, not decoded.
 # 2026-12-21 venttest (16 DIDs, about 1 s reads): each rose by one at each target change of its vent: D95C 25 of 25, D95E 10 of 10,
 # D960 6 of 6, D95A 6 of 6, D962-D966 1 of 1, D958 26 for 27. C for D960 (two marked rounds of D961 each way), D95E (two marked rounds
-# of D95F up and down), D958 and D95C (counting only while vent swing ran: two marked swing on/off rounds). D95A, D962, D964 and D966 from
-# 2026-12-20 watch-climroute.log: one step at each target change of their vent through the marked rounds 2 and 3 (all four vents fully
-# up, down, left, right, 20:31-20:36): D95A 6 for 6, D962 6 for 6, D964 8 for 8, D966 6 for 6. All eight C.
+# of D95F up and down), D958 and D95C (counted each sweep through two marked swing rounds, held while swing was off until the vents were next moved).
+# D95A, D962, D964 and D966 from 2026-12-20 watch-climroute.log: a step at each target change of their vent through the marked rounds 2
+# and 3 (all four vents fully up, down, left, right) and the parking after them (20:31-20:37): D95A 7 for 7, D962 7 for 7, D964 9 for 9,
+# D966 7 for 7; each by one except the first move of round 2 (D962 +3, D964 +4, D966 +3; moves unseen at 7 s reads). All eight C.
 - {id: vent_move_count_d958, module: "1A11", did: "D958", name: "Face vent motor movement count (driver left (centre) vent left/right)", offset: 4, len: 2, type: u, confidence: C,
    examples: [{raw: "093f0000ed80", value: 60800}]}
 - {id: vent_move_count_d95a, module: "1A11", did: "D95A", name: "Face vent motor movement count (driver left (centre) vent up/down)", offset: 4, len: 2, type: u, confidence: C,
@@ -652,12 +654,19 @@
    examples: [{raw: "0101", value: 1}]}
 - {id: ac_charging_ee30, module: "1650", did: "EE30", name: "AC charging step (02 charging; 0a stopped, by the wallbox or the cable unlock)", values: {"02": "charging from AC", "0a": "stopped (wallbox stop or cable unlock)", "07": "for about a second as a charge stops", "00": "starting (first about 4 s)", "01": "starting (next 3-4 s)"}, confidence: C,
    examples: [{raw: "02", value: "charging from AC"}]}
-# EE50 P (2026-12-21 reference sweep): a 3-byte number that rose by one within 10 s of each AC charge start (3) and stop (10) that a watch
-# read it across (charge state EE31 01 <-> 03, 2026-12-11 to 2026-12-21; every one of its 13 steps), and by six across the 2026-12-21
+# EE50 P (2026-12-21 reference sweep, recounted the same day): a 3-byte number that rose by one within 10 s of all 3 AC charge starts and 11
+# of the 15 charge ends that a watch read it across (charge state EE31, 2026-11-21 to 2026-12-21; all 14 of its steps). Not at four ends:
+# EE31 03 -> 01 on 2026-11-21 05:26 and 2026-12-19 22:00, 03 -> 00 on 2026-12-11 18:25 and 2026-12-20 12:47; no other 1650 value read at the
+# ends separates them. It rose by six across the 2026-12-21
 # walltest (000383 before, 000389 after: three stops, two marked starts and one restart by the wallbox). The charge watches read it about
-# every 2 minutes and the walltest did not read it, so no single step is marked: P. Pauses at unlock and unplug ends were never read across it.
-- {id: ac_charge_start_stop_count, module: "1650", did: "EE50", name: "Count of AC charge starts and stops (+1 at each)", type: u, confidence: P,
+# every 2 minutes and the walltest did not read it, so no single step is marked: P.
+- {id: ac_charge_start_stop_count, module: "1650", did: "EE50", name: "Count of AC charge starts and ends (+1 at each start seen and at most ends)", type: u, confidence: P,
    examples: [{raw: "000389", value: 905}]}
+# EE73 P (2026-12-21): set in the same second as EE72 and EE74 at a charge end; at all 12 ends that set it (2026-12-11 to 2026-12-21) it
+# equals EE74 / EE72 (energy / average power, both C) in whole 6-minute steps, rounded down: 2 to 64 for charges of 12 to 390 minutes. Two
+# charges under 2 minutes (2026-12-11) left it at 0. Can hold into the next charge; 0 after a longer time with no reads. Never read at a marked step: P.
+- {id: last_charge_duration, module: "1650", did: "EE73", name: "Length of the last charge (6-minute steps, rounded down; as read at the charge end, 0 after a longer time with no reads)", type: u, scale: 0.1, unit: " h", confidence: P,
+   examples: [{raw: "0040", value: 6.4}, {raw: "0002", value: 0.2}]}
 # V2L (2026-12-20, marked): a fixed 3215 the whole time V2L ran (did not move with the load), 0 at both stops, 3215 at both starts.
 - {id: ac_charge_power, module: "1650", did: "EE1C", name: "AC charge power (a fixed 3215 while V2L runs)", len: 2, type: u, unit: " W", confidence: C,
    examples: [{raw: "1ac6", value: 6854}, {raw: "0000", value: 0}, {raw: "0c8f", value: 3215}]}
