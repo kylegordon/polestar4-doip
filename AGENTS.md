@@ -127,7 +127,10 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
     and the live site (signals, findings, modules and Help wanted pages) shows the release's new and changed entries, and
     that no catalogued signal is still listed as a lead on findings or Help wanted, before calling the release done.
 - Hands-on car sessions: before proposing a test, check `local/session-log.md` and `runs/*/snap-*` and say
-  when it last ran and what it found; a test that found nothing is a retest, not new. One simple step at a
+  when it last ran and what it found; a test that found nothing is a retest, not new. Before any ask for a test at the car
+  (in a report, `NEXT.md` or the owner's notes), grep `local/session-log.md` for that part and recount the candidate inside
+  every marked window in `runs/`; a "needs a test" note from an earlier session is a lead to check, not a reason to ask
+  (owner 2026-12-21: four vent counters already had two clean marked rounds in the 2026-12-20 log, hidden by whole-log counts at 7 s reads). One simple step at a
   time; if the car cuts a test short (auto-P, sleep), offer to redo it at once. When a candidate is one or
   two passes from C, go straight into the extra passes. Never suggest ending the session.
   After every marked step, count each candidate DID's marked changes in each direction. A step where the DID was already
