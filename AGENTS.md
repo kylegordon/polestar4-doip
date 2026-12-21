@@ -30,6 +30,11 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   borrowed names. Grade them under the same C/P rules, credit and label them as from their car, and note what this car's runs/ show.
   Credit submitters by their GitHub name with a link to their profile and to the issue (e.g. `[Voytech00](https://github.com/Voytech00)`)
   in DISCOVERIES.md and release notes (owner 2026-12-21).
+- A grade change touches every record of the signal (owner 2026-12-21): when a lead enters the catalogue or a signal's grade
+  changes, move or reword it in the same commit everywhere it is written: its `docs/findings.md` bullet leaves the module's
+  `**Leads**` list for a `**Signals (<date>)**` line (the site marks every Leads item Unconfirmed and lists it on Help
+  wanted), the DISCOVERIES.md entry moves section, and test asks in NEXT.md drop it if no test is needed any more. Grep
+  the DID across `docs/`, `DISCOVERIES.md`, `catalogue/` and `NEXT.md` before committing.
 - DISCOVERIES.md is the project's purpose: any commit that adds or changes what we know about the car
   (catalogue signals or confidence, hazards, findings, corrections) adds or updates the matching
   DISCOVERIES.md entry in the same commit. One entry per session or release; update today's entry
@@ -115,8 +120,8 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   - the Pages workflow: build job `contents: read` (tests, prepublish, build, output scan, upload), deploy
     job alone has `pages: write`; every action SHA-pinned; Python deps pinned.
   - every release updates the public site: after the push, confirm the Pages run for that commit succeeded
-    and the live site (signals, findings, modules pages) shows the release's new and changed entries before
-    calling the release done.
+    and the live site (signals, findings, modules and Help wanted pages) shows the release's new and changed entries, and
+    that no catalogued signal is still listed as a lead on findings or Help wanted, before calling the release done.
 - Hands-on car sessions: before proposing a test, check `local/session-log.md` and `runs/*/snap-*` and say
   when it last ran and what it found; a test that found nothing is a retest, not new. One simple step at a
   time; if the car cuts a test short (auto-P, sleep), offer to redo it at once. When a candidate is one or
