@@ -7,7 +7,7 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 
 - `./p4 crosscheck`: `min_days` is gone from every bar in `catalogue/checks.yaml`. A bar is met when at least one day meets it, no day with enough pairs fails and the overall fit passes.
 - `./p4 crosscheck`: a DID that stays constant gives no verdict at any scale (rounding could score it as a failure), and a new day too thin to judge no longer proposes a catalogue change.
-- `catalogue/checks.yaml`: `eeb8-pack-voltage` closed; the marked wallbox steps of 2026-12-21 confirmed the signal.
+- `catalogue/checks.yaml`: `eeb8-pack-voltage`, `front-motor-1631-zero` and `supply-1a01-402a-rail` closed: their signals are Confirmed and each bar is met.
 
 ## 2026-12-21 - Leads check
 

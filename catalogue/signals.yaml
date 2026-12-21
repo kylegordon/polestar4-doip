@@ -854,7 +854,7 @@
 # reached 0 (E3E8 within its +-3 noise) within 8 s each time.
 # 2026-12-11 (owner's Range/Performance cycles on an evening drive, recorded by 1601:E450): two Range -> Performance switches while moving
 # (18:35:03 at about 55 km/h, 18:56:36) took E303 and E3E8 from 0 to turning within 1 s of each other; Performance -> Range at 18:36:53,
-# 19:08:41 and 19:51:47; a third Range -> Performance at 19:47:37 came while slowing to a stop (E303 tracked E3E8). Over the day 1027 paired reads, 0.3% mismatch (crosscheck front-motor-1631-zero). Two switches each way: C.
+# 19:08:41 and 19:51:47; a third Range -> Performance at 19:47:37 came while slowing to a stop (E303 tracked E3E8). Over the day 1027 paired reads, 0.3% mismatch (./p4 crosscheck; check closed 2026-12-21). Two switches each way: C.
 - {id: front_motor_speed_1631, module: "1631", did: "E303", name: "Front motor speed (0 = stopped or disconnected; about 83 counts per km/h)", type: u, add: -16384, confidence: C,
    examples: [{raw: "4000", value: 0}, {raw: "4c79", value: 3193}]}
 # 1637 E303: 0x4000 + rear motor speed: equal to 1601:E3E9 - 20000 (slope 0.997, r 0.99, 199 one-second samples with either above 50 counts, 2026-12-08 leads
@@ -990,6 +990,7 @@
 # 402A: within one 0.1 V step of 1A01 DD02 in every pass of the 2026-12-18 step test (two steps each way, 12.0-12.7 V and 14.1-14.2 V, within one
 # polling pass of the DC-DC converter starting and stopping; falls took about 15-20 s). In 22 of 23 earlier snapshots it read -0.01 to +0.26 V against 1635 4947; the
 # other (2026-11-22, post-update) read 12.6 against 14.0 V. Meter 12.11 V when it read 12.0-12.1 V. C.
+# Against 1656:D110 on 2026-12-18: 1029 paired reads, r 0.993, slope 1.002 (./p4 crosscheck; check closed 2026-12-21).
 - {id: supply_v_402a, module: "1A01", did: "402A", name: 12 V supply (0.1 V steps), type: u, scale: 0.1, unit: " V", confidence: C,
    examples: [{raw: "8e", value: 14.2}, {raw: "7c", value: 12.4}]}
 # 430F: nine 3-byte counters. Three went up one count a minute while the car stayed in one power mode (DD0A) and held while it was in the others:

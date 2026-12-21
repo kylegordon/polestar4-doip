@@ -26,6 +26,12 @@ def checks_by_id():
     return {c["id"]: c for c in crosscheck.load_checks()}
 
 
+# A check closed in catalogue/checks.yaml once its signal was Confirmed, kept here for the real drive log below.
+FRONT_ZERO = {"id": "front-motor-1631-zero", "signal": "front_motor_speed_1631", "hypothesis": "h.", "kind": "zero_together",
+              "a": {"did": "1631:E303", "add": -16384}, "b": {"did": "1601:E3E8", "add": -20000}, "opened": "2025-03",
+              "bar": {"min_pairs": 10, "max_mismatch": 0.15, "dead_band_a": 0, "dead_band_b": 3, "min_each": 3}}
+
+
 # -- the one watch-log reader --------------------------------------------------
 def test_readings_returns_every_reading_line_and_skips_headers():
     lines = [
@@ -223,7 +229,7 @@ def test_regression_leads_drive(root):
     rear = crosscheck.evaluate(checks["rear-motor-1637-speed"], logs, {"2025-03-16"})["days"]["2025-03-16"]
     assert rear["n"] == 98
     assert rear["r"] == pytest.approx(0.998, abs=0.001) and rear["slope"] == pytest.approx(0.998, abs=0.001)
-    front = crosscheck.evaluate(checks["front-motor-1631-zero"], logs, {"2025-03-16"})
+    front = crosscheck.evaluate(FRONT_ZERO, logs, {"2025-03-16"})
     z = front["days"]["2025-03-16"]
     assert (z["n"], z["both_zero"], z["a_zero_only"], z["b_zero_only"], z["both_nonzero"]) == (15, 6, 0, 0, 9)
     assert round(z["secs_both_zero"]) == 279 and round(z["secs_both_nonzero"]) == 18 and z["secs_mismatch"] == 0
@@ -246,6 +252,8 @@ def test_crosscheck_runs_offline_end_to_end(root, monkeypatch, capsys):
         raise AssertionError("crosscheck opened a socket")
     monkeypatch.setattr(socket, "socket", refuse)
     monkeypatch.setattr(socket, "create_connection", refuse)
+    tracked = crosscheck.load_checks()
+    monkeypatch.setattr(crosscheck, "load_checks", lambda: [*tracked, FRONT_ZERO])
     main(["crosscheck", "--date", "2025-03-16", "--write"])
     assert capsys.readouterr().out == "crosscheck -> runs/2025-03-16/crosscheck.md\n"
     text = (root / "runs" / "2025-03-16" / "crosscheck.md").read_text()
