@@ -32,8 +32,8 @@ CHECK_REQUIRED = {"id", "signal", "hypothesis", "kind", "a", "b", "bar", "opened
 CHECK_OPTIONAL = {"max_age", "active_above", "note"}
 DID_KEYS = {"did", "scale", "add", "signed"}
 BAR_KEYS = {
-    "linear": ({"min_days", "min_pairs", "r_min"}, {"slope"}),
-    "zero_together": ({"min_days", "min_pairs", "max_mismatch", "dead_band_a", "dead_band_b"}, {"min_each"}),
+    "linear": ({"min_pairs", "r_min"}, {"slope"}),
+    "zero_together": ({"min_pairs", "max_mismatch", "dead_band_a", "dead_band_b"}, {"min_each"}),
 }
 DEFAULT_MAX_AGE = 3.0
 ENUM_MAX = 16       # a DID with at most this many distinct earlier values is treated as a state, not a quantity
@@ -106,7 +106,7 @@ def load_checks(path: str | None = None, signal_ids: set[str] | None = None) -> 
         bar = c["bar"]
         if not isinstance(bar, dict) or need - set(bar) or set(bar) - need - extra:
             raise ValueError("check %s: bar needs %s (optional %s)" % (cid, sorted(need), sorted(extra)))
-        for k in ("min_days", "min_pairs", "min_each"):
+        for k in ("min_pairs", "min_each"):
             if k in bar and (not isinstance(bar[k], int) or isinstance(bar[k], bool) or bar[k] < 1):
                 raise ValueError("check %s: bar.%s must be a whole number of at least 1" % (cid, k))
         for k in ("r_min", "max_mismatch", "dead_band_a", "dead_band_b"):
@@ -303,15 +303,17 @@ def linear_stats(pairs: list[Pair]) -> dict:
     res: dict = {"n": n, "r": None, "slope": None, "intercept": None}
     if n < 3:
         return res
+    # Compared as values, not through the sums: rounding in the mean leaves a constant side a tiny non-zero spread.
+    flat_a, flat_b = len({p.a for p in pairs}) == 1, len({p.b for p in pairs}) == 1
     ma = sum(p.a for p in pairs) / n
     mb = sum(p.b for p in pairs) / n
     sab = sum((p.a - ma) * (p.b - mb) for p in pairs)
     saa = sum((p.a - ma) ** 2 for p in pairs)
     sbb = sum((p.b - mb) ** 2 for p in pairs)
-    if sbb:
+    if sbb and not flat_b:
         res["slope"] = sab / sbb
         res["intercept"] = ma - res["slope"] * mb
-    if saa and sbb:
+    if saa and sbb and not flat_a and not flat_b:
         res["r"] = sab / math.sqrt(saa * sbb)
     return res
 
@@ -397,9 +399,12 @@ def evaluate(check: dict, logs: list[Log], new_days: set[str]) -> dict:
     overall["pass"], overall["why"] = passes(check, overall)
     good = [d for d, st in days.items() if st["pass"]]
     bad = [d for d, st in days.items() if st["pass"] is False]
+    # One passing day is enough: a bar never waits for more days. It must pass within a day, because pooling days that
+    # each sit at their own steady level can fit a line that no single day shows.
     return {"days": days, "overall": overall, "good_days": good, "bad_days": bad,
-            "met": len(good) >= check["bar"]["min_days"] and not bad and overall["pass"] is True,
-            "new_bad": [d for d in bad if d in new_days], "new_days_paired": [d for d in days if d in new_days],
+            "met": bool(good) and not bad and overall["pass"] is True,
+            "new_bad": [d for d in bad if d in new_days], "new_good": [d for d in good if d in new_days],
+            "new_days_paired": [d for d in days if d in new_days],
             "read_new": read_new, "together_new": together_new, "apart": apart, "logs": [n for d in sorted(day_logs) if d in new_days for n in day_logs[d]]}
 
 
@@ -557,7 +562,7 @@ def proposals(checks: list[dict], results: dict[str, dict], sigs: dict[str, dict
         conf = None if lead else sigs[c["signal"]]["confidence"]
         if res["new_bad"]:
             what = "contradicts C: review" if conf == "C" else "fails the bar on a new day: review"
-        elif res["met"] and res["new_days_paired"]:
+        elif res["met"] and res["new_good"]:  # a new day too thin to judge is not new evidence
             what = {"C": "", "P": "meets bar: ready for owner review for C", None: "new lead: meets bar, owner review for a P entry"}[conf]
         else:
             continue
@@ -600,12 +605,13 @@ def _check_detail(c: dict, res: dict, sigs: dict, new_days: set[str]) -> list[st
             "-" if st["mismatch"] is None else "%.1f%%" % (100 * st["mismatch"]),
             st["secs_both_zero"], st["secs_both_nonzero"], st["secs_mismatch"], st["why"]) for d, st in rows]
     why = []
+    if not res["good_days"]:
+        why.append("no single day meets it")
     if res["bad_days"]:
         why.append("failing days: " + ", ".join(res["bad_days"]))
     if res["overall"]["pass"] is not True:
         why.append("overall: " + res["overall"]["why"])
-    status = "bar met" if res["met"] else "bar not met (%d of %d days needed%s)" % (
-        len(res["good_days"]), c["bar"]["min_days"], "".join("; " + w for w in why))
+    status = "bar met" if res["met"] else "bar not met (%s)" % "; ".join(why)
     return out + ["", status + ". * = new run day.", ""]
 
 

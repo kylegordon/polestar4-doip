@@ -3,6 +3,12 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-21 - Checks no longer wait for days
+
+- `./p4 crosscheck`: `min_days` is gone from every bar in `catalogue/checks.yaml`. A bar is met when at least one day meets it, no day with enough pairs fails and the overall fit passes.
+- `./p4 crosscheck`: a DID that stays constant gives no verdict at any scale (rounding could score it as a failure), and a new day too thin to judge no longer proposes a catalogue change.
+- `catalogue/checks.yaml`: `eeb8-pack-voltage` closed; the marked wallbox steps of 2026-12-21 confirmed the signal.
+
 ## 2026-12-21 - Leads check
 
 - Public site build: fails when a `docs/findings.md` Leads bullet's subject opens with a catalogued signal id, alone or first in brackets (a graded signal left as a lead shows as Unconfirmed and on Help wanted); limits in `AGENTS.md`.

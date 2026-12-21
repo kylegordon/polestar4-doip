@@ -90,7 +90,7 @@ GOOD = """
   kind: zero_together
   a: {did: "1631:E303", add: -16384}
   b: {did: "1601:E3E8", add: -20000}
-  bar: {min_days: 1, min_pairs: 1, max_mismatch: 0.1, dead_band_a: 0, dead_band_b: 3}
+  bar: {min_pairs: 1, max_mismatch: 0.1, dead_band_a: 0, dead_band_b: 3}
   opened: 2025-03
 """
 
@@ -117,8 +117,9 @@ GOOD = """
     (('a: {did: "1631:E303", add: -16384}', 'a: {did: "1631:E303", scale: "2"}'), "a.scale must be a number"),
     (('a: {did: "1631:E303", add: -16384}', 'a: {did: "1631:E303", add: true}'), "a.add must be a number"),
     (('a: {did: "1631:E303", add: -16384}', 'a: {did: "1631:E303", signed: 1}'), "a.signed must be"),
-    (("min_days: 1,", "min_days: two,"), "min_days must be"),
-    (("min_days: 1,", "min_days: 1.5,"), "min_days must be"),
+    (("min_pairs: 1,", "min_pairs: two,"), "min_pairs must be"),
+    (("min_pairs: 1,", "min_pairs: 1.5,"), "min_pairs must be"),
+    (("min_pairs: 1,", "min_days: 2, min_pairs: 1,"), "bar needs"),  # no check may wait for more days
     (("min_pairs: 1,", "min_pairs: true,"), "min_pairs must be"),
     (("max_mismatch: 0.1", "max_mismatch: high"), "max_mismatch must be"),
     (("dead_band_b: 3}", 'dead_band_b: "3"}'), "dead_band_b must be"),
@@ -226,7 +227,7 @@ def test_regression_leads_drive(root):
     z = front["days"]["2025-03-16"]
     assert (z["n"], z["both_zero"], z["a_zero_only"], z["b_zero_only"], z["both_nonzero"]) == (15, 6, 0, 0, 9)
     assert round(z["secs_both_zero"]) == 279 and round(z["secs_both_nonzero"]) == 18 and z["secs_mismatch"] == 0
-    assert z["pass"] is True and front["met"] is False  # one day only: min_days is 2
+    assert z["pass"] is True and front["met"] is True  # one day is enough
 
 
 # -- end to end ----------------------------------------------------------------------
@@ -292,10 +293,10 @@ STUB_SIGS = [{"id": "stub_c", "module": "1637", "did": "E303", "name": "x", "con
              {"id": "stub_enum", "module": "1631", "did": "E307", "name": "x", "confidence": "P",
               "values": {"01": "one", "02": "two"}}]
 LIN = {"id": "lin", "signal": "stub_p", "hypothesis": "h.", "kind": "linear", "opened": "2025-03",
-       "a": {"did": "1637:E303"}, "b": {"did": "1601:E3E9"}, "bar": {"min_days": 2, "min_pairs": 10, "r_min": 0.9}}
+       "a": {"did": "1637:E303"}, "b": {"did": "1601:E3E9"}, "bar": {"min_pairs": 10, "r_min": 0.9}}
 ZT = {"id": "zt", "signal": "stub_p", "hypothesis": "h.", "kind": "zero_together", "opened": "2025-03",
       "a": {"did": "1637:E303"}, "b": {"did": "1601:E3E9"},
-      "bar": {"min_days": 1, "min_pairs": 10, "max_mismatch": 0.1, "dead_band_a": 0, "dead_band_b": 0, "min_each": 3}}
+      "bar": {"min_pairs": 10, "max_mismatch": 0.1, "dead_band_a": 0, "dead_band_b": 0, "min_each": 3}}
 
 
 def pass_log(root, day, a_vals, b_vals, name="watch-x.log", gap=1):
@@ -327,10 +328,42 @@ def test_an_earlier_failing_day_blocks_the_bar_and_a_thin_day_does_not_count(roo
     text = crosscheck.report(str(root), ["2025-03-16"], [LIN], STUB_SIGS)
     assert "failing days: 2025-03-15" in text and "meets bar" not in text
     shutil.rmtree(root / "runs" / "2025-03-15")
-    pass_log(root, "2025-03-15", up[:5], up[:5])  # 5 pairs: too few, so only one day meets the bar
+    pass_log(root, "2025-03-15", up[:5], up[:5])  # 5 pairs: too few, so it counts neither way
     res = crosscheck.evaluate(LIN, [log for d in ("2025-03-15", "2025-03-16")
                                     for log in crosscheck.watch_logs(str(root), d)], {"2025-03-16"})
-    assert res["days"]["2025-03-15"]["pass"] is None and not res["met"]
+    assert res["days"]["2025-03-15"]["pass"] is None and res["good_days"] == ["2025-03-16"] and res["met"]
+
+
+def test_a_new_day_without_a_verdict_proposes_nothing(root):
+    up = range(1000, 1400, 10)
+    pass_log(root, "2025-03-15", up, up)
+    pass_log(root, "2025-03-16", up[:5], up[:5])  # too few pairs
+    text = crosscheck.report(str(root), ["2025-03-16"], [LIN], STUB_SIGS)
+    assert "bar met." in text and "meets bar" not in text
+    text = crosscheck.report(str(root), ["2025-03-15"], [LIN], STUB_SIGS)
+    assert "| stub_p (P) | meets bar: ready for owner review for C [lin]" in text
+
+
+@pytest.mark.parametrize("level", range(0x80, 0x90))
+@pytest.mark.parametrize("n", [40, 60])
+def test_a_constant_side_gives_no_verdict_whatever_the_scale(level, n):
+    """With a fractional scale the mean of equal values can round, which used to leave r near 0 (a failure)."""
+    check = dict(LIN, bar={"min_pairs": 10, "r_min": 0.9, "slope": [0.9, 1.1]})
+    flat, moving = [level * 0.1] * n, [13.1 + 0.001 * (i % 23) for i in range(n)]
+    for a, b in ((flat, moving), (moving, flat)):
+        st = crosscheck.linear_stats([crosscheck.Pair(2.0 * i, x, y, 2.0) for i, (x, y) in enumerate(zip(a, b))])
+        assert st["r"] is None and crosscheck.passes(check, st) == (None, "one side constant")
+
+
+def test_pooled_days_without_a_passing_day_do_not_meet_the_bar(root):
+    """Two days, each steady at its own level: a line through both fits, but neither day shows the two moving together."""
+    for day, level in (("2025-03-15", 1000), ("2025-03-16", 2000)):
+        pass_log(root, day, [level + i % 2 for i in range(12)], [level] * 12)
+    res = crosscheck.evaluate(LIN, [log for d in ("2025-03-15", "2025-03-16")
+                                    for log in crosscheck.watch_logs(str(root), d)], {"2025-03-16"})
+    assert res["overall"]["pass"] is True and res["good_days"] == [] == res["bad_days"] and not res["met"]
+    text = crosscheck.report(str(root), ["2025-03-16"], [LIN], STUB_SIGS)
+    assert "bar not met (no single day meets it)" in text and "meets bar" not in text
 
 
 def test_proposals_only_for_new_evidence_and_never_for_a_met_c_signal(root):
@@ -520,7 +553,7 @@ def test_every_day_passing_but_the_pooled_overall_failing_is_not_met(root):
     assert res["good_days"] == ["2025-03-15", "2025-03-16"] and not res["bad_days"]
     assert res["overall"]["pass"] is False and res["overall"]["r"] < LIN["bar"]["r_min"] and not res["met"]
     text = crosscheck.report(str(root), ["2025-03-16"], [LIN], STUB_SIGS)
-    assert "meets bar" not in text and "bar not met (2 of 2 days needed; overall: FAILS (r below 0.9))" in text
+    assert "meets bar" not in text and "bar not met (overall: FAILS (r below 0.9))" in text
     assert "| overall | 80 |" in text and "FAILS (r below 0.9)" in text
 
 

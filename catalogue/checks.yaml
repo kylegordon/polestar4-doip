@@ -12,13 +12,14 @@
 #   a, b        {did: "MOD:DID", scale?, add?, signed?}: value = whole payload as a big-endian integer
 #               (two's complement if signed) * scale + add. a is the DID under test, b the reference.
 #   bar         thresholds; a day meets the bar only with at least min_pairs paired reads on that day
-#               linear:        min_days, min_pairs, r_min; optional slope: [low, high]
+#               linear:        min_pairs, r_min; optional slope: [low, high]
 #                              The intercept is reported, not tested: a constant offset between a and b (a wrong
 #                              `add` included) still meets the bar. A side that never changes gives no verdict.
-#               zero_together: min_days, min_pairs, max_mismatch (share of pairs where only one side is zero),
+#               zero_together: min_pairs, max_mismatch (share of pairs where only one side is zero),
 #                              dead_band_a, dead_band_b (|value| at or below this counts as zero);
 #                              optional min_each (pairs needed in both-zero and in both-non-zero, default 1)
-#               The bar is met when min_days days meet it, no day with enough pairs fails, and the overall does.
+#               The bar is met when at least one day meets it, no day with enough pairs fails, and the overall does.
+#               There is no minimum number of days: one test session can answer a check.
 #               Every paired read (a polling pass where either DID logged a change) weighs the same, however long
 #               that state lasted: busy stretches count for more than long steady ones.
 #   opened      month the question was queued (YYYY-MM; month only, as on the public site)
@@ -34,7 +35,7 @@
   kind: zero_together
   a: {did: "1631:E303", add: -16384}
   b: {did: "1601:E3E8", add: -20000}
-  bar: {min_days: 2, min_pairs: 10, max_mismatch: 0.15, dead_band_a: 0, dead_band_b: 3, min_each: 3}
+  bar: {min_pairs: 10, max_mismatch: 0.15, dead_band_a: 0, dead_band_b: 3, min_each: 3}
   opened: 2026-12
   note: two Performance-to-Range switches while cruising on 2026-12-10 and two Range-to-Performance switches while moving on 2026-12-11 (18:35:03, 18:56:36), both DIDs in the same watch (signals.yaml has the grade).
 
@@ -45,7 +46,7 @@
   a: {did: "1637:E303", add: -16384}
   b: {did: "1601:E3E9", add: -20000}
   active_above: 50
-  bar: {min_days: 2, min_pairs: 30, r_min: 0.98, slope: [0.98, 1.02]}
+  bar: {min_pairs: 30, r_min: 0.98, slope: [0.98, 1.02]}
   opened: 2026-12
   note: the reference 1601:E3E9 is itself P, so a met bar here is not enough for C.
 
@@ -56,7 +57,7 @@
   a: {did: "1631:E312", add: -16384}
   b: {did: "1601:E3E9", add: -20000}
   active_above: 50
-  bar: {min_days: 2, min_pairs: 30, r_min: 0.98}
+  bar: {min_pairs: 30, r_min: 0.98}
   opened: 2026-12
   note: the reference 1601:E3E9 is itself P, so a met bar here is not enough for C.
 
@@ -67,7 +68,7 @@
   a: {did: "1637:E312", add: -16384}
   b: {did: "1601:E3E9", add: -20000}
   active_above: 50
-  bar: {min_days: 2, min_pairs: 30, r_min: 0.98}
+  bar: {min_pairs: 30, r_min: 0.98}
   opened: 2026-12
   note: the reference 1601:E3E9 is itself P, so a met bar here is not enough for C.
 
@@ -77,7 +78,7 @@
   kind: linear
   a: {did: "1637:E301"}
   b: {did: "1635:4802", scale: 0.1, add: -1638.4}
-  bar: {min_days: 3, min_pairs: 30, r_min: 0.9}
+  bar: {min_pairs: 30, r_min: 0.9}
   note: The combined fit is about 0.10 A per count above the two rest values. This check scores the rear alone.
   opened: 2026-12
 
@@ -90,7 +91,7 @@
   kind: linear
   a: {did: "1637:E308"}
   b: {did: "1637:E301"}
-  bar: {min_days: 3, min_pairs: 30, r_min: 0.6}
+  bar: {min_pairs: 30, r_min: 0.6}
   opened: 2026-12
 
 - id: e308-1631-e301
@@ -99,7 +100,7 @@
   kind: linear
   a: {did: "1631:E308"}
   b: {did: "1631:E301"}
-  bar: {min_days: 3, min_pairs: 30, r_min: 0.6}
+  bar: {min_pairs: 30, r_min: 0.6}
   opened: 2026-12
   note: Check the speed dependence separately while the front motor turns.
 
@@ -110,7 +111,7 @@
   a: {did: "1701:D946", signed: true}
   b: {did: "1701:D905", signed: true}
   active_above: 100  # D946 jitters up to about 72 with the pedal at rest; score real presses only
-  bar: {min_days: 2, min_pairs: 30, r_min: 0.6}
+  bar: {min_pairs: 30, r_min: 0.6}
   opened: 2026-12
 
 - id: supply-1a01-402a-rail
@@ -119,7 +120,7 @@
   kind: linear
   a: {did: "1A01:402A", scale: 0.1}
   b: {did: "1656:D110", scale: 0.001}
-  bar: {min_days: 2, min_pairs: 30, r_min: 0.9, slope: [0.9, 1.1]}
+  bar: {min_pairs: 30, r_min: 0.9, slope: [0.9, 1.1]}
   opened: 2026-12
   note: Graded on the 2026-12-18 step test; this check keeps watching the agreement across days. 1635:4947 is not used as the reference because it reads about 0.25 V low with the converter running.
 
@@ -132,7 +133,7 @@
   a: {did: "1631:E312", add: -16384}
   b: {did: "1631:D003"}
   active_above: 50  # about 0.7 km/h on either side; drops parked stretches
-  bar: {min_days: 2, min_pairs: 30, r_min: 0.98, slope: [0.95, 1.05]}
+  bar: {min_pairs: 30, r_min: 0.98, slope: [0.95, 1.05]}
   opened: 2026-12
   note: A met bar shows the two readings share a scale, not what E312 measures. The bar does not test the 0x4000 offset; check that the report's Intercept is near zero. Both come from the same module, and agreement between readings of speed is one source, not a second measurement. It does not tell road speed from rear axle speed either; that needs wheel slip or a tight turn.
 
@@ -143,7 +144,7 @@
   a: {did: "1691:E3E9", add: -20000}
   b: {did: "1601:E3E9", add: -20000}
   active_above: 50
-  bar: {min_days: 2, min_pairs: 30, r_min: 0.999, slope: [0.99, 1.01]}
+  bar: {min_pairs: 30, r_min: 0.999, slope: [0.99, 1.01]}
   opened: 2026-12
   note: A met bar shows the two addresses move one for one (r and slope). The bar does not test the intercept, so two readings a constant amount apart would still meet it; before calling them the same reading, check that the report's Intercept is near zero on every day and that the paired differences in the raw logs stay near zero. Even then it cannot tell one controller answering on two addresses from two parts of one controller or two controllers sharing the value, and it is one source, not a second measurement, so it adds nothing to the grade of 1601:E3E9. Passes where both sides read ffff would sit on the line and are not dropped by the evaluator, so look at the raw range before trusting a met bar.
 
@@ -154,19 +155,9 @@
   a: {did: "1701:D941", signed: true}  # signed so a "not available" ffff reads as -1, not as a far outlier; it is still paired while moving. If it stays at ffff or 0000 through a drive the verdict is "one side constant" (no verdict, not a fail): read that as not a speed
   b: {did: "1601:E3E4"}
   active_above: 50  # raw counts on both sides; E3E4 is 9/640 km/h per count, the scale of 1701:D941 is the question
-  bar: {min_days: 2, min_pairs: 30, r_min: 0.98, slope: [0.9, 1.1]}
+  bar: {min_pairs: 30, r_min: 0.98, slope: [0.9, 1.1]}
   opened: 2026-12
   note: A met bar shows a speed, not which wheel. All four wheels move together in a straight line, so the wheel needs tight turns in both directions with the steering angle. Agreement between modules on speed is one source, not a second measurement.
-
-- id: eeb8-pack-voltage
-  signal: drive_unit_pack_voltage
-  hypothesis: 1631:EEB8 at 0.25 V per count reads the same as the pack voltage 1635:497C.
-  kind: linear
-  a: {did: "1631:EEB8", scale: 0.25}
-  b: {did: "1635:497C", scale: 0.01}
-  bar: {min_days: 2, min_pairs: 30, r_min: 0.98, slope: [0.98, 1.02]}
-  opened: 2026-12
-  note: The 2026-12-21 walltest watch met the bar (1095 pairs); signals.yaml has the grade from its marked wallbox steps. The check stays open for a second day. Check that the intercept is near zero. 1637:EEB8 reads the same as 1631 (median difference 0 on 11 days).
 
 - id: right-door-4196-outside-temp
   signal: lead:1A12:4196
@@ -174,6 +165,6 @@
   kind: linear
   a: {did: "1A12:4196", scale: -1}
   b: {did: "1635:EE07", scale: 0.01, add: -50}
-  bar: {min_days: 2, min_pairs: 20, r_min: 0.7}
+  bar: {min_pairs: 20, r_min: 0.7}
   opened: 2026-12
   note: the reference 1635:EE07 is itself P and holds flat for long spells, so a met bar is not enough for P; a test with the right mirror heater on (1A12:4051) is the next step.

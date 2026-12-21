@@ -148,7 +148,7 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   its `local/unattended/run.sh` for the open checks and leads; diff both copies first, sync code with runs/ and local/
   excluded, restart `p4-run`), and (6) tell the owner, after each run or at the end of the day, the findings,
   what to do on the next drive, what the in-car laptop will scan and watch next (and why), and whether the unreleased changes are worth a release now (with the reason). Queue a new pairwise question in `catalogue/checks.yaml`
-  (our own wording, no confidence field) rather than in notes; keep extra scripts in `local/analysis/<run>/`.
+  (our own wording, no confidence field; never a minimum number of days: evidence is steps and paired reads, not time passing, owner 2026-12-21) rather than in notes; keep extra scripts in `local/analysis/<run>/`.
   To save tokens (owner 2026-12-20), steps (1)-(3) and the reference sweep run as one script that writes a short
   report of hits: reuse and extend the latest `local/analysis/` script rather than writing a new one each time, read
   the report once, and open raw `runs/` lines only for the hits being graded.
