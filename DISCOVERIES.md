@@ -103,7 +103,7 @@ Marked tests from the driver's seat confirmed the selected gear, the gear stalk,
 
 #### 1633 Gear stalk (EGSM)
 - `1633:D920`, `1633:DA02`: gear stalk push towards N or D, two more channels (still Provisional)
-  - Published as "pushed" and as a hold gesture. In the one test that read them (2026-11-11) they changed together with the now confirmed channels, at the two pushes caught, one of them from R to N. No push towards R was caught.
+  - Published as "pushed" and as a hold gesture. In the one test that read them (2026-11-11) the first changed with the now confirmed channels at both pushes caught and the second at one of them, the push from R to N. No push towards R was caught.
 
 **Leads**
 
