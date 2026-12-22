@@ -503,6 +503,10 @@
 # 2B00: C since 2026-11-19 (three noted press/release rounds parked, six more presses on a drive, both directions).
 - {id: brake_pedal_switch, module: "1701", did: "2B00", name: Brake pedal switch, values: {"00": released, "42": pressed}, confidence: C,
    examples: [{raw: "42", value: pressed}, {raw: "00", value: released}]}
+# 4218 C (2026-12-22, watch-wipers.log, parked): the owner stepped Off, Auto, 1x, 3x, 1x, Auto, Off twice, naming each step in the first round:
+# 00, 40, 60, 80, 60, 40, 00 both times. Two short presses of the wiper button in Off read 20 for under a second to a second, then 00.
+- {id: wiper_setting, module: "1A01", did: "4218", name: "Wiper setting", values: {"00": "Off", "20": "wiper button pressed", "40": "Auto", "60": "1x", "80": "3x"}, confidence: C,
+   examples: [{raw: "40", value: Auto}, {raw: "00", value: "Off"}]}
 # Washer request (2026-11-20 18:08-18:09): 420A 40->80 and 41E9 00->40 in ~1 s pulses during washer use, none on 2 plain wipes (only
 # 4218 blipped). Not one per press: three pulses for two presses on 2026-11-20 (18:08:56; 18:09:28 and 18:09:30, the press where the pump
 # sprayed twice), five within 7 s for one held press on 2026-11-13 (18:41:24-18:41:31). C covers washer against plain wipe. Was "wiper state". ids kept.

@@ -10,9 +10,9 @@ New Provisional, Stronger, still Provisional, Corrections, Leads, Not found). Wi
 heading per module from catalogue/modules.yaml (a short group name when one heading covers several modules), in address order. Each signal is one bullet, "`MODULE:DID` plain name", in DID order,
 with the evidence as plain sub-bullets that name other signals in words, not codes. -->
 
-## 2026.12.22 - Selected gear, gear stalk, accelerator pedal and steering feel confirmed; tow mode; battery energy counters
+## 2026.12.22 - Selected gear, gear stalk, wiper setting, accelerator pedal and steering feel confirmed; tow mode; battery energy counters
 
-Marked tests from the driver's seat confirmed the selected gear, the gear stalk and two signals first found by [Voytech00](https://github.com/Voytech00) on a US-spec car ([issue #2](https://github.com/kylegordon/polestar4-doip/issues/2)). The battery values were found by comparing earlier snapshots (2026-11-11 to 2026-12-20) with confirmed ones and have had no marked test yet.
+Marked tests from the driver's seat confirmed the selected gear, the gear stalk, the wiper setting and two signals first found by [Voytech00](https://github.com/Voytech00) on a US-spec car ([issue #2](https://github.com/kylegordon/polestar4-doip/issues/2)). The battery values were found by comparing earlier snapshots (2026-11-11 to 2026-12-20) with confirmed ones and have had no marked test yet.
 
 **Now Confirmed**
 
@@ -37,6 +37,11 @@ Marked tests from the driver's seat confirmed the selected gear, the gear stalk 
   - Set to Light, Firm and Standard twice, in D and stationary: both modules changed to the matching value within a second of each other every time.
   - 07 (Pilot Assist active on the US car) appeared four times on drives here on 2026-12-22, a day the owner used Pilot Assist; the times were not marked.
   - Corrects the 2026-11-20 result that no value changed for this setting in the modules then watched.
+
+#### 1A01 Central electronics (CEM)
+- `1A01:4218`: wiper setting (00 Off, 40 Auto, 60 1x, 80 3x; 20 while the wiper button is pressed)
+  - Two marked rounds from Off up to 3x and back gave the same value at every step, and two short button presses each read 20 and went back.
+  - Replaces the 2026-11-13 note that took it for an unnamed switch or mode.
 
 **Stronger, still Provisional**
 
