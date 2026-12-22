@@ -155,8 +155,11 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
 - Open questions before grading or release: before writing "not tested", "unknown" or "whether ... is not known" into
   `catalogue/`, `docs/` or `DISCOVERIES.md`, and again before `scripts/release.sh`, check whether DIDs already in `runs/` (or
   the owner's Home Assistant history) can answer it, and run that analysis first. Only questions that need the car stay open.
-- Waking the car: if the gateway does not answer and a read is needed, turn remote climate on from Home Assistant, turn it
-  off once the gateway answers, and mark both. Do not ask the owner to open a door, unlock or press the key.
+- Waking the car: if the gateway does not answer and a read is needed, wake it from Home Assistant (owner 2026-12-22).
+  Try in order, checking the gateway after each and going on only if it does not answer: (1) flash the lights; (2) unlock,
+  then lock again, always finishing locked and checking that the state reads locked (tell the owner at once if not);
+  (3) remote climate on, then off once the gateway answers. Mark each step, and tell the owner which methods worked or
+  failed. Do not ask the owner to open a door, unlock or press the key.
 - Load tests: to put a known load on the car (for example while charging), the agent may use Home Assistant's car
   controls without asking: remote climate on, climate target temperature to its maximum, and the seat and
   steering-wheel heaters to their highest level. Mark each change with `./p4 mark` (or in the session log), change one
