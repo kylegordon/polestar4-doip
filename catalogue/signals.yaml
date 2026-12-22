@@ -62,6 +62,21 @@
    examples: [{raw: "0064895f", value: 6588767}]}
 - {id: energy_charged, module: "1635", did: "0343", name: "Accumulated energy into the HV battery (Wh, plug charging and regen)", type: u, unit: " Wh", confidence: P,
    examples: [{raw: "0066d748", value: 6739784}]}
+# Energy left, charge left (P, 2026-12-22 reference sweep, no marked test). 4A23 and E4A2 x 5 agree within 45 Wh in the 8 snapshots that read
+# both below the 65,535 cap (16 of 37 snapshots read the cap); 1691 and 1601 E4A2 within 80 Wh (11 snapshots). Four charging steps on 2026-12-16:
+# 0343 rose 394, 493, 479 and 1,157 Wh with 0300 still, 4A23 399, 500, 476 and 1,172. Drive on 2026-11-14: 0300 - 0343 2,479 Wh, E4A2 fell 2,500.
+# An estimate, not a meter: parked on 2026-11-11 (22:12 to 22:39) 4A23 fell 726 Wh while EE13 counted 0.94 Ah (about 400 Wh). 886 to 932 Wh per
+# displayed percent (E4A1) over 46 snapshots, 11 to 85 %.
+- {id: energy_left, module: "1635", did: "4A23", name: "Energy left in the HV battery (Wh; the reading stops at 65,535)", type: u, unit: " Wh", confidence: P,
+   examples: [{raw: "961d", value: 38429}]}
+- {id: energy_left_e4a2, module: "1601,1691", did: "E4A2", name: "Energy left in the HV battery (5 Wh steps)", type: u, scale: 5, unit: " Wh", confidence: P,
+   examples: [{raw: "1e00", value: 38400}]}
+# 49F7 rose 20, 25, 23 and 59 and 49F6 fell 20, 25, 24 and 58 over the same four charging steps, where 4801 rose 0.404, 0.504, 0.486 and 1.172 %:
+# about 50 counts per 1 %. The two add up to 4401 to 4566 over 40 snapshots, so the total is not constant.
+- {id: charge_left_49f7, module: "1635", did: "49F7", name: "Charge left in the HV battery (raw count, about 50 per 1 %)", type: u, confidence: P,
+   examples: [{raw: "0781", value: 1921}]}
+- {id: charge_to_full_49f6, module: "1635", did: "49F6", name: "Charge needed to fill the HV battery (raw count, about 50 per 1 %)", type: u, confidence: P,
+   examples: [{raw: "0a42", value: 2626}]}
 
 # -- charger / inlet (CDD 1650) --------------------------------------------
 # EE72/EE74 update when an AC charge ends (2026-12-11/2026-12-12, all six charge ends vs Home Assistant's Zaptec records): EE74 = energy of that charge. Against the
@@ -351,6 +366,20 @@
 # two marked starts, with 497C, against 0.04-0.16 V spread within 40 s either side.
 - {id: pack_voltage_2, module: "1635", did: "4803", name: "HV pack voltage, second reading (0.2 to 0.6 V above the confirmed one)", type: u, scale: 0.01, unit: " V", confidence: C,
    examples: [{raw: "a848", value: 430.8}]}
+# EE80, 4805, E3A1 P (2026-12-22 reference sweep, snapshots only). Against 4803: EE80 -0.2 to +0.6 V and 4805 -0.9 to +0.3 V in 36 snapshots, E3A1
+# -0.9 to +0.25 V in 23 on 1601 and -0.2 to +0.75 V in 10 on 1691. On 2026-12-10 23:37 EE80 read 0 and 4805 27.5 V with 497C at 391.8 V and E3A1 at 392 V.
+# The high-voltage system was off then: E300 read 27 V (1631) and 39 V (1637) and the charger's EE00 26 V in the same snapshot. So EE80 and 4805
+# read the voltage outside the battery, 497C, 4803 and E3A1 the pack itself. The only snapshot with it off.
+- {id: hv_voltage_ee80, module: "1635", did: "EE80", name: "High voltage outside the battery (matches the pack voltage with the high-voltage system on; 0 with it off)", type: u, scale: 0.01, unit: " V", confidence: P,
+   examples: [{raw: "a00a", value: 409.7}]}
+- {id: hv_voltage_4805, module: "1635", did: "4805", name: "High voltage outside the battery, second reading (matches the pack voltage with the high-voltage system on; 27.5 V with it off)", type: u, scale: 0.01, unit: " V", confidence: P,
+   examples: [{raw: "9ff6", value: 409.5}]}
+- {id: pack_voltage_e3a1, module: "1601,1691", did: "E3A1", name: "HV pack voltage (0.25 V steps)", type: u, scale: 0.01, unit: " V", confidence: P,
+   examples: [{raw: "9fdd", value: 409.25}]}
+# E3A0 P (2026-12-22 reference sweep): x 0.1 V within 0.9 V of 1650 EE00 in every snapshot with both (18 on 1601, 11 on 1691), 388 to 457 V and
+# also with the high-voltage system off (2026-12-10: 25.6 against 26.3 V).
+- {id: charger_dc_voltage_e3a0, module: "1601,1691", did: "E3A0", name: "Charger DC voltage, second copy", type: u, scale: 0.1, unit: " V", confidence: P,
+   examples: [{raw: "101f", value: 412.7}]}
 - {id: cell_v_mean, module: "1635", did: "DA1D", name: Mean cell voltage, type: u, scale: 0.000001, unit: " V", confidence: P,
    examples: [{raw: "003bb140", value: 3.912}]}
 # 4907/4908, EE02, 489C/489E: decodes from a US owner (issue 2), checked against this car's 2026-11-11 snapshots
@@ -503,8 +532,14 @@
 # 2B00: C since 2026-11-19 (three noted press/release rounds parked, six more presses on a drive, both directions).
 - {id: brake_pedal_switch, module: "1701", did: "2B00", name: Brake pedal switch, values: {"00": released, "42": pressed}, confidence: C,
    examples: [{raw: "42", value: pressed}, {raw: "00", value: released}]}
+# E30F P (2026-12-22 reference sweep, no marked test): 01 in all 7 snapshots in D, 02 in both in R (2026-11-14, one reversing session), 03 in all 36
+# in P and the one in N (tow mode). In 56 watches it changed 6 times, each at a shift between P and D: four against the gear DIDs (2026-11-19,
+# 2026-11-20) and two at the owner's noted short spell in D on 2026-11-12.
+- {id: gear_direction, module: "1601", did: "E30F", name: "Gear direction", values: {"01": "forward (D)", "02": "reverse (R)", "03": "neither (P or N)"}, confidence: P,
+   examples: [{raw: "01", value: "forward (D)"}, {raw: "03", value: "neither (P or N)"}]}
 # 4218 C (2026-12-22, watch-wipers.log, parked): the owner stepped Off, Auto, 1x, 3x, 1x, Auto, Off twice, naming each step in the first round:
 # 00, 40, 60, 80, 60, 40, 00 both times. Two short presses of the wiper button in Off read 20 for under a second to a second, then 00.
+# Four earlier spells of 20 (2026-11-13, 2026-11-15, 2026-11-20 twice) lasted 3 s or less and went back to the value before.
 - {id: wiper_setting, module: "1A01", did: "4218", name: "Wiper setting", values: {"00": "Off", "20": "wiper button pressed", "40": "Auto", "60": "1x", "80": "3x"}, confidence: C,
    examples: [{raw: "40", value: Auto}, {raw: "00", value: "Off"}]}
 # Washer request (2026-11-20 18:08-18:09): 420A 40->80 and 41E9 00->40 in ~1 s pulses during washer use, none on 2 plain wipes (only
@@ -566,16 +601,17 @@
    examples: [{raw: "04", value: auto down}, {raw: "03", value: auto up}, {raw: "02", value: manual down}, {raw: "01", value: manual up}, {raw: "00", value: stopped}]}
 # D914/D915/D919/DA03: C on 2026-12-22, P -> R -> N -> D -> P twice with the brake held (watch-geartow.log, about 2 reads/s): 02 at each R push, 04
 # (DA03 03) at each N and D push, 01 between. The N push was held 2 to 3 s. D920 and DA02 were not in that watch: still P.
+# Their one test is 2026-11-11 (watch-gear.log, 22:35): D920 read 04 with D915 and D919 at both pushes caught (one direction not noted), DA02 03 with DA03 at the push from R to N.
 - {id: stalk_push_d914, module: "1633", did: "D914", name: Gear stalk push switch 1, values: {"01": idle, "02": "pushed towards R", "04": "pushed towards N or D"}, confidence: C,
    examples: [{raw: "01", value: idle}, {raw: "02", value: pushed towards R}, {raw: "04", value: pushed towards N or D}]}
 - {id: stalk_push_d915, module: "1633", did: "D915", name: Gear stalk push switch 2, values: {"01": idle, "02": "pushed towards R", "04": "pushed towards N or D"}, confidence: C,
    examples: [{raw: "01", value: idle}, {raw: "02", value: pushed towards R}, {raw: "04", value: pushed towards N or D}]}
 - {id: stalk_push_d919, module: "1633", did: "D919", name: Gear stalk push switch 3, values: {"01": idle, "02": "pushed towards R", "04": "pushed towards N or D"}, confidence: C,
    examples: [{raw: "01", value: idle}, {raw: "02", value: pushed towards R}, {raw: "04", value: pushed towards N or D}]}
-- {id: stalk_push_d920, module: "1633", did: "D920", name: Gear stalk push switch 4, values: {"01": idle, "04": pushed}, confidence: P,
-   examples: [{raw: "01", value: idle}, {raw: "04", value: pushed}]}
-- {id: stalk_hold_da02, module: "1633", did: "DA02", name: Gear stalk hold (N gesture) 1, values: {"01": idle, "03": held}, confidence: P,
-   examples: [{raw: "01", value: idle}, {raw: "03", value: held}]}
+- {id: stalk_push_d920, module: "1633", did: "D920", name: Gear stalk push switch 4, values: {"01": idle, "04": "pushed towards N or D"}, confidence: P,
+   examples: [{raw: "01", value: idle}, {raw: "04", value: pushed towards N or D}]}
+- {id: stalk_hold_da02, module: "1633", did: "DA02", name: Gear stalk push switch 6, values: {"01": idle, "03": "pushed towards N or D"}, confidence: P,
+   examples: [{raw: "01", value: idle}, {raw: "03", value: pushed towards N or D}]}
 - {id: stalk_hold_da03, module: "1633", did: "DA03", name: Gear stalk push switch 5, values: {"01": idle, "02": "pushed towards R", "03": "pushed towards N or D"}, confidence: C,
    examples: [{raw: "01", value: idle}, {raw: "02", value: pushed towards R}, {raw: "03", value: pushed towards N or D}]}
 # C: ratio 0.997 to 1631 D003 over 1,483 paired reads on the same five drive days.

@@ -46,7 +46,7 @@ All 45 modules that answer on this car, with the answering DIDs listed in `did-m
 
 Other notes:
 - `D904` on several modules moves 0x96/0x97 with load: probably supply voltage in 0.1 V steps.
-- `1635` `49F6` + `49F7` always add up to the same total (~4460): an energy used/remaining pair.
+- `1635` `49F7` and `49F6` count the charge left and the charge needed to fill the HV battery, about 50 per 1 % (P).
 - On this UK car the telematics unit holds a configured GB/T 32960 (Chinese EV remote-monitoring standard) server address pointing at a test host. Whether it ever sends anything isn't known.
 
 ## Label sources (manufacturer bulletins)

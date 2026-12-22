@@ -10,9 +10,9 @@ New Provisional, Stronger, still Provisional, Corrections, Leads, Not found). Wi
 heading per module from catalogue/modules.yaml (a short group name when one heading covers several modules), in address order. Each signal is one bullet, "`MODULE:DID` plain name", in DID order,
 with the evidence as plain sub-bullets that name other signals in words, not codes. -->
 
-## 2026.12.22 - Selected gear, gear stalk, wiper setting, accelerator pedal and steering feel confirmed; tow mode; battery energy counters
+## 2026.12.22 - Selected gear, gear stalk, wiper setting, accelerator pedal and steering feel confirmed; tow mode; battery energy counters and energy left
 
-Marked tests from the driver's seat confirmed the selected gear, the gear stalk, the wiper setting and two signals first found by [Voytech00](https://github.com/Voytech00) on a US-spec car ([issue #2](https://github.com/kylegordon/polestar4-doip/issues/2)). The battery values were found by comparing earlier snapshots (2026-11-11 to 2026-12-20) with confirmed ones and have had no marked test yet.
+Marked tests from the driver's seat confirmed the selected gear, the gear stalk, the wiper setting and two signals first found by [Voytech00](https://github.com/Voytech00) on a US-spec car ([issue #2](https://github.com/kylegordon/polestar4-doip/issues/2)). The Provisional battery, voltage and gear direction values were found by comparing earlier snapshots and logs (2026-11-11 to 2026-12-20) with confirmed ones and have had no marked test yet.
 
 **Now Confirmed**
 
@@ -22,6 +22,7 @@ Marked tests from the driver's seat confirmed the selected gear, the gear stalk,
   - Rest of the reply: bytes 0 and 1 each rise with the pedal (20 to 225 and 7 to 90, not catalogued); byte 3 is a finer step of byte 2; byte 4 not decoded.
 - `1601:E4A9`: selected gear (0 P, 1 R, 2 N, 3 D)
   - Followed every shift over two marked rounds of R, N, D and P with the brake held, and read N both times the car was in tow mode.
+  - Earlier recordings agree: R in both snapshots taken while reversing on 2026-11-14, and D for almost two and a half hours of logged driving.
 - `1601:D94E` byte 0, `1601:6310` byte 0: selected gear, two more copies
   - The same values at the same steps.
   - Rest of the reply: byte 1 of each read 00 throughout, not decoded.
@@ -41,6 +42,7 @@ Marked tests from the driver's seat confirmed the selected gear, the gear stalk,
 #### 1A01 Central electronics (CEM)
 - `1A01:4218`: wiper setting (00 Off, 40 Auto, 60 1x, 80 3x; 20 while the wiper button is pressed)
   - Two marked rounds from Off up to 3x and back gave the same value at every step, and two short button presses each read 20 and went back.
+  - Four earlier spells of 20 (2026-11-13, 2026-11-15 and twice on 2026-11-20) lasted 3 s or less.
   - Replaces the 2026-11-13 note that took it for an unnamed switch or mode.
 
 **Stronger, still Provisional**
@@ -51,6 +53,18 @@ Marked tests from the driver's seat confirmed the selected gear, the gear stalk,
   - The car offers one mode, flatbed only. The parking brake stayed on until N was selected, then released. When tow mode was ended in N, the brake stayed off until P was pressed.
 
 **New Provisional**
+
+#### 1601, 1691 Vehicle dynamics / parking brake (VDDM)
+- `1601:E30F`: gear direction (01 forward, 02 reverse, 03 neither)
+  - 01 in all 7 snapshots in D, 02 in both in R, and 03 in all 36 in P and the one in N. The two in R are from one reversing session.
+  - In the drive logs it changed six times, each at a shift between P and D.
+- `1601:E3A0`, `1691:E3A0`: charger DC voltage, second copy (x 0.1 V)
+  - Within 0.9 V of the charger's own reading in all 18 snapshots with both on the first and 11 on the second, including the one with the high-voltage system off (26 V).
+- `1601:E3A1`, `1691:E3A1`: HV pack voltage (x 0.01 V, in 0.25 V steps)
+  - Within 0.9 V of the confirmed second pack voltage reading in 23 snapshots on the first and 10 on the second.
+- `1601:E4A2`, `1691:E4A2`: energy left in the HV battery (x 5 Wh)
+  - Equal to the battery module's own figure within 45 Wh in the 8 snapshots that can be compared, and not capped: 79.2 kWh at 85 % displayed, 10.0 kWh at 11 %.
+  - Fell 2,500 Wh over a 2026-11-14 drive on which the battery's energy counters show 2,479 Wh used.
 
 #### 1635 HV battery (BECM)
 - `1635:0300`: accumulated energy out of the HV battery (Wh)
@@ -71,8 +85,33 @@ Marked tests from the driver's seat confirmed the selected gear, the gear stalk,
   - Equal in 32 of 40 snapshots, and within 0.008 % in the others.
 - `1635:4960`: average cell charge level, second copy
   - Equal in 32 of 40 snapshots, and within 0.006 % in the others.
+- `1635:49F6`: charge needed to fill the HV battery (raw count)
+  - Fell by 20, 25, 24 and 58 over four charging steps on 2026-12-16 while the confirmed state of charge rose 0.40, 0.50, 0.49 and 1.17 %: about 50 counts per 1 %.
+- `1635:49F7`: charge left in the HV battery (raw count)
+  - Rose by 20, 25, 23 and 59 over the same steps.
+  - Corrects the earlier note that the two always add up to about 4460: the sum ranges from 4401 to 4566.
+- `1635:4805`: high voltage outside the battery, second reading (x 0.01 V)
+  - Within 0.9 V of the confirmed second pack voltage reading in 36 snapshots, 388 to 457 V.
+  - Measured outside the battery: in the one snapshot taken with the high-voltage system off (2026-12-10) it read 27.5 V, like the drive units (27 and 39 V) and the charger (26 V), while the pack read 391.8 V.
+- `1635:4A23`: energy left in the HV battery (Wh)
+  - Rose 399, 500, 476 and 1,172 Wh over the four charging steps, where the energy-in counter rose 394, 493, 479 and 1,157.
+  - The reading stops at 65,535 Wh. It is an estimate: parked on 2026-11-11 it fell 726 Wh while about 400 Wh was drawn.
+- `1635:EE80`: high voltage outside the battery (x 0.01 V)
+  - Within 0.6 V of the confirmed second pack voltage reading in 36 snapshots. Read 0 in the 2026-12-10 snapshot with the high-voltage system off.
+
+**Corrections**
+
+#### 1633 Gear stalk (EGSM)
+- `1633:D920`, `1633:DA02`: gear stalk push towards N or D, two more channels (still Provisional)
+  - Published as "pushed" and as a hold gesture. In the one test that read them (2026-11-11) they changed together with the now confirmed channels, at the two pushes caught, one of them from R to N. No push towards R was caught.
 
 **Leads**
+
+#### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:E314`, `1601:E316`, `1601:E31D`, `1601:E3C1`, `1601:E3CE`, `1601:E3F7`: one value in P and N, another in D and R
+- `1601:EE13` (x 2 V): a high voltage outside the battery, 0.3 to 3.8 V below the charger's DC voltage in 18 snapshots, and 26 V with the high-voltage system off
+- `1601:E420` byte 0, `1601:EF07` byte 2: the gear in the upper four bits
+  - Rest of the reply: not decoded.
 
 #### 1635 HV battery (BECM)
 - `1635:2049` bytes 0-1: a charge level (x 0.1 %) within 0.31 % of the average cell

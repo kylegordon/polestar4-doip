@@ -3,6 +3,10 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-22 - Signals from the driver's seat tests and the reference sweep
+
+- `catalogue/signals.yaml`: new and regraded signals listed in the 2026.12.22 entry of `DISCOVERIES.md`. `stalk_push_d920` and `stalk_hold_da02` keep their ids; their names and values now say push towards N or D.
+
 ## 2026-12-21 - Checks no longer wait for days
 
 - `./p4 crosscheck`: `min_days` is gone from every bar in `catalogue/checks.yaml`. A bar is met when at least one day meets it, no day with enough pairs fails and the overall fit passes.
