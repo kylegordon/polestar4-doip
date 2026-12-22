@@ -1043,12 +1043,15 @@
 - {id: pilot_assist_psc, module: "1670,1676", did: "D906", name: "Pilot Assist steering (00 while active)", values: {"ff": "not active", "00": "active"}, tested_on: "US-spec, issue #2", confidence: C,
    examples: [{raw: "ff", value: not active}]}
 # 330A: one marked pass on the US car (2026-12-15: Standard, Light, Firm, Standard, about 2 min each; both modules followed every change;
-# 07 while Pilot Assist active). Each change seen once: P. Here 05 in all 18 snapshots (2026-11-22 to 2026-12-18), never read while it changed.
-- {id: steering_feel, module: "1670,1676", did: "330A", name: "Steering feel setting", values: {"04": Firm, "05": Standard, "06": Light, "07": "Pilot Assist active"}, tested_on: "US-spec, issue #2", confidence: P,
+# 07 while Pilot Assist active). Here 05 in all 18 snapshots (2026-11-22 to 2026-12-18). C on 2026-12-22: owner, in D and stationary, set Light, Firm, Standard twice
+# (21:30:54 to 21:31:35); both modules read 06, 04, 05 in the same second each time. 07 seen four times on 2026-12-22 drives, not marked here.
+- {id: steering_feel, module: "1670,1676", did: "330A", name: "Steering feel setting", values: {"04": Firm, "05": Standard, "06": Light, "07": "Pilot Assist active"}, tested_on: "US-spec, issue #2", confidence: C,
    examples: [{raw: "05", value: Standard}]}
 # D3A5 byte 2: accelerator pedal % on the US car (parked and driving, 2026-12-11; bytes 0-1 little-endian raw, about 1812 + 215 per %).
-# Here: bytes 0-1 read 1812 in all 52 reads with byte 2 at 0, and byte 2 fits that scale within 2 in 90 % of 162 drive reads. No marked press: P.
-- {id: accelerator_pedal, module: "1601", did: "D3A5", offset: 2, len: 1, name: "Accelerator pedal", type: u, unit: "%", tested_on: "US-spec, issue #2", confidence: P,
+# Here: bytes 0-1 read 1812 in all 52 reads with byte 2 at 0, and byte 2 fits that scale within 2 in 90 % of 162 drive reads. C on 2026-12-22: two marked slow presses
+# to the floor in P read 0 to 100 and back to 0 each time. Bytes 0 and 1 are single-byte values that rise with it: 14 to e1 and 07 to 5a
+# (hex). Byte 3 is a finer step of byte 2 (0 at both ends of travel).
+- {id: accelerator_pedal, module: "1601", did: "D3A5", offset: 2, len: 1, name: "Accelerator pedal", type: u, unit: "%", tested_on: "US-spec, issue #2", confidence: C,
    examples: [{raw: "66292a5d00", value: 42}]}
 # 2051 and DA03: plain-percent battery health on the US car (97, constant; the car showed 97 %). Here 96 and 97 in every snapshot from
 # 2026-11-11 to 2026-12-20; not yet compared with this car's displayed battery health.

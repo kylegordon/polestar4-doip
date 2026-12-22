@@ -10,9 +10,22 @@ New Provisional, Stronger, still Provisional, Corrections, Leads, Not found). Wi
 heading per module from catalogue/modules.yaml (a short group name when one heading covers several modules), in address order. Each signal is one bullet, "`MODULE:DID` plain name", in DID order,
 with the evidence as plain sub-bullets that name other signals in words, not codes. -->
 
-## 2026.12.22 - Battery energy counters and cell charge copies
+## 2026.12.22 - Accelerator pedal and steering feel confirmed; battery energy counters
 
-Found by comparing earlier snapshots of the battery module (2026-11-11 to 2026-12-20) with its confirmed values; no marked test yet.
+Two marked tests from the driver's seat confirmed two signals first found by [Voytech00](https://github.com/Voytech00) on a US-spec car ([issue #2](https://github.com/kylegordon/polestar4-doip/issues/2)). The battery values were found by comparing earlier snapshots (2026-11-11 to 2026-12-20) with confirmed ones and have had no marked test yet.
+
+**Now Confirmed**
+
+#### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:D3A5` byte 2: accelerator pedal, %
+  - Two marked slow presses to the floor in P: 0 to 100 and back to 0 each time, through every step between.
+  - Rest of the reply: bytes 0 and 1 each rise with the pedal (20 to 225 and 7 to 90, not catalogued); byte 3 is a finer step of byte 2; byte 4 not decoded.
+
+#### 1670, 1676 Power steering (PSCM, ?)
+- `1670:330A`, `1676:330A`: steering feel setting (04 Firm, 05 Standard, 06 Light)
+  - Set to Light, Firm and Standard twice, in D and stationary: both modules changed to the matching value within a second of each other every time.
+  - 07 (Pilot Assist active on the US car) appeared four times on drives here on 2026-12-22, a day the owner used Pilot Assist; the times were not marked.
+  - Corrects the 2026-11-20 result that no value changed for this setting in the modules then watched.
 
 **New Provisional**
 
