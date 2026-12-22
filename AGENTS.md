@@ -16,7 +16,10 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   drafts. Check its claims against the raw `runs/` records before anything lands in `catalogue/`.
 - Evidence: `runs/` is the source of truth; `docs/did-map.csv` and `docs/coverage.csv` are generated with `./p4 didmap`. Do not
   hand-edit either. A C signal needs the same change twice, both directions, with the action in
-  `local/session-log.md`; one pass is P. Names from third-party tools, catalogues or other modules are
+  `local/session-log.md`; one pass is P. The change need not come from the owner's hands: a marked remote step
+  (wallbox, climate load) counts. An independent outside measure also counts (owner 2026-12-22): the car's screen, the app, the wallbox
+  meter or a gauge, compared at two or more separate rises and two or more separate falls (a counter: it moves when it should and holds
+  when it should not). Agreement with another DID in the logs alone stays P. Names from third-party tools, catalogues or other modules are
   leads only: test them on this car before any name is published, and catalogue the test result (C or
   P) with its own evidence, named in our own words for only what the test showed, never the borrowed label.
   Other owners' cars: a grade from one car stands for the shared catalogue; matching bytes on another car are not a test,
