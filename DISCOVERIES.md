@@ -10,6 +10,21 @@ New Provisional, Stronger, still Provisional, Corrections, Leads, Not found). Wi
 heading per module from catalogue/modules.yaml (a short group name when one heading covers several modules), in address order. Each signal is one bullet, "`MODULE:DID` plain name", in DID order,
 with the evidence as plain sub-bullets that name other signals in words, not codes. -->
 
+## 2026.12.22 - Battery energy counters
+
+Found by comparing 28 earlier snapshots of the battery module (2026-11-14 to 2026-12-20); no marked test yet.
+
+**New Provisional**
+
+#### 1635 HV battery (BECM)
+- `1635:0300`: accumulated energy out of the HV battery (Wh)
+  - Never falls. Between snapshots it rises with the confirmed discharge counter by 384 to 464 Wh per Ah, which is the pack voltage (387 to 457 V over the same snapshots).
+  - Read 6,589 kWh on 2026-12-20. Energy recovered by braking is not subtracted.
+- `1635:0343`: accumulated energy into the HV battery (Wh)
+  - Stood still while the car only discharged. Over four charging steps on 2026-12-16 it rose by 401 to 409 Wh per Ah of the confirmed charge counter, with the pack at 406 to 409 V.
+  - It also rose 879 Wh over a drive on 2026-11-22 while the confirmed charge counter, which counts plug charging only, did not move: energy recovered by braking is included.
+  - Read 6,740 kWh on 2026-12-20.
+
 ## 2026.12.21.2 - Wallbox stop and start: pack voltage readings and AC charging values confirmed; face vent tests
 
 Three marked tests on this car. With the car charging at home, the wallbox was stopped three times and started twice from Home Assistant (it also restarted once by itself) while the drive units' and battery module's pack voltage readings and the charger's AC charging values were watched. Every watched value moved at every marked step, which confirms three pack voltage readings and four charger values and shows the order the charger steps through as a charge stops and starts. Earlier the same day the owner moved the passenger door-side vent and the driver door-side vent through marked rounds and switched vent swing on and off twice: that confirms the last face vent position, and with the earlier vent test's records all eight vent motor movement counts, and corrects what the earlier swing observation was. A sweep of all recorded runs with these signals as references found two more charger values: a counter that steps at charge starts and ends, and the length of the last charge. A second wallbox test that evening, three stops and three starts with charges of different lengths between them, confirmed both.

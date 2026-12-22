@@ -41,6 +41,14 @@
    examples: [{raw: "009e5d88", value: 10378632}]}
 - {id: discharge_counter, module: "1635", did: "EE13", name: "Accumulated discharge counter (mAh, gross: regen not netted off)", type: u, unit: " mAh", confidence: C,
    examples: [{raw: "00d3cf44", value: 13881156}]}
+# 0300/0343 P (2026-12-22, from the logs, no marked test): neither ever falls over 28 snapshots (2026-11-14 to 2026-12-20). 0300 rises with
+# EE13 (r 0.9998 between snapshots) by 384-464 Wh per Ah, the pack voltage (497C 387-457 V; steps under 200 Wh are coarse). 0343 stood
+# still in 14 discharge-only steps and rose with 0300 still or +1 in four charging steps on 2026-12-16: 401-409 Wh per Ah of EE14, 497C 405.7-409.2 V.
+# 0343 also rose 879 between 2 snapshots on 2026-11-22 with a 10 km drive between them and EE14 unchanged: it counts regen, EE14 does not.
+- {id: energy_discharged, module: "1635", did: "0300", name: "Accumulated energy out of the HV battery (Wh, gross: regen not netted off)", type: u, unit: " Wh", confidence: P,
+   examples: [{raw: "0064895f", value: 6588767}]}
+- {id: energy_charged, module: "1635", did: "0343", name: "Accumulated energy into the HV battery (Wh, plug charging and regen)", type: u, unit: " Wh", confidence: P,
+   examples: [{raw: "0066d748", value: 6739784}]}
 
 # -- charger / inlet (CDD 1650) --------------------------------------------
 # EE72/EE74 update when an AC charge ends (2026-12-11/2026-12-12, all six charge ends vs Home Assistant's Zaptec records): EE74 = energy of that charge. Against the
