@@ -333,7 +333,9 @@
 # at 17:43:42 (the charge cable lock began to release at 17:43:41) and DD0A stayed 01; it went to 02 at 17:43:52, in the same second as
 # our remote climate-off command (Home Assistant switch off 17:43:52) and with the owner at the car (Home Assistant's next update, 17:43:53,
 # showed a door open), and to 0d at 17:44:31 when the owner switched the car on. The cause of the 02 is not separated: not counted.
-- {id: power_mode, module: "1001,1011,1012,1015,1023,1201,1212,1213,1301,1314,1316,1317,1344,1601,1614,1615,1631,1633,1635,1637,1650,1670,1672,1675,1676,1691,1701,1A01,1A11,1A12,1A13,1A15,1A21,1A22,1A27,1A28,1A29,1A30,1BB3,1BB4,1C01", did: "DD0A", name: Power mode (same DID on every module), values: {"01": "locked, or unlocked with nobody in the car (charging and remote climate stay 01)", "02": "not switched on; seen with someone in the car and after a passive-entry unlock", "0d": "on (P, R, N, D or moving; not specific to driving)"}, confidence: P,
+# 0b = tow mode (2026-12-22, two marked passes on this car, steps read on 1601; all five modules read then showed 0b): 02 -> 0b when the owner
+# activated it and 0b -> 02 when the owner held the hazard button to end it, both times. It read 0b with the parking brake applied and released.
+- {id: power_mode, module: "1001,1011,1012,1015,1023,1201,1212,1213,1301,1314,1316,1317,1344,1601,1614,1615,1631,1633,1635,1637,1650,1670,1672,1675,1676,1691,1701,1A01,1A11,1A12,1A13,1A15,1A21,1A22,1A27,1A28,1A29,1A30,1BB3,1BB4,1C01", did: "DD0A", name: Power mode (same DID on every module), values: {"01": "locked, or unlocked with nobody in the car (charging and remote climate stay 01)", "02": "not switched on; seen with someone in the car and after a passive-entry unlock", "0b": "tow mode active", "0d": "on (P, R, N, D or moving; not specific to driving)"}, confidence: P,
    examples: [{raw: "0d", value: "on (P, R, N, D or moving; not specific to driving)"}, {raw: "01", value: "locked, or unlocked with nobody in the car (charging and remote climate stay 01)"}, {raw: "02", value: "not switched on; seen with someone in the car and after a passive-entry unlock"}]}
 # DD01 is not the odometer on 1213 (reads 000000), 1615 (ffffff) or 1635 (a different counter that rises while parked); 1691 answers it (2026-12-07 audit).
 - {id: odometer, module: "1001,1011,1012,1015,1023,1201,1212,1301,1314,1316,1317,1344,1601,1614,1631,1633,1637,1650,1670,1672,1675,1676,1691,1701,1A01,1A11,1A12,1A13,1A15,1A21,1A22,1A27,1A28,1A29,1A30,1BB3,1BB4,1C01", did: "DD01", name: Odometer (same DID on every module), type: u, unit: " km", confidence: P,
@@ -381,6 +383,14 @@
 # (12.1-12.7 V and 14.1-14.2 V, twice each way).
 - {id: supply_v_d110_1656, module: "1656", did: "D110", name: "Second 12 V reading (typically about 0.1 V above the rail reading)", type: u, scale: 0.001, unit: " V", confidence: C,
    examples: [{raw: "3aae", value: 15.022}, {raw: "3ac0", value: 15.04}]}
+# Selected gear (C, 2026-12-22): P -> R -> N -> D -> P twice, brake held, marked (watch-geartow.log): all three read 0, 1, 2, 3, 0 within about
+# a second of the stalk push, and 2 again in N in both tow mode passes. Byte 1 of D94E and 6310 read 00 throughout.
+- {id: selected_gear, module: "1601", did: "E4A9", name: "Selected gear", values: {"00": P, "01": R, "02": N, "03": D}, confidence: C,
+   examples: [{raw: "02", value: N}]}
+- {id: selected_gear_d94e, module: "1601", did: "D94E", offset: 0, len: 1, name: "Selected gear, second copy", values: {"00": P, "01": R, "02": N, "03": D}, confidence: C,
+   examples: [{raw: "0300", value: D}]}
+- {id: selected_gear_6310, module: "1601", did: "6310", offset: 0, len: 1, name: "Selected gear, third copy", values: {"00": P, "01": R, "02": N, "03": D}, confidence: C,
+   examples: [{raw: "0300", value: D}]}
 - {id: drive_engaged, module: "1637", did: "E307", name: Inverter drive engaged (R or D), values: {"01": "no (P/N)", "02": "yes (R/D)"}, confidence: C,
    examples: [{raw: "02", value: "yes (R/D)"}]}
 # E319 was catalogued as "forward gear" from parked tests; on the 2026-11-13 drives it follows the sign of the pack current (01 in regen), as issue #2 said.
@@ -550,18 +560,20 @@
    examples: [{raw: "04", value: auto down}, {raw: "03", value: auto up}, {raw: "01", value: manual up}, {raw: "02", value: manual down}, {raw: "00", value: stopped}]}
 - {id: window_direction_driver, module: "1A12", did: "D008", name: "Window motor request, driver door", values: {"00": stopped, "01": manual up, "02": manual down, "03": auto up, "04": auto down}, confidence: C,
    examples: [{raw: "04", value: auto down}, {raw: "03", value: auto up}, {raw: "02", value: manual down}, {raw: "01", value: manual up}, {raw: "00", value: stopped}]}
-- {id: stalk_push_d914, module: "1633", did: "D914", name: Gear stalk push switch 1, values: {"01": idle, "04": pushed}, confidence: P,
-   examples: [{raw: "01", value: idle}, {raw: "04", value: pushed}]}
-- {id: stalk_push_d915, module: "1633", did: "D915", name: Gear stalk push switch 2, values: {"01": idle, "04": pushed}, confidence: P,
-   examples: [{raw: "01", value: idle}, {raw: "04", value: pushed}]}
-- {id: stalk_push_d919, module: "1633", did: "D919", name: Gear stalk push switch 3, values: {"01": idle, "04": pushed}, confidence: P,
-   examples: [{raw: "01", value: idle}, {raw: "04", value: pushed}]}
+# D914/D915/D919/DA03: C on 2026-12-22, P -> R -> N -> D -> P twice with the brake held (watch-geartow.log, about 2 reads/s): 02 at each R push, 04
+# (DA03 03) at each N and D push, 01 between. The N push was held 2 to 3 s. D920 and DA02 were not in that watch: still P.
+- {id: stalk_push_d914, module: "1633", did: "D914", name: Gear stalk push switch 1, values: {"01": idle, "02": "pushed towards R", "04": "pushed towards N or D"}, confidence: C,
+   examples: [{raw: "01", value: idle}, {raw: "02", value: pushed towards R}, {raw: "04", value: pushed towards N or D}]}
+- {id: stalk_push_d915, module: "1633", did: "D915", name: Gear stalk push switch 2, values: {"01": idle, "02": "pushed towards R", "04": "pushed towards N or D"}, confidence: C,
+   examples: [{raw: "01", value: idle}, {raw: "02", value: pushed towards R}, {raw: "04", value: pushed towards N or D}]}
+- {id: stalk_push_d919, module: "1633", did: "D919", name: Gear stalk push switch 3, values: {"01": idle, "02": "pushed towards R", "04": "pushed towards N or D"}, confidence: C,
+   examples: [{raw: "01", value: idle}, {raw: "02", value: pushed towards R}, {raw: "04", value: pushed towards N or D}]}
 - {id: stalk_push_d920, module: "1633", did: "D920", name: Gear stalk push switch 4, values: {"01": idle, "04": pushed}, confidence: P,
    examples: [{raw: "01", value: idle}, {raw: "04", value: pushed}]}
 - {id: stalk_hold_da02, module: "1633", did: "DA02", name: Gear stalk hold (N gesture) 1, values: {"01": idle, "03": held}, confidence: P,
    examples: [{raw: "01", value: idle}, {raw: "03", value: held}]}
-- {id: stalk_hold_da03, module: "1633", did: "DA03", name: Gear stalk hold (N gesture) 2, values: {"01": idle, "03": held}, confidence: P,
-   examples: [{raw: "01", value: idle}, {raw: "03", value: held}]}
+- {id: stalk_hold_da03, module: "1633", did: "DA03", name: Gear stalk push switch 5, values: {"01": idle, "02": "pushed towards R", "03": "pushed towards N or D"}, confidence: C,
+   examples: [{raw: "01", value: idle}, {raw: "02", value: pushed towards R}, {raw: "03", value: pushed towards N or D}]}
 # C: ratio 0.997 to 1631 D003 over 1,483 paired reads on the same five drive days.
 - {id: obd_speed_1675, module: "1675", did: "F40D", name: OBD PID 0D vehicle speed, type: u, unit: " km/h", confidence: C,
    examples: [{raw: "00", value: 0}]}

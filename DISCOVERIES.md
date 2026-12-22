@@ -10,9 +10,9 @@ New Provisional, Stronger, still Provisional, Corrections, Leads, Not found). Wi
 heading per module from catalogue/modules.yaml (a short group name when one heading covers several modules), in address order. Each signal is one bullet, "`MODULE:DID` plain name", in DID order,
 with the evidence as plain sub-bullets that name other signals in words, not codes. -->
 
-## 2026.12.22 - Accelerator pedal and steering feel confirmed; battery energy counters
+## 2026.12.22 - Selected gear, gear stalk, accelerator pedal and steering feel confirmed; tow mode; battery energy counters
 
-Two marked tests from the driver's seat confirmed two signals first found by [Voytech00](https://github.com/Voytech00) on a US-spec car ([issue #2](https://github.com/kylegordon/polestar4-doip/issues/2)). The battery values were found by comparing earlier snapshots (2026-11-11 to 2026-12-20) with confirmed ones and have had no marked test yet.
+Marked tests from the driver's seat confirmed the selected gear, the gear stalk and two signals first found by [Voytech00](https://github.com/Voytech00) on a US-spec car ([issue #2](https://github.com/kylegordon/polestar4-doip/issues/2)). The battery values were found by comparing earlier snapshots (2026-11-11 to 2026-12-20) with confirmed ones and have had no marked test yet.
 
 **Now Confirmed**
 
@@ -20,12 +20,30 @@ Two marked tests from the driver's seat confirmed two signals first found by [Vo
 - `1601:D3A5` byte 2: accelerator pedal, %
   - Two marked slow presses to the floor in P: 0 to 100 and back to 0 each time, through every step between.
   - Rest of the reply: bytes 0 and 1 each rise with the pedal (20 to 225 and 7 to 90, not catalogued); byte 3 is a finer step of byte 2; byte 4 not decoded.
+- `1601:E4A9`: selected gear (0 P, 1 R, 2 N, 3 D)
+  - Followed every shift over two marked rounds of R, N, D and P with the brake held, and read N both times the car was in tow mode.
+- `1601:D94E` byte 0, `1601:6310` byte 0: selected gear, two more copies
+  - The same values at the same steps.
+  - Rest of the reply: byte 1 of each read 00 throughout, not decoded.
+
+#### 1633 Gear stalk (EGSM)
+- `1633:D914`, `1633:D915`, `1633:D919`: gear stalk push (01 idle, 02 towards R, 04 towards N or D)
+  - The matching value at each push over two marked rounds of R, N, D and P.
+- `1633:DA03`: gear stalk push, another channel (01 idle, 02 towards R, 03 towards N or D)
+  - The same pushes. Earlier notes took it for a hold gesture; it also answers short pushes.
 
 #### 1670, 1676 Power steering (PSCM, ?)
 - `1670:330A`, `1676:330A`: steering feel setting (04 Firm, 05 Standard, 06 Light)
   - Set to Light, Firm and Standard twice, in D and stationary: both modules changed to the matching value within a second of each other every time.
   - 07 (Pilot Assist active on the US car) appeared four times on drives here on 2026-12-22, a day the owner used Pilot Assist; the times were not marked.
   - Corrects the 2026-11-20 result that no value changed for this setting in the modules then watched.
+
+**Stronger, still Provisional**
+
+#### All modules Power mode
+- `DD0A` on most modules: a new state, 0b, is tow mode
+  - Went to 0b when tow mode was switched on and back to 02 when it was ended with the hazard button, in both of two marked passes; five modules were read during the first and all showed it. The signal as a whole stays Provisional because the step from 01 to 02 is still not explained.
+  - The car offers one mode, flatbed only. The parking brake stayed on until N was selected, then released. When tow mode was ended in N, the brake stayed off until P was pressed.
 
 **New Provisional**
 

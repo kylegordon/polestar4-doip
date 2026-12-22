@@ -23,7 +23,7 @@
 - {addr: "1614", label: SUM, role: suspension (chassis mode D90F), status: confirmed}
 - {addr: "1615", label: SCL, role: steering column lock, status: unverified}
 - {addr: "1631", label: BCM, role: "front drive motor controller: E303 = 0x4000 + motor speed (about 83 counts per km/h, the scale of 1601:E3E8) in bursts while driving, matches the rear inverter's 1637:E303 (rear motor speed) at a ratio of about 1.0 when both motors turn, and reads 0 when the front motor is off; vehicle speed D003; brake and parking-brake DIDs refuse", status: confirmed, note: "the BCM label traces back to this project's first note and does not match the measured role; every one of 1637's 93 DIDs is also on 1631"}
-- {addr: "1633", label: EGSM, role: gear selector, status: unverified}
+- {addr: "1633", label: EGSM, role: "gear stalk: reports each push towards R and towards N or D (D914, D915, D919, DA03), not the selected gear", status: confirmed}
 - {addr: "1635", label: BECM, role: HV battery, status: confirmed}
 - {addr: "1637", label: IEM, role: rear inverter / e-machine (drive engaged E307, torque direction E319, rear motor speed E303), status: confirmed}
 - {addr: "1650", label: CDD, role: "charger and charge inlet; per Polestar TJ 37772 the CDD (Charger and DCDC Module) also holds the DC-DC converter", status: confirmed}
