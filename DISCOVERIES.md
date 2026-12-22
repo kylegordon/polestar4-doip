@@ -10,9 +10,9 @@ New Provisional, Stronger, still Provisional, Corrections, Leads, Not found). Wi
 heading per module from catalogue/modules.yaml (a short group name when one heading covers several modules), in address order. Each signal is one bullet, "`MODULE:DID` plain name", in DID order,
 with the evidence as plain sub-bullets that name other signals in words, not codes. -->
 
-## 2026.12.22 - Battery energy counters
+## 2026.12.22 - Battery energy counters and cell charge copies
 
-Found by comparing 28 earlier snapshots of the battery module (2026-11-14 to 2026-12-20); no marked test yet.
+Found by comparing earlier snapshots of the battery module (2026-11-11 to 2026-12-20) with its confirmed values; no marked test yet.
 
 **New Provisional**
 
@@ -24,6 +24,24 @@ Found by comparing 28 earlier snapshots of the battery module (2026-11-14 to 202
   - Stood still while the car only discharged. Over four charging steps on 2026-12-16 it rose by 401 to 409 Wh per Ah of the confirmed charge counter, with the pack at 406 to 409 V.
   - It also rose 879 Wh over a drive on 2026-11-22 while the confirmed charge counter, which counts plug charging only, did not move: energy recovered by braking is included.
   - Read 6,740 kWh on 2026-12-20.
+- `1635:2047` bytes 0-1: highest cell charge level (x 0.1 %)
+  - The confirmed highest cell value rounded to a tenth, in all 28 snapshots that read both, 14.2 to 86.5 %.
+  - Rest of the reply: bytes 2-3 repeat the low half of the energy-in counter (28 of 28); bytes 4-5 not decoded.
+- `1635:2048`: lowest cell charge level (x 0.1 %)
+  - The confirmed lowest cell value rounded to a tenth, in all 28 snapshots.
+- `1635:495E`: highest cell charge level, second copy
+  - Equal to the confirmed value to the last digit in 32 of 40 snapshots on 10 days, and within 0.008 % in the others.
+- `1635:495F`: lowest cell charge level, second copy
+  - Equal in 32 of 40 snapshots, and within 0.008 % in the others.
+- `1635:4960`: average cell charge level, second copy
+  - Equal in 32 of 40 snapshots, and within 0.006 % in the others.
+
+**Leads**
+
+#### 1635 HV battery (BECM)
+- `1635:2049` bytes 0-1: a charge level (x 0.1 %) within 0.31 % of the average cell
+  - Rest of the reply: bytes 2-3 repeat the low half of the energy-in counter; bytes 4-5 not decoded.
+- `1635:2050`: a charge level (x 0.1 %) that reads 1 % low when nearly full and 6 to 7 % low when nearly empty
 
 ## 2026.12.21.2 - Wallbox stop and start: pack voltage readings and AC charging values confirmed; face vent tests
 

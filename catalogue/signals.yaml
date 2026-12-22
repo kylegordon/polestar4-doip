@@ -23,6 +23,19 @@
    examples: [{raw: "0003aa1673", value: 61.478515}]}
 - {id: cell_soc_min, module: "1635", did: "DA18", name: Min cell SOC, offset: 1, len: 4, type: u, scale: 0.000001, unit: "%", confidence: C,
    examples: [{raw: "0003a19fb4", value: 60.923828}]}
+# Copies of the three above (P, 2026-12-22, from the logs, no marked test). 495E/495F/4960 equal DA17/DA18/DA19 to the last digit in 32 of 40
+# snapshots on 10 days (13.5 to 86.5 %) and are within 0.008 % in the rest. 2047 bytes 0-1 and 2048 are DA17 and DA18 rounded to 0.1 % in all
+# 28 snapshots that read them. 2047 bytes 2-3 are the low 16 bits of 0343 (energy_charged) in all 28; bytes 4-5 are not decoded.
+- {id: cell_soc_max_495e, module: "1635", did: "495E", name: "Max cell SOC, second copy", type: u, scale: 0.000001, unit: "%", confidence: P,
+   examples: [{raw: "041731aa", value: 68.628906}]}
+- {id: cell_soc_min_495f, module: "1635", did: "495F", name: "Min cell SOC, second copy", type: u, scale: 0.000001, unit: "%", confidence: P,
+   examples: [{raw: "040d080a", value: 67.96289}]}
+- {id: cell_soc_avg_4960, module: "1635", did: "4960", name: "Average cell SOC, second copy", type: u, scale: 0.000001, unit: "%", confidence: P,
+   examples: [{raw: "0413f9b0", value: 68.417968}]}
+- {id: cell_soc_max_2047, module: "1635", did: "2047", name: "Max cell SOC, in tenths", offset: 0, len: 2, type: u, scale: 0.1, unit: "%", confidence: P,
+   examples: [{raw: "02aed7480000", value: 68.6}]}
+- {id: cell_soc_min_2048, module: "1635", did: "2048", name: "Min cell SOC, in tenths", type: u, scale: 0.1, unit: "%", confidence: P,
+   examples: [{raw: "02a8", value: 68.0}]}
 # 49EF/49E5/49DD (2026-12-05, C): 49EF and 49E5 went 00 -> 01 and 49DD 24 -> 00 within one or two watch passes (5-10 s) of each of two
 # logged charger stops, and back within 5-10 s of each of two logged resumes (local/session-log.md, 2026-12-05 backfill). 49E5 equals 49EF
 # except for a one-pass (3 s) lag at changes.
