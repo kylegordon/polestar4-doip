@@ -9,7 +9,9 @@ Out: `scan_dir()` fails the build if any written file
   other than an Android build ID),
 - holds an exact date or time of day,
 - holds a VIN or other identifier as UTF-16 text or as hex-wrapped text (decoded with the same helpers
-  `p4 strings` uses).
+  `p4 strings` uses),
+- holds a VIN, email, unbroken 10+ digit run, shared pattern, date or time split by markup or by Markdown marks
+  (the .md copies and llms.txt), or a VIN split across lines.
 Findings name the file, line and kind, never the matched value: the CI log is public.
 """
 import html
@@ -103,6 +105,11 @@ def text_views(text: str) -> list[str]:
     return [re.sub(r"\s+", " ", plain), re.sub(r"\s*\n\s*", "", plain)]  # [1] is checked for VINs only
 
 
+def without_marks(text: str) -> str:
+    """Text with Markdown's quote prefixes, escapes, bold and code marks removed, so an identifier they split is whole again."""
+    return re.sub(r"[\\*`]", "", re.sub(r"^[ \t]*(?:>[ \t]?)+", "", text, flags=re.M))
+
+
 def _view_problems(view: str, patterns: list[re.Pattern]) -> list[str]:
     """Checks for the joined views. privacy.mask is too wide here (it allows separators, so adjacent code
     spans such as '4222 000000' would join into a 'number'); unbroken digit runs, VINs, shared patterns and
@@ -112,6 +119,8 @@ def _view_problems(view: str, patterns: list[re.Pattern]) -> list[str]:
         kinds.append("identifier")
     if any(rx.search(view) for rx in EXACT_DATES):
         kinds.append("exact date")
+    if TIME.search(view):
+        kinds.append("time of day")
     return kinds
 
 
@@ -136,11 +145,17 @@ def scan_text(text: str, patterns: list[re.Pattern]) -> list[tuple[int, str]]:
                 hits.append((n, "identifier, path or date in UTF-16 or hex-wrapped text"))
                 break
     if not hits:
-        collapsed, unbroken = text_views(text)
-        hits.extend((0, k + " (in the text with markup removed)") for k in _view_problems(collapsed, patterns))
-        # Lines glued together: only a VIN is checked, since numbers in adjacent table cells would join.
-        if privacy.VIN_LIKE.search(unbroken):
-            hits.append((0, "VIN split across lines"))
+        stripped = without_marks(text)
+        for source, what in ((text, "markup"), (stripped, "markup and Markdown marks")):
+            collapsed, unbroken = text_views(source)
+            hits.extend((0, "%s (in the text with %s removed)" % (k, what)) for k in _view_problems(collapsed, patterns))
+            # Lines glued together: only a VIN is checked, since numbers in adjacent table cells would join.
+            if privacy.VIN_LIKE.search(unbroken):
+                hits.append((0, "VIN split across lines"))
+        # Tags left in: in Markdown, text between a "<" and a later ">" is not a tag but the views above drop it.
+        hits.extend((0, k + " (in the text with Markdown marks removed)")
+                    for k in _view_problems(re.sub(r"\s+", " ", stripped), patterns))
+        hits = list(dict.fromkeys(hits))
     return hits
 
 

@@ -3,6 +3,7 @@ import csv
 import os
 import re
 import shutil
+from html import unescape
 
 import pytest
 import yaml
@@ -29,13 +30,19 @@ def site(tmp_path_factory):
     return out, pages, inputs
 
 
+def blocked(last=" or "):
+    """The reads never to be made, in words, from the hazards file: adding one there must not break these tests."""
+    reads = ["%04X:%04X" % (h.module, h.did) for h in hazards.load(os.path.join(REPO, "catalogue", "hazards.yaml")) if h.action == "block"]
+    return ", ".join(reads[:-1]) + last + reads[-1]
+
+
 def page(site, name):
     return (site[0] / name).read_text()
 
 
 def test_builds_the_phase1_pages(site):
     assert site[1] == ["index.html", "modules.html", "hazards.html", "signals.html", "findings.html", "help.html",
-                       "contribute.html", "glossary.html"]
+                       "contribute.html", "glossary.html", "ai.html"]
 
 
 def test_reads_only_the_named_inputs(site):
@@ -535,3 +542,223 @@ def test_a_catalogued_signal_on_the_leads_label_line_fails_the_build(tmp_path, l
             site_build.build(Inputs(str(root), frozenset(INPUTS)), str(tmp_path / "out"))
     else:
         site_build.build(Inputs(str(root), frozenset(INPUTS)), str(tmp_path / "out"))
+
+
+def md_page(site, name):
+    return (site[0] / (name[:-5] + ".md")).read_text()
+
+
+def test_every_page_has_a_markdown_copy(site):
+    for name in site[1]:
+        text, html = md_page(site, name), page(site, name)
+        blocks = text.split("\n\n")
+        assert blocks[0].startswith("# ") and "\n" not in blocks[0]
+        assert blocks[1].startswith("> From %s%s, version 0123456. Unofficial notes from one UK Polestar 4, software 4.3.0;"
+                                    % (site_build.SITE_URL, name))
+        assert "\n" not in blocks[1] and site_build.SITE_URL + "llms.txt" in blocks[1]
+        for h in hazards.load(os.path.join(REPO, "catalogue", "hazards.yaml")):
+            if h.action == "block":
+                assert "%04X:%04X" % (h.module, h.did) in blocks[1]
+        assert '<link rel="alternate" type="text/markdown" href="%s.md">' % name[:-5] in html
+        for bad in ("<script", "<option", "data-label", "<button", "Any module"):
+            assert bad not in text, name
+        assert all(re.match(r"https?://", u) for u in re.findall(r"\]\(([^)]*)\)", text)), name
+        assert "\nSources: " in text
+
+
+def spec_quotes():
+    """The agreed texts quoted in docs/site-ai-design.md (top text, then the three prompts), braces filled in."""
+    with open(os.path.join(REPO, "docs", "site-ai-design.md")) as f:
+        quotes = [m.strip()[2:] for m in re.findall(r"^ *> .+$", f.read(), re.M)]
+    fill = {"{version}": "", "{commit}": "0123456", "{release}": "4.3.0", "{hazards.md}": site_build.SITE_URL + "hazards.md",
+            "{contribute.md}": site_build.SITE_URL + "contribute.md", "{llms.txt}": site_build.SITE_URL + "llms.txt",
+            "{repo}": site_build.REPO_URL}
+    assert len(quotes) == 4
+    out = []
+    for i, q in enumerate(quotes):
+        q = q.replace("{blocked reads}", blocked(", ") if i == 2 else blocked())
+        for k, v in fill.items():
+            q = q.replace(k, v)
+        out.append(q)
+    return out
+
+
+def test_warnings_and_prompts_are_the_agreed_texts(site):
+    top, *prompts = spec_quotes()
+    for name in site[1]:
+        assert md_page(site, name).split("\n\n")[1] == "> " + top.replace("{url}", site_build.SITE_URL + name)
+    shown = re.findall(r'<pre class="prompt"[^>]*>(.*?)</pre>', page(site, "ai.html"), re.S)
+    assert [unescape(x) for x in shown] == prompts
+    assert ("Never read " + blocked() + ", directly, by broadcast or in a range; other reads need care, see "
+            + site_build.SITE_URL + "hazards.md.") in (site[0] / "llms.txt").read_text()
+
+
+def test_markdown_copy_holds_all_the_text_of_the_page(site):
+    def bare(text):
+        return re.sub(r"[\s*`|\\\[\]#-]", "", text)
+    for name in site[1]:
+        html = page(site, name).split("</h1>")[1].split("</main>")[0]
+        html = re.sub(r"<(script|select|button)\b.*?</\1>|<a [^>]*>View as Markdown</a>", "", html, flags=re.S)
+        body = md_page(site, name).split("\n\n", 2)[2].rsplit("\nSources: ", 1)[0]
+        body = re.sub(r"^ *\d+\. ", "", re.sub(r"\]\(https?://[^)]*\)", "", body), flags=re.M)
+        want, got = bare(unescape(gate.TAG.sub("", html))), bare(body)
+        at = next((i for i, (x, y) in enumerate(zip(got, want)) if x != y), min(len(got), len(want)))
+        same = got == want  # not asserted directly: pytest's diff of two long strings takes minutes
+        assert same, "%s differs at ...%r, page has %r" % (name, got[max(at - 40, 0):at + 40], want[max(at - 40, 0):at + 40])
+
+
+def test_hazards_markdown_has_every_rule_and_the_recovery_steps(site):
+    body = md_page(site, "hazards.html").split("\n\n", 2)[2]
+    for h in hazards.load(os.path.join(REPO, "catalogue", "hazards.yaml")):
+        row = next(x for x in body.splitlines() if x.startswith("| `%04X:%04X` |" % (h.module, h.did)))
+        assert ("| Never read |" if h.action == "block" else "| Caution |") in row
+    for step in ("## If a module stops answering", "docker stop p4-live", "Do not retry", "unplug the adaptor"):
+        assert step in body
+
+
+def test_sub_bullets_stay_under_their_leads(site):
+    """Flattened, a lead would stand beside the facts with no Unconfirmed mark."""
+    with open(os.path.join(REPO, "docs", "findings.md")) as f:
+        nested = len(re.findall(r"^  - ", f.read(), re.M))
+    assert nested and len(re.findall(r"^  - ", md_page(site, "findings.html"), re.M)) == nested
+    lead = md_page(site, "findings.html").split("- Unconfirmed **Leads**:\n", 1)[1]
+    assert lead.startswith("  - ")
+    assert re.search(r"^  - ", md_page(site, "help.html"), re.M)
+
+
+def test_no_commit_leaves_no_version(tmp_path):
+    site_build.build(Inputs(REPO, frozenset(INPUTS)), str(tmp_path / "out"))
+    top = (tmp_path / "out" / "index.md").read_text().split("\n\n")[1]
+    assert top.startswith("> From %sindex.html. Unofficial" % site_build.SITE_URL)
+
+
+def test_signals_markdown_has_every_signal(site):
+    rows = [r for r in md_page(site, "signals.html").splitlines() if r.startswith("| ")]
+    assert len(rows) == len(decode.load(os.path.join(REPO, "catalogue", "signals.yaml"))) + 2
+    assert {len(re.findall(r"(?<!\\)\|", r)) for r in rows} == {6}
+
+
+def test_scan_command_survives(site):
+    assert "./p4 export --format csv --no-data | cut -d, -f1-4 > my-scan.csv" in md_page(site, "contribute.html")
+
+
+def test_markdown_links(site):
+    s = site_build.Site(site[2], str(site[0]))
+    assert s.md_link("hazards.html") == site_build.SITE_URL + "hazards.md"
+    assert s.md_link("findings.html#1001-gateway") == site_build.SITE_URL + "findings.html#1001-gateway"
+    assert s.md_link("#x") is None
+    assert s.md_link("http://static.nhtsa.gov/a.pdf") == "http://static.nhtsa.gov/a.pdf"
+    assert s.md_link(site_build.SOURCE_URL + "catalogue/signals.yaml") == site_build.RAW_URL + "catalogue/signals.yaml"
+    assert s.md_link(site_build.SOURCE_URL + "README.md") == site_build.SOURCE_URL + "README.md"
+
+
+def test_every_page_has_the_copy_controls(site):
+    for name in site[1]:
+        text, md = page(site, name), name[:-5] + ".md"
+        assert '<button type="button" class="copy" hidden data-md="%s">Copy page for AI</button>' % md in text
+        assert '<a href="%s">View as Markdown</a>' % md in text
+        assert site_build.COPY_JS in text
+
+
+def test_module_buttons_point_at_their_own_section(site):
+    html = page(site, "findings.html")
+    sections = re.split(r"^## ", md_page(site, "findings.html"), flags=re.M)[1:]
+    heads = re.findall(r"<h2[^>]*>(.*?)</h2>", html.split("<main>")[1], re.S)
+    assert len(heads) == len(sections)
+    got = [int(n) for n in re.findall(r'data-section="(\d+)">Copy this module for AI', html)]
+    for head, n in re.findall(r'data-head="([0-9A-F]{4})" data-section="(\d+)"', html):  # COPY_JS refuses a section with another heading
+        assert sections[int(n)].lstrip("`").startswith(head)
+    assert len(re.findall(r'<h2[^>]*>(?:<code>)?([0-9A-F]{4})\b[^\n]*</h2>\n<p class="copy-row"><button[^>]* data-head="\1"', html)) == len(got)
+    assert got == [i for i, s in enumerate(sections) if re.match(r"[0-9A-F]{4}\b", s)] and got
+
+
+def test_copy_script_never_copies_a_failed_fetch():
+    assert "if(!r.ok)throw" in site_build.COPY_JS and "Could not copy" in site_build.COPY_JS
+    assert 'if(t.slice(0,2)!=="# ")throw' in site_build.COPY_JS  # a Wi-Fi login page answers 200
+    # A module copy is the title and warning, then its own section (data-section counts from 0, before the first "## ").
+    assert 't.split(/^## /m)[+b.dataset.section+1]' in site_build.COPY_JS
+    assert 't.split("\\n\\n").slice(0,2)' in site_build.COPY_JS
+
+
+def test_llms_txt_lists_every_page_and_its_links_resolve(site):
+    text = (site[0] / "llms.txt").read_text()
+    assert text.startswith("# Polestar 4 DoIP\n\n> ")
+    assert "Never read " + blocked() in text
+    urls = re.findall(r"^- \[[^\]]+\]\(([^)]+)\): \S", text, re.M)
+    local = [u[len(site_build.SITE_URL):] for u in urls if u.startswith(site_build.SITE_URL)]
+    assert local == [n[:-5] + ".md" for n in site[1]]
+    assert all((site[0] / n).is_file() for n in local)
+    raw = [u[len(site_build.RAW_URL):] for u in urls if u.startswith(site_build.RAW_URL)]
+    assert raw == ["catalogue/signals.yaml", "catalogue/hazards.yaml", "docs/did-map.csv"]
+    assert all(os.path.isfile(os.path.join(REPO, p)) for p in raw)
+
+
+def test_use_with_ai_page(site):
+    text = page(site, "ai.html")
+    prompts = re.findall(r'<pre class="prompt" id="([a-z]+)">(.*?)</pre>', text, re.S)
+    assert [i for i, _ in prompts] == ["ask", "scan", "fix"]
+    for i, body in prompts:
+        assert 'data-text="%s">Copy prompt</button>' % i in text
+        assert "{" not in body
+    assert blocked() in prompts[0][1] and blocked(", ") in prompts[1][1]
+    for must in ("--allow-caution", "--paced", "identify", "whois", "strings", "runs/"):
+        assert must in prompts[1][1]
+    for must in ("not the project's maintainer", "never contact a car", "other tools or websites"):
+        assert must in unescape(prompts[2][1])
+    assert "Home Assistant" not in text
+
+
+def test_footer_points_to_the_ai_files(site):
+    for name in site[1]:
+        assert '<a href="ai.html">Use with AI</a>' in page(site, name).split("<footer>")[1]
+        assert '<a href="llms.txt">llms.txt</a>' in page(site, name).split("<footer>")[1]
+
+
+def test_a_page_without_a_description_fails_the_build(tmp_path, monkeypatch):
+    monkeypatch.delitem(site_build.PAGE_NOTES, "glossary.html")
+    with pytest.raises(ValueError, match="glossary.html"):
+        site_build.build(Inputs(REPO, frozenset(INPUTS)), str(tmp_path / "out"))
+
+
+def test_three_blocked_reads_are_listed_in_words(site):
+    s = site_build.Site(site[2], str(site[0]))
+    s.hazards = [hazards.Hazard(module=0x1301, did=d, action="block", why="x") for d in (1, 2, 3)]
+    assert s.blocked_reads() == "1301:0001, 1301:0002 or 1301:0003"
+
+
+def test_an_unknown_relative_link_fails(site):
+    with pytest.raises(ValueError, match="nowhere.html"):
+        site_build.Site(site[2], str(site[0])).md_link("nowhere.html")
+
+
+def findings_tree(tmp_path, extra):
+    root = tmp_path / "repo"
+    for rel in INPUTS:
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(os.path.join(REPO, rel), root / rel)
+    path = root / "docs" / "findings.md"
+    path.write_text(path.read_text().replace("\n## Open questions\n", extra + "\n## Open questions\n", 1))
+    s = site_build.Site(Inputs(str(root), frozenset(INPUTS)), str(tmp_path))
+    s.findings_page()
+    return (tmp_path / "findings.md").read_text()
+
+
+def test_every_kind_of_lead_label_is_marked(tmp_path):
+    text = findings_tree(tmp_path, "\n- **Fine (2026-11-14)**: a.\n  - Lead: b.\n- **Counters (2026-11-14, leads)**: c.\n- Lead on `D910`: e.\n- **Leads (x,\n  night)**: f.\n- Misleading: d.\n")
+    assert "\n  - Unconfirmed Lead: b.\n- Unconfirmed **Counters (November 2026, leads)**: c.\n- Unconfirmed Lead on `D910`: e.\n- Unconfirmed **Leads (x, night)**: f.\n- Misleading: d.\n" in text
+
+
+def test_a_bullet_that_would_be_flattened_fails_the_build(tmp_path):
+    with pytest.raises(ValueError, match="findings.md: .* bullets"):
+        findings_tree(tmp_path, "\n- **Signals**:\n    - **Leads**: x\n")
+
+
+@pytest.mark.parametrize("name", ["signals.md", "llms.txt"])
+def test_scan_finds_a_split_vin_in_the_ai_files(site, tmp_path, name):
+    out = tmp_path / "out"
+    shutil.copytree(site[0], out)
+    patterns = os.path.join(REPO, "scripts", "patterns.txt")
+    assert main(["scan", str(out), "--patterns", patterns]) == 0
+    with open(out / name, "a") as f:
+        f.write("vin YSM4ZP**" + "AA0TF000000**\n")
+    assert main(["scan", str(out), "--patterns", patterns]) == 1

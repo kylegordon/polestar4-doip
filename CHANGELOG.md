@@ -3,6 +3,14 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-23 - Public site: Markdown copy of every page, llms.txt and Use with AI
+
+- Every page has a Markdown copy (`<page>.md`) with a `Copy page for AI` button and a `View as Markdown` link; each module on Findings has its own copy button. The converter is `tool/p4doip/site/to_markdown.py`.
+- `llms.txt` lists every page and the raw data files. `ai.html` (Use with AI) has three starter prompts.
+- Findings and Help wanted: sub-bullets stay under their bullet. They were flattened, so leads written as sub-bullets stood beside the facts without their Unconfirmed mark. Three leads with other labels are now marked too, and the build fails if a bullet in `docs/findings.md` would be flattened.
+- The output scan also looks for identifiers and dates split by Markdown marks.
+- `./p4 crosscheck`: the report's note on the Confirmed rule no longer names `local/session-log.md`.
+
 ## 2026-12-23 - Agent instructions: contributor rules by default
 
 - `AGENTS.md` opens with rules for a contributor's agent (work offline, the person runs every car command, nothing from `runs/`), then the shared rules, which no longer assume Home Assistant, a wallbox link or an in-car laptop.

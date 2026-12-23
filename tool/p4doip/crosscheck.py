@@ -2,7 +2,7 @@
 
 Offline and read-only: reads runs/ and catalogue/, returns a Markdown report of proposed catalogue changes for the
 owner to approve. It never edits catalogue/ or docs/ and never decides a confidence: AGENTS.md's C rule (the same
-change twice, both directions, with the action in local/session-log.md) stays the owner's call; the report only
+change twice, both directions, with the action written down) stays the owner's call; the report only
 says whether a check's statistical bar is met.
 
 Pairing. A watch logs a DID only when its value differs from the previous pass (analysis.readings), so between two
@@ -631,8 +631,8 @@ def report(root: str, new_days: list[str], checks: list[dict], sig_list: list[di
     earlier = [d for d in all_days if d not in new]
     out = ["# Cross-check: %s against %d earlier run day(s)" % (", ".join(new_days), len(earlier)), "",
            "Proposals for the owner to approve; nothing here changes the catalogue. The tool reports whether a check's "
-           "statistical bar is met; C still needs the same change twice, both directions, with the action in "
-           "local/session-log.md (AGENTS.md).", "", "## Inputs", ""]
+           "statistical bar is met; C still needs the same change twice, both directions, with the action written "
+           "down with the time (AGENTS.md).", "", "## Inputs", ""]
     for d in new_days:
         dl = [log for log in logs if log.day == d]
         n_read = sum(len(log.readings) for log in dl)

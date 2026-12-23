@@ -1,6 +1,6 @@
 # Design: "Copy page for AI" and contributor onboarding
 
-Status 2026-12-23: approved; Change 1 done. Extends [`site-design.md`](site-design.md), whose privacy rules apply unchanged. "Maintainer" here means the person who runs this project (kylegordon); "owner" means anyone with a Polestar 4.
+Status 2026-12-23: approved; Change 1 merged, Change 2 built, waiting for the maintainer to read the pages. Extends [`site-design.md`](site-design.md), whose privacy rules apply unchanged. "Maintainer" here means the person who runs this project (kylegordon); "owner" means anyone with a Polestar 4.
 
 ## Why
 

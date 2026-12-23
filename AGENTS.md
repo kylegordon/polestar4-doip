@@ -104,6 +104,9 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
     `2026-11-12/13` or "the 11-20 log"): the builder reduces only full dates. The build fails on a short form straight after a full date, but a short date standing alone is not detected;
   - the build fails if any rendered string would be changed by `privacy.mask`, or matches the shared
     pattern file used by `scripts/prepublish-check.sh`;
+  - every page also gets a Markdown copy (`<page>.md`) and a line in `llms.txt`, under the same privacy rules and output
+    scan; a new page needs a `PAGE_NOTES` entry in `build.py`, and an HTML tag the site has not used before needs a rule
+    in `to_markdown.py` (the build fails without either);
   - plain English for owners: Confirmed / Provisional / Unconfirmed labels, hazards with recovery steps,
     an honest scan guide (Linux, Docker, terminal) with stop-if lines;
   - the Pages workflow: build job `contents: read` (tests, prepublish, build, output scan, upload), deploy

@@ -199,3 +199,16 @@ def test_a_short_date_after_a_full_one_fails_the_output_scan(raw):
                                  "2026-11-22, 11-12.5 V", "2026-11-22, 11-12-13"])
 def test_number_ranges_and_full_dates_pass_the_output_scan(raw):
     assert gate._problems(gate.reduce_dates(raw), []) == [] and gate._view_problems(gate.reduce_dates(raw), []) == []
+
+
+@pytest.mark.parametrize("text", [
+    FAKE_VIN[:6] + "**" + FAKE_VIN[6:] + "**", FAKE_VIN[:6] + "\\" + FAKE_VIN[6:],
+    "> " + FAKE_VIN[:6] + "\n> " + FAKE_VIN[6:], "v < 5 " + FAKE_VIN[:6] + "`" + FAKE_VIN[6:] + "` > 3",
+    "123456**789012**", "at 16:**01**", "2026-**11**-14", "2026\\-11\\-14"])
+def test_identifiers_split_by_markdown_marks_are_found(text, patterns):
+    assert gate.scan_text(text + "\n", patterns)
+
+
+@pytest.mark.parametrize("text", ["| 1001 | 65536 | 12345 |", "`123456` `789012`", "- **306** signals\n- **221** more"])
+def test_ordinary_markdown_numbers_pass(text, patterns):
+    assert gate.scan_text(text + "\n", patterns) == []

@@ -5,6 +5,7 @@ Every page links to the file it was built from on GitHub. Free text from the rep
 """
 import csv
 import io
+import itertools
 import os
 import re
 import shutil
@@ -18,9 +19,12 @@ from .. import crosscheck, decode, hazards
 from ..render import DID_SPACE, TOKENS, e
 from . import gate
 from .inputs import Inputs
+from .to_markdown import convert
 
 REPO_URL = "https://github.com/kylegordon/polestar4-doip"
 SOURCE_URL = REPO_URL + "/blob/main/"
+SITE_URL = "https://kylegordon.github.io/polestar4-doip/"
+RAW_URL = "https://raw.githubusercontent.com/kylegordon/polestar4-doip/main/"
 OWNER = "kylegordon"  # the owner's GitHub handle; the site names no one else
 CAR_TEMPLATE = "one UK Polestar 4, customer software %s"
 
@@ -41,10 +45,26 @@ def car_release(timeline: list) -> str:
 
 NAV = (("index.html", "Start here"), ("modules.html", "Modules"), ("hazards.html", "Hazards"), ("signals.html", "Signals"),
        ("findings.html", "Findings"), ("help.html", "Help wanted"), ("contribute.html", "Contribute"),
-       ("glossary.html", "Glossary"))
+       ("glossary.html", "Glossary"), ("ai.html", "Use with AI"))
+# One line per page for llms.txt; a page without one fails the build.
+PAGE_NOTES = {
+    "index.html": "what the project is and how sure its facts are",
+    "modules.html": "every module, with counts of data items and signals",
+    "hazards.html": "reads that upset the car, and how to recover. Read before suggesting any command",
+    "signals.html": "every decoded value, with module, DID, unit and grade",
+    "findings.html": "what is known about each module, leads included. Long",
+    "help.html": "what is not decoded yet, and open questions",
+    "contribute.html": "how to scan a car safely and send results",
+    "glossary.html": "terms in plain English",
+    "ai.html": "starter prompts",
+}
+RAW_DATA = (("catalogue/signals.yaml", "every signal with its encoding, scaling and examples"),
+            ("catalogue/hazards.yaml", "the reads to avoid, with the evidence"),
+            ("docs/did-map.csv", "every DID that answered, per module, with its length (no values)"))
 
 COVERAGE_COLUMNS = ["module", "dids_tried", "dids_answering", "refused"]  # counts only; see `p4 didmap`
 LABEL = {"C": "Confirmed", "P": "Provisional"}
+LIST_INDENT = 2  # docs/findings.md nests by two spaces; the package's default of 4 would flatten leads in among the facts
 
 SITE_CSS = TOKENS + """
 :root{color-scheme:light dark;--bad:#b3261e}
@@ -79,12 +99,54 @@ li.lead{list-style:none;margin-left:-1.2em;border-left:3px dashed var(--mut);pad
 .filters input{flex:1 1 220px}
 ol.steps>li{margin-bottom:18px}.stop{color:var(--bad);font-weight:600}
 dl dt{font-weight:700;margin-top:14px}dl dd{margin-left:0}
+button.copy{font:inherit;font-size:14px;padding:4px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg);cursor:pointer}
+button.copy:hover{border-color:var(--acc)}button.copy:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.copy-row{font-size:14px;margin:8px 0}.copy-row a{margin-left:8px}
+pre.prompt{white-space:pre-wrap}
 footer{border-top:1px solid var(--line);padding-top:12px;padding-bottom:24px;font-size:14px;color:var(--mut)}
 @media (max-width:640px){
  table.cards thead{display:none}table.cards tr{display:block;border-bottom:1px solid var(--line);padding:6px 0}
  table.cards td{display:block;border:0;padding:2px 0}table.cards td[data-label]::before{content:attr(data-label) ": ";color:var(--mut)}
 }
 """
+
+# The clipboard call has to start inside the click, with the fetch passed to it as a promise, or Safari refuses it.
+COPY_JS = r"""
+(function(){
+function get(b){
+  if(b.dataset.text)return Promise.resolve(document.getElementById(b.dataset.text).textContent);
+  return fetch(b.dataset.md).then(function(r){if(!r.ok)throw new Error(r.status);return r.text();}).then(function(t){
+    if(t.slice(0,2)!=="# ")throw new Error("not the file");
+    if(!b.dataset.section)return t;
+    var s=t.split(/^## /m)[+b.dataset.section+1];
+    if(!s||s.replace("`","").indexOf(b.dataset.head)!==0)throw new Error("section");
+    return t.split("\n\n").slice(0,2).join("\n\n")+"\n\n## "+s;});
+}
+function put(p){
+  if(!navigator.clipboard)return Promise.reject(new Error("clipboard"));
+  if(window.ClipboardItem&&navigator.clipboard.write)try{
+    return navigator.clipboard.write([new ClipboardItem({"text/plain":p.then(function(t){return new Blob([t],{type:"text/plain"});})})]);
+  }catch(e){return Promise.reject(e);}
+  return p.then(function(t){return navigator.clipboard.writeText(t);});
+}
+document.querySelectorAll("button.copy").forEach(function(b){
+  var label=b.textContent,out=b.nextElementSibling;b.hidden=false;
+  b.addEventListener("click",function(){
+    var p=get(b);p.catch(function(){});
+    put(p).then(function(){b.textContent="Copied";out.textContent="";setTimeout(function(){b.textContent=label;},2000);},
+      function(){b.textContent=label;out.textContent=b.dataset.text?"Could not copy. Select the text instead.":"Could not copy. Use View as Markdown instead.";});});});
+})();
+"""
+
+
+def copy_button(label: str, **data: str) -> str:
+    """A copy button, hidden until COPY_JS runs, and the place where COPY_JS reports a failure."""
+    attrs = "".join(' data-%s="%s"' % (k, e(v)) for k, v in data.items())
+    return '<button type="button" class="copy" hidden%s>%s</button><span class="mut" role="status"></span>' % (attrs, label)
+
+
+def md_name(page: str) -> str:
+    return page.removesuffix(".html") + ".md"
 
 
 def badge(conf: str) -> str:
@@ -116,7 +178,8 @@ class Site:
         self.signals = decode.load(inputs.input_path("catalogue/signals.yaml"))
         hazards.clear_cache()
         self.hazards = hazards.load(inputs.input_path("catalogue/hazards.yaml"))
-        self.car = CAR_TEMPLATE % car_release(yaml.safe_load(inputs.read_input("catalogue/software.yaml")))
+        self.release = car_release(yaml.safe_load(inputs.read_input("catalogue/software.yaml")))
+        self.car = CAR_TEMPLATE % self.release
         known = set(self.modules)
         for sig in self.signals:
             for addr in sig["module"].split(","):
@@ -183,6 +246,40 @@ class Site:
         return "Every possible data item on every catalogued module has been tried%s." % (
             ', apart from <a href="hazards.html">reads that are never made</a>' if skipped else "")
 
+    def blocked_reads(self, last: str = " or ") -> str:
+        reads = ["%04X:%04X" % (h.module, h.did) for h in self.hazards if h.action == "block"]
+        return last.join([", ".join(reads[:-1]), reads[-1]] if len(reads) > 1 else reads)
+
+    def ai_top(self, name: str) -> str:
+        """The one-line warning at the top of every Markdown copy."""
+        version = ", version %s" % self.commit[:7] if self.commit else ""
+        return ("> From %s%s%s. Unofficial notes from one UK Polestar 4, software %s; other cars may differ. Facts are "
+                "marked Confirmed, Provisional or Unconfirmed (a lead only). Never read %s, directly, by broadcast or in a "
+                "range; other reads need care, see %shazards.md. Do not paste VINs, serial numbers or locations into an AI "
+                "chat. All pages: %sllms.txt" % (SITE_URL, name, version, self.release, self.blocked_reads(), SITE_URL, SITE_URL))
+
+    def md_link(self, href: str) -> str | None:
+        """Where a page's link goes in its Markdown copy: always a full address, or None for a link within the page."""
+        if href.startswith("#"):
+            return None
+        if href.startswith(SOURCE_URL) and href.endswith((".yaml", ".csv")):
+            return RAW_URL + href[len(SOURCE_URL):]
+        if href.startswith(("https://", "http://")):
+            return href
+        pages = dict(NAV)
+        if href.partition("#")[0] not in pages and href != "llms.txt":
+            raise ValueError("no full address for the link %r" % href)
+        return SITE_URL + (md_name(href) if href in pages else href)
+
+    def write_markdown(self, name: str, title: str, body: str, sources: list[str]) -> None:
+        try:
+            text = convert(body, self.md_link)
+            src = ", ".join("[%s](%s)" % (p, self.md_link(SOURCE_URL + p)) for p in sources)
+        except ValueError as err:
+            raise ValueError("%s: Markdown copy: %s" % (name, err)) from err
+        with open(os.path.join(self.out, md_name(name)), "w", encoding="utf-8") as f:
+            f.write("# %s\n\n%s\n\n%s\nSources: %s\n" % (title, self.ai_top(name), text, src))
+
     def write(self, name: str, title: str, body: str, sources: list[str]) -> None:
         nav = "".join('<a href="%s"%s>%s</a>' % (href, ' aria-current="page"' if href == name else "", label)
                       for href, label in NAV)
@@ -191,17 +288,21 @@ class Site:
         doc = (
             '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1">'
+            '<link rel="alternate" type="text/markdown" href="%s">'
             '<title>%s · Polestar 4 DoIP</title><style>%s</style></head><body>\n'
             '<header><a class="brand" href="index.html">Polestar 4 DoIP</a><nav>%s</nav></header>\n'
             '<p class="banner">Everything here comes from %s. Other markets and software versions may differ.</p>\n'
-            '<main><h1>%s</h1>\n%s\n</main>\n'
+            '<main><h1>%s</h1>\n<p class="copy-row">%s <a href="%s">View as Markdown</a></p>\n%s\n</main>\n'
             '<footer><p>This page is built from %s in the <a href="%s">project repository</a>.%s '
             'Read-only diagnostic reads only; read <a href="hazards.html">Hazards</a> before connecting anything. '
-            'No cookies, analytics or third-party scripts. Maintained by %s on GitHub. MIT licence.</p></footer>\n'
-            '</body></html>\n'
-        ) % (e(title), SITE_CSS, nav, e(self.car), e(title), body, src, REPO_URL, built, e(OWNER))
+            'No cookies, analytics or third-party scripts. Maintained by %s on GitHub. MIT licence.</p>'
+            '<p>For AI tools: <a href="ai.html">Use with AI</a>, <a href="llms.txt">llms.txt</a>.</p></footer>\n'
+            '<script>%s</script>\n</body></html>\n'
+        ) % (md_name(name), e(title), SITE_CSS, nav, e(self.car), e(title), copy_button("Copy page for AI", md=md_name(name)),
+             md_name(name), body, src, REPO_URL, built, e(OWNER), COPY_JS)
         with open(os.path.join(self.out, name), "w", encoding="utf-8") as f:
             f.write(doc)
+        self.write_markdown(name, title, body, sources)
         self.pages.append(name)
 
     # -- pages ---------------------------------------------------------------------------------------------
@@ -254,12 +355,13 @@ what an answer means is a separate, slower job.</p>
 <li><a href="hazards.html">Hazards</a>: reads to avoid and how to recover if a module stops answering.</li>
 <li><a href="contribute.html">Contribute</a>: compare with your car, report a correction, or run a scan.</li>
 <li><a href="glossary.html">Glossary</a>: the terms used on this site in plain English.</li>
+<li><a href="ai.html">Use with AI</a>: give an AI chat or coding agent these pages, with prompts to start from.</li>
 </ul>
 <h2>How sure are we?</h2>
 <ul>
-<li>%(c)s the same change was seen at least twice, in both directions, with the action written down.</li>
-<li>%(p)s seen once, or the meaning fits but has not been repeated.</li>
-<li>%(u)s a lead: something moved once or at a plausible time. Not in the catalogue yet.</li>
+<li>%(c)s: the same change was seen at least twice, in both directions, with the action written down.</li>
+<li>%(p)s: seen once, or the meaning fits but has not been repeated.</li>
+<li>%(u)s: a lead, something that moved once or at a plausible time. Not in the catalogue yet.</li>
 </ul>
 <p>Most of this comes from one car; signals read or tested on another owner's car say so in their name. Your car may run
 different software and answer differently.</p>
@@ -334,9 +436,9 @@ car refused new diagnostic connections until the adaptor was unplugged. No lasti
 these reads are best avoided. The project's tool refuses them before anything is sent.</p>
 <h2>Two kinds of rule</h2>
 <ul>
-<li><span class="badge block">Never read</span> the read is refused, on that module and on any broadcast that would
+<li><span class="badge block">Never read</span>: the read is refused, on that module and on any broadcast that would
 reach it. Seen to knock a module off the network.</li>
-<li><span class="badge caution">Caution</span> refused by default. The read upset the car once under particular conditions
+<li><span class="badge caution">Caution</span>: refused by default. The read upset the car once under particular conditions
 (see "What happened" for each); the tool only allows it with <code>--allow-caution</code> or a
 careful (<code>--paced</code>) scan.</li>
 </ul>
@@ -427,19 +529,43 @@ r.hidden=!ok;if(ok)n++;});out.textContent=n+" of "+rows.length+" signals shown";
     def findings_page(self) -> None:
         src = gate.clean(self.inputs.read_input("docs/findings.md"))
         src = re.sub(r"\A# .*\n", "", src)  # the page has its own title
-        md = markdown.Markdown(extensions=["tables", "toc", "sane_lists"], extension_configs={"toc": {"toc_depth": "2"}})
+        md = markdown.Markdown(extensions=["tables", "toc", "sane_lists"], extension_configs={"toc": {"toc_depth": "2"}},
+                               tab_length=LIST_INDENT)
         html_text = md.convert(src)
+        bullets, items = len(re.findall(r"^ *(?:[-*+]|\d+\.) +\S", src, re.M)), html_text.count("<li>")
+        if bullets != items:  # a bullet joined to the text above it would lose its lead mark
+            self._findings_sections()  # a catalogued signal left under Leads has its own, clearer error
+            raise ValueError("docs/findings.md: %d bullets but %d list items; nest bullets by exactly %d spaces"
+                             % (bullets, items, LIST_INDENT))
         html_text = self._github_links(html_text, "docs")
         def mark_lead(m: re.Match[str]) -> str:
-            return '<li class="lead">%s%s <strong>%s' % (m.group(1) or "", unconfirmed(), m.group(2))
-        html_text, leads = re.subn(r"<li>(\s*<p>)?\s*<strong>(Leads?\b)", mark_lead, html_text)
+            if self._kind(gate.TAG.sub("", m.group(3) or m.group(4))) != "lead":  # the same labels Help wanted lists
+                return m.group(0)
+            return '<li class="lead">%s%s %s' % (m.group(1) or "", unconfirmed(), m.group(2))
+        html_text = re.sub(r"<li>(\s*<p>)?\s*(<strong>(.*?)</strong>|([A-Za-z](?:[^:*<]|</?code>){0,60}):)", mark_lead, html_text, flags=re.S)
+        leads = html_text.count('<li class="lead">')
         if not leads:  # the page promises leads are marked; a format change must not drop the badges silently
             raise ValueError("docs/findings.md: no '**Leads**' list items found to mark as Unconfirmed")
+        html_text = self._module_buttons(html_text)
         body = ('<p>What has been learned, module by module, in the project\'s own words. Paragraphs marked %s are '
                 'leads: seen once or only plausible. Signal names in <code>code</code> are catalogue ids '
                 '(<a href="signals.html">Signals</a>). Session dates are shown as month and year.</p>'
                 '<details class="card"><summary>Contents</summary>%s</details>\n%s') % (unconfirmed(), getattr(md, "toc", ""), html_text)  # set by the toc extension
         self.write("findings.html", "Findings", body, ["docs/findings.md"])
+
+    @staticmethod
+    def _module_buttons(html_text: str) -> str:
+        """A copy button under each module's heading. data-section counts every h2, as COPY_JS counts "## " lines."""
+        count = itertools.count()
+
+        def add(m: re.Match[str]) -> str:
+            n = next(count)
+            addr = re.match(r"[0-9A-F]{4}\b", gate.TAG.sub("", m.group(1)))
+            if not addr:
+                return m.group(0)
+            return '%s\n<p class="copy-row">%s</p>' % (
+                m.group(0), copy_button("Copy this module for AI", md="findings.md", head=addr.group(), section=str(n)))
+        return re.sub(r"<h2[^>]*>(.*?)</h2>", add, html_text, flags=re.S)
 
     OPEN_SECTION = "Open questions"
     LABEL_RX = re.compile(r"(\s*)[-*] +(?:\*\*([^*]+)\*\*|([A-Za-z][^:*]{0,60}):)")
@@ -568,7 +694,7 @@ r.hidden=!ok;if(ok)n++;});out.textContent=n+" of "+rows.length+" signals shown";
 
     def help_page(self) -> None:
         def md(text: str) -> str:
-            return self._github_links(markdown.markdown(text, extensions=["sane_lists"]), "docs")
+            return self._github_links(markdown.markdown(text, extensions=["sane_lists"], tab_length=LIST_INDENT), "docs")
 
         decoded: dict[str, set[str]] = {a: set() for a in self.modules}
         for sig in self.signals:
@@ -672,7 +798,8 @@ there is none.</p>
         body = """
 <p>You can help without connecting anything. The <a href="help.html">Help wanted</a> page lists what is still
 open: data items nobody has decoded, modules not identified, leads and questions. If you do want to scan your own car, be honest with yourself
-about the prerequisites below; the guide assumes them.</p>
+about the prerequisites below; the guide assumes them. If an AI is helping you, start from the prompts on
+<a href="ai.html">Use with AI</a>.</p>
 <h2>Without a scan</h2>
 <ul>
 <li><b>Compare with your car.</b> If a finding does not match what your car does, or your car has a feature
@@ -767,6 +894,62 @@ and the privacy check.</p>
         self.write("glossary.html", "Glossary", "<p>Terms used on this site, in plain English.</p><dl>%s</dl>" % items,
                    ["tool/p4doip/site/build.py"])
 
+    def ai_page(self) -> None:
+        reads = {"site": SITE_URL, "repo": REPO_URL, "blocked": self.blocked_reads(), "blocked_list": self.blocked_reads(", ")}
+        # Fixed texts, agreed in docs/site-ai-design.md: change them there first.
+        ask = ("Read %(site)sllms.txt and the pages that fit my question. If you can't open them, ask me to paste them. "
+               "Answer in plain English, name the page, and say whether each fact is Confirmed, Provisional or Unconfirmed. "
+               "My car may differ. Never suggest reading %(blocked)s. Don't ask for my VIN, serial numbers or location. "
+               "My question:") % reads
+        scan = ("Read %(site)shazards.md, then guide me through %(site)scontribute.md one step at a time. I run every car "
+                "command myself, parked, using only `./p4`. Never suggest %(blocked_list)s, `--allow-caution` or `--paced` "
+                "(both allow risky reads). If a module goes silent or a warning appears, stop and follow the recovery steps. "
+                "Don't open `runs/`, or ask me to paste scan values or the output of `identify`, `whois` or `strings`; they "
+                "can hold my VIN or location. I'll read the software version off the car's screen.") % reads
+        fix = ("Help me contribute to %(repo)s. I'm not the project's maintainer. Work offline and never contact a car. Ask "
+               "me what I want to fix, then show me your plan first. Don't add signal names or meanings from other tools or "
+               "websites. Never weaken the hazard checks. Keep VINs, serial numbers, locations and `runs/` out of files, "
+               "searches and commits. Use a branch in my fork, run `./p4 test` and `scripts/prepublish-check.sh`, and ask "
+               "before opening a pull request.") % reads
+
+        def prompt(key: str, text: str) -> str:
+            return '<pre class="prompt" id="%s">%s</pre>\n<p class="copy-row">%s</p>' % (
+                key, e(text), copy_button("Copy prompt", text=key))
+        body = """
+<p>Three ways to use an AI chat or coding agent with this project, each with a prompt to start from. An AI can be
+wrong about your car: check what it says against the page it names.</p>
+<h2>Ask a question</h2>
+<p>You need an AI chat that can open web pages, and no equipment. If yours cannot, open the page here, press
+<b>Copy page for AI</b> and paste it into the chat.</p>
+%s
+<h2>Scan my car</h2>
+<p>You need a computer running Linux, Docker and an OBD-to-Ethernet adaptor; the full list is on
+<a href="contribute.html">Contribute</a>. Read <a href="hazards.html">Hazards</a> yourself first.</p>
+%s
+<h2>Fix the tool or docs</h2>
+<p>You need Docker and a coding agent that can work in a copy of the repository, and no car. The repository's
+<a href="%sAGENTS.md">AGENTS.md</a> holds the rules for the agent.</p>
+%s
+""" % (prompt("ask", ask), prompt("scan", scan), SOURCE_URL, prompt("fix", fix))
+        self.write("ai.html", "Use with AI", body, ["catalogue/hazards.yaml", "tool/p4doip/site/build.py"])
+
+    def llms_txt(self) -> None:
+        titles = dict(NAV)
+        missing = [n for n in self.pages if n not in PAGE_NOTES or n not in titles]
+        if missing:
+            raise ValueError("no PAGE_NOTES description or menu entry for %s" % ", ".join(missing))
+        lines = ["# Polestar 4 DoIP", "",
+                 "> What one UK Polestar 4 (software %s) reports through its diagnostic port, decoded by its owner. Unofficial; "
+                 "other cars may differ." % self.release, "",
+                 "Never read %s, directly, by broadcast or in a range; other reads need care, see %shazards.md. Facts are "
+                 "marked Confirmed, Provisional or Unconfirmed (a lead only). Do not paste VINs, serial numbers or locations "
+                 "into an AI chat." % (self.blocked_reads(), SITE_URL), "", "## Pages", ""]
+        lines += ["- [%s](%s%s): %s" % (titles[n], SITE_URL, md_name(n), PAGE_NOTES[n]) for n in self.pages]
+        lines += ["", "## Raw data", ""]
+        lines += ["- [%s](%s%s): %s" % (p, RAW_URL, p, note) for p, note in RAW_DATA]
+        with open(os.path.join(self.out, "llms.txt"), "w", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+
     def build(self) -> list[str]:
         self.index()
         self.modules_page()
@@ -776,6 +959,8 @@ and the privacy check.</p>
         self.help_page()
         self.contribute_page()
         self.glossary_page()
+        self.ai_page()
+        self.llms_txt()
         with open(os.path.join(self.out, ".nojekyll"), "w") as f:
             f.write("")
         return self.pages
