@@ -3,6 +3,10 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-23 - Service day counter
+
+- `catalogue/signals.yaml`: `service_day_counter` (`1201:DA1F`, C).
+
 ## 2026-12-23 - Public site: Markdown copy of every page, llms.txt and Use with AI
 
 - Every page has a Markdown copy (`<page>.md`) with a `Copy page for AI` button and a `View as Markdown` link; each module on Findings has its own copy button. The converter is `tool/p4doip/site/to_markdown.py`.

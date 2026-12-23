@@ -49,6 +49,8 @@ What has been learned about one car, module by module, including leads that are 
 
 - **What it is**: IHU. 133 DIDs.
 - **Signals**: `park_selected` (`D938`: `00` P, `01` not P, `02` changing; C). `01` is "not in P" even when stopped in D, R or N.
+- **Signals (2026-12-23)**: `service_day_counter` (`DA1F`, days, 2 bytes; C): 720 minus this is the days to service shown in the app. The two added up to 720 on 2026-12-16, 2026-12-18, 2026-12-22 and 2026-12-23. It does not step at midnight. It rose from 444 on 2026-11-10 to 487 on 2026-12-23. Not yet seen: what it does when the car is serviced.
+- **Distance to service**: no DID holds it. The app's figure plus the odometer was 29,000 km at every reading from 2026-12-16 to 2026-12-23. `DA1E`, next to the day counter, has always equalled the odometer; whether it restarts at a service needs a serviced car.
 - **Not found**: the displayed SoC and range (no value matching 59 % or 161 mi when shown); three distance-to-empty-like DIDs read `00`. `D931` reads `02` at each new connection then `00` (connection artefact).
 
 ## 1202 Camera / vision

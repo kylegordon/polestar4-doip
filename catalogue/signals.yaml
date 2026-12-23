@@ -486,6 +486,10 @@
    examples: [{raw: "00", value: traction}, {raw: "01", value: "regen, or no forward drive (P/N/R)"}]}
 - {id: park_selected, module: "1201", did: "D938", name: Park (P) per infotainment, values: {"00": "P", "01": "not P", "02": "changing"}, confidence: C,
    examples: [{raw: "00", value: "P"}]}
+# DA1F C (2026-12-23): against the app's days to service on 2026-12-16, 2026-12-18, 2026-12-22 and 2026-12-23 the two always add up to 720:
+# three separate rises, and neither moved at midnight on 2026-12-23. A service has not happened yet, so a reset there is not seen.
+- {id: service_day_counter, module: "1201", did: "DA1F", name: "Days counted towards the next service (720 minus this = days to service in the app)", type: u, unit: " days", confidence: C,
+   examples: [{raw: "01e7", value: 487}]}
 
 # -- added 2026-11-12 (single-pass tests, parked); FE08 ch1-4, D905/D906 and 1601:E3C7 C since the 2026-11-20 marked press rounds --------------------
 # Brake pedal off / light / hard, held (runs/2026-11-12/snap-brake_*.json, local only).

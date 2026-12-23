@@ -47,6 +47,12 @@ Two marked tests on this car, run remotely with the car parked, locked and unplu
 
 **New Confirmed**
 
+#### 1201 Infotainment (IHU)
+- `1201:DA1F`: days counted towards the next service
+  - 720 minus this is the days to service in the app: 480 and 240, 482 and 238, 486 and 234, 487 and 233 on four days from 2026-12-16 to 2026-12-23.
+  - It does not step at midnight: at 00:16 on 2026-12-23 both still had the day before's value, and both had moved by 09:40.
+  - Not yet seen: whether it goes back to 0 at a service.
+
 #### 1601 Vehicle dynamics / parking brake (VDDM)
 - `1601:E395`: 0 with climate off, about 0.025 times the next value with it on
   - Both marked starts and stops on 2026-12-23. What it measures is not known.
@@ -126,6 +132,11 @@ Two marked tests on this car, run remotely with the car parked, locked and unplu
 
 #### 1635 HV battery (BECM)
 - `1635:4975`, `1635:497B`: read the same as the confirmed `1635:4974` and `1635:497A` in all 41 snapshots
+
+**Not found**
+
+- The distance to the next service. The app's figure and the odometer added up to 29,000 km at every reading from 2026-12-16 to 2026-12-23, but no saved reading holds the distance or the 29,000 km.
+- A service date. No reading holds the due date as a date.
 
 ## 2026.12.22 - Selected gear, gear stalk, wiper setting, accelerator pedal and steering feel confirmed; tow mode; battery energy counters and energy left
 
