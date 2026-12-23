@@ -1,6 +1,6 @@
 # Queued pairwise checks: open questions that new watch logs can answer. `./p4 crosscheck` evaluates every entry
 # against all runs (per day and overall) and reports whether its bar is met; it never changes a confidence.
-# C still needs the same change twice, both directions, with the action in local/session-log.md (AGENTS.md).
+# C still needs the same change twice, both directions, with the action written down with the time (AGENTS.md).
 # Our own plain wording only: no borrowed names, here or in hypotheses.
 #
 # Required keys:

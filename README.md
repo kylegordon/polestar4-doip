@@ -59,6 +59,8 @@ The image has no git, so the tracked-file list is passed in (`.site-files` and `
 | `scripts/patterns.txt` | The identifying-content patterns, shared by the prepublish check and the public site's output scan |
 | `scripts/prepublish-check.sh` | Fails if anything identifying (VIN, SIM or modem IDs, phone numbers, raw runs, pcaps) is tracked, or if `docs/did-map.csv` or `docs/coverage.csv` is stale where `runs/` exists |
 | `DISCOVERIES.md` | Discovery log: what each release (session) found |
+| `AGENTS.md` | Rules for AI agents working in this repository: contributor rules first, then the shared rules |
+| `OWNER.md` | Rules for the maintainer's own agents only; other agents ignore it |
 | `CHANGELOG.md` | Tool/catalogue/documentation changes (not car observations) |
 | `PLAN.md` | Historical discovery method; current work is in `docs/did.md` and the audit |
 
@@ -170,7 +172,7 @@ shellcheck p4 scripts/*.sh web/start.sh
 scripts/prepublish-check.sh
 ```
 
-`./p4 test` runs the same suite in the image. Commit straight to `main`; run the prepublish check and the tests before every push. CI does all of the above, builds the image, and enforces 87 % line coverage on `tool/p4doip`.
+`./p4 test` runs the same suite in the image. Contributors: work on a branch in a fork and open a pull request; run the prepublish check and the tests before every push. CI does all of the above, builds the image, and enforces 87 % line coverage on `tool/p4doip`.
 
 To capture alongside, tcpdump needs capture rights on the adaptor (`CAP_NET_RAW`), e.g. `sudo tcpdump -i <adaptor> -s 0 -U -w captures/doip-%Y%m%d-%H%M%S.pcap -G 1800`. Pcaps contain the VIN.
 

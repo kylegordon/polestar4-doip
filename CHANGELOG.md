@@ -3,6 +3,12 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-23 - Agent instructions: contributor rules by default
+
+- `AGENTS.md` opens with rules for a contributor's agent (work offline, the person runs every car command, nothing from `runs/`), then the shared rules, which no longer assume Home Assistant, a wallbox link or an in-car laptop.
+- `OWNER.md` (new) holds the maintainer's working rules. Only a git-ignored `CLAUDE.local.md` loads it.
+- `docs/site-ai-design.md`, `docs/site-ai-plan.md`: the design and plan for this and for the site's Markdown copies.
+
 ## 2026-12-23 - Public site: scan bars removed
 
 - Start here, Modules and Help wanted: the "tried" bars, all at 100%, are replaced by one sentence built from `docs/coverage.csv`. It names any module not fully scanned; blocked reads do not count as missing.

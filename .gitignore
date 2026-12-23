@@ -1,6 +1,7 @@
 # Never published. scripts/prepublish-check.sh fails if any of these are tracked.
 # local/: unsanitised working notes, drafts, raw reads, third-party extracts.
 # NEXT.md: the owner's working state (personal session notes).
+# CLAUDE.local.md: loads OWNER.md for the maintainer's own agents; no other checkout should have it.
 # runs/: tool output; identity reads and logs can hold the VIN, SIM and modem IDs.
 # captures/ and pcaps: raw traffic, including the VIN.
 # external/: OBDb signal files (CC BY-SA 4.0); fetch from github.com/OBDb instead.
@@ -13,6 +14,7 @@ external/
 __pycache__/
 .pytest_cache/
 NEXT.md
+CLAUDE.local.md
 .coverage
 htmlcov/
 # Public site build output (python -m p4doip.site build); built in CI, never committed.
