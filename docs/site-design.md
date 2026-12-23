@@ -2,7 +2,7 @@
 
 Status: Phase 1 implemented (builder `tool/p4doip/site/`, workflow `.github/workflows/pages.yml`). Section 8 (panel review) overrides the earlier sections where they differ; paths such as `site/build.py` below are the pre-panel plan.
 
-Owner decisions: session dates appear on the site as month and year only; Phase 1 = Start here, Modules, Hazards, Signals, Findings, Contribute (with issue templates) and a Glossary, plus Help wanted (2026-12-20: what is not decoded yet, unidentified modules, Provisional signals, leads, open questions and not-found items, from the same tracked files and `catalogue/checks.yaml`); the Discoveries page is Phase 2. Modules is Phase 1: per-module discovery bars (share of the 65,536 DIDs tried), answering count, and Confirmed/Provisional signal counts, from `docs/coverage.csv` (counts only, written by `p4 didmap` beside `did-map.csv`) and the catalogue; the same bar is on Start here for the whole car. Addresses in `coverage.csv` that `modules.yaml` does not name are left out; URL `kylegordon.github.io/polestar4-doip`; the owner is named by GitHub handle only. Action pinning: full commit SHAs. Local build: from tracked files (`git ls-files`, or a `git archive` export with a manifest).
+Owner decisions: session dates appear on the site as month and year only; Phase 1 = Start here, Modules, Hazards, Signals, Findings, Contribute (with issue templates) and a Glossary, plus Help wanted (2026-12-20: what is not decoded yet, unidentified modules, Provisional signals, leads, open questions and not-found items, from the same tracked files and `catalogue/checks.yaml`); the Discoveries page is Phase 2. Modules is Phase 1: answering count, and Confirmed/Provisional signal counts, from `docs/coverage.csv` (counts only, written by `p4 didmap` beside `did-map.csv`) and the catalogue. Start here, Modules and Help wanted carry one sentence on scan completeness, naming any module not fully scanned (2026-12-23: it replaced the coverage bars, all at 100%). Addresses in `coverage.csv` that `modules.yaml` does not name are left out; URL `kylegordon.github.io/polestar4-doip`; the owner is named by GitHub handle only. Action pinning: full commit SHAs. Local build: from tracked files (`git ls-files`, or a `git archive` export with a manifest).
 
 Open decisions were marked **[DECISION n]** and collected in section 7.
 
@@ -21,7 +21,7 @@ Open decisions were marked **[DECISION n]** and collected in section 7.
 |---|---|
 | Discovery log | `DISCOVERIES.md` |
 | Signal catalogue (search, filter by module and C/P) | `catalogue/signals.yaml`, `catalogue/dids.yaml` |
-| Module map with coverage bars | `catalogue/modules.yaml`, `docs/did-map.csv` |
+| Module map with answering counts | `catalogue/modules.yaml`, `docs/did-map.csv` |
 | Hazards ("never read these") | `catalogue/hazards.yaml` |
 | Findings per module | `docs/findings.md`, `docs/modules.md` |
 | Scan your own car / contribute | `README.md`, hazard list, issue templates |
@@ -139,7 +139,7 @@ Pages (all static HTML, generated):
 1. **Home** `index.html`: one paragraph on what the project is, the headline numbers (signals decoded C/P, modules identified, DIDs answered, hazards), latest three discovery entries, two buttons (Scan your car, Browse signals), and the warning box about hazards.
 2. **Discoveries** `discoveries/` and `discoveries/<yyyy-mm-dd>.html`: reverse-chronological list from `DISCOVERIES.md` (one page per entry, anchor links, entry headings preserved), summary line per entry (new signals, hazards, corrections).
 3. **Signals** `signals.html`: searchable table, client-side JS over an inlined `signals.json` (id, module, DID, name, unit, confidence, example). Filters: module, confidence C/P, free text matching DID/name/id; URL hash keeps the filter so results are shareable. Row expands to encoding, values map, examples. Each signal also gets a static page or anchor so it is findable without JS (progressive enhancement: the table is in the HTML, JS only filters). Link "edit in repo" to the line in `signals.yaml`.
-4. **Modules** `modules.html` and `modules/<addr>.html`: grid of cards per address: label, status (confirmed/unverified/unknown), DIDs answered, decoded signals count, and a **discovery coverage bar** with two segments: DIDs answering (from `did-map.csv`) and DIDs decoded (signals). Module page: description from `docs/findings.md` section, signals list, hazards on this module, answering DIDs table from `did-map.csv` (DID, status, length). Cards link to the findings section.
+4. **Modules** `modules.html` and `modules/<addr>.html`: grid of cards per address: label, status (confirmed/unverified/unknown), DIDs answered, decoded signals count. Module page: description from `docs/findings.md` section, signals list, hazards on this module, answering DIDs table from `did-map.csv` (DID, status, length). Cards link to the findings section.
 5. **Hazards** `hazards.html`: prominent, red-bordered. Table: DID, severity (block = never read, caution = needs flag), what happened (evidence from `hazards.yaml`), how the tool guards it. A copy-paste block of the exact rule so other tools can adopt it. Linked from Contribute and the footer.
 6. **Findings** `findings.html`: `docs/findings.md` rendered with a table of contents by module, anchors per module, leads vs confirmed visually distinguished (taken from the document's own wording, no re-interpretation).
 7. **Demos** `demos/` index plus:
@@ -185,7 +185,7 @@ Search: the signal filter on `signals.html` plus a site-wide JSON index (`search
 **Phase 1: smallest useful release (no demo data, no new disclosure)**
 - `site/build.py` with the shell and CSS (light/dark, responsive), Markdown rendering for `DISCOVERIES.md`, `docs/findings.md`.
 - Pages: Home, Discoveries, Findings, Hazards, Contribute/Scan (from README), About.
-- Signals page with client-side filter; Modules page (table, shipped) with coverage bars from `coverage.csv`; per-module cards stay Phase 2.
+- Signals page with client-side filter; Modules page (table, shipped) with counts from `coverage.csv`; per-module cards stay Phase 2.
 - `pages.yml` with prepublish gate, build, output scan, internal link check, deploy.
 - Tests: builder canary/tripwire test, hazards-on-page test, signals-count test.
 - Update `AGENTS.md`/README/`.gitignore` in the same PR (the instruction files are load-bearing).

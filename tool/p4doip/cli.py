@@ -1654,7 +1654,7 @@ def cmd_import_legacy(args):
 def cmd_didmap(args):
     """Regenerate docs/did-map.csv and docs/coverage.csv from runs/. did-map: every DID that answered OK plus
     DIDs that exist but refuse with NRC 22/33. coverage: per module, counts only (DIDs tried, answering, refused),
-    for the public site's discovery bars. Values are never exported.
+    for the public site's scan counts. Values are never exported.
     --check exits 1 when either file on disk is stale (used by scripts/prepublish-check.sh)."""
     files = sorted(glob.glob(os.path.join(store.root(), "runs", "*", "scan-*.jsonl")))
     if not files:

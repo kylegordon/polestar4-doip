@@ -242,15 +242,48 @@ def test_modules_page_shows_every_module_and_the_whole_car_share(site):
     tried = _catalogue_tried()
     space = 65536 * len(mods)
     assert "%d of %d data items tried" % (tried, space) in text
-    assert "width:%.1f%%" % (100.0 * tried / space) in text
     assert "<title>Modules" in text and 'aria-current="page">Modules' in text
 
 
-def test_start_here_has_the_whole_car_bar(site):
+def test_start_here_says_how_much_was_asked(site):
     text = page(site, "index.html")
-    tried = _catalogue_tried()
-    assert "%d of %d" % (tried, 65536 * len(yaml.safe_load(open(os.path.join(REPO, "catalogue", "modules.yaml"))))) in text
     assert "asked about" in text and 'href="modules.html"' in text
+
+
+@pytest.mark.parametrize("name", ["index.html", "modules.html", "help.html"])
+def test_scan_state_replaces_the_bars(site, name):
+    text = page(site, name)
+    assert "class=bar" not in text and ">Tried</th>" not in text
+    assert ("Every possible data item on every catalogued module has been tried" in text) != ("Still to finish:" in text)
+
+
+def _scan_state(tmp_path, tried):
+    """The Help wanted page built with every module fully scanned except those in `tried`."""
+    mods = [str(m["addr"]).upper() for m in yaml.safe_load(open(os.path.join(REPO, "catalogue", "modules.yaml")))]
+    root = _tree(tmp_path, "module,dids_tried,dids_answering,refused\n" + "".join(
+        "%s,%d,0,0\n" % (a, tried.get(a, 65536)) for a in mods if tried.get(a, 0) is not None))
+    out = tmp_path / "out"
+    site_build.build(Inputs(str(root), frozenset(INPUTS)), str(out))
+    return (out / "help.html").read_text()
+
+
+def test_scan_state_all_tried(tmp_path):
+    text = _scan_state(tmp_path, {})
+    assert "every catalogued module has been tried." in text
+
+
+def test_scan_state_blocked_reads_are_not_missing(tmp_path):
+    text = _scan_state(tmp_path, {"1301": 65534})  # EE13 and EE14 are blocked
+    assert "has been tried, apart from" in text and "Still to finish" not in text
+
+
+def test_scan_state_names_unfinished_modules(tmp_path):
+    text = _scan_state(tmp_path, {"1301": 65533, "1001": 65535, "1011": None, "1251": 65535})  # None: no coverage row at all
+    assert "<code>1301</code> (65533 of 65536 tried)" in text
+    assert "<code>1001</code> (65535 of 65536 tried)" in text
+    assert "<code>1011</code> (0 of 65536 tried)" in text
+    assert "<code>1251</code> (65535 of 65536 tried)" in text  # caution reads are not blocked: they still count
+    assert "Every possible data item" not in text
 
 
 def test_module_signal_counts_match_the_catalogue(site):
@@ -293,7 +326,7 @@ def test_module_without_a_coverage_row_shows_zero(tmp_path):
     root = _tree(tmp_path, "module,dids_tried,dids_answering,refused\n1001,10,5,1\n")
     out = tmp_path / "out"
     site_build.build(Inputs(str(root), frozenset(INPUTS)), str(out))
-    assert "width:0.0%" in (out / "modules.html").read_text()
+    assert "(0 of 65536 tried)" in (out / "modules.html").read_text()
 
 
 def test_uncatalogued_module_in_coverage_is_left_out(tmp_path):
@@ -303,12 +336,6 @@ def test_uncatalogued_module_in_coverage_is_left_out(tmp_path):
     text = (out / "modules.html").read_text()
     assert "FFFF" not in text
     assert "10 of %d data items tried" % (65536 * len(yaml.safe_load(open(root / "catalogue" / "modules.yaml")))) in text
-
-
-def test_pages_with_coverage_bars_carry_the_bar_style():
-    from p4doip.render import BAR_CSS
-    from p4doip.site import build
-    assert BAR_CSS in build.SITE_CSS  # the bars are empty boxes without it
 
 
 def test_banner_release_comes_from_the_timeline():

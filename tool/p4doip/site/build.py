@@ -15,7 +15,7 @@ from markdown.extensions.toc import slugify as toc_slug
 import yaml
 
 from .. import crosscheck, decode, hazards
-from ..render import BAR_CSS, DID_SPACE, TOKENS, coverage_bar, e
+from ..render import DID_SPACE, TOKENS, e
 from . import gate
 from .inputs import Inputs
 
@@ -46,7 +46,7 @@ NAV = (("index.html", "Start here"), ("modules.html", "Modules"), ("hazards.html
 COVERAGE_COLUMNS = ["module", "dids_tried", "dids_answering", "refused"]  # counts only; see `p4 didmap`
 LABEL = {"C": "Confirmed", "P": "Provisional"}
 
-SITE_CSS = TOKENS + BAR_CSS + """
+SITE_CSS = TOKENS + """
 :root{color-scheme:light dark;--bad:#b3261e}
 @media (prefers-color-scheme: dark){:root{--bad:#ff8a80}}
 *{box-sizing:border-box}
@@ -168,6 +168,21 @@ class Site:
         return {"tried": tried, "space": DID_SPACE * len(self.modules),
                 "answering": sum(c["answering"] for c in self.coverage.values())}
 
+    def scan_state(self) -> str:
+        """One sentence: every data item tried, or which modules are not fully scanned. Blocked reads do not count as missing."""
+        blocked = {(h.module, h.did) for h in self.hazards if h.action == "block"}
+        short, skipped = [], False
+        for addr in self.modules:
+            tried = self.coverage.get(addr, {"tried": 0})["tried"]
+            if tried < DID_SPACE - sum(1 for m, _ in blocked if m == int(addr, 16)):
+                short.append("<code>%s</code> (%d of %d tried)" % (e(addr), tried, DID_SPACE))
+            elif tried < DID_SPACE:
+                skipped = True
+        if short:
+            return "Not every module has been fully scanned yet. Still to finish: %s." % ", ".join(short)
+        return "Every possible data item on every catalogued module has been tried%s." % (
+            ', apart from <a href="hazards.html">reads that are never made</a>' if skipped else "")
+
     def write(self, name: str, title: str, body: str, sources: list[str]) -> None:
         nav = "".join('<a href="%s"%s>%s</a>' % (href, ' aria-current="page"' if href == name else "", label)
                       for href, label in NAV)
@@ -226,14 +241,13 @@ findings against your own car. You do not need to connect anything to read it.</
 </div>
 %(box)s
 <h2>How much of the car have we looked at?</h2>
-<div class="card">%(bar)s <span class="mut">of every possible data item on the %(modules)d catalogued modules has been tried:
-%(tried)d of %(space)d.</span></div>
+<p>%(scan)s</p>
 <p>This is how much we have <em>asked about</em>, not how much we understand. Each module can have up to
 65,536 numbered data items. Most are empty. A scan asks for each one and records which answer; working out
-what an answer means is a separate, slower job. The <a href="modules.html">Modules</a> page has one bar per module.</p>
+what an answer means is a separate, slower job.</p>
 <h2>Where to go next</h2>
 <ul>
-<li><a href="modules.html">Modules</a>: every module, how much of it has been tried and how many signals are decoded.</li>
+<li><a href="modules.html">Modules</a>: every module, how many data items answer and how many signals are decoded.</li>
 <li><a href="findings.html">Findings</a>: what each module is and what has been learned, including leads.</li>
 <li><a href="help.html">Help wanted</a>: what is not decoded yet, open leads and questions, and how you can help.</li>
 <li><a href="signals.html">Signals</a>: every decoded value, searchable, with how sure we are.</li>
@@ -249,7 +263,7 @@ what an answer means is a separate, slower job. The <a href="modules.html">Modul
 </ul>
 <p>Most of this comes from one car; signals read or tested on another owner's car say so in their name. Your car may run
 different software and answer differently.</p>
-""" % dict(c, **cov, bar=coverage_bar(cov["tried"], cov["space"]), box=self.hazard_box(), c=badge("C"), p=badge("P"), u=unconfirmed())
+""" % dict(c, answering=cov["answering"], scan=self.scan_state(), box=self.hazard_box(), c=badge("C"), p=badge("P"), u=unconfirmed())
         self.write("index.html", "Start here", body,
                    ["README.md", "catalogue/signals.yaml", "catalogue/modules.yaml", "docs/coverage.csv"])
 
@@ -266,32 +280,31 @@ different software and answer differently.</p>
             cov = self.coverage.get(addr, {"tried": 0, "answering": 0, "refused": 0})
             rows.append(
                 '<tr><td data-label="Module"><code>%s</code></td><td data-label="Name">%s</td>'
-                '<td data-label="Role">%s</td><td data-label="Tried">%s</td>'
+                '<td data-label="Role">%s</td>'
                 '<td data-label="Answering">%d</td><td data-label="Confirmed">%d</td>'
                 '<td data-label="Provisional">%d</td></tr>' % (
-                    e(addr), t(m.get("label", "")), t(m.get("role", "")), coverage_bar(cov["tried"]),
+                    e(addr), t(m.get("label", "")), t(m.get("role", "")),
                     cov["answering"], per_conf[addr]["C"], per_conf[addr]["P"]))
         tot = self.coverage_totals()
         c = self.counts()
         body = """
-<p>Every catalogued module on this car. The bar is how much of that module's 65,536 possible data
-items we have <b>tried</b>. It says nothing about how much we <b>understand</b>: most data items are empty, and
-an answer still has to be decoded before it becomes a signal.</p>
-<div class="card"><b>Whole car:</b> %s <span class="mut">%d of %d data items tried; %d answered.
+<p>Every catalogued module on this car. %s That says nothing about how much we <b>understand</b>: most data items
+are empty, and an answer still has to be decoded before it becomes a signal.</p>
+<div class="card"><b>Whole car:</b> <span class="mut">%d of %d data items tried; %d answered.
 %d signals are %s and %d are %s.</span></div>
 <ul>
-<li><b>Tried</b>: share of the 65,536 possible data items (DIDs) asked for at least once, in any scan.</li>
+<li><b>Tried</b>: asked for at least once, in any scan. Each module has 65,536 possible data items (DIDs).</li>
 <li><b>Answering</b>: data items that returned a value. Values are not shown here.</li>
 <li>%s and %s: decoded signals in the catalogue (see <a href="signals.html">Signals</a>),
 counted under every module they use.</li>
 </ul>
-<div class="table"><table class="cards"><thead><tr><th>Module</th><th>Name</th><th>Usual role</th><th>Tried</th>
+<div class="table"><table class="cards"><thead><tr><th>Module</th><th>Name</th><th>Usual role</th>
 <th>Answering</th><th>Confirmed</th><th>Provisional</th></tr></thead><tbody>
 %s
 </tbody></table></div>
 <p class="mut">Names and roles are the usual ones for that address on related cars, not read from this car.
 The numbers are counts only; they are regenerated from the project's scan records on every release.</p>
-""" % (coverage_bar(tot["tried"], tot["space"]), tot["tried"], tot["space"], tot["answering"],
+""" % (self.scan_state(), tot["tried"], tot["space"], tot["answering"],
        c["confirmed"], badge("C"), c["provisional"], badge("P"), badge("C"), badge("P"), "\n".join(rows))
         self.write("modules.html", "Modules", body, ["catalogue/modules.yaml", "catalogue/signals.yaml", "docs/coverage.csv"])
 
@@ -571,10 +584,9 @@ r.hidden=!ok;if(ok)n++;});out.textContent=n+" of "+rows.length+" signals shown";
             # One cell per line: the output scan's joined-text view would read adjacent numbers as one.
             rows.append('<tr><td data-label="Module"><code>%s</code> <span class="mut">%s</span></td>'
                         '\n<td data-label="Answering">%d</td>\n<td data-label="With a signal">%d</td>'
-                        '\n<td data-label="Not decoded">%d</td>\n<td data-label="Tried">%s</td></tr>' % (
+                        '\n<td data-label="Not decoded">%d</td></tr>' % (
                             e(addr), t(m.get("label", "")) if m.get("label") not in (None, "", "?") else "no label",
-                            cov["answering"], min(len(decoded[addr]), cov["answering"]), left,
-                            coverage_bar(cov["tried"])))
+                            cov["answering"], min(len(decoded[addr]), cov["answering"]), left))
         unid = ['<li><code>%s</code> %s: %s%s</li>' % (
                     e(addr), t(m["label"]) if m.get("label") not in (None, "", "?") else "", "label only, from related cars" if m.get("status") == "unverified"
                     else "no label anywhere", (" (%s)" % t(m["role"])) if m.get("role") not in (None, "", "?") else "")
@@ -618,9 +630,9 @@ find. If your scan or test turns one up, say how.</li>
 <h2>Data items not decoded yet</h2>
 <p>%(answering)d data items answer on this car; %(decoded)d of them carry a decoded signal. Per module, most
 undecoded first. The full list of what answers is in <a href="%(src)sdocs/did-map.csv">docs/did-map.csv</a>
-(addresses and lengths, no values).</p>
+(addresses and lengths, no values). %(scan)s</p>
 <div class="table"><table class="cards"><thead><tr><th>Module</th><th>Answering</th><th>With a signal</th>
-<th>Not decoded</th><th>Tried</th></tr></thead><tbody>
+<th>Not decoded</th></tr></thead><tbody>
 %(rows)s
 </tbody></table></div>
 <h2>Modules not identified</h2>
@@ -647,7 +659,7 @@ there is none.</p>
 <p>%(n_nf)d searches that found nothing on this car.</p>
 %(nf)s
 """ % {"answering": sum(c["answering"] for c in self.coverage.values()),
-       "decoded": sum(min(len(decoded[a]), c["answering"]) for a, c in self.coverage.items()), "src": SOURCE_URL, "rows": "\n".join(rows),
+       "decoded": sum(min(len(decoded[a]), c["answering"]) for a, c in self.coverage.items()), "src": SOURCE_URL, "rows": "\n".join(rows), "scan": self.scan_state(),
        "n_unid": len(unid), "modules": len(self.modules), "unid": "".join(unid), "n_prov": len(prov), "p": badge("P"),
        "prov": "\n".join(prov), "n_leads": n_leads, "u": unconfirmed(), "leads": "\n".join(leads_html),
        "checks": "".join(checks), "open_anchor": e(toc_slug(self.OPEN_SECTION, "-")),
