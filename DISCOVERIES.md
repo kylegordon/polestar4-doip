@@ -12,7 +12,7 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 
 ## 2026.12.23 - High voltage outside the battery and energy used confirmed; first full fault-code read
 
-One marked test on this car, run remotely at night with the car parked, locked and unplugged. Climate and all four seat heaters were switched on and off twice from Home Assistant while the battery, charger and drive unit values were watched. The high-voltage system came on within seconds of each start and went off about five and a quarter minutes after each stop. Four full snapshots, two with it on and two with it off, were compared with every earlier snapshot to separate values that follow the high-voltage system from values that follow climate.
+Two marked tests on this car, run remotely with the car parked, locked and unplugged. In the first, at night, climate and all four seat heaters were switched on and off twice from Home Assistant while the battery, charger and drive unit values were watched. The high-voltage system came on within seconds of each start and went off about five and a quarter minutes after each stop. Four full snapshots, two with it on and two with it off, were compared with every earlier snapshot to separate values that follow the high-voltage system from values that follow climate. The second, on the morning of 2026-12-23, switched climate alone on and off twice while those values were watched, and confirmed them.
 
 **Now Confirmed**
 
@@ -47,35 +47,40 @@ One marked test on this car, run remotely at night with the car parked, locked a
 
 **New Confirmed**
 
-#### 1631 Front drive motor controller (BCM)
-- `1631:E310`, `1631:E324`, `1631:EEBF`: follow the high-voltage system on and off
-  - Off and on: 01 and 00, 02 and 00, 00 and 01. Both ways on 2026-11-11 (the owner walked away with the key and came back, marked) and again in the night test. One value in all 40 earlier snapshots with the system on and the other in the one with it off.
-
-#### 1635 HV battery (BECM)
-- `1635:4977`, `1635:4978`: 0 with the high-voltage system off, about 490 to 585 with it on
-  - The same two marked rounds. The two are identical in all 44 snapshots. What they measure is not known.
-
-**New Provisional**
+#### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:E395`: 0 with climate off, about 0.025 times the next value with it on
+  - Both marked starts and stops on 2026-12-23. What it measures is not known.
+- `1601:E39E`: 0 with climate off, 2,000 to 7,300 in steps of 10 in a heating run
+  - Both marked starts and stops. It began at 2,000, reached 7,300 within 30 seconds and eased to about 5,000. What it measures is not known.
+- `1601:EE18`: 250 with climate off, 96 in both heating runs
+  - Both marked starts and stops.
+- `1601:EE1C`, `1601:EE1D`: 0 with climate off; the second climbs to just below the first with it on
+  - Both marked starts and stops. The first read 137 to 599.
+  - All five went back within 7 seconds of climate stopping, while the high-voltage system stayed on for five more minutes. None follows the power drawn from the battery well.
 
 #### 1601, 1691 Vehicle dynamics / parking brake (VDDM)
 - `1601:E317`, `1601:E318`, `1601:E31B`, `1601:E31C`, `1601:E433` and the same on `1691`: follow the high-voltage system on and off
-  - One value in every snapshot with it on, another in all three with it off. One marked round.
+  - Changed at all four switches on 2026-12-23 on both addresses. The first and fourth change 2 to 3 seconds before the voltage falls.
 - `1601:EE13`, `1691:EE13`: high voltage outside the battery (x 2 V)
-  - From 0.3 V above to 3.8 V below the charger's DC voltage in 22 snapshots on the first and 15 on the second, 26 to 456 V.
+  - 26 to about 411 V and back twice. From 0.3 V above to 3.8 V below the charger's DC voltage in 22 snapshots on the first and 15 on the second.
+
+#### 1631, 1637 Drive units (BCM, IEM)
+- `1631:E310`, `1631:E324`, `1631:EEBF` and the same on `1637`: follow the high-voltage system on and off
+  - Off and on: 01 and 00, 02 and 00, 00 and 01.
+  - Front: both ways on 2026-11-11 (the owner walked away with the key and came back, marked) and again in the night test. Rear: in the night test and both ways twice on 2026-12-23.
 
 #### 1635 HV battery (BECM)
-- `1635:2060`, `1635:49E9`, `1635:49FA`, `1635:EE24`: follow the high-voltage system on and off
-  - Off and on: 01 and 03, 00 and 40, 00 and 01, 0000 and f000. One value in all 29 snapshots with it on, the other in all three with it off. One marked round.
-
-#### 1637 Rear inverter / e-machine (IEM)
-- `1637:E310`, `1637:E324`, `1637:EEBF`: follow the high-voltage system on and off
-  - The same values as on the front unit. One marked round, in the snapshots.
+- `1635:2060`, `1635:491A`, `1635:49E9`, `1635:49FA`, `1635:EE24`: follow the high-voltage system on and off
+  - Off and on: 01 and 03, 3b80 and 1380, 00 and 40, 00 and 01, 0000 and f000. Changed at all four switches on 2026-12-23. The first and fourth pass through another value for 1 to 3 seconds.
+- `1635:4974`, `1635:4977`, `1635:4978`, `1635:497A`: 0 to 4 with the high-voltage system off, about 490 to 645 with it on
+  - The first and last at all four switches on 2026-12-23; the middle two in marked rounds on 2026-11-11 and in the night test. What they measure is not known.
 
 #### 1650 Charger and charge inlet (CDD)
 - `1650:EE0A`, `1650:EE0B`, `1650:EE0C`, `1650:EE0D`, `1650:FD43`: follow the high-voltage system on and off
-  - Off and on: 00 and 01, 07 and 03, 02 and 04, 00 and 01, 0001 and 0004. One marked round in the snapshots and one more switch-on watched on 2026-12-18. A second switch-off is missing.
+  - Off and on: 00 and 01, 07 and 03, 02 and 04, 00 and 01, 0001 and 0004. Changed at all four switches on 2026-12-23. All but the third change about 3 seconds before the voltage falls.
+  - The second also read 02 once, with the car just awake and high voltage not yet switched on.
 - `1650:FD42`: charger DC voltage, another copy (x 0.1 V)
-  - Within 0.8 V of the confirmed reading in all 33 snapshots with both, 25.5 to 458 V.
+  - Up and down twice with the confirmed reading; within 0.8 V of it in all 33 snapshots with both, 25.5 to 458 V.
 
 **Stronger, still Provisional**
 
@@ -106,12 +111,11 @@ One marked test on this car, run remotely at night with the car parked, locked a
 **Leads**
 
 #### 1601, 1691 Vehicle dynamics / parking brake (VDDM)
-- `1601:D901`, `1601:D902`, `1601:D904`, `1601:D949`, `1601:E35D`, `1601:E362`, `1601:E389`, `1601:E391`, `1601:E392`, `1601:E395`, `1601:E39D`, `1601:E39E`, `1601:EE06`, `1601:EE07`, `1601:EE14` to `1601:EE18`, `1601:EE1A`, `1601:EE1C`, `1601:EE1D`, `1601:EE29` to `1601:EE2B`, `1601:EE2E`, `1601:EE32` and others listed in the findings: follow climate, not the high-voltage system
-  - One fixed value in all eleven snapshots with climate off, eight of them with the high-voltage system on. The US owner saw four of them switch with climate too.
+- `1601:D901`, `1601:D902`, `1601:D904`, `1601:D949`, `1601:E35D`, `1601:E362`, `1601:E389`, `1601:E391`, `1601:E392`, `1601:E39D`, `1601:EE06`, `1601:EE07`, `1601:EE14` to `1601:EE17`, `1601:EE1A`, `1601:EE29` to `1601:EE2B`, `1601:EE2E`, `1601:EE32` and others listed in the findings: follow climate, not the high-voltage system
+  - One fixed value in all eleven snapshots with climate off, eight of them with the high-voltage system on.
 
 #### 1635 HV battery (BECM)
-- `1635:4974`, `1635:4975`, `1635:497A`, `1635:497B`: 0 with the high-voltage system off, within about 10 counts of `1635:4977` with it on
-- `1635:491A`: one value with the high-voltage system on, another with it off
+- `1635:4975`, `1635:497B`: read the same as the confirmed `1635:4974` and `1635:497A` in all 41 snapshots
 
 ## 2026.12.22 - Selected gear, gear stalk, wiper setting, accelerator pedal and steering feel confirmed; tow mode; battery energy counters and energy left
 
