@@ -7,6 +7,7 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 
 - `catalogue/signals.yaml`: new and regraded signals listed in the 2026.12.23 entry of `DISCOVERIES.md`. `cdd_level_fd40` keeps its id and now reads in amps (x 0.1); the four seat heater output names no longer say 100 at every level.
 - `catalogue/dtc.yaml`: first two entries, the battery module codes from Polestar bulletin TJ 37772.
+- `catalogue/hardware.yaml` and `docs/findings.md`: the tyre pressure sensors, their radio format and likely part numbers.
 
 ## 2026-12-22 - Signals from the driver's seat tests and the reference sweep
 

@@ -102,6 +102,16 @@ Two marked tests on this car, run remotely with the car parked, locked and unplu
 - `1A27:F1F4`, `1A28:F1F4`, `1A29:F1F4`: seat heater output
   - Published as 100 at all three levels. It is not fixed: at level 3 for 10 minutes twice, both front seats held 100 for 5.5 and 2.5 minutes and then ran mostly between about 40 and 75. The rear seats held 100 through the first load and dropped twice in the second, once to 0, before returning to 100.
 
+**Tyre pressure sensors, by radio**
+
+- The four wheel sensors were received and decoded with a USB radio receiver in the car on two drives on 2026-12-23. This is the sensors' own radio signal, not a diagnostic reading.
+  - `1A01:281F` is confirmed as the four sensor IDs: all four were received from this car's wheels. The values are not published.
+  - Pressure is one byte x 1.373 kPa, the same step the app uses. The checksum was right on all 141 complete frames.
+  - The two sensors heard best sent every 16 to 17 seconds while driving. Which ID belongs to which wheel is not established.
+  - Sellers list Schrader 8889081697 (also 80002489 or 6600145881, replacement type 3162) for the Polestar 4. It has not been read off a sensor here, and the radio format is closer to a published VDO one, so the maker is not confirmed.
+  - The frame layout is in the findings.
+- Tyre pressure on the diagnostic side is still not found: none of the 249 DIDs watched on the two drives matched the radio pressures.
+
 **Fault codes**
 
 - First full read of the car: 40 modules list 4,741 codes, and nearly all of them read "check not run". `1012`, `1202`, `1251`, `1691` and `1B61` do not answer the request.
