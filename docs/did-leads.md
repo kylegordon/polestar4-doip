@@ -54,7 +54,7 @@ Decode rests on values seen on the car; no full payload hex in the docs (or labe
 | `1635` | `496D`,`496B` | SOH? constant 10000 = 100.00 % (Polestar 2 scaling); tracking unproven | findings.md § 1635 |
 | `1635` | `4898` | nominal pack energy, 100000 Wh | findings.md § 1635 |
 | `1635` | `DA06` | nominal capacity, 242,730,000 uAh | findings.md § 1635 |
-| `1635` | `4805` | landed as `hv_voltage_4805` (P, 2026-12-22) | findings.md § 1635 |
+| `1635` | `4805` | landed as `hv_voltage_4805` (C, 2026-12-22) | findings.md § 1635 |
 | `1635` | `49EC` | charge counter: 0 -> 46-54 in a 7 kW AC charge; scale unknown | findings.md § 1635 |
 | `1701` | `F449` | accelerator pedal (OBD PID 49): `00` at rest/regen/brake, `06`-`6A` pulling away; scale not established | findings.md § 1701; DISCOVERIES.md entry 2026.11.13 |
 | `1656` | `D110` | catalogued as `supply_v_d110_1656` (C, 2026-12-18): follows the 12 V rail, typically 0.1 V higher, not the pack current | findings.md § 1656; modules.md row 1656 |

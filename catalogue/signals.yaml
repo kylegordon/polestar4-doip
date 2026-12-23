@@ -58,7 +58,9 @@
 # EE13 (r 0.9998 between snapshots) by 384-464 Wh per Ah, the pack voltage (497C 387-457 V; steps under 200 Wh are coarse). 0343 stood
 # still in 14 discharge-only steps and rose with 0300 still or +1 in four charging steps on 2026-12-16: 401-409 Wh per Ah of EE14, 497C 405.7-409.2 V.
 # 0343 also rose 879 between 2 snapshots on 2026-11-22 with a 10 km drive between them and EE14 unchanged: it counts regen, EE14 does not.
-- {id: energy_discharged, module: "1635", did: "0300", name: "Accumulated energy out of the HV battery (Wh, gross: regen not netted off)", type: u, unit: " Wh", confidence: P,
+# 0300 C: 2026-12-22 (watch-nighttest.log, unplugged, marked): two remote climate starts and stops. Rose 788 and 842 Wh over the two loads, against 789 and 841 Wh from pack current
+# (4802) x voltage (1601 E3A1), and did not move in either spell with the high-voltage system off. 0343 did not move all night (nothing charging): still P.
+- {id: energy_discharged, module: "1635", did: "0300", name: "Accumulated energy out of the HV battery (Wh, gross: regen not netted off)", type: u, unit: " Wh", confidence: C,
    examples: [{raw: "0064895f", value: 6588767}]}
 - {id: energy_charged, module: "1635", did: "0343", name: "Accumulated energy into the HV battery (Wh, plug charging and regen)", type: u, unit: " Wh", confidence: P,
    examples: [{raw: "0066d748", value: 6739784}]}
@@ -113,8 +115,9 @@
 # only about 75 W on 12 V). The rail 1635:4947 is P; C rests on the load steps themselves. C.
 - {id: cdd_level_ee06, module: "1650", did: "EE06", name: "12 V output current (0.1 A)", type: u, scale: 0.1, unit: " A", confidence: C,
    examples: [{raw: "0108", value: 26.4}, {raw: "0140", value: 32.0}]}
-- {id: cdd_level_fd40, module: "1650", did: "FD40", name: "Follows the 12 V output current (1650 EE06) closely (unit not known)", type: u, confidence: P,
-   examples: [{raw: "0153", value: 339}]}
+# FD40 C: 0 with the high-voltage system off, and up and back to 0 at both marked starts and stops of the 2026-12-22 night test, with EE06; median ratio to EE06 1.002 over 1,158 readings.
+- {id: cdd_level_fd40, module: "1650", did: "FD40", name: "12 V output current, second reading (0.1 A)", type: u, scale: 0.1, unit: " A", confidence: C,
+   examples: [{raw: "0153", value: 33.9}]}
 - {id: cdd_level_ee09, module: "1650", did: "EE09", name: "12 V output power (W)", type: u, unit: " W", confidence: C,
    examples: [{raw: "0162", value: 354}, {raw: "01b2", value: 434}]}
 # EE24 is the charge cable lock (2026-12-11, actions in local/session-log.md; detail in docs/findings.md 1650). Cable in:
@@ -370,16 +373,49 @@
 # -0.9 to +0.25 V in 23 on 1601 and -0.2 to +0.75 V in 10 on 1691. On 2026-12-10 23:37 EE80 read 0 and 4805 27.5 V with 497C at 391.8 V and E3A1 at 392 V.
 # The high-voltage system was off then: E300 read 27 V (1631) and 39 V (1637) and the charger's EE00 26 V in the same snapshot. So EE80 and 4805
 # read the voltage outside the battery, 497C, 4803 and E3A1 the pack itself. The only snapshot with it off.
-- {id: hv_voltage_ee80, module: "1635", did: "EE80", name: "High voltage outside the battery (matches the pack voltage with the high-voltage system on; 0 with it off)", type: u, scale: 0.01, unit: " V", confidence: P,
+# EE80, 4805 C: 2026-12-22 (watch-nighttest.log, unplugged, marked): two remote climate starts and stops switched the high-voltage system on (23:36:05, 23:54:10) and off
+# (23:51:28, 00:09:32, about 5 min 15 s after climate stopped). EE80 0 -> 413 -> 0 -> 412 -> 0 V, 4805 27.5 -> 414 -> 27.5 -> 412 -> 27.5 V, while the pack
+# (E3A1) stayed at 410 to 413 V. E3A1 had no clear step of its own there: still P.
+- {id: hv_voltage_ee80, module: "1635", did: "EE80", name: "High voltage outside the battery (matches the pack voltage with the high-voltage system on; 0 with it off)", type: u, scale: 0.01, unit: " V", confidence: C,
    examples: [{raw: "a00a", value: 409.7}]}
-- {id: hv_voltage_4805, module: "1635", did: "4805", name: "High voltage outside the battery, second reading (matches the pack voltage with the high-voltage system on; 27.5 V with it off)", type: u, scale: 0.01, unit: " V", confidence: P,
+- {id: hv_voltage_4805, module: "1635", did: "4805", name: "High voltage outside the battery, second reading (matches the pack voltage with the high-voltage system on; 27.5 V with it off)", type: u, scale: 0.01, unit: " V", confidence: C,
    examples: [{raw: "9ff6", value: 409.5}]}
+# High-voltage state flags (P, 2026-12-23): off, on, on, off in the four night test snapshots, and the same split in all earlier snapshots (27 on, 1 off).
+- {id: hv_state_2060, module: "1635", did: "2060", name: "Follows the high-voltage system on/off", values: {"01": "high voltage off", "03": "high voltage on"}, confidence: P,
+   examples: [{raw: "03", value: "high voltage on"}, {raw: "01", value: "high voltage off"}]}
+- {id: hv_state_49e9, module: "1635", did: "49E9", name: "Follows the high-voltage system on/off", values: {"00": "high voltage off", "40": "high voltage on"}, confidence: P,
+   examples: [{raw: "40", value: "high voltage on"}, {raw: "00", value: "high voltage off"}]}
+- {id: hv_state_49fa, module: "1635", did: "49FA", name: "Follows the high-voltage system on/off", values: {"00": "high voltage off", "01": "high voltage on"}, confidence: P,
+   examples: [{raw: "01", value: "high voltage on"}, {raw: "00", value: "high voltage off"}]}
+- {id: hv_state_ee24, module: "1635", did: "EE24", name: "Follows the high-voltage system on/off", values: {"0000": "high voltage off", "f000": "high voltage on"}, confidence: P,
+   examples: [{raw: "f000", value: "high voltage on"}, {raw: "0000", value: "high voltage off"}]}
+# 4977/4978 C: 0 with the high-voltage system off, about 490 to 585 with it on, identical in all 44 snapshots. Both ways on 2026-11-11 (watch-drive3, marked, see 1631 E310)
+# and again over the 2026-12-22 night test. Not the pack voltage or current; what it measures is not known.
+- {id: hv_level_4977, module: "1635", did: "4977", name: "0 with the high-voltage system off, about 490 to 585 with it on (meaning and unit unknown)", type: u, confidence: C,
+   examples: [{raw: "0217", value: 535}, {raw: "0000", value: 0}]}
+- {id: hv_level_4978, module: "1635", did: "4978", name: "0 with the high-voltage system off, about 490 to 585 with it on (meaning and unit unknown)", type: u, confidence: C,
+   examples: [{raw: "0217", value: 535}, {raw: "0000", value: 0}]}
 - {id: pack_voltage_e3a1, module: "1601,1691", did: "E3A1", name: "HV pack voltage (0.25 V steps)", type: u, scale: 0.01, unit: " V", confidence: P,
    examples: [{raw: "9fdd", value: 409.25}]}
 # E3A0 P (2026-12-22 reference sweep): x 0.1 V within 0.9 V of 1650 EE00 in every snapshot with both (18 on 1601, 11 on 1691), 388 to 457 V and
 # also with the high-voltage system off (2026-12-10: 25.6 against 26.3 V).
-- {id: charger_dc_voltage_e3a0, module: "1601,1691", did: "E3A0", name: "Charger DC voltage, second copy", type: u, scale: 0.1, unit: " V", confidence: P,
+# C: 26 -> 417 -> 26 -> 415 -> 26 V on both addresses at the same four steps of the 2026-12-22 night test; median ratio to EE00 0.9998 (980 readings each).
+- {id: charger_dc_voltage_e3a0, module: "1601,1691", did: "E3A0", name: "Charger DC voltage, second copy", type: u, scale: 0.1, unit: " V", confidence: C,
    examples: [{raw: "101f", value: 412.7}]}
+# EE13 P: x 2 V, 0.3 V above to 3.8 V below the charger's DC voltage (1650 EE00) in 22 snapshots on 1601 and 15 on 1691, including three with the high-voltage system off (26 V).
+- {id: hv_voltage_1601_ee13, module: "1601,1691", did: "EE13", name: "High voltage outside the battery (2 V steps)", type: u, scale: 2, unit: " V", confidence: P,
+   examples: [{raw: "00cd", value: 410}]}
+# High-voltage state flags (P, 2026-12-23): off, on, on, off in the four night test snapshots on both addresses, and the same split in every earlier snapshot.
+- {id: hv_state_e317, module: "1601,1691", did: "E317", name: "Follows the high-voltage system on/off", values: {"00": "high voltage off", "80": "high voltage on"}, confidence: P,
+   examples: [{raw: "80", value: "high voltage on"}, {raw: "00", value: "high voltage off"}]}
+- {id: hv_state_e318, module: "1601,1691", did: "E318", name: "Follows the high-voltage system on/off", values: {"00": "high voltage off", "01": "high voltage on"}, confidence: P,
+   examples: [{raw: "01", value: "high voltage on"}, {raw: "00", value: "high voltage off"}]}
+- {id: hv_state_e31b, module: "1601,1691", did: "E31B", name: "Follows the high-voltage system on/off", values: {"00": "high voltage off", "01": "high voltage on"}, confidence: P,
+   examples: [{raw: "01", value: "high voltage on"}, {raw: "00", value: "high voltage off"}]}
+- {id: hv_state_e31c, module: "1601,1691", did: "E31C", name: "Follows the high-voltage system on/off", values: {"00": "high voltage off", "80": "high voltage on"}, confidence: P,
+   examples: [{raw: "80", value: "high voltage on"}, {raw: "00", value: "high voltage off"}]}
+- {id: hv_state_e433, module: "1601,1691", did: "E433", name: "Follows the high-voltage system on/off", values: {"300b0000": "high voltage off", "30030000": "high voltage on"}, confidence: P,
+   examples: [{raw: "30030000", value: "high voltage on"}, {raw: "300b0000", value: "high voltage off"}]}
 - {id: cell_v_mean, module: "1635", did: "DA1D", name: Mean cell voltage, type: u, scale: 0.000001, unit: " V", confidence: P,
    examples: [{raw: "003bb140", value: 3.912}]}
 # 4907/4908, EE02, 489C/489E: decodes from a US owner (issue 2), checked against this car's 2026-11-11 snapshots
@@ -658,13 +694,15 @@
    examples: [{raw: "01", value: "on"}, {raw: "00", value: "off"}]}
 # F1F4: two level 3 cycles per seat (passenger and rear 2026-11-22, driver 2026-12-16).
 # All four also held 100 through the short 1/2 steps on 2026-12-16. This is not the selected level.
-- {id: seat_heater_output, module: "1A28", did: "F1F4", name: "Passenger seat heater output (0 off, 100 seen at all three levels)", len: 1, type: u, confidence: C,
+# 2026-12-22, all four at level 3 for 10 minutes twice: the front pair held 100 for 5.5 and 2.5 minutes, then ran
+# mostly between about 40 and 75; the rear pair held 100 all through the first and dropped twice (to 0 once) in the second, returning to 100. 0 at both stops.
+- {id: seat_heater_output, module: "1A28", did: "F1F4", name: "Passenger seat heater output (0 off, up to 100 while heating; falls after some minutes at level 3)", len: 1, type: u, confidence: C,
    examples: [{raw: "64", value: 100}]}
-- {id: seat_heater_output_driver, module: "1A27", did: "F1F4", name: "Driver seat heater output (0 off, 100 seen at all three levels)", len: 1, type: u, confidence: C,
+- {id: seat_heater_output_driver, module: "1A27", did: "F1F4", name: "Driver seat heater output (0 off, up to 100 while heating; falls after some minutes at level 3)", len: 1, type: u, confidence: C,
    examples: [{raw: "64", value: 100}]}
-- {id: seat_heater_output_rear_left, module: "1A29", did: "F1F4", name: "Rear left seat heater output (0 off, 100 seen at all three levels)", offset: 0, len: 1, type: u, confidence: C,
+- {id: seat_heater_output_rear_left, module: "1A29", did: "F1F4", name: "Rear left seat heater output (0 off, up to 100 while heating; falls after some minutes at level 3)", offset: 0, len: 1, type: u, confidence: C,
    examples: [{raw: "6400", value: 100}, {raw: "0064", value: 0}]}
-- {id: seat_heater_output_rear_right, module: "1A29", did: "F1F4", name: "Rear right seat heater output (0 off, 100 seen at all three levels)", offset: 1, len: 1, type: u, confidence: C,
+- {id: seat_heater_output_rear_right, module: "1A29", did: "F1F4", name: "Rear right seat heater output (0 off, up to 100 while heating; falls after some minutes at level 3)", offset: 1, len: 1, type: u, confidence: C,
    examples: [{raw: "6400", value: 0}, {raw: "0064", value: 100}]}
 # 40A3 recline: C on 2026-12-18 (watch-chassisrecline.log): each side fully back (530-531) and fully upright (18-19) twice, left on its own,
 # right on its own, then both one after the other; the other side stayed put each time it was not moved. 2026-11-14 added one upright move on each side.
@@ -743,8 +781,24 @@
 # V2L (2026-12-20, marked): a fixed 3215 the whole time V2L ran (did not move with the load), 0 at both stops, 3215 at both starts.
 - {id: ac_charge_power, module: "1650", did: "EE1C", name: "AC charge power (a fixed 3215 while V2L runs)", len: 2, type: u, unit: " W", confidence: C,
    examples: [{raw: "1ac6", value: 6854}, {raw: "0000", value: 0}, {raw: "0c8f", value: 3215}]}
-- {id: charger_dc_voltage, module: "1650", did: "EE00", name: "Charger DC voltage (reads ~1 % above the 1635 pack voltage)", len: 2, type: u, scale: 0.1, unit: " V", confidence: P,
+# EE00 C: 25.5 -> 416 -> 26 -> 415 -> 25.5 V at the four high-voltage steps of the 2026-12-22 night test (see 1635 EE80).
+- {id: charger_dc_voltage, module: "1650", did: "EE00", name: "Charger DC voltage (reads ~1 % above the 1635 pack voltage)", len: 2, type: u, scale: 0.1, unit: " V", confidence: C,
    examples: [{raw: "112b", value: 439.5}]}
+# High-voltage state flags (P, 2026-12-23): off, on, on, off in the four night test snapshots, and one watched switch-on (2026-12-18 19:11:02, watch-twelvev). In every other
+# log (865 readings) they read the on value. A second watched switch-off is missing.
+- {id: hv_state_ee0a, module: "1650", did: "EE0A", name: "Follows the high-voltage system on/off", values: {"00": "high voltage off", "01": "high voltage on"}, confidence: P,
+   examples: [{raw: "01", value: "high voltage on"}, {raw: "00", value: "high voltage off"}]}
+- {id: hv_state_ee0b, module: "1650", did: "EE0B", name: "Follows the high-voltage system on/off", values: {"07": "high voltage off", "03": "high voltage on"}, confidence: P,
+   examples: [{raw: "03", value: "high voltage on"}, {raw: "07", value: "high voltage off"}]}
+- {id: hv_state_ee0c, module: "1650", did: "EE0C", name: "Follows the high-voltage system on/off", values: {"02": "high voltage off", "04": "high voltage on"}, confidence: P,
+   examples: [{raw: "04", value: "high voltage on"}, {raw: "02", value: "high voltage off"}]}
+- {id: hv_state_ee0d, module: "1650", did: "EE0D", name: "Follows the high-voltage system on/off", values: {"00": "high voltage off", "01": "high voltage on"}, confidence: P,
+   examples: [{raw: "01", value: "high voltage on"}, {raw: "00", value: "high voltage off"}]}
+- {id: hv_state_fd43, module: "1650", did: "FD43", name: "Follows the high-voltage system on/off", values: {"0001": "high voltage off", "0004": "high voltage on"}, confidence: P,
+   examples: [{raw: "0004", value: "high voltage on"}, {raw: "0001", value: "high voltage off"}]}
+# FD42 P: within 0.8 V of EE00 in all 33 snapshots (12 days, 25.5 to 457.8 V).
+- {id: charger_dc_voltage_fd42, module: "1650", did: "FD42", name: "Charger DC voltage, another copy", type: u, scale: 0.1, unit: " V", confidence: P,
+   examples: [{raw: "110c", value: 436.4}]}
 - {id: horn_sounding, module: "1A01", did: "41F2", name: Horn sounding, values: {"00": "off", "80": "sounding"}, confidence: C,
    examples: [{raw: "80", value: "sounding"}, {raw: "00", value: "off"}]}
 - {id: mobileye_uptime, module: "1301", did: "EE04", name: Mobileye unit uptime, type: u, scale: 0.001, unit: " s", confidence: P,
@@ -904,8 +958,24 @@
 # about 1 % low at 0.25). With high voltage off it collapses while the pack stays up: 2026-12-10 23:37 snapshot front 109, rear 156 counts
 # with the pack at 391.8 V. One marked round on 2026-11-11 (watch-drive3, front only): 06c6 -> 008b at 19:55:09, 8 min after the mark
 # "parked, user walking away with keys" (19:47:14), and 006e -> 06c7 at 20:02:00, 45 s after "user back at car" (20:01:15). One round: P.
-- {id: drive_unit_hv_voltage, module: "1631,1637", did: "E300", name: "High voltage at the drive unit (matches the pack voltage with the high-voltage system on; collapses when it is off)", type: u, scale: 0.25, unit: " V", confidence: P,
+# C: 2026-12-22 night test, both units: 27 (front) and 42 V (rear) -> 414 and 412 -> 27 and 40 -> 412 and 410 -> 27 and 42 at the four high-voltage steps.
+- {id: drive_unit_hv_voltage, module: "1631,1637", did: "E300", name: "High voltage at the drive unit (matches the pack voltage with the high-voltage system on; collapses when it is off)", type: u, scale: 0.25, unit: " V", confidence: C,
    examples: [{raw: "070c", value: 451.0}, {raw: "006d", value: 27.25}]}
+# High-voltage state flags (2026-12-23): one value in all snapshots with the high-voltage system on (climate on or off, charging, driving), the other in all three with it off.
+# 1631 C: both ways on 2026-11-11 (watch-drive3, 19:55:09 off and 20:02:00 on, after the owner left with the key and came back, both marked) and again over the
+# 2026-12-22 night test (snapshots off, on, on, off). 1637 P: the night test only. What each one means beyond that is not known.
+- {id: hv_state_1631_e310, module: "1631", did: "E310", name: "Follows the high-voltage system on/off", values: {"01": "high voltage off", "00": "high voltage on"}, confidence: C,
+   examples: [{raw: "00", value: "high voltage on"}, {raw: "01", value: "high voltage off"}]}
+- {id: hv_state_1637_e310, module: "1637", did: "E310", name: "Follows the high-voltage system on/off", values: {"01": "high voltage off", "00": "high voltage on"}, confidence: P,
+   examples: [{raw: "00", value: "high voltage on"}, {raw: "01", value: "high voltage off"}]}
+- {id: hv_state_1631_e324, module: "1631", did: "E324", name: "Follows the high-voltage system on/off", values: {"02": "high voltage off", "00": "high voltage on"}, confidence: C,
+   examples: [{raw: "00", value: "high voltage on"}, {raw: "02", value: "high voltage off"}]}
+- {id: hv_state_1637_e324, module: "1637", did: "E324", name: "Follows the high-voltage system on/off", values: {"02": "high voltage off", "00": "high voltage on"}, confidence: P,
+   examples: [{raw: "00", value: "high voltage on"}, {raw: "02", value: "high voltage off"}]}
+- {id: hv_state_1631_eebf, module: "1631", did: "EEBF", name: "Follows the high-voltage system on/off", values: {"00": "high voltage off", "01": "high voltage on"}, confidence: C,
+   examples: [{raw: "01", value: "high voltage on"}, {raw: "00", value: "high voltage off"}]}
+- {id: hv_state_1637_eebf, module: "1637", did: "EEBF", name: "Follows the high-voltage system on/off", values: {"00": "high voltage off", "01": "high voltage on"}, confidence: P,
+   examples: [{raw: "01", value: "high voltage on"}, {raw: "00", value: "high voltage off"}]}
 # EEB8 on both drive units (P, 2026-12-20, from the logs): x 0.25 V it reads the pack voltage 1635:497C in all 33 snapshots that read
 # both (eight days, 2026-11-11 to 2026-12-18, 391.8-457.0 V): 0.2497-0.2500 V per count at the front, 0.2494-0.2500 at the rear. Unlike
 # E300 it holds with the high-voltage system off: 2026-12-10 23:37 snapshot 1568 front and rear with the pack at 391.8 V, E300 at 109

@@ -3,3 +3,5 @@
 # An empty or missing file is fine: `p4 dtc` still prints the code and the UDS status bits.
 #
 # - {dtc: "D12345", name: "example", module: "1601", source: "DISCOVERIES.md 2026-11-13"}
+- {dtc: "0AA800", name: "P0AA800, one of the two battery module codes in Polestar bulletin TJ 37772 (CDD replacement); supported, not set on 2026-12-22", module: "1635", source: "https://static.nhtsa.gov/odi/tsbs/2026/MC-11037949-0001.pdf"}
+- {dtc: "127900", name: "P127900, one of the two battery module codes in Polestar bulletin TJ 37772 (CDD replacement); supported, not set on 2026-12-22", module: "1635", source: "https://static.nhtsa.gov/odi/tsbs/2026/MC-11037949-0001.pdf"}

@@ -3,6 +3,11 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-23 - Signals from the unplugged night test
+
+- `catalogue/signals.yaml`: new and regraded signals listed in the 2026.12.23 entry of `DISCOVERIES.md`. `cdd_level_fd40` keeps its id and now reads in amps (x 0.1); the four seat heater output names no longer say 100 at every level.
+- `catalogue/dtc.yaml`: first two entries, the battery module codes from Polestar bulletin TJ 37772.
+
 ## 2026-12-22 - Signals from the driver's seat tests and the reference sweep
 
 - `catalogue/signals.yaml`: new and regraded signals listed in the 2026.12.22 entry of `DISCOVERIES.md`. `stalk_push_d920` and `stalk_hold_da02` keep their ids; their names and values now say push towards N or D.

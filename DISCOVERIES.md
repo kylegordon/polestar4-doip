@@ -10,6 +10,109 @@ New Provisional, Stronger, still Provisional, Corrections, Leads, Not found). Wi
 heading per module from catalogue/modules.yaml (a short group name when one heading covers several modules), in address order. Each signal is one bullet, "`MODULE:DID` plain name", in DID order,
 with the evidence as plain sub-bullets that name other signals in words, not codes. -->
 
+## 2026.12.23 - High voltage outside the battery and energy used confirmed; first full fault-code read
+
+One marked test on this car, run remotely at night with the car parked, locked and unplugged. Climate and all four seat heaters were switched on and off twice from Home Assistant while the battery, charger and drive unit values were watched. The high-voltage system came on within seconds of each start and went off about five and a quarter minutes after each stop. Four full snapshots, two with it on and two with it off, were compared with every earlier snapshot to separate values that follow the high-voltage system from values that follow climate.
+
+**Now Confirmed**
+
+#### 1601, 1691 Vehicle dynamics / parking brake (VDDM)
+- `1601:E3A0`, `1691:E3A0`: charger DC voltage, second copy (x 0.1 V)
+  - 26 to about 416 V and back twice, with the charger's own reading; the two agree within 0.3 % in nine readings out of ten.
+  - Both addresses stepped together each time, so `1691` is now marked confirmed as a second address of the same module.
+
+#### 1631 Front drive motor controller (BCM)
+- `1631:E300`: high voltage at the front drive unit (x 0.25 V)
+  - 27 to 414 V and back at the first start and stop, 27 to 412 V and back at the second. A marked round on 2026-11-11 did the same.
+
+#### 1635 HV battery (BECM)
+- `1635:0300`: accumulated energy out of the HV battery (Wh)
+  - Rose 788 and 842 Wh over the two loads. Pack current times pack voltage over the same minutes gives 789 and 841 Wh.
+  - Did not move in either spell with the high-voltage system off.
+- `1635:4805`: high voltage outside the battery, second reading (x 0.01 V)
+  - 27.5 V with the high-voltage system off, about 413 V with it on, both ways twice, while the pack itself stayed at 410 to 413 V.
+- `1635:EE80`: high voltage outside the battery (x 0.01 V)
+  - 0 with the high-voltage system off, about 413 V with it on, both ways twice.
+
+#### 1637 Rear inverter / e-machine (IEM)
+- `1637:E300`: high voltage at the rear drive unit (x 0.25 V)
+  - 42 to 412 V and back at the first start and stop, 39 to 410 V and back at the second.
+
+#### 1650 Charger and charge inlet (CDD)
+- `1650:EE00`: charger DC voltage (x 0.1 V)
+  - 25.5 to about 416 V and back twice.
+- `1650:FD40`: 12 V output current, second reading (x 0.1 A)
+  - Rose from 0 at both starts and returned to 0 at both stops with the confirmed 12 V output current; the middle ratio between the two is 1.002 over 1,158 readings.
+  - Published before as a level that follows the output current, unit not known.
+
+**New Confirmed**
+
+#### 1631 Front drive motor controller (BCM)
+- `1631:E310`, `1631:E324`, `1631:EEBF`: follow the high-voltage system on and off
+  - Off and on: 01 and 00, 02 and 00, 00 and 01. Both ways on 2026-11-11 (the owner walked away with the key and came back, marked) and again in the night test. One value in all 40 earlier snapshots with the system on and the other in the one with it off.
+
+#### 1635 HV battery (BECM)
+- `1635:4977`, `1635:4978`: 0 with the high-voltage system off, about 490 to 585 with it on
+  - The same two marked rounds. The two are identical in all 44 snapshots. What they measure is not known.
+
+**New Provisional**
+
+#### 1601, 1691 Vehicle dynamics / parking brake (VDDM)
+- `1601:E317`, `1601:E318`, `1601:E31B`, `1601:E31C`, `1601:E433` and the same on `1691`: follow the high-voltage system on and off
+  - One value in every snapshot with it on, another in all three with it off. One marked round.
+- `1601:EE13`, `1691:EE13`: high voltage outside the battery (x 2 V)
+  - From 0.3 V above to 3.8 V below the charger's DC voltage in 22 snapshots on the first and 15 on the second, 26 to 456 V.
+
+#### 1635 HV battery (BECM)
+- `1635:2060`, `1635:49E9`, `1635:49FA`, `1635:EE24`: follow the high-voltage system on and off
+  - Off and on: 01 and 03, 00 and 40, 00 and 01, 0000 and f000. One value in all 29 snapshots with it on, the other in all three with it off. One marked round.
+
+#### 1637 Rear inverter / e-machine (IEM)
+- `1637:E310`, `1637:E324`, `1637:EEBF`: follow the high-voltage system on and off
+  - The same values as on the front unit. One marked round, in the snapshots.
+
+#### 1650 Charger and charge inlet (CDD)
+- `1650:EE0A`, `1650:EE0B`, `1650:EE0C`, `1650:EE0D`, `1650:FD43`: follow the high-voltage system on and off
+  - Off and on: 00 and 01, 07 and 03, 02 and 04, 00 and 01, 0001 and 0004. One marked round in the snapshots and one more switch-on watched on 2026-12-18. A second switch-off is missing.
+- `1650:FD42`: charger DC voltage, another copy (x 0.1 V)
+  - Within 0.8 V of the confirmed reading in all 33 snapshots with both, 25.5 to 458 V.
+
+**Stronger, still Provisional**
+
+#### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:E4A2`: energy left in the HV battery (x 5 Wh)
+  - Fell 780 and 860 Wh over the two loads. A marked rise is missing.
+
+#### 1635 HV battery (BECM)
+- `1635:49F6`: charge needed to fill the HV battery (raw count)
+  - Rose 39 and 42 over the two loads. A marked fall is missing.
+- `1635:49F7`: charge left in the HV battery (raw count)
+  - Fell 39 and 43. A marked rise is missing.
+- `1635:4A23`: energy left in the HV battery (Wh)
+  - Fell 789 and 844 Wh where 789 and 841 Wh were drawn. A marked rise is missing.
+
+**Corrections**
+
+#### 1A27, 1A28, 1A29 Seats (SMD, SMP, SMB)
+- `1A27:F1F4`, `1A28:F1F4`, `1A29:F1F4`: seat heater output
+  - Published as 100 at all three levels. It is not fixed: at level 3 for 10 minutes twice, both front seats held 100 for 5.5 and 2.5 minutes and then ran mostly between about 40 and 75. The rear seats held 100 through the first load and dropped twice in the second, once to 0, before returning to 100.
+
+**Fault codes**
+
+- First full read of the car: 40 modules list 4,741 codes, and nearly all of them read "check not run". `1012`, `1202`, `1251`, `1691` and `1B61` do not answer the request.
+- The driver assistance camera computer (`1301`) had seven codes confirmed and failing at the time. The car was locked and empty, and one of the seven was already failing and two more already confirmed on 2026-11-14, so this is not evidence of a real fault.
+- The battery module supports the two codes per Polestar bulletin TJ 37772 (replacement of the combined charger unit). Neither is set. The full list is in the findings.
+
+**Leads**
+
+#### 1601, 1691 Vehicle dynamics / parking brake (VDDM)
+- `1601:D901`, `1601:D902`, `1601:D904`, `1601:D949`, `1601:E35D`, `1601:E362`, `1601:E389`, `1601:E391`, `1601:E392`, `1601:E395`, `1601:E39D`, `1601:E39E`, `1601:EE06`, `1601:EE07`, `1601:EE14` to `1601:EE18`, `1601:EE1A`, `1601:EE1C`, `1601:EE1D`, `1601:EE29` to `1601:EE2B`, `1601:EE2E`, `1601:EE32` and others listed in the findings: follow climate, not the high-voltage system
+  - One fixed value in all eleven snapshots with climate off, eight of them with the high-voltage system on. The US owner saw four of them switch with climate too.
+
+#### 1635 HV battery (BECM)
+- `1635:4974`, `1635:4975`, `1635:497A`, `1635:497B`: 0 with the high-voltage system off, within about 10 counts of `1635:4977` with it on
+- `1635:491A`: one value with the high-voltage system on, another with it off
+
 ## 2026.12.22 - Selected gear, gear stalk, wiper setting, accelerator pedal and steering feel confirmed; tow mode; battery energy counters and energy left
 
 Marked tests from the driver's seat confirmed the selected gear, the gear stalk, the wiper setting and two signals first found by [Voytech00](https://github.com/Voytech00) on a US-spec car ([issue #2](https://github.com/kylegordon/polestar4-doip/issues/2)). The Provisional battery, voltage and gear direction values were found by comparing earlier snapshots and logs (2026-11-11 to 2026-12-20) with confirmed ones and have had no marked test yet.
