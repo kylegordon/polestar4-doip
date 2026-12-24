@@ -85,6 +85,11 @@ When they do apply, they replace the contributor rules. The shared rules in `AGE
   excluded, restart `p4-run`), and (6) tell the owner, after each run or at the end of the day, the findings,
   what to do on the next drive, what the in-car laptop will scan and watch next (and why), and whether the unreleased changes are worth a release now (with the reason). Queue a new pairwise question in `catalogue/checks.yaml`
   (our own wording, no confidence field; never a minimum number of days: evidence is steps and paired reads, not time passing, owner 2026-12-21) rather than in notes; keep extra scripts in `local/analysis/<run>/`.
+  Radio data (owner 2026-12-24): if the in-car laptop's radio receiver (SDR) recorded during the runs (`tpms-sdr/data/<start time>/rx.json`
+  there), it is part of the same analysis. Copy those files to `local/tpms-<day>/car/`, decode them, and compare each tyre sensor's pressure and
+  temperature with every DID watched while it transmitted and with any snapshot taken on the drive (reuse the latest `local/tpms-*/` scripts:
+  `frames.py`, `dids2.py`, `wheel.py`). Report the sends per sensor, the DIDs compared and any match, or that there was no radio data. The files hold
+  sensor IDs: `local/` only, never printed or published.
   To save tokens (owner 2026-12-20), steps (1)-(3) and the reference sweep run as one script that writes a short
   report of hits: reuse and extend the latest `local/analysis/` script rather than writing a new one each time, read
   the report once, and open raw `runs/` lines only for the hits being graded.
