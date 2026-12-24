@@ -1133,6 +1133,11 @@
 # 4A34 against the 1601 EE20 byte: 10.7 counts per C, r 0.991 (86 pairs); 1637 EE9A r 0.976 (227), 1631 EE9A r 0.952 (249).
 # EE9A and EE20 (byte - 40) agree within 1 C in every snapshot and ran 7 to 36 C on drives. 1650 EE1F byte 0 - 40: close to them unless charging or recently charged;
 # it climbs on AC charge (24 to 32 C overnight 2026-12-12) and falls 2 to 4 C within 5 min of most charge stops.
+# 1601 413A against the two loops, all drive logs with 413A and 4804 (2026-11-23 to 2026-12-24; local analysis steps413.py, join.py): with 413A at 700 (40 s or
+# more after the change) 4804 is within 1.5 C of 4A34 in all 199 samples of 28 logs, and 3 to 13 C above the pack; at 390 in 7 % of 285 samples of 35 logs,
+# median 7 C below. 390 -> 700: 4804 rose 18 of 18 times (nine days); 700 -> 390: it fell 13 of 13 (eight days); changes under 20 s left out. It mostly holds until the switch. Two modules
+# with different scales meeting like this supports both scales. No marked step: P. 1631/1637 E305 (byte - 50), four drive logs on 2026-12-24: from 2 C below to 11 C
+# above EE9A, up within seconds under load.
 # 1635 4804 - 50: within 2.5 C of the pack mean (491B) in parked snapshots, 4 to 27 C on drives while the pack mean moved 0.5 C in a 5 min watch.
 - {id: heat_pump_temp_4a28, module: "1601", did: "4A28", name: "Heat pump temperature, hot side (second of two)", type: u, scale: 0.1, add: -40, unit: " C", confidence: P,
    examples: [{raw: "00000373", value: 48.3}]}
@@ -1146,6 +1151,10 @@
    examples: [{raw: "39", value: 17}]}
 - {id: drive_unit_loop_temp, module: "1631,1637", did: "EE9A", name: "Cooling loop temperature at the drive unit (probably coolant)", type: u, add: -40, unit: " C", confidence: P,
    examples: [{raw: "39", value: 17}]}
+- {id: loops_joined_413a, module: "1601", did: "413A", name: "Battery loop warmed from the motor loop while driving (390 separate, 700 joined; other values not decoded)", type: u, confidence: P,
+   examples: [{raw: "000002bc", value: 700}, {raw: "00000186", value: 390}]}
+- {id: drive_unit_inner_temp, module: "1631,1637", did: "E305", name: "Temperature inside the drive unit (rises above the coolant under load)", type: u, add: -50, unit: " C", confidence: P,
+   examples: [{raw: "4b", value: 25}]}
 - {id: charger_loop_temp, module: "1650", did: "EE1F", offset: 0, len: 1, name: "Charger cooling temperature (probably coolant)", type: u, add: -40, unit: " C", confidence: P,
    examples: [{raw: "382828", value: 16}]}
 - {id: battery_loop_temp, module: "1635", did: "4804", name: "Battery cooling loop temperature (probably coolant)", type: u, add: -50, unit: " C", confidence: P,
@@ -1219,7 +1228,8 @@
    examples: [{raw: "ff", value: not active}]}
 # 330A: one marked pass on the US car (2026-12-15: Standard, Light, Firm, Standard, about 2 min each; both modules followed every change;
 # 07 while Pilot Assist active). Here 05 in all 18 snapshots (2026-11-22 to 2026-12-18). C on 2026-12-22: owner, in D and stationary, set Light, Firm, Standard twice
-# (21:30:54 to 21:31:35); both modules read 06, 04, 05 in the same second each time. 07 seen four times on 2026-12-22 drives, not marked here.
+# (21:30:54 to 21:31:35); both modules read 06, 04, 05 in the same second each time. 07 seen four times on 2026-12-22 drives, not marked here;
+# on the 2026-12-24 evening drive it came on 3 times and went off 3 times within 1 s of E451 (C).
 - {id: steering_feel, module: "1670,1676", did: "330A", name: "Steering feel setting", values: {"04": Firm, "05": Standard, "06": Light, "07": "Pilot Assist active"}, tested_on: "US-spec, issue #2", confidence: C,
    examples: [{raw: "05", value: Standard}]}
 # D3A5 byte 2: accelerator pedal % on the US car (parked and driving, 2026-12-11; bytes 0-1 little-endian raw, about 1812 + 215 per %).

@@ -148,3 +148,14 @@
   bar: {min_pairs: 20, r_min: 0.7}
   opened: 2026-12
   note: the reference 1635:EE07 is itself P and holds flat for long spells, so a met bar is not enough for P; a test with the right mirror heater on (1A12:4051) is the next step.
+
+- id: da2b-1201-road-speed
+  signal: lead:1201:DA2B
+  hypothesis: 1201:DA2B is the road speed in whole km/h.
+  kind: linear
+  a: {did: "1201:DA2B"}
+  b: {did: "1631:D003", scale: 0.0140625}
+  active_above: 5
+  bar: {min_pairs: 30, r_min: 0.98, slope: [0.95, 1.1]}
+  opened: 2026-12
+  note: read three times while moving (62, 28 and 45, close to the speed read within 8 s) and 0 in every parked snapshot. The dash shows about 5 % more than D003, so the slope says which speed this is. Both come from the car, so a met bar is not enough for C.

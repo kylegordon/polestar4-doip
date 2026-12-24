@@ -6,6 +6,8 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 ## 2026-12-24 - Cooling loop and heat pump readings
 
 - `catalogue/signals.yaml`: new P `heat_pump_temp_4a28`, `heat_pump_temp_4a30`, `heat_pump_temp_4a32`, `drive_loop_temp`, `drive_loop_temp_ee20`, `drive_unit_loop_temp`, `charger_loop_temp` and `battery_loop_temp`. `climate_rise_4a31` and `climate_rise_4a33` gain a °C scale and `climate_follow_4a29` a kPa unit; names corrected, ids and grades kept.
+- `catalogue/signals.yaml`, after the 2026-12-24 drives: new P `loops_joined_413a` and `drive_unit_inner_temp`; more evidence for `steering_feel` value `07`.
+- `catalogue/checks.yaml`: queued `da2b-1201-road-speed`.
 
 ## 2026-12-23 - Service day counter
 

@@ -90,9 +90,13 @@ Two marked tests on this car, run remotely with the car parked, locked and unplu
 
 **New Provisional: cooling loops and heat pump**
 
-Found by going back over every saved reading; no marked test yet.
+Found by going back over every saved reading, then read together on four drive logs on 2026-12-24; no marked test yet.
 
 #### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:413A` while driving: battery loop warmed from the motor loop (390 separate, 700 joined)
+  - At 700 the battery loop runs within 1.5 °C of the motor loop in all 199 samples of 28 drive logs. At 390 it is that close in 7 % of 285, and typically 7 °C colder.
+  - The battery loop rose at all 18 changes to 700 and fell at all 13 back to 390 (changes that lasted 20 s or more).
+  - It looks like the car warming the battery with motor heat at speed. 530, 670 and 810 also occur and are not decoded. What it reads when parked is already Confirmed.
 - `1601:4A28`: heat pump temperature, hot side, second of two (x 0.1 °C, minus 40)
   - Up to 48 °C with climate on, just below the first hot-side reading.
 - `1601:4A30`, `1601:4A32`: heat pump temperatures, cold side (x 0.1 °C, minus 40)
@@ -107,6 +111,8 @@ Found by going back over every saved reading; no marked test yet.
 #### 1631, 1637 Drive units (BCM, IEM)
 - `1631:EE9A`, `1637:EE9A`: cooling loop temperature at the drive unit (°C, minus 40)
   - Front and rear agree (correlation 0.95 over 207 pairs).
+- `1631:E305`, `1637:E305`: temperature inside the drive unit (°C, minus 50)
+  - Within 2 °C of the coolant at light load; climbs up to 11 °C above it within seconds under load (four drive logs).
 
 #### 1635 HV battery (BECM)
 - `1635:4804`: battery cooling loop temperature (°C, minus 50)
@@ -158,7 +164,7 @@ Found by going back over every saved reading; no marked test yet.
   - The two sensors heard best sent every 16 to 17 seconds while driving. Which ID belongs to which wheel is not established.
   - Sellers list Schrader 8889081697 (also 80002489 or 6600145881, replacement type 3162) for the Polestar 4. It has not been read off a sensor here, and the radio format is closer to a published VDO one, so the maker is not confirmed.
   - The frame layout is in the findings.
-- Tyre pressure on the diagnostic side is still not found: none of the 249 DIDs watched on the two drives matched the radio pressures.
+- Tyre pressure on the diagnostic side is still not found: none of the 249 DIDs watched on the two drives matched the radio pressures. On 2026-12-24 four modules (`1011`, `1023`, `1201`, `1A01`, 746 DIDs) were read in full on three drives, and no value there fits the pressures either. `1A01:45B2`, `45C9`, `45CE` and `460C` refuse to answer even at speed.
 
 **Fault codes**
 
