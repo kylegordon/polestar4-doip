@@ -93,10 +93,12 @@ Two marked tests on this car, run remotely with the car parked, locked and unplu
 Found by going back over every saved reading, then read together on four drive logs on 2026-12-24; no marked test yet.
 
 #### 1601 Vehicle dynamics / parking brake (VDDM)
-- `1601:413A` while driving: battery loop warmed from the motor loop (390 separate, 700 joined)
+- `1601:413A` while driving: 700 with the battery loop joined to the motor loop, 390 with them separate
   - At 700 the battery loop runs within 1.5 °C of the motor loop in all 199 samples of 28 drive logs. At 390 it is that close in 7 % of 285, and typically 7 °C colder.
   - The battery loop rose at all 18 changes to 700 and fell at all 13 back to 390 (changes that lasted 20 s or more).
-  - It looks like the car warming the battery with motor heat at speed. 530, 670 and 810 also occur and are not decoded. What it reads when parked is already Confirmed.
+  - It looks like the car warming the battery with motor heat at speed. Its several levels suit a pump speed (tenths of a percent) better than a valve. 530, 670 and 810 also occur. What it reads when parked is already Confirmed.
+- `1601:988D`: motor and battery cooling loops separate (100) or joined (0), probably a valve
+  - Matches the reading above in all 413 steady samples from 34 drive logs, and went from 0 to 100 within about 1 s of it at all four changes caught. The change to 0 has not been caught.
 - `1601:4A28`: heat pump temperature, hot side, second of two (x 0.1 °C, minus 40)
   - Up to 48 °C with climate on, just below the first hot-side reading.
 - `1601:4A30`, `1601:4A32`: heat pump temperatures, cold side (x 0.1 °C, minus 40)
@@ -178,6 +180,11 @@ Found by going back over every saved reading, then read together on four drive l
 - On 2026-11-15 the car put about 1.5 to 2.3 kW of heat into the pack before a DC stop and took about the same out after it. Its coldest and warmest sensors were 6 to 7.5 °C apart in both.
 
 **Leads**
+
+#### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:988A`, `1601:9889`: probably two more coolant pump speeds (tenths of a percent)
+  - The first reads 310, 460 or 710 parked and up to 870 on drives, and another value rises with it about as the cube, as pump or fan power does.
+  - The second reads 90 in 11 snapshots with climate off and 370 to 810 in 11 with it on.
 
 #### 1601, 1691 Vehicle dynamics / parking brake (VDDM)
 - `1601:D901`, `1601:D902`, `1601:D904`, `1601:D949`, `1601:E35D`, `1601:E362`, `1601:E389`, `1601:E391`, `1601:E392`, `1601:E39D`, `1601:EE06`, `1601:EE07`, `1601:EE14` to `1601:EE17`, `1601:EE1A`, `1601:EE29` to `1601:EE2B`, `1601:EE2E`, `1601:EE32` and others listed in the findings: follow climate, not the high-voltage system
