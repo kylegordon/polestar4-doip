@@ -1083,7 +1083,10 @@
 # 2026-12-19 second parked watch (watch-thermal2.log, one 20-minute pass, marked): 399 -> 803 within 2 min of the start, back to rest
 # (about 410) for under a minute from 13:23:50 with climate on, 485-516 for about 4.5 minutes, briefly back to rest, a second surge
 # from 13:29:46 to 767 at 13:30:40, and 739 -> 427 within 16 s of the stop.
-- {id: climate_follow_4a29, module: "1601", did: "4A29", name: "Rises within about a minute of a climate start, in surges while it runs; falls back within about 20 s of the stop (meaning and unit unknown)", type: u, confidence: C,
+# 2026-12-24 (local analysis of all runs): read as kPa absolute it fits the boiling curve of the refrigerant R1234yf. Climate off, 11 snapshots on
+# 6 days: 344 to 423 against 370 to 426 expected at the 4A30-4A32 temperatures (within 7 %). Climate on: at 1000-1400 the curve gives
+# 41 to 55 C and 4A33 read a median 43 to 53 C (3144 reads). Climate follow stays C; the pressure scale is P.
+- {id: climate_follow_4a29, module: "1601", did: "4A29", name: "Heat pump pressure, high side (follows climate, C; kPa scale provisional)", type: u, unit: " kPa", confidence: C,
    examples: [{raw: "0000016a", value: 362}, {raw: "00000326", value: 806}]}
 # 1601 4A33: rose at both climate starts on 2026-11-22 and at all three on 2026-12-19 (watch-thermal.log, target 28, marked; wake 457 -> 690,
 # pass 1 575 -> 711 two minutes after the start, pass 2 535 -> 696 five minutes after, most of it in a surge at 10:41 seen also in
@@ -1101,8 +1104,8 @@
 # 2026-12-19 third parked watch (watch-thermal3.log, one climate start, marked): falling from 664 at the first read (a short wake run
 # had stopped at 16:47:36) to 517 by 17:18; 517 -> 741 by 17:20:59, within 2 min of the 17:19:17 start, down to 685 by 17:26:19,
 # then 690-699 until the owner came to the car at 17:43:41 with climate still on (no stop watched).
-- {id: climate_rise_4a33, module: "1601", did: "4A33", name: "Rises within a few minutes of a climate start, sometimes again later while it runs; falls slowly after, with no step at the stop (meaning and unit unknown)", type: u, confidence: P,
-   examples: [{raw: "00000247", value: 583}, {raw: "000002c7", value: 711}]}
+- {id: climate_rise_4a33, module: "1601", did: "4A33", name: "Heat pump temperature, hot side (first of two)", type: u, scale: 0.1, add: -40, unit: " C", confidence: P,
+   examples: [{raw: "00000247", value: 18.3}, {raw: "000002c7", value: 31.1}]}
 # 1601 4A31 (2026-11-22 watch-climate-TA.log, read about every 9 s, two marked app starts and stops; 2026-12-19, three parked watches,
 # climate from Home Assistant, marked). At the six starts with the car already awake it rose by 27 to 83 counts. 2026-11-22: 455 -> 504
 # by 10:43:46 (flag on 10:43:30), 447 -> 529 by 10:49:23 (flag 10:49:06). 2026-12-19, at 1 s reads, where the climate-running flag
@@ -1122,8 +1125,31 @@
 # 12 V output current stops, so the stop side follows climate. P: dips of that size also come mid-run (504 -> 477 at 10:42:36-10:42:55,
 # three dips of 15 or more in the first watch's climate runs), only the timing marks the stop, and it returns to no set level; the wake
 # starts do not show the quick rise.
-- {id: climate_rise_4a31, module: "1601", did: "4A31", name: "Rises within about 30 s of a climate start with the car already awake, and in some surges while it runs; falls by 15 to 41 counts from about 10 to 15 s after the stop, to no set level (meaning and unit unknown)", type: u, confidence: P,
-   examples: [{raw: "000001fb", value: 507}, {raw: "0000024d", value: 589}]}
+- {id: climate_rise_4a31, module: "1601", did: "4A31", name: "Heat pump temperature (near outside when settled, rises at climate starts)", type: u, scale: 0.1, add: -40, unit: " C", confidence: P,
+   examples: [{raw: "000001fb", value: 10.7}, {raw: "0000024d", value: 18.9}]}
+# Thermal loops (2026-12-24, analysis of all runs; no marked step yet, all P).
+# 1601 4A28/4A30/4A32/4A34, x 0.1 - 40: with climate off 4A30, 4A32 (and 4A31) sit within 5 C of the outside reading in 11 snapshots on 6 days.
+# Climate on: 4A28 rises to 48 C, just below 4A33; 4A30 and 4A32 fall to about 3 C.
+# 4A34 against the 1601 EE20 byte: 10.7 counts per C, r 0.991 (86 pairs); 1637 EE9A r 0.976 (227), 1631 EE9A r 0.952 (249).
+# EE9A and EE20 (byte - 40) agree within 1 C in every snapshot and ran 7 to 36 C on drives. 1650 EE1F byte 0 - 40: close to them unless charging or recently charged;
+# it climbs on AC charge (24 to 32 C overnight 2026-12-12) and falls 2 to 4 C within 5 min of most charge stops.
+# 1635 4804 - 50: within 2.5 C of the pack mean (491B) in parked snapshots, 4 to 27 C on drives while the pack mean moved 0.5 C in a 5 min watch.
+- {id: heat_pump_temp_4a28, module: "1601", did: "4A28", name: "Heat pump temperature, hot side (second of two)", type: u, scale: 0.1, add: -40, unit: " C", confidence: P,
+   examples: [{raw: "00000373", value: 48.3}]}
+- {id: heat_pump_temp_4a30, module: "1601", did: "4A30", name: "Heat pump temperature, cold side (first of two)", type: u, scale: 0.1, add: -40, unit: " C", confidence: P,
+   examples: [{raw: "000001b0", value: 3.2}]}
+- {id: heat_pump_temp_4a32, module: "1601", did: "4A32", name: "Heat pump temperature, cold side (second of two)", type: u, scale: 0.1, add: -40, unit: " C", confidence: P,
+   examples: [{raw: "000001ab", value: 2.7}]}
+- {id: drive_loop_temp, module: "1601", did: "4A34", name: "Motor cooling loop temperature (probably coolant)", type: u, scale: 0.1, add: -40, unit: " C", confidence: P,
+   examples: [{raw: "00000235", value: 16.5}]}
+- {id: drive_loop_temp_ee20, module: "1601,1691", did: "EE20", name: "Motor cooling loop temperature, whole degrees (probably coolant)", type: u, add: -40, unit: " C", confidence: P,
+   examples: [{raw: "39", value: 17}]}
+- {id: drive_unit_loop_temp, module: "1631,1637", did: "EE9A", name: "Cooling loop temperature at the drive unit (probably coolant)", type: u, add: -40, unit: " C", confidence: P,
+   examples: [{raw: "39", value: 17}]}
+- {id: charger_loop_temp, module: "1650", did: "EE1F", offset: 0, len: 1, name: "Charger cooling temperature (probably coolant)", type: u, add: -40, unit: " C", confidence: P,
+   examples: [{raw: "382828", value: 16}]}
+- {id: battery_loop_temp, module: "1635", did: "4804", name: "Battery cooling loop temperature (probably coolant)", type: u, add: -50, unit: " C", confidence: P,
+   examples: [{raw: "3c", value: 10}]}
 # 1601 413A, parked 2026-12-19 (watch-thermal.log, climate on/off from Home Assistant, marked): 390 while the 12 V output current
 # (1650 EE06) was above 0. 413A fell to 90 at 10:19:33, 10:33:56 and 10:49:27, within about 1 s of EE06 reaching 0 (10:19:33,
 # 10:33:55, 10:49:26; about 5 min after each climate off), and went back to 390 at 10:20:33 and 10:36:56, 1 s after EE06 came back

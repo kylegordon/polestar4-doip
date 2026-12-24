@@ -3,6 +3,10 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-24 - Cooling loop and heat pump readings
+
+- `catalogue/signals.yaml`: new P `heat_pump_temp_4a28`, `heat_pump_temp_4a30`, `heat_pump_temp_4a32`, `drive_loop_temp`, `drive_loop_temp_ee20`, `drive_unit_loop_temp`, `charger_loop_temp` and `battery_loop_temp`. `climate_rise_4a31` and `climate_rise_4a33` gain a °C scale and `climate_follow_4a29` a kPa unit; names corrected, ids and grades kept.
+
 ## 2026-12-23 - Service day counter
 
 - `catalogue/signals.yaml`: `service_day_counter` (`1201:DA1F`, C).

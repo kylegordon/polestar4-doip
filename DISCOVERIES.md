@@ -88,9 +88,42 @@ Two marked tests on this car, run remotely with the car parked, locked and unplu
 - `1650:FD42`: charger DC voltage, another copy (x 0.1 V)
   - Up and down twice with the confirmed reading; within 0.8 V of it in all 33 snapshots with both, 25.5 to 458 V.
 
+**New Provisional: cooling loops and heat pump**
+
+Found by going back over every saved reading; no marked test yet.
+
+#### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:4A28`: heat pump temperature, hot side, second of two (x 0.1 °C, minus 40)
+  - Up to 48 °C with climate on, just below the first hot-side reading.
+- `1601:4A30`, `1601:4A32`: heat pump temperatures, cold side (x 0.1 °C, minus 40)
+  - Fall to about 3 °C with climate on; within 5 °C of the outside reading in 11 snapshots with it off.
+- `1601:4A34`: motor cooling loop temperature (x 0.1 °C, minus 40)
+  - Follows the whole-degree copy on the same module (correlation 0.99 over 86 pairs) and both drive units.
+
+#### 1601, 1691 Vehicle dynamics / parking brake (VDDM)
+- `1601:EE20`, `1691:EE20`: motor cooling loop temperature (°C, minus 40)
+  - 13 to 36 °C on the long drive of 2026-11-15, and within 1 °C of both drive units in every snapshot.
+
+#### 1631, 1637 Drive units (BCM, IEM)
+- `1631:EE9A`, `1637:EE9A`: cooling loop temperature at the drive unit (°C, minus 40)
+  - Front and rear agree (correlation 0.95 over 207 pairs).
+
+#### 1635 HV battery (BECM)
+- `1635:4804`: battery cooling loop temperature (°C, minus 50)
+  - Within 2.5 °C of the pack when parked; swings between 4 and 27 °C on drives while the pack hardly moves.
+
+#### 1650 Charger and charge inlet (CDD)
+- `1650:EE1F` byte 0: charger cooling temperature (°C, minus 40)
+  - Climbed from 24 to 32 °C through an overnight AC charge and falls 2 to 4 °C within 5 minutes of most charge stops.
+  - Rest of the reply: not decoded.
+
 **Stronger, still Provisional**
 
 #### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:4A31`: heat pump temperature (x 0.1 °C, minus 40)
+  - Published as a climate-related value of unknown meaning. Settles near the outside temperature with climate off.
+- `1601:4A33`: heat pump temperature, hot side, first of two (x 0.1 °C, minus 40)
+  - Published as a climate-related value of unknown meaning. Up to 58 °C with climate on, and it matches the boiling point at the measured refrigerant pressure within about 2 °C between 41 and 55 °C.
 - `1601:E4A2`: energy left in the HV battery (x 5 Wh)
   - Fell 780 and 860 Wh over the two loads. A marked rise is missing.
 
@@ -103,6 +136,15 @@ Two marked tests on this car, run remotely with the car parked, locked and unplu
   - Fell 789 and 844 Wh where 789 and 841 Wh were drawn. A marked rise is missing.
 
 **Corrections**
+
+#### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:4A29`: heat pump pressure, high side (kPa)
+  - Published with its meaning unknown. That it follows climate stays Confirmed; the pressure reading is Provisional.
+  - It fits the boiling curve of the refrigerant R1234yf: within 7 % at rest in 11 snapshots, and with climate running from 1,000 to 1,400 kPa.
+
+#### 1635 HV battery (BECM)
+- `1635:4946`: not a live temperature
+  - It holds one value for hours. Published as a lead that toggles while climate runs.
 
 #### 1A27, 1A28, 1A29 Seats (SMD, SMP, SMB)
 - `1A27:F1F4`, `1A28:F1F4`, `1A29:F1F4`: seat heater output
@@ -123,6 +165,11 @@ Two marked tests on this car, run remotely with the car parked, locked and unplu
 - First full read of the car: 40 modules list 4,741 codes, and nearly all of them read "check not run". `1012`, `1202`, `1251`, `1691` and `1B61` do not answer the request.
 - The driver assistance camera computer (`1301`) had seven codes confirmed and failing at the time. The car was locked and empty, and one of the seven was already failing and two more already confirmed on 2026-11-14, so this is not evidence of a real fault.
 - The battery module supports the two codes per Polestar bulletin TJ 37772 (replacement of the combined charger unit). Neither is set. The full list is in the findings.
+
+**Battery heating and cooling, estimated**
+
+- The pack weighs 581 kg per [Polestar's life cycle report](https://www.polestar.com/dato-assets/11286/1752758962-polestar-4_lca_report_my26_20250611.pdf). With an assumed heat capacity that is 0.41 to 0.60 MJ per °C.
+- On 2026-11-15 the car put about 1.5 to 2.3 kW of heat into the pack before a DC stop and took about the same out after it. Its coldest and warmest sensors were 6 to 7.5 °C apart in both.
 
 **Leads**
 
