@@ -125,6 +125,40 @@ Found by going back over every saved reading, then read together on four drive l
   - Climbed from 24 to 32 °C through an overnight AC charge and falls 2 to 4 °C within 5 minutes of most charge stops.
   - Rest of the reply: not decoded.
 
+**New Provisional: speeds, pressures and copies found in earlier recordings**
+
+Found on 2026-12-25 by comparing uncatalogued values with known ones across every drive log and snapshot. No marked test yet.
+
+#### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:D281` bytes 0-3: heat pump pressure, low side (kPa)
+  - Level with the high side when the system is at rest, and never above it by more than 5 in 5,057 reads. With the high side at 700 or more, 80 % of reads are 263 to 350, which is where the refrigerant R1234yf boils at -5 to 3 °C.
+  - Rest of the reply: bytes 4-7, the high side (Provisional, next).
+- `1601:D281` bytes 4-7: heat pump pressure, high side, second copy (kPa)
+  - Follows the known high-side reading at a correlation of 1.000 over 5,449 reads on 21 days.
+  - Rest of the reply: bytes 0-3, the low side (Provisional, above).
+- `1601:D39F` bytes 16-17: charger DC voltage, another copy (x 0.1 V)
+  - Within 1.2 V of the confirmed copy in 47 snapshots. It read 26 V in the three with the high-voltage system off, while the pack stayed above 390 V.
+  - Rest of the reply: not decoded.
+- `1601:D3A3` bytes 8-15: four speeds, probably one per wheel (x 0.0140625 km/h)
+  - Each is within 0.12 km/h of the car's speed in the median (124 steady reads on 5 days). The first two differ by the same amount as the last two (correlation 0.96 over 351 reads), as left and right wheels would. The order is not known.
+  - Rest of the reply: not decoded.
+- `1601:E406`: vehicle speed, whole km/h
+  - 0.4 km/h below the confirmed speed in the median, as rounding down gives (185 steady reads on 10 days).
+- `1601:E467`, `1601:E468`: vehicle speed, a pair (x 1/128 km/h, 32640 at rest)
+  - Medians 0.0 and 0.2 km/h above the confirmed speed (318 and 319 steady reads on 10 days). Why there are two is not known.
+- `1601:E47C`: vehicle speed, another copy (x 1/256 km/h)
+  - Median difference 0.0 km/h (316 steady reads on 10 days).
+- `1601:EE22`: motor cooling loop temperature, another copy (°C, minus 40)
+  - The same as the whole-degree reading or 1 above it in all 50 snapshots.
+- `1601:EF10`: vehicle speed, whole m/s
+  - 0.276 per km/h over 194 reads on 5 days.
+- `1601:EF11`: four speeds, whole m/s
+  - Equal in 212 of 257 reads and never more than 1 apart.
+
+#### 1631, 1637 Drive units (BCM, IEM)
+- `1631:E304`, `1637:E304`: rises with the drive unit's current under power
+  - Stays at its rest value on regen. At the rear the middle rise is 20, 51 and 111 counts from light to heavy load, at the front 19, 51 and 87 (3,779 and 988 reads). What it measures is not known.
+
 **Stronger, still Provisional**
 
 #### 1601 Vehicle dynamics / parking brake (VDDM)
@@ -153,6 +187,10 @@ Found by going back over every saved reading, then read together on four drive l
 #### 1635 HV battery (BECM)
 - `1635:4946`: not a live temperature
   - It holds one value for hours. Published as a lead that toggles while climate runs.
+
+#### 1A01 Central electronics (CEM)
+- `1A01:4026`, `1A01:40CE`: counters that can fall
+  - The findings said they only ever rose. Both fell once, by 1 and 2, across the software update on 2026-11-22. They do not count distance: the first rose 84 over 37 km and 5 over the 790 km before.
 
 #### 1A27, 1A28, 1A29 Seats (SMD, SMP, SMB)
 - `1A27:F1F4`, `1A28:F1F4`, `1A29:F1F4`: seat heater output
@@ -185,6 +223,13 @@ Found by going back over every saved reading, then read together on four drive l
 - `1601:988A`, `1601:9889`: probably two more coolant pump speeds (tenths of a percent)
   - The first reads 310, 460 or 710 parked and up to 870 on drives, and another value rises with it about as the cube, as pump or fan power does.
   - The second reads 90 in 11 snapshots with climate off and 370 to 810 in 11 with it on.
+- `1601:E3CF`, `1601:E3D1`: a mirrored pair that follows speed
+  - They add up to 32767. One falls and the other rises by 150 from 14 to 122 km/h.
+- `1601:E4CA` to `1601:E4CE` bytes 1-2 and 5-6: speed (x 1/128 km/h)
+  - Correlation 0.99 with the confirmed speed on 5 days.
+  - Rest of `E4CA` to `E4CE`: not decoded.
+- `1601:EE24`: follows the motor cooling loop, 1 to 5 °C colder
+  - 50 snapshots on 10 days.
 
 #### 1601, 1691 Vehicle dynamics / parking brake (VDDM)
 - `1601:D901`, `1601:D902`, `1601:D904`, `1601:D949`, `1601:E35D`, `1601:E362`, `1601:E389`, `1601:E391`, `1601:E392`, `1601:E39D`, `1601:EE06`, `1601:EE07`, `1601:EE14` to `1601:EE17`, `1601:EE1A`, `1601:EE29` to `1601:EE2B`, `1601:EE2E`, `1601:EE32` and others listed in the findings: follow climate, not the high-voltage system
@@ -192,6 +237,10 @@ Found by going back over every saved reading, then read together on four drive l
 
 #### 1635 HV battery (BECM)
 - `1635:4975`, `1635:497B`: read the same as the confirmed `1635:4974` and `1635:497A` in all 41 snapshots
+
+#### 1A01 Central electronics (CEM)
+- `1A01:40CD`: follows the 12 V supply, about 40 counts per volt
+  - Correlation 0.997 over 116 snapshots on 12 days, 12.1 to 15.1 V.
 
 **Not found**
 

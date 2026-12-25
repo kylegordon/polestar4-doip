@@ -3,6 +3,10 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-25 - Speed, pressure and voltage copies
+
+- `catalogue/signals.yaml`: new P `speed_e406`, `speed_e467`, `speed_e468`, `speed_e47c`, `speed_ef10`, `speeds_ef11`, `wheel_speeds_d3a3`, `heat_pump_pressure_low_d281`, `heat_pump_pressure_high_d281`, `charger_dc_voltage_d39f`, `drive_loop_temp_ee22` and `traction_follow_e304`.
+
 ## 2026-12-24 - Cooling loop and heat pump readings
 
 - `catalogue/signals.yaml`: new P `heat_pump_temp_4a28`, `heat_pump_temp_4a30`, `heat_pump_temp_4a32`, `drive_loop_temp`, `drive_loop_temp_ee20`, `drive_unit_loop_temp`, `charger_loop_temp` and `battery_loop_temp`. `climate_rise_4a31` and `climate_rise_4a33` gain a °C scale and `climate_follow_4a29` a kPa unit; names corrected, ids and grades kept.
