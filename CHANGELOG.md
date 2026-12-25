@@ -6,6 +6,7 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 ## 2026-12-25 - Speed, pressure and voltage copies
 
 - `catalogue/signals.yaml`: new P `speed_e406`, `speed_e467`, `speed_e468`, `speed_e47c`, `speed_ef10`, `speeds_ef11`, `wheel_speeds_d3a3`, `heat_pump_pressure_low_d281`, `heat_pump_pressure_high_d281`, `charger_dc_voltage_d39f`, `drive_loop_temp_ee22` and `traction_follow_e304`.
+- `catalogue/dtc.yaml`: generic descriptions per SAE J2012 for 832 fault codes the modules support, so `./p4 dtc --names` labels them.
 
 ## 2026-12-24 - Cooling loop and heat pump readings
 

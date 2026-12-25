@@ -211,6 +211,7 @@ Found on 2026-12-25 by comparing uncatalogued values with known ones across ever
 - First full read of the car: 40 modules list 4,741 codes, and nearly all of them read "check not run". `1012`, `1202`, `1251`, `1691` and `1B61` do not answer the request.
 - The driver assistance camera computer (`1301`) had seven codes confirmed and failing at the time. The car was locked and empty, and one of the seven was already failing and two more already confirmed on 2026-11-14, so this is not evidence of a real fault.
 - The battery module supports the two codes per Polestar bulletin TJ 37772 (replacement of the combined charger unit). Neither is set. The full list is in the findings.
+- 836 of the supported codes fall in the ranges the SAE J2012 standard defines. `catalogue/dtc.yaml` now gives the generic description of 832 of them.
 
 **Battery heating and cooling, estimated**
 

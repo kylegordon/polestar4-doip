@@ -2,6 +2,841 @@
 # Values come from observations on this car (docs/findings.md, DISCOVERIES.md) or a published source.
 # An empty or missing file is fine: `p4 dtc` still prints the code and the UDS status bits.
 #
+# Entries with source "per SAE J2012" give the standard's generic description of the five-character code, then the car's failure type byte
+# undecoded (P0AA1-00). Modules are those that list the code as supported (2026-12-22 and earlier reads). A listed code is a check the module
+# can run, not a fault, and the maker may use a code more narrowly than the generic text. Added 2026-12-25.
+#
 # - {dtc: "D12345", name: "example", module: "1601", source: "DISCOVERIES.md 2026-11-13"}
-- {dtc: "0AA800", name: "P0AA800, one of the two battery module codes in Polestar bulletin TJ 37772 (CDD replacement); supported, not set on 2026-12-22", module: "1635", source: "https://static.nhtsa.gov/odi/tsbs/2026/MC-11037949-0001.pdf"}
+- {dtc: "0AA800", name: "P0AA8-00 Hybrid/EV Battery Voltage Isolation Sensor Circuit Range/Performance (per SAE J2012); one of the two battery module codes in Polestar bulletin TJ 37772 (CDD replacement); supported, not set on 2026-12-22", module: "1635", source: "https://static.nhtsa.gov/odi/tsbs/2026/MC-11037949-0001.pdf"}
 - {dtc: "127900", name: "P127900, one of the two battery module codes in Polestar bulletin TJ 37772 (CDD replacement); supported, not set on 2026-12-22", module: "1635", source: "https://static.nhtsa.gov/odi/tsbs/2026/MC-11037949-0001.pdf"}
+- {dtc: "00B206", name: "P00B2-06 Radiator Coolant Temperature Sensor Circuit Range/Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "051511", name: "P0515-11 Battery Temperature Sensor Circuit", module: "1011", source: "per SAE J2012"}
+- {dtc: "051512", name: "P0515-12 Battery Temperature Sensor Circuit", module: "1011", source: "per SAE J2012"}
+- {dtc: "051513", name: "P0515-13 Battery Temperature Sensor Circuit", module: "1011", source: "per SAE J2012"}
+- {dtc: "051768", name: "P0517-68 Battery Temperature Sensor Circuit High", module: "1635", source: "per SAE J2012"}
+- {dtc: "053400", name: "P0534-00 A/C Refrigerant Charge Loss", module: "1601", source: "per SAE J2012"}
+- {dtc: "053606", name: "P0536-06 A/C Evaporator Temperature Sensor Circuit Range/Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "056001", name: "P0560-01 System Voltage", module: "1675", source: "per SAE J2012"}
+- {dtc: "056016", name: "P0560-16 System Voltage", module: "1701", source: "per SAE J2012"}
+- {dtc: "056017", name: "P0560-17 System Voltage", module: "1701", source: "per SAE J2012"}
+- {dtc: "0560A2", name: "P0560-A2 System Voltage", module: "1656", source: "per SAE J2012"}
+- {dtc: "056368", name: "P0563-68 System Voltage High", module: "1635", source: "per SAE J2012"}
+- {dtc: "057F00", name: "P057F-00 Battery A State of Charge Performance", module: "1635", source: "per SAE J2012"}
+- {dtc: "058B00", name: "P058B-00 Battery Monitor Module Current Monitoring Performance", module: "1635", source: "per SAE J2012"}
+- {dtc: "058C00", name: "P058C-00 Battery Monitor Module Temperature Monitoring Performance", module: "1635", source: "per SAE J2012"}
+- {dtc: "058D00", name: "P058D-00 Battery Monitor Module Voltage Monitoring Performance", module: "1635", source: "per SAE J2012"}
+- {dtc: "060049", name: "P0600-49 Serial Communication Link", module: "1614", source: "per SAE J2012"}
+- {dtc: "060100", name: "P0601-00 Internal Control Module Memory Checksum Error", module: "1023,1213,1314,1650,1670,1676,1A15,1A30", source: "per SAE J2012"}
+- {dtc: "060144", name: "P0601-44 Internal Control Module Memory Checksum Error", module: "1001,1601", source: "per SAE J2012"}
+- {dtc: "060200", name: "P0602-00 Control Module Programming Error", module: "1601", source: "per SAE J2012"}
+- {dtc: "060400", name: "P0604-00 Internal Control Module Random Access Memory (RAM) Error", module: "1635,1656", source: "per SAE J2012"}
+- {dtc: "060405", name: "P0604-05 Internal Control Module Random Access Memory (RAM) Error", module: "1633", source: "per SAE J2012"}
+- {dtc: "060444", name: "P0604-44 Internal Control Module Random Access Memory (RAM) Error", module: "1633", source: "per SAE J2012"}
+- {dtc: "060500", name: "P0605-00 Internal Control Module Read Only Memory (ROM) Error", module: "1635,1656", source: "per SAE J2012"}
+- {dtc: "060556", name: "P0605-56 Internal Control Module Read Only Memory (ROM) Error", module: "1601", source: "per SAE J2012"}
+- {dtc: "060647", name: "P0606-47 Control Module Processor", module: "1633", source: "per SAE J2012"}
+- {dtc: "060696", name: "P0606-96 Control Module Processor", module: "1670,1676", source: "per SAE J2012"}
+- {dtc: "06071C", name: "P0607-1C Control Module Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "060742", name: "P0607-42 Control Module Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "060744", name: "P0607-44 Control Module Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "060746", name: "P0607-46 Control Module Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "060748", name: "P0607-48 Control Module Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "06074A", name: "P0607-4A Control Module Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "06074B", name: "P0607-4B Control Module Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "060756", name: "P0607-56 Control Module Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "060763", name: "P0607-63 Control Module Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "060764", name: "P0607-64 Control Module Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "060795", name: "P0607-95 Control Module Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "060A00", name: "P060A-00 Internal Control Module Monitoring Processor Performance", module: "1635", source: "per SAE J2012"}
+- {dtc: "060A48", name: "P060A-48 Internal Control Module Monitoring Processor Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "060B49", name: "P060B-49 Internal Control Module A/D Processing Performance", module: "1614,1633", source: "per SAE J2012"}
+- {dtc: "060C29", name: "P060C-29 Internal Control Module Main Processor Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "060C82", name: "P060C-82 Internal Control Module Main Processor Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "060C86", name: "P060C-86 Internal Control Module Main Processor Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "062F00", name: "P062F-00 Internal Control Module EEPROM Error", module: "1650", source: "per SAE J2012"}
+- {dtc: "062F05", name: "P062F-05 Internal Control Module EEPROM Error", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "062F42", name: "P062F-42 Internal Control Module EEPROM Error", module: "1314", source: "per SAE J2012"}
+- {dtc: "062F48", name: "P062F-48 Internal Control Module EEPROM Error", module: "1344", source: "per SAE J2012"}
+- {dtc: "063000", name: "P0630-00 VIN Not Programmed or Incompatible - ECM/PCM", module: "1601", source: "per SAE J2012"}
+- {dtc: "065800", name: "P0658-00 Actuator Supply Voltage A Circuit Low", module: "1635", source: "per SAE J2012"}
+- {dtc: "065816", name: "P0658-16 Actuator Supply Voltage A Circuit Low", module: "1635", source: "per SAE J2012"}
+- {dtc: "065868", name: "P0658-68 Actuator Supply Voltage A Circuit Low", module: "1635", source: "per SAE J2012"}
+- {dtc: "065A00", name: "P065A-00 Generator System Performance", module: "1635", source: "per SAE J2012"}
+- {dtc: "06A611", name: "P06A6-11 Sensor Reference Voltage A Circuit Range/Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "06A616", name: "P06A6-16 Sensor Reference Voltage A Circuit Range/Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "06A617", name: "P06A6-17 Sensor Reference Voltage A Circuit Range/Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "06A64B", name: "P06A6-4B Sensor Reference Voltage A Circuit Range/Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "06A711", name: "P06A7-11 Sensor Reference Voltage B Circuit Range/Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "06A716", name: "P06A7-16 Sensor Reference Voltage B Circuit Range/Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "06A717", name: "P06A7-17 Sensor Reference Voltage B Circuit Range/Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "06A74B", name: "P06A7-4B Sensor Reference Voltage B Circuit Range/Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "06A811", name: "P06A8-11 Sensor Reference Voltage C Circuit Range/Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "06A816", name: "P06A8-16 Sensor Reference Voltage C Circuit Range/Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "06A817", name: "P06A8-17 Sensor Reference Voltage C Circuit Range/Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "06A84B", name: "P06A8-4B Sensor Reference Voltage C Circuit Range/Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "06B01C", name: "P06B0-1C Sensor Power Supply A Circuit/Open", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "06B31C", name: "P06B3-1C Sensor Power Supply B Circuit/Open", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "06B845", name: "P06B8-45 Internal Control Module Non-Volatile Random Access Memory (NVRAM) Error", module: "1633", source: "per SAE J2012"}
+- {dtc: "072001", name: "P0720-01 Output Shaft Speed Sensor Circuit", module: "1631", source: "per SAE J2012"}
+- {dtc: "081092", name: "P0810-92 Clutch Position Control Error", module: "1631", source: "per SAE J2012"}
+- {dtc: "081094", name: "P0810-94 Clutch Position Control Error", module: "1631", source: "per SAE J2012"}
+- {dtc: "081099", name: "P0810-99 Clutch Position Control Error", module: "1631", source: "per SAE J2012"}
+- {dtc: "084F9E", name: "P084F-9E Park/Neutral Switch Output Circuit", module: "1633", source: "per SAE J2012"}
+- {dtc: "085A08", name: "P085A-08 Gear Shift Control Module B Communication Circuit", module: "1633", source: "per SAE J2012"}
+- {dtc: "091948", name: "P0919-48 Gear Shift Position Control Error", module: "1015", source: "per SAE J2012"}
+- {dtc: "0A0011", name: "P0A00-11 Motor Electronics Coolant Temperature Sensor A Circuit", module: "1601", source: "per SAE J2012"}
+- {dtc: "0A0015", name: "P0A00-15 Motor Electronics Coolant Temperature Sensor A Circuit", module: "1601", source: "per SAE J2012"}
+- {dtc: "0A0A00", name: "P0A0A-00 High Voltage System Interlock Circuit A", module: "1635", source: "per SAE J2012"}
+- {dtc: "0A0C00", name: "P0A0C-00 High Voltage System Interlock Circuit A Low", module: "1635", source: "per SAE J2012"}
+- {dtc: "0A0D00", name: "P0A0D-00 High Voltage System Interlock Circuit A High", module: "1635", source: "per SAE J2012"}
+- {dtc: "0A1BA2", name: "P0A1B-A2 Drive Motor A Control Module Performance", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "0A1BA3", name: "P0A1B-A3 Drive Motor A Control Module Performance", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "0A1F00", name: "P0A1F-00 Battery Energy Control Module A Performance", module: "1635", source: "per SAE J2012"}
+- {dtc: "0A1F87", name: "P0A1F-87 Battery Energy Control Module A Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0A1F8C", name: "P0A1F-8C Battery Energy Control Module A Performance", module: "1656", source: "per SAE J2012"}
+- {dtc: "0A1F93", name: "P0A1F-93 Battery Energy Control Module A Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0A1F94", name: "P0A1F-94 Battery Energy Control Module A Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0A2900", name: "P0A29-00 Hybrid/EV Battery Power Off Circuit High", module: "1635", source: "per SAE J2012"}
+- {dtc: "0A2A01", name: "P0A2A-01 Drive Motor A Temperature Sensor A Circuit", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "0A2A1C", name: "P0A2A-1C Drive Motor A Temperature Sensor A Circuit", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "0A2A27", name: "P0A2A-27 Drive Motor A Temperature Sensor A Circuit", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "0A5D22", name: "P0A5D-22 Drive Motor A Phase U Current", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "0A6022", name: "P0A60-22 Drive Motor A Phase V Current", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "0A6322", name: "P0A63-22 Drive Motor A Phase W Current", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "0A7E68", name: "P0A7E-68 Hybrid/EV Battery Pack A Over Temperature", module: "1635", source: "per SAE J2012"}
+- {dtc: "0A7E98", name: "P0A7E-98 Hybrid/EV Battery Pack A Over Temperature", module: "1635", source: "per SAE J2012"}
+- {dtc: "0A8000", name: "P0A80-00 Replace Hybrid/EV Battery Pack", module: "1635", source: "per SAE J2012"}
+- {dtc: "0A8093", name: "P0A80-93 Replace Hybrid/EV Battery Pack", module: "1635", source: "per SAE J2012"}
+- {dtc: "0A9000", name: "P0A90-00 Drive Motor A Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0A9100", name: "P0A91-00 Drive Motor B Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0A934B", name: "P0A93-4B Inverter A Cooling System Performance", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "0A9400", name: "P0A94-00 DC/DC Converter A Performance", module: "1650", source: "per SAE J2012"}
+- {dtc: "0A9401", name: "P0A94-01 DC/DC Converter A Performance", module: "1650", source: "per SAE J2012"}
+- {dtc: "0A9500", name: "P0A95-00 High Voltage Fuse A", module: "1635", source: "per SAE J2012"}
+- {dtc: "0A9D00", name: "P0A9D-00 Hybrid/EV Battery Temperature Sensor A Circuit Low", module: "1635", source: "per SAE J2012"}
+- {dtc: "0A9E00", name: "P0A9E-00 Hybrid/EV Battery Temperature Sensor A Circuit High", module: "1635", source: "per SAE J2012"}
+- {dtc: "0A9F00", name: "P0A9F-00 Hybrid/EV Battery Temperature Sensor A Circuit Intermittent/Erratic", module: "1635", source: "per SAE J2012"}
+- {dtc: "0AA100", name: "P0AA1-00 Hybrid/EV Battery Positive Contactor Circuit Stuck Closed", module: "1635", source: "per SAE J2012"}
+- {dtc: "0AA200", name: "P0AA2-00 Hybrid/EV Battery Positive Contactor Circuit Stuck Open", module: "1635", source: "per SAE J2012"}
+- {dtc: "0AA300", name: "P0AA3-00 Hybrid/EV Battery Negative Contactor Circuit", module: "1635", source: "per SAE J2012"}
+- {dtc: "0AA400", name: "P0AA4-00 Hybrid/EV Battery Negative Contactor Circuit Stuck Closed", module: "1635", source: "per SAE J2012"}
+- {dtc: "0AA500", name: "P0AA5-00 Hybrid/EV Battery Negative Contactor Circuit Stuck Open", module: "1635", source: "per SAE J2012"}
+- {dtc: "0AA700", name: "P0AA7-00 Hybrid/EV Battery Voltage Isolation Sensor Circuit", module: "1635", source: "per SAE J2012"}
+- {dtc: "0AAB00", name: "P0AAB-00 Hybrid/EV Battery Voltage Isolation Sensor Circuit Intermittent/Erratic", module: "1635", source: "per SAE J2012"}
+- {dtc: "0ABB00", name: "P0ABB-00 Hybrid/EV Battery Pack Voltage Sense A Circuit Range/Performance", module: "1635", source: "per SAE J2012"}
+- {dtc: "0ABD00", name: "P0ABD-00 Hybrid/EV Battery Pack Voltage Sense A Circuit High", module: "1635", source: "per SAE J2012"}
+- {dtc: "0ABF00", name: "P0ABF-00 Hybrid/EV Battery Pack Current Sensor A Circuit", module: "1635", source: "per SAE J2012"}
+- {dtc: "0AC100", name: "P0AC1-00 Hybrid/EV Battery Pack Current Sensor A Circuit Low", module: "1635", source: "per SAE J2012"}
+- {dtc: "0AC200", name: "P0AC2-00 Hybrid/EV Battery Pack Current Sensor A Circuit High", module: "1635", source: "per SAE J2012"}
+- {dtc: "0AC600", name: "P0AC6-00 Hybrid/EV Battery Temperature Sensor B Circuit Range/Performance", module: "1635", source: "per SAE J2012"}
+- {dtc: "0AC700", name: "P0AC7-00 Hybrid/EV Battery Temperature Sensor B Circuit Low", module: "1635", source: "per SAE J2012"}
+- {dtc: "0AC800", name: "P0AC8-00 Hybrid/EV Battery Temperature Sensor B Circuit High", module: "1635", source: "per SAE J2012"}
+- {dtc: "0AD900", name: "P0AD9-00 Hybrid/EV Battery Positive Contactor Control Circuit/Open", module: "1635", source: "per SAE J2012"}
+- {dtc: "0ADA11", name: "P0ADA-11 Hybrid/EV Battery Positive Contactor Control Circuit Range/Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0ADA12", name: "P0ADA-12 Hybrid/EV Battery Positive Contactor Control Circuit Range/Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0ADA13", name: "P0ADA-13 Hybrid/EV Battery Positive Contactor Control Circuit Range/Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0ADB00", name: "P0ADB-00 Hybrid/EV Battery Positive Contactor Control Circuit Low", module: "1635", source: "per SAE J2012"}
+- {dtc: "0ADC00", name: "P0ADC-00 Hybrid/EV Battery Positive Contactor Control Circuit High", module: "1635", source: "per SAE J2012"}
+- {dtc: "0ADD00", name: "P0ADD-00 Hybrid/EV Battery Negative Contactor Control Circuit/Open", module: "1635", source: "per SAE J2012"}
+- {dtc: "0ADF00", name: "P0ADF-00 Hybrid/EV Battery Negative Contactor Control Circuit Low", module: "1635", source: "per SAE J2012"}
+- {dtc: "0AE000", name: "P0AE0-00 Hybrid/EV Battery Negative Contactor Control Circuit High", module: "1635", source: "per SAE J2012"}
+- {dtc: "0AE100", name: "P0AE1-00 Hybrid/EV Battery Precharge Contactor Circuit", module: "1635", source: "per SAE J2012"}
+- {dtc: "0AE300", name: "P0AE3-00 Hybrid/EV Battery Precharge Contactor Circuit Stuck Open", module: "1635", source: "per SAE J2012"}
+- {dtc: "0AE600", name: "P0AE6-00 Hybrid/EV Battery Precharge Contactor A Control Circuit Low", module: "1635", source: "per SAE J2012"}
+- {dtc: "0AE700", name: "P0AE7-00 Hybrid/EV Battery Precharge Contactor A Control Circuit High", module: "1635", source: "per SAE J2012"}
+- {dtc: "0AF21C", name: "P0AF2-1C Drive Motor Inverter Temperature Sensor B Circuit", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "0AF900", name: "P0AF9-00 Hybrid/EV Battery System Voltage Unstable", module: "1635", source: "per SAE J2012"}
+- {dtc: "0AFA00", name: "P0AFA-00 Hybrid/EV Battery System Voltage Low", module: "1635", source: "per SAE J2012"}
+- {dtc: "0AFB00", name: "P0AFB-00 Hybrid/EV Battery System Voltage High", module: "1635", source: "per SAE J2012"}
+- {dtc: "0AFC00", name: "P0AFC-00 Hybrid/EV Battery Pack Sensor Module", module: "1635", source: "per SAE J2012"}
+- {dtc: "0AFD00", name: "P0AFD-00 Hybrid/EV Battery Pack Temperature Too Low", module: "1635", source: "per SAE J2012"}
+- {dtc: "0B0F00", name: "P0B0F-00 Hybrid/EV Battery Pack Current Sensor B Circuit Range/Performance", module: "1635", source: "per SAE J2012"}
+- {dtc: "0B1000", name: "P0B10-00 Hybrid/EV Battery Pack Current Sensor B Circuit Low", module: "1635", source: "per SAE J2012"}
+- {dtc: "0B1100", name: "P0B11-00 Hybrid/EV Battery Pack Current Sensor B Circuit High", module: "1635", source: "per SAE J2012"}
+- {dtc: "0B1300", name: "P0B13-00 Hybrid/EV Battery Pack Current Sensor A/B Correlation", module: "1635", source: "per SAE J2012"}
+- {dtc: "0B1500", name: "P0B15-00 Hybrid/EV Battery Pack Voltage Sense B Circuit Range/Performance", module: "1635", source: "per SAE J2012"}
+- {dtc: "0B1700", name: "P0B17-00 Hybrid/EV Battery Pack Voltage Sense B Circuit High", module: "1635", source: "per SAE J2012"}
+- {dtc: "0B1A00", name: "P0B1A-00 Hybrid/EV Battery Pack Voltage Sense C Circuit Range/Performance", module: "1635", source: "per SAE J2012"}
+- {dtc: "0B1C00", name: "P0B1C-00 Hybrid/EV Battery Pack Voltage Sense C Circuit High", module: "1635", source: "per SAE J2012"}
+- {dtc: "0B1F00", name: "P0B1F-00 Hybrid/EV Battery Pack Voltage Sense D Circuit Range/Performance", module: "1635", source: "per SAE J2012"}
+- {dtc: "0B2100", name: "P0B21-00 Hybrid/EV Battery Pack Voltage Sense D Circuit High", module: "1635", source: "per SAE J2012"}
+- {dtc: "0B2400", name: "P0B24-00 Hybrid/EV Battery A Voltage Unstable", module: "1635", source: "per SAE J2012"}
+- {dtc: "0B2500", name: "P0B25-00 Hybrid/EV Battery A Voltage Low", module: "1635", source: "per SAE J2012"}
+- {dtc: "0B2600", name: "P0B26-00 Hybrid/EV Battery A Voltage High", module: "1635", source: "per SAE J2012"}
+- {dtc: "0B3300", name: "P0B33-00 High Voltage Service Disconnect Circuit", module: "1635", source: "per SAE J2012"}
+- {dtc: "0B3B49", name: "P0B3B-49 Hybrid/EV Battery Voltage Sense A Circuit", module: "1635", source: "per SAE J2012"}
+- {dtc: "0B4049", name: "P0B40-49 Hybrid/EV Battery Voltage Sense B Circuit", module: "1635", source: "per SAE J2012"}
+- {dtc: "0B4549", name: "P0B45-49 Hybrid/EV Battery Voltage Sense C Circuit", module: "1635", source: "per SAE J2012"}
+- {dtc: "0B4A49", name: "P0B4A-49 Hybrid/EV Battery Voltage Sense D Circuit", module: "1635", source: "per SAE J2012"}
+- {dtc: "0B4F49", name: "P0B4F-49 Hybrid/EV Battery Voltage Sense E Circuit", module: "1635", source: "per SAE J2012"}
+- {dtc: "0B5449", name: "P0B54-49 Hybrid/EV Battery Voltage Sense F Circuit", module: "1635", source: "per SAE J2012"}
+- {dtc: "0B5949", name: "P0B59-49 Hybrid/EV Battery Voltage Sense G Circuit", module: "1635", source: "per SAE J2012"}
+- {dtc: "0BBD00", name: "P0BBD-00 Hybrid/EV Battery Pack Voltage Variation Exceeded Limit", module: "1635", source: "per SAE J2012"}
+- {dtc: "0BBE00", name: "P0BBE-00 Hybrid/EV Battery Pack Voltage Variation", module: "1635", source: "per SAE J2012"}
+- {dtc: "0BE501", name: "P0BE5-01 Drive Motor A Phase U Current Sensor Circuit", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "0BE518", name: "P0BE5-18 Drive Motor A Phase U Current Sensor Circuit", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "0BE519", name: "P0BE5-19 Drive Motor A Phase U Current Sensor Circuit", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "0BE901", name: "P0BE9-01 Drive Motor A Phase V Current Sensor Circuit", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "0BE918", name: "P0BE9-18 Drive Motor A Phase V Current Sensor Circuit", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "0BE919", name: "P0BE9-19 Drive Motor A Phase V Current Sensor Circuit", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "0BED01", name: "P0BED-01 Drive Motor A Phase W Current Sensor Circuit", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "0BED18", name: "P0BED-18 Drive Motor A Phase W Current Sensor Circuit", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "0BED19", name: "P0BED-19 Drive Motor A Phase W Current Sensor Circuit", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "0C0100", name: "P0C01-00 Drive Motor A Current High", module: "1635", source: "per SAE J2012"}
+- {dtc: "0C0400", name: "P0C04-00 Drive Motor B Current High", module: "1635", source: "per SAE J2012"}
+- {dtc: "0C0513", name: "P0C05-13 Drive Motor A Phase U-V-W Circuit/Open", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "0C1900", name: "P0C19-00 Drive Motor A Torque Delivered Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0C1904", name: "P0C19-04 Drive Motor A Torque Delivered Performance", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "0C1906", name: "P0C19-06 Drive Motor A Torque Delivered Performance", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "0C1962", name: "P0C19-62 Drive Motor A Torque Delivered Performance", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "0C1994", name: "P0C19-94 Drive Motor A Torque Delivered Performance", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "0C1A00", name: "P0C1A-00 Drive Motor B Torque Delivered Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0C3292", name: "P0C32-92 Hybrid/EV Battery Cooling System A Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0C3800", name: "P0C38-00 DC/DC Converter Temperature Sensor A Circuit", module: "1650", source: "per SAE J2012"}
+- {dtc: "0C3900", name: "P0C39-00 DC/DC Converter Temperature Sensor A Range/Performance", module: "1650", source: "per SAE J2012"}
+- {dtc: "0C3B00", name: "P0C3B-00 DC/DC Converter Temperature Sensor A High", module: "1650", source: "per SAE J2012"}
+- {dtc: "0C4200", name: "P0C42-00 Hybrid/EV Battery Pack Coolant Temperature Sensor A Circuit", module: "1635", source: "per SAE J2012"}
+- {dtc: "0C4300", name: "P0C43-00 Hybrid/EV Battery Pack Coolant Temperature Sensor A Circuit Range/Performance", module: "1635", source: "per SAE J2012"}
+- {dtc: "0C431C", name: "P0C43-1C Hybrid/EV Battery Pack Coolant Temperature Sensor A Circuit Range/Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0C4400", name: "P0C44-00 Hybrid/EV Battery Pack Coolant Temperature Sensor A Circuit Low", module: "1601", source: "per SAE J2012"}
+- {dtc: "0C4500", name: "P0C45-00 Hybrid/EV Battery Pack Coolant Temperature Sensor A Circuit High", module: "1601", source: "per SAE J2012"}
+- {dtc: "0C4A11", name: "P0C4A-11 Hybrid/EV Battery Pack Coolant Pump A Control Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0C4A12", name: "P0C4A-12 Hybrid/EV Battery Pack Coolant Pump A Control Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0C4A13", name: "P0C4A-13 Hybrid/EV Battery Pack Coolant Pump A Control Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0C4A19", name: "P0C4A-19 Hybrid/EV Battery Pack Coolant Pump A Control Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0C4A4B", name: "P0C4A-4B Hybrid/EV Battery Pack Coolant Pump A Control Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0C4A7B", name: "P0C4A-7B Hybrid/EV Battery Pack Coolant Pump A Control Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0C4A94", name: "P0C4A-94 Hybrid/EV Battery Pack Coolant Pump A Control Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0C4A97", name: "P0C4A-97 Hybrid/EV Battery Pack Coolant Pump A Control Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0C4A98", name: "P0C4A-98 Hybrid/EV Battery Pack Coolant Pump A Control Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0C4AA1", name: "P0C4A-A1 Hybrid/EV Battery Pack Coolant Pump A Control Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0C5001", name: "P0C50-01 Drive Motor A Position Sensor Circuit A", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "0C5013", name: "P0C50-13 Drive Motor A Position Sensor Circuit A", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "0C501C", name: "P0C50-1C Drive Motor A Position Sensor Circuit A", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "0C5038", name: "P0C50-38 Drive Motor A Position Sensor Circuit A", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "0C5A01", name: "P0C5A-01 Drive Motor A Position Sensor Circuit B", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "0C5A13", name: "P0C5A-13 Drive Motor A Position Sensor Circuit B", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "0C5A1C", name: "P0C5A-1C Drive Motor A Position Sensor Circuit B", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "0C7663", name: "P0C76-63 Hybrid/EV Battery System Discharge Time Too Long", module: "1635", source: "per SAE J2012"}
+- {dtc: "0C7700", name: "P0C77-00 Hybrid/EV Battery System Precharge Time Too Short", module: "1635", source: "per SAE J2012"}
+- {dtc: "0C7800", name: "P0C78-00 Hybrid/EV Battery System Precharge Time Too Long", module: "1635", source: "per SAE J2012"}
+- {dtc: "0C7900", name: "P0C79-00 Drive Motor A Inverter Voltage Too High", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "0CA600", name: "P0CA6-00 Hybrid/EV Battery Charging Current High", module: "1635", source: "per SAE J2012"}
+- {dtc: "0CA700", name: "P0CA7-00 Hybrid/EV Battery Discharging Current High", module: "1635", source: "per SAE J2012"}
+- {dtc: "0CBD06", name: "P0CBD-06 Drive Motor A Coolant Temperature Sensor Circuit Range/Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0CC211", name: "P0CC2-11 Drive Motor A Coolant Pump Control Circuit Range/Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0CC212", name: "P0CC2-12 Drive Motor A Coolant Pump Control Circuit Range/Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0CC213", name: "P0CC2-13 Drive Motor A Coolant Pump Control Circuit Range/Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0CC219", name: "P0CC2-19 Drive Motor A Coolant Pump Control Circuit Range/Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0CC24B", name: "P0CC2-4B Drive Motor A Coolant Pump Control Circuit Range/Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0CC27B", name: "P0CC2-7B Drive Motor A Coolant Pump Control Circuit Range/Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0CC294", name: "P0CC2-94 Drive Motor A Coolant Pump Control Circuit Range/Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0CC297", name: "P0CC2-97 Drive Motor A Coolant Pump Control Circuit Range/Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0CC298", name: "P0CC2-98 Drive Motor A Coolant Pump Control Circuit Range/Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0CC2A1", name: "P0CC2-A1 Drive Motor A Coolant Pump Control Circuit Range/Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0CD600", name: "P0CD6-00 Hybrid/EV Battery Pack Coolant Temperature Sensor B Circuit Range/Performance", module: "1635", source: "per SAE J2012"}
+- {dtc: "0CD61C", name: "P0CD6-1C Hybrid/EV Battery Pack Coolant Temperature Sensor B Circuit Range/Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0CD700", name: "P0CD7-00 Hybrid/EV Battery Pack Coolant Temperature Sensor B Circuit Low", module: "1601", source: "per SAE J2012"}
+- {dtc: "0CD800", name: "P0CD8-00 Hybrid/EV Battery Pack Coolant Temperature Sensor B Circuit High", module: "1601", source: "per SAE J2012"}
+- {dtc: "0CDA01", name: "P0CDA-01 Drive Motor A Position Sensor Circuit C", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "0CDA13", name: "P0CDA-13 Drive Motor A Position Sensor Circuit C", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "0CDA1C", name: "P0CDA-1C Drive Motor A Position Sensor Circuit C", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "0CEE00", name: "P0CEE-00 Hybrid/EV Electronics Coolant Temperature Sensor A Circuit", module: "1650", source: "per SAE J2012"}
+- {dtc: "0CF100", name: "P0CF1-00 Hybrid/EV Electronics Coolant Temperature Sensor A Circuit High", module: "1650", source: "per SAE J2012"}
+- {dtc: "0CF31C", name: "P0CF3-1C Control Pilot Circuit/Open", module: "1656", source: "per SAE J2012"}
+- {dtc: "0CF400", name: "P0CF4-00 Control Pilot Circuit Range/Performance", module: "1656", source: "per SAE J2012"}
+- {dtc: "0CF500", name: "P0CF5-00 Control Pilot Circuit Low", module: "1635", source: "per SAE J2012"}
+- {dtc: "0CF600", name: "P0CF6-00 Control Pilot Circuit High", module: "1635", source: "per SAE J2012"}
+- {dtc: "0D0800", name: "P0D08-00 Battery Charging System Positive Contactor A Stuck Closed", module: "1635", source: "per SAE J2012"}
+- {dtc: "0D0900", name: "P0D09-00 Battery Charging System Positive Contactor A Stuck Open", module: "1635", source: "per SAE J2012"}
+- {dtc: "0D0A00", name: "P0D0A-00 Battery Charging System Positive Contactor A Control Circuit/Open", module: "1635", source: "per SAE J2012"}
+- {dtc: "0D0B12", name: "P0D0B-12 Battery Charging System Positive Contactor A Control Circuit Range/Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0D0B9E", name: "P0D0B-9E Battery Charging System Positive Contactor A Control Circuit Range/Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0D0C00", name: "P0D0C-00 Battery Charging System Positive Contactor A Control Circuit Low", module: "1635", source: "per SAE J2012"}
+- {dtc: "0D0D00", name: "P0D0D-00 Battery Charging System Positive Contactor A Control Circuit High", module: "1635", source: "per SAE J2012"}
+- {dtc: "0D0F00", name: "P0D0F-00 Battery Charging System Negative Contactor A Stuck Closed", module: "1635", source: "per SAE J2012"}
+- {dtc: "0D1000", name: "P0D10-00 Battery Charging System Negative Contactor A Stuck Open", module: "1635", source: "per SAE J2012"}
+- {dtc: "0D1200", name: "P0D12-00 Battery Charging System Negative Contactor A Control Circuit Range/Performance", module: "1635", source: "per SAE J2012"}
+- {dtc: "0D1300", name: "P0D13-00 Battery Charging System Negative Contactor A Control Circuit Low", module: "1635", source: "per SAE J2012"}
+- {dtc: "0D1400", name: "P0D14-00 Battery Charging System Negative Contactor A Control Circuit High", module: "1635", source: "per SAE J2012"}
+- {dtc: "0D1500", name: "P0D15-00 Battery Charging System A High Voltage Interlock Circuit/Open", module: "1635", source: "per SAE J2012"}
+- {dtc: "0D1700", name: "P0D17-00 Battery Charging System A High Voltage Interlock Circuit Low", module: "1635", source: "per SAE J2012"}
+- {dtc: "0D1800", name: "P0D18-00 Battery Charging System A High Voltage Interlock Circuit High", module: "1635", source: "per SAE J2012"}
+- {dtc: "0D1F00", name: "P0D1F-00 Control Module Date/Time Synchronization Error", module: "1344", source: "per SAE J2012"}
+- {dtc: "0D1F04", name: "P0D1F-04 Control Module Date/Time Synchronization Error", module: "1675", source: "per SAE J2012"}
+- {dtc: "0D1F05", name: "P0D1F-05 Control Module Date/Time Synchronization Error", module: "1675", source: "per SAE J2012"}
+- {dtc: "0D2000", name: "P0D20-00 Battery Charger A Output Voltage Performance", module: "1650", source: "per SAE J2012"}
+- {dtc: "0D2200", name: "P0D22-00 Battery Charger A Output Current Performance", module: "1650", source: "per SAE J2012"}
+- {dtc: "0D2268", name: "P0D22-68 Battery Charger A Output Current Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0D2300", name: "P0D23-00 Battery Charger A Output Shorted", module: "1650", source: "per SAE J2012"}
+- {dtc: "0D2500", name: "P0D25-00 Battery Charger System Precharge Time Too Short", module: "1635", source: "per SAE J2012"}
+- {dtc: "0D2600", name: "P0D26-00 Battery Charger System Precharge Time Too Long", module: "1635", source: "per SAE J2012"}
+- {dtc: "0D2693", name: "P0D26-93 Battery Charger System Precharge Time Too Long", module: "1601", source: "per SAE J2012"}
+- {dtc: "0D2A00", name: "P0D2A-00 Battery Charger Input Current Too High", module: "1635", source: "per SAE J2012"}
+- {dtc: "0D2A01", name: "P0D2A-01 Battery Charger Input Current Too High", module: "1635", source: "per SAE J2012"}
+- {dtc: "0D2A02", name: "P0D2A-02 Battery Charger Input Current Too High", module: "1635", source: "per SAE J2012"}
+- {dtc: "0D2B02", name: "P0D2B-02 Control Pilot Indicator Control Circuit/Open", module: "1650", source: "per SAE J2012"}
+- {dtc: "0D2B06", name: "P0D2B-06 Control Pilot Indicator Control Circuit/Open", module: "1650", source: "per SAE J2012"}
+- {dtc: "0D2B11", name: "P0D2B-11 Control Pilot Indicator Control Circuit/Open", module: "1650", source: "per SAE J2012"}
+- {dtc: "0D2B12", name: "P0D2B-12 Control Pilot Indicator Control Circuit/Open", module: "1650", source: "per SAE J2012"}
+- {dtc: "0D2D17", name: "P0D2D-17 Drive Motor A Inverter Voltage Sensor A Circuit", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "0D3300", name: "P0D33-00 DC/DC Converter Current High", module: "1635,1650", source: "per SAE J2012"}
+- {dtc: "0D3301", name: "P0D33-01 DC/DC Converter Current High", module: "1650", source: "per SAE J2012"}
+- {dtc: "0D3309", name: "P0D33-09 DC/DC Converter Current High", module: "1650", source: "per SAE J2012"}
+- {dtc: "0D3700", name: "P0D37-00 Hybrid/EV Battery System Current High", module: "1635", source: "per SAE J2012"}
+- {dtc: "0D3D25", name: "P0D3D-25 Battery Charger A Input Voltage Sensor A Circuit", module: "1650", source: "per SAE J2012"}
+- {dtc: "0D4500", name: "P0D45-00 Battery Charger 14 Volt Output Voltage Sensor Circuit High", module: "1635", source: "per SAE J2012"}
+- {dtc: "0D5611", name: "P0D56-11 Proximity Detection Circuit A", module: "1650", source: "per SAE J2012"}
+- {dtc: "0D5706", name: "P0D57-06 Proximity Detection Circuit A Range/Performance", module: "1650", source: "per SAE J2012"}
+- {dtc: "0D5C00", name: "P0D5C-00 Battery Charger Hybrid/EV Battery Output Power Performance", module: "1635", source: "per SAE J2012"}
+- {dtc: "0D6701", name: "P0D67-01 Battery Charger Control Module A Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0D6704", name: "P0D67-04 Battery Charger Control Module A Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0D6706", name: "P0D67-06 Battery Charger Control Module A Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0D671C", name: "P0D67-1C Battery Charger Control Module A Performance", module: "1656", source: "per SAE J2012"}
+- {dtc: "0D6742", name: "P0D67-42 Battery Charger Control Module A Performance", module: "1656", source: "per SAE J2012"}
+- {dtc: "0D6768", name: "P0D67-68 Battery Charger Control Module A Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0D678C", name: "P0D67-8C Battery Charger Control Module A Performance", module: "1656", source: "per SAE J2012"}
+- {dtc: "0D6793", name: "P0D67-93 Battery Charger Control Module A Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0D6A00", name: "P0D6A-00 A/C Compressor Motor Voltage Sensor A Circuit High", module: "1601", source: "per SAE J2012"}
+- {dtc: "0D6E00", name: "P0D6E-00 A/C Compressor Motor Voltage A High", module: "1601", source: "per SAE J2012"}
+- {dtc: "0D7100", name: "P0D71-00 A/C Compressor Control Module Internal Temperature Sensor A Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0D7492", name: "P0D74-92 A/C Compressor Control Module Internal Temperature Sensor A Circuit Intermittent/Erratic", module: "1601", source: "per SAE J2012"}
+- {dtc: "0D9000", name: "P0D90-00 Battery Charger Input Frequency Incorrect", module: "1650", source: "per SAE J2012"}
+- {dtc: "0D9100", name: "P0D91-00 Battery Charger Coupler Lock Control Circuit/Open", module: "1650", source: "per SAE J2012"}
+- {dtc: "0D9411", name: "P0D94-11 Battery Charger Coupler Lock Control Circuit Performance", module: "1650", source: "per SAE J2012"}
+- {dtc: "0D9412", name: "P0D94-12 Battery Charger Coupler Lock Control Circuit Performance", module: "1650", source: "per SAE J2012"}
+- {dtc: "0D9811", name: "P0D98-11 Battery Charger Coupler Unlock Control Circuit Performance", module: "1650", source: "per SAE J2012"}
+- {dtc: "0D9812", name: "P0D98-12 Battery Charger Coupler Unlock Control Circuit Performance", module: "1650", source: "per SAE J2012"}
+- {dtc: "0D9911", name: "P0D99-11 Battery Charger Coupler Temperature Sensor A Circuit", module: "1650", source: "per SAE J2012"}
+- {dtc: "0D9915", name: "P0D99-15 Battery Charger Coupler Temperature Sensor A Circuit", module: "1650", source: "per SAE J2012"}
+- {dtc: "0D9A00", name: "P0D9A-00 Battery Charger Coupler Temperature Sensor A Circuit Range/Performance", module: "1635", source: "per SAE J2012"}
+- {dtc: "0D9B00", name: "P0D9B-00 Battery Charger Coupler Temperature Sensor A Circuit Low", module: "1635", source: "per SAE J2012"}
+- {dtc: "0D9C00", name: "P0D9C-00 Battery Charger Coupler Temperature Sensor A Circuit High", module: "1635,1650", source: "per SAE J2012"}
+- {dtc: "0D9E11", name: "P0D9E-11 Battery Charger A Coupler Lock Position Sensor Circuit", module: "1650", source: "per SAE J2012"}
+- {dtc: "0D9E12", name: "P0D9E-12 Battery Charger A Coupler Lock Position Sensor Circuit", module: "1650", source: "per SAE J2012"}
+- {dtc: "0D9E72", name: "P0D9E-72 Battery Charger A Coupler Lock Position Sensor Circuit", module: "1650", source: "per SAE J2012"}
+- {dtc: "0D9E73", name: "P0D9E-73 Battery Charger A Coupler Lock Position Sensor Circuit", module: "1650", source: "per SAE J2012"}
+- {dtc: "0DA317", name: "P0DA3-17 Drive Motor B Inverter Voltage Sensor A Circuit", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "0DAB00", name: "P0DAB-00 Hybrid/EV Battery Cell Balancing Performance", module: "1635", source: "per SAE J2012"}
+- {dtc: "0DAD00", name: "P0DAD-00 Hybrid/EV Battery Cell Balancing Circuit A Stuck On", module: "1635", source: "per SAE J2012"}
+- {dtc: "0DB100", name: "P0DB1-00 Hybrid/EV Battery Cell Balancing Circuit B Stuck On", module: "1635", source: "per SAE J2012"}
+- {dtc: "0DB500", name: "P0DB5-00 Hybrid/EV Battery Cell Balancing Circuit C Stuck On", module: "1635", source: "per SAE J2012"}
+- {dtc: "0DB900", name: "P0DB9-00 Hybrid/EV Battery Cell Balancing Circuit D Stuck On", module: "1635", source: "per SAE J2012"}
+- {dtc: "0DBD00", name: "P0DBD-00 Hybrid/EV Battery Cell Balancing Circuit E Stuck On", module: "1635", source: "per SAE J2012"}
+- {dtc: "0DC100", name: "P0DC1-00 Hybrid/EV Battery Cell Balancing Circuit F Stuck On", module: "1635", source: "per SAE J2012"}
+- {dtc: "0DC500", name: "P0DC5-00 Hybrid/EV Battery Cell Balancing Circuit G Stuck On", module: "1635", source: "per SAE J2012"}
+- {dtc: "0DE600", name: "P0DE6-00 Hybrid/EV Battery Pack Cell Voltage Low", module: "1635", source: "per SAE J2012"}
+- {dtc: "0DE700", name: "P0DE7-00 Hybrid/EV Battery Pack Cell Voltage High", module: "1635", source: "per SAE J2012"}
+- {dtc: "0E0F00", name: "P0E0F-00 Generator Inverter Power Supply A Circuit/Open", module: "1635", source: "per SAE J2012"}
+- {dtc: "0E1000", name: "P0E10-00 Generator Inverter Power Supply A Circuit Low", module: "1635", source: "per SAE J2012"}
+- {dtc: "0E1100", name: "P0E11-00 Generator Inverter Power Supply A Circuit High", module: "1635", source: "per SAE J2012"}
+- {dtc: "0E3100", name: "P0E31-00 DC/DC Converter Voltage Sensor A Circuit", module: "1650", source: "per SAE J2012"}
+- {dtc: "0E3300", name: "P0E33-00 DC/DC Converter Voltage Sensor A Low", module: "1650", source: "per SAE J2012"}
+- {dtc: "0E3400", name: "P0E34-00 DC/DC Converter Voltage Sensor A High", module: "1650", source: "per SAE J2012"}
+- {dtc: "0E3600", name: "P0E36-00 DC/DC Converter Voltage Sensor B Circuit", module: "1650", source: "per SAE J2012"}
+- {dtc: "0E3700", name: "P0E37-00 DC/DC Converter Voltage Sensor B Range/Performance", module: "1650", source: "per SAE J2012"}
+- {dtc: "0E4500", name: "P0E45-00 Hybrid/EV Battery Pack Voltage Sense E Circuit Range/Performance", module: "1635", source: "per SAE J2012"}
+- {dtc: "0E4700", name: "P0E47-00 Hybrid/EV Battery Pack Voltage Sense E Circuit High", module: "1635", source: "per SAE J2012"}
+- {dtc: "0E4A00", name: "P0E4A-00 Hybrid/EV Battery Pack Voltage Sense F Circuit Range/Performance", module: "1635", source: "per SAE J2012"}
+- {dtc: "0E4C00", name: "P0E4C-00 Hybrid/EV Battery Pack Voltage Sense F Circuit High", module: "1635", source: "per SAE J2012"}
+- {dtc: "0E5E00", name: "P0E5E-00 Battery Charger Control Module A Processor Performance", module: "1650", source: "per SAE J2012"}
+- {dtc: "0E5E01", name: "P0E5E-01 Battery Charger Control Module A Processor Performance", module: "1650", source: "per SAE J2012"}
+- {dtc: "0E5F00", name: "P0E5F-00 Battery Charger Coupler Temperature A Too High", module: "1635", source: "per SAE J2012"}
+- {dtc: "0E6400", name: "P0E64-00 Battery Charger A Enable Circuit Range/Performance", module: "1650", source: "per SAE J2012"}
+- {dtc: "0E6401", name: "P0E64-01 Battery Charger A Enable Circuit Range/Performance", module: "1656", source: "per SAE J2012"}
+- {dtc: "0E6A00", name: "P0E6A-00 Battery Charging System Precharge Contactor Circuit", module: "1635", source: "per SAE J2012"}
+- {dtc: "0E6F00", name: "P0E6F-00 Battery Charging System Precharge Contactor Control Circuit Low", module: "1635", source: "per SAE J2012"}
+- {dtc: "0E7000", name: "P0E70-00 Battery Charging System Precharge Contactor Control Circuit High", module: "1635", source: "per SAE J2012"}
+- {dtc: "0E7811", name: "P0E78-11 Coolant Bypass Valve A Control Circuit Range/Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0E7812", name: "P0E78-12 Coolant Bypass Valve A Control Circuit Range/Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0E7813", name: "P0E78-13 Coolant Bypass Valve A Control Circuit Range/Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0E9800", name: "P0E98-00 DC/DC Converter Voltage Sensor C Circuit Low", module: "1650", source: "per SAE J2012"}
+- {dtc: "0E9900", name: "P0E99-00 DC/DC Converter Voltage Sensor C Circuit High", module: "1650", source: "per SAE J2012"}
+- {dtc: "0EA502", name: "P0EA5-02 DC/DC Converter B Performance", module: "1650", source: "per SAE J2012"}
+- {dtc: "0EA503", name: "P0EA5-03 DC/DC Converter B Performance", module: "1650", source: "per SAE J2012"}
+- {dtc: "0EA504", name: "P0EA5-04 DC/DC Converter B Performance", module: "1650", source: "per SAE J2012"}
+- {dtc: "0EAD98", name: "P0EAD-98 A/C Compressor Motor Current Sensor Circuit", module: "1601", source: "per SAE J2012"}
+- {dtc: "0EB000", name: "P0EB0-00 A/C Compressor Motor Current Sensor Circuit High", module: "1601", source: "per SAE J2012"}
+- {dtc: "0EC597", name: "P0EC5-97 A/C Compressor Motor Speed Sensor Range/Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "0EE711", name: "P0EE7-11 Battery Charger Coupler Temperature Sensor B Circuit", module: "1650", source: "per SAE J2012"}
+- {dtc: "0EE715", name: "P0EE7-15 Battery Charger Coupler Temperature Sensor B Circuit", module: "1650", source: "per SAE J2012"}
+- {dtc: "0EE900", name: "P0EE9-00 Battery Charger Coupler Temperature Sensor B Circuit Low", module: "1635", source: "per SAE J2012"}
+- {dtc: "0EEA00", name: "P0EEA-00 Battery Charger Coupler Temperature Sensor B Circuit High", module: "1635,1650", source: "per SAE J2012"}
+- {dtc: "213816", name: "P2138-16 Throttle/Pedal Position Sensor/Switch D/E Voltage Correlation", module: "1601", source: "per SAE J2012"}
+- {dtc: "213817", name: "P2138-17 Throttle/Pedal Position Sensor/Switch D/E Voltage Correlation", module: "1601", source: "per SAE J2012"}
+- {dtc: "213836", name: "P2138-36 Throttle/Pedal Position Sensor/Switch D/E Voltage Correlation", module: "1601", source: "per SAE J2012"}
+- {dtc: "213837", name: "P2138-37 Throttle/Pedal Position Sensor/Switch D/E Voltage Correlation", module: "1601", source: "per SAE J2012"}
+- {dtc: "213838", name: "P2138-38 Throttle/Pedal Position Sensor/Switch D/E Voltage Correlation", module: "1601", source: "per SAE J2012"}
+- {dtc: "218192", name: "P2181-92 Cooling System Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "267F62", name: "P267F-62 Control Module Internal Temperature Sensor A Circuit Intermittent/Erratic", module: "1301", source: "per SAE J2012"}
+- {dtc: "26FD00", name: "P26FD-00 A/C Compressor Internal Control Module Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "285792", name: "P2857-92 Clutch A Pressure Engagement Performance/Too Low", module: "1631", source: "per SAE J2012"}
+- {dtc: "285992", name: "P2859-92 Clutch A Pressure Disengagement Performance/Too Low", module: "1631", source: "per SAE J2012"}
+- {dtc: "288B82", name: "P288B-82 Park Lock/Pawl Actuator Circuit Performance", module: "1701", source: "per SAE J2012"}
+- {dtc: "288B83", name: "P288B-83 Park Lock/Pawl Actuator Circuit Performance", module: "1701", source: "per SAE J2012"}
+- {dtc: "28C878", name: "P28C8-78 Clutch A Pump Motor Performance", module: "1631", source: "per SAE J2012"}
+- {dtc: "28C893", name: "P28C8-93 Clutch A Pump Motor Performance", module: "1631", source: "per SAE J2012"}
+- {dtc: "28CC01", name: "P28CC-01 Clutch A Motor Position Sensor Circuit Range/Performance", module: "1631", source: "per SAE J2012"}
+- {dtc: "402001", name: "C0020-01 ABS Pump Motor Control", module: "1701", source: "per SAE J2012"}
+- {dtc: "402002", name: "C0020-02 ABS Pump Motor Control", module: "1701", source: "per SAE J2012"}
+- {dtc: "402009", name: "C0020-09 ABS Pump Motor Control", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "402013", name: "C0020-13 ABS Pump Motor Control", module: "1701", source: "per SAE J2012"}
+- {dtc: "402016", name: "C0020-16 ABS Pump Motor Control", module: "1701", source: "per SAE J2012"}
+- {dtc: "402017", name: "C0020-17 ABS Pump Motor Control", module: "1701", source: "per SAE J2012"}
+- {dtc: "402019", name: "C0020-19 ABS Pump Motor Control", module: "1701", source: "per SAE J2012"}
+- {dtc: "40201C", name: "C0020-1C ABS Pump Motor Control", module: "1701", source: "per SAE J2012"}
+- {dtc: "40201F", name: "C0020-1F ABS Pump Motor Control", module: "1701", source: "per SAE J2012"}
+- {dtc: "402042", name: "C0020-42 ABS Pump Motor Control", module: "1701", source: "per SAE J2012"}
+- {dtc: "402043", name: "C0020-43 ABS Pump Motor Control", module: "1701", source: "per SAE J2012"}
+- {dtc: "402044", name: "C0020-44 ABS Pump Motor Control", module: "1701", source: "per SAE J2012"}
+- {dtc: "402045", name: "C0020-45 ABS Pump Motor Control", module: "1701", source: "per SAE J2012"}
+- {dtc: "402049", name: "C0020-49 ABS Pump Motor Control", module: "1701", source: "per SAE J2012"}
+- {dtc: "40204B", name: "C0020-4B ABS Pump Motor Control", module: "1701", source: "per SAE J2012"}
+- {dtc: "402092", name: "C0020-92 ABS Pump Motor Control", module: "1701", source: "per SAE J2012"}
+- {dtc: "402098", name: "C0020-98 ABS Pump Motor Control", module: "1701", source: "per SAE J2012"}
+- {dtc: "402101", name: "C0021-01 Brake Booster Performance", module: "1701", source: "per SAE J2012"}
+- {dtc: "402104", name: "C0021-04 Brake Booster Performance", module: "1701", source: "per SAE J2012"}
+- {dtc: "402118", name: "C0021-18 Brake Booster Performance", module: "1701", source: "per SAE J2012"}
+- {dtc: "40211F", name: "C0021-1F Brake Booster Performance", module: "1701", source: "per SAE J2012"}
+- {dtc: "402121", name: "C0021-21 Brake Booster Performance", module: "1701", source: "per SAE J2012"}
+- {dtc: "402122", name: "C0021-22 Brake Booster Performance", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "402128", name: "C0021-28 Brake Booster Performance", module: "1701", source: "per SAE J2012"}
+- {dtc: "402148", name: "C0021-48 Brake Booster Performance", module: "1701", source: "per SAE J2012"}
+- {dtc: "402178", name: "C0021-78 Brake Booster Performance", module: "1701", source: "per SAE J2012"}
+- {dtc: "40217A", name: "C0021-7A Brake Booster Performance", module: "1701", source: "per SAE J2012"}
+- {dtc: "40217B", name: "C0021-7B Brake Booster Performance", module: "1701", source: "per SAE J2012"}
+- {dtc: "402192", name: "C0021-92 Brake Booster Performance", module: "1701", source: "per SAE J2012"}
+- {dtc: "402193", name: "C0021-93 Brake Booster Performance", module: "1701", source: "per SAE J2012"}
+- {dtc: "402194", name: "C0021-94 Brake Booster Performance", module: "1701", source: "per SAE J2012"}
+- {dtc: "402196", name: "C0021-96 Brake Booster Performance", module: "1701", source: "per SAE J2012"}
+- {dtc: "402197", name: "C0021-97 Brake Booster Performance", module: "1701", source: "per SAE J2012"}
+- {dtc: "403111", name: "C0031-11 Left Front Wheel Speed Sensor", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "403113", name: "C0031-13 Left Front Wheel Speed Sensor", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "403119", name: "C0031-19 Left Front Wheel Speed Sensor", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "40311D", name: "C0031-1D Left Front Wheel Speed Sensor", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "403124", name: "C0031-24 Left Front Wheel Speed Sensor", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "403138", name: "C0031-38 Left Front Wheel Speed Sensor", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "403174", name: "C0031-74 Left Front Wheel Speed Sensor", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "403195", name: "C0031-95 Left Front Wheel Speed Sensor", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "403216", name: "C0032-16 Left Front Wheel Speed Sensor Supply", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "403262", name: "C0032-62 Left Front Wheel Speed Sensor Supply", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "403363", name: "C0033-63 Right Front Tone Wheel", module: "1675", source: "per SAE J2012"}
+- {dtc: "403411", name: "C0034-11 Right Front Wheel Speed Sensor", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "403413", name: "C0034-13 Right Front Wheel Speed Sensor", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "403419", name: "C0034-19 Right Front Wheel Speed Sensor", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "40341D", name: "C0034-1D Right Front Wheel Speed Sensor", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "403424", name: "C0034-24 Right Front Wheel Speed Sensor", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "403438", name: "C0034-38 Right Front Wheel Speed Sensor", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "403474", name: "C0034-74 Right Front Wheel Speed Sensor", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "403495", name: "C0034-95 Right Front Wheel Speed Sensor", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "403516", name: "C0035-16 Right Front Wheel Speed Sensor Supply", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "403562", name: "C0035-62 Right Front Wheel Speed Sensor Supply", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "403711", name: "C0037-11 Left Rear Wheel Speed Sensor", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "403713", name: "C0037-13 Left Rear Wheel Speed Sensor", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "403719", name: "C0037-19 Left Rear Wheel Speed Sensor", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "40371D", name: "C0037-1D Left Rear Wheel Speed Sensor", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "403724", name: "C0037-24 Left Rear Wheel Speed Sensor", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "403738", name: "C0037-38 Left Rear Wheel Speed Sensor", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "403774", name: "C0037-74 Left Rear Wheel Speed Sensor", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "403795", name: "C0037-95 Left Rear Wheel Speed Sensor", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "403816", name: "C0038-16 Left Rear Wheel Speed Sensor Supply", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "403862", name: "C0038-62 Left Rear Wheel Speed Sensor Supply", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "403A11", name: "C003A-11 Right Rear Wheel Speed Sensor", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "403A13", name: "C003A-13 Right Rear Wheel Speed Sensor", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "403A19", name: "C003A-19 Right Rear Wheel Speed Sensor", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "403A1D", name: "C003A-1D Right Rear Wheel Speed Sensor", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "403A24", name: "C003A-24 Right Rear Wheel Speed Sensor", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "403A38", name: "C003A-38 Right Rear Wheel Speed Sensor", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "403A74", name: "C003A-74 Right Rear Wheel Speed Sensor", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "403A95", name: "C003A-95 Right Rear Wheel Speed Sensor", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "403B16", name: "C003B-16 Right Rear Wheel Speed Sensor Supply", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "403B62", name: "C003B-62 Right Rear Wheel Speed Sensor Supply", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "404201", name: "C0042-01 Brake Pedal Position Sensor Circuit A", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "404202", name: "C0042-02 Brake Pedal Position Sensor Circuit A", module: "1701", source: "per SAE J2012"}
+- {dtc: "404203", name: "C0042-03 Brake Pedal Position Sensor Circuit A", module: "1701", source: "per SAE J2012"}
+- {dtc: "40421F", name: "C0042-1F Brake Pedal Position Sensor Circuit A", module: "1701", source: "per SAE J2012"}
+- {dtc: "404301", name: "C0043-01 Brake Pedal Position Sensor Circuit B", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "404302", name: "C0043-02 Brake Pedal Position Sensor Circuit B", module: "1701", source: "per SAE J2012"}
+- {dtc: "404303", name: "C0043-03 Brake Pedal Position Sensor Circuit B", module: "1701", source: "per SAE J2012"}
+- {dtc: "404402", name: "C0044-02 Brake Pressure Sensor A", module: "1701", source: "per SAE J2012"}
+- {dtc: "404423", name: "C0044-23 Brake Pressure Sensor A", module: "1701", source: "per SAE J2012"}
+- {dtc: "404424", name: "C0044-24 Brake Pressure Sensor A", module: "1701", source: "per SAE J2012"}
+- {dtc: "404429", name: "C0044-29 Brake Pressure Sensor A", module: "1701", source: "per SAE J2012"}
+- {dtc: "404482", name: "C0044-82 Brake Pressure Sensor A", module: "1601", source: "per SAE J2012"}
+- {dtc: "404502", name: "C0045-02 Brake Pressure Sensor B", module: "1701", source: "per SAE J2012"}
+- {dtc: "404523", name: "C0045-23 Brake Pressure Sensor B", module: "1701", source: "per SAE J2012"}
+- {dtc: "404524", name: "C0045-24 Brake Pressure Sensor B", module: "1701", source: "per SAE J2012"}
+- {dtc: "404529", name: "C0045-29 Brake Pressure Sensor B", module: "1701", source: "per SAE J2012"}
+- {dtc: "404602", name: "C0046-02 Brake Pressure Sensor A/B", module: "1701", source: "per SAE J2012"}
+- {dtc: "404628", name: "C0046-28 Brake Pressure Sensor A/B", module: "1701", source: "per SAE J2012"}
+- {dtc: "404629", name: "C0046-29 Brake Pressure Sensor A/B", module: "1701", source: "per SAE J2012"}
+- {dtc: "40462A", name: "C0046-2A Brake Pressure Sensor A/B", module: "1701", source: "per SAE J2012"}
+- {dtc: "40462B", name: "C0046-2B Brake Pressure Sensor A/B", module: "1701", source: "per SAE J2012"}
+- {dtc: "40462F", name: "C0046-2F Brake Pressure Sensor A/B", module: "1701", source: "per SAE J2012"}
+- {dtc: "404648", name: "C0046-48 Brake Pressure Sensor A/B", module: "1701", source: "per SAE J2012"}
+- {dtc: "404702", name: "C0047-02 Brake Booster Pressure Sensor", module: "1701", source: "per SAE J2012"}
+- {dtc: "404729", name: "C0047-29 Brake Booster Pressure Sensor", module: "1701", source: "per SAE J2012"}
+- {dtc: "40472B", name: "C0047-2B Brake Booster Pressure Sensor", module: "1701", source: "per SAE J2012"}
+- {dtc: "40472F", name: "C0047-2F Brake Booster Pressure Sensor", module: "1701", source: "per SAE J2012"}
+- {dtc: "404754", name: "C0047-54 Brake Booster Pressure Sensor", module: "1701", source: "per SAE J2012"}
+- {dtc: "404762", name: "C0047-62 Brake Booster Pressure Sensor", module: "1701", source: "per SAE J2012"}
+- {dtc: "404901", name: "C0049-01 Brake Fluid Level", module: "1701", source: "per SAE J2012"}
+- {dtc: "404902", name: "C0049-02 Brake Fluid Level", module: "1701", source: "per SAE J2012"}
+- {dtc: "404905", name: "C0049-05 Brake Fluid Level", module: "1701", source: "per SAE J2012"}
+- {dtc: "40497B", name: "C0049-7B Brake Fluid Level", module: "1701", source: "per SAE J2012"}
+- {dtc: "404991", name: "C0049-91 Brake Fluid Level", module: "1701", source: "per SAE J2012"}
+- {dtc: "404993", name: "C0049-93 Brake Fluid Level", module: "1701", source: "per SAE J2012"}
+- {dtc: "406101", name: "C0061-01 Lateral Acceleration Sensor", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "406168", name: "C0061-68 Lateral Acceleration Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "406201", name: "C0062-01 Longitudinal Acceleration Sensor", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "406268", name: "C0062-68 Longitudinal Acceleration Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "406301", name: "C0063-01 Yaw Rate Sensor", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "406368", name: "C0063-68 Yaw Rate Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "406401", name: "C0064-01 Roll Rate Sensor", module: "1701", source: "per SAE J2012"}
+- {dtc: "406468", name: "C0064-68 Roll Rate Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "406486", name: "C0064-86 Roll Rate Sensor", module: "1701", source: "per SAE J2012"}
+- {dtc: "406501", name: "C0065-01 Vertical Acceleration Sensor", module: "1701", source: "per SAE J2012"}
+- {dtc: "406568", name: "C0065-68 Vertical Acceleration Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "406A09", name: "C006A-09 Multi-axis Acceleration Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "406A28", name: "C006A-28 Multi-axis Acceleration Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "406A54", name: "C006A-54 Multi-axis Acceleration Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "407202", name: "C0072-02 Brake Temperature Too High", module: "1701", source: "per SAE J2012"}
+- {dtc: "407462", name: "C0074-62 Requested Driving Torque", module: "1601", source: "per SAE J2012"}
+- {dtc: "407464", name: "C0074-64 Requested Driving Torque", module: "1701", source: "per SAE J2012"}
+- {dtc: "407553", name: "C0075-53 Brake Pedal Position Performance", module: "1701", source: "per SAE J2012"}
+- {dtc: "407895", name: "C0078-95 Tire Diameter", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "408106", name: "C0081-06 ABS Malfunction Indicator", module: "1675", source: "per SAE J2012"}
+- {dtc: "408900", name: "C0089-00 TCS Disable Switch", module: "1631", source: "per SAE J2012"}
+- {dtc: "450102", name: "C0501-02 Left Front Wheel Speed Sensor A Range/Performance", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "450103", name: "C0501-03 Left Front Wheel Speed Sensor A Range/Performance", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "450128", name: "C0501-28 Left Front Wheel Speed Sensor A Range/Performance", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "450211", name: "C0502-11 Left Front Wheel Speed Sensor A Circuit Low", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "450312", name: "C0503-12 Left Front Wheel Speed Sensor A Circuit High", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "450429", name: "C0504-29 Left Front Wheel Speed Sensor A Intermittent/Erratic", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "45042F", name: "C0504-2F Left Front Wheel Speed Sensor A Intermittent/Erratic", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "450529", name: "C0505-29 Left Front Wheel Speed Sensor A Correlation", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "450531", name: "C0505-31 Left Front Wheel Speed Sensor A Correlation", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "450596", name: "C0505-96 Left Front Wheel Speed Sensor A Correlation", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "450702", name: "C0507-02 Right Front Wheel Speed Sensor A Range/Performance", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "450703", name: "C0507-03 Right Front Wheel Speed Sensor A Range/Performance", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "450728", name: "C0507-28 Right Front Wheel Speed Sensor A Range/Performance", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "450811", name: "C0508-11 Right Front Wheel Speed Sensor A Circuit Low", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "450912", name: "C0509-12 Right Front Wheel Speed Sensor A Circuit High", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "450A29", name: "C050A-29 Right Front Wheel Speed Sensor A Intermittent/Erratic", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "450A2F", name: "C050A-2F Right Front Wheel Speed Sensor A Intermittent/Erratic", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "450B29", name: "C050B-29 Right Front Wheel Speed Sensor A Correlation", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "450B31", name: "C050B-31 Right Front Wheel Speed Sensor A Correlation", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "450B96", name: "C050B-96 Right Front Wheel Speed Sensor A Correlation", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "450D02", name: "C050D-02 Left Rear Wheel Speed Sensor A Range/Performance", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "450D03", name: "C050D-03 Left Rear Wheel Speed Sensor A Range/Performance", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "450D28", name: "C050D-28 Left Rear Wheel Speed Sensor A Range/Performance", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "450E11", name: "C050E-11 Left Rear Wheel Speed Sensor A Circuit Low", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "450F12", name: "C050F-12 Left Rear Wheel Speed Sensor A Circuit High", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "451029", name: "C0510-29 Left Rear Wheel Speed Sensor A Intermittent/Erratic", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "45102F", name: "C0510-2F Left Rear Wheel Speed Sensor A Intermittent/Erratic", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "451129", name: "C0511-29 Left Rear Wheel Speed Sensor A Correlation", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "451131", name: "C0511-31 Left Rear Wheel Speed Sensor A Correlation", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "451196", name: "C0511-96 Left Rear Wheel Speed Sensor A Correlation", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "451302", name: "C0513-02 Right Rear Wheel Speed Sensor A Range/Performance", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "451303", name: "C0513-03 Right Rear Wheel Speed Sensor A Range/Performance", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "451328", name: "C0513-28 Right Rear Wheel Speed Sensor A Range/Performance", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "451411", name: "C0514-11 Right Rear Wheel Speed Sensor A Circuit Low", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "451512", name: "C0515-12 Right Rear Wheel Speed Sensor A Circuit High", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "451629", name: "C0516-29 Right Rear Wheel Speed Sensor A Intermittent/Erratic", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "45162F", name: "C0516-2F Right Rear Wheel Speed Sensor A Intermittent/Erratic", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "451729", name: "C0517-29 Right Rear Wheel Speed Sensor A Correlation", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "451731", name: "C0517-31 Right Rear Wheel Speed Sensor A Correlation", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "451796", name: "C0517-96 Right Rear Wheel Speed Sensor A Correlation", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "451896", name: "C0518-96 Left Front Wheel Speed Sensor - Mechanical", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "451996", name: "C0519-96 Right Front Wheel Speed Sensor - Mechanical", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "451A96", name: "C051A-96 Left Rear Wheel Speed Sensor - Mechanical", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "451B96", name: "C051B-96 Right Rear Wheel Speed Sensor - Mechanical", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "452949", name: "C0529-49 Steering Angle Sensor Module Missing Calibration", module: "1670,1676", source: "per SAE J2012"}
+- {dtc: "45304B", name: "C0530-4B Motor Control A Range/Performance", module: "1701", source: "per SAE J2012"}
+- {dtc: "453098", name: "C0530-98 Motor Control A Range/Performance", module: "1701", source: "per SAE J2012"}
+- {dtc: "453B01", name: "C053B-01 ABS Valves Supply Voltage Circuit/Open", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "453B14", name: "C053B-14 ABS Valves Supply Voltage Circuit/Open", module: "1701", source: "per SAE J2012"}
+- {dtc: "453B15", name: "C053B-15 ABS Valves Supply Voltage Circuit/Open", module: "1701", source: "per SAE J2012"}
+- {dtc: "454600", name: "C0546-00 VIN Not Programmed or Incompatible", module: "1001,1011,1023,1201,1314,1635", source: "per SAE J2012"}
+- {dtc: "455C09", name: "C055C-09 ABS Pump Motor Supply Voltage Circuit A Range/Performance", module: "1701", source: "per SAE J2012"}
+- {dtc: "455C98", name: "C055C-98 ABS Pump Motor Supply Voltage Circuit A Range/Performance", module: "1701", source: "per SAE J2012"}
+- {dtc: "455D04", name: "C055D-04 Brake Hydraulic Circuit B Leak", module: "1701", source: "per SAE J2012"}
+- {dtc: "455D09", name: "C055D-09 Brake Hydraulic Circuit B Leak", module: "1701", source: "per SAE J2012"}
+- {dtc: "455D7B", name: "C055D-7B Brake Hydraulic Circuit B Leak", module: "1701", source: "per SAE J2012"}
+- {dtc: "455D94", name: "C055D-94 Brake Hydraulic Circuit B Leak", module: "1701", source: "per SAE J2012"}
+- {dtc: "455D9C", name: "C055D-9C Brake Hydraulic Circuit B Leak", module: "1701", source: "per SAE J2012"}
+- {dtc: "455E07", name: "C055E-07 Brake Hydraulic Circuit A Leak", module: "1701", source: "per SAE J2012"}
+- {dtc: "455E09", name: "C055E-09 Brake Hydraulic Circuit A Leak", module: "1701", source: "per SAE J2012"}
+- {dtc: "455E7B", name: "C055E-7B Brake Hydraulic Circuit A Leak", module: "1701", source: "per SAE J2012"}
+- {dtc: "455E9C", name: "C055E-9C Brake Hydraulic Circuit A Leak", module: "1701", source: "per SAE J2012"}
+- {dtc: "458A05", name: "C058A-05 Brake Booster Motor A Position Sensor Circuit Range/Performance", module: "1701", source: "per SAE J2012"}
+- {dtc: "458F86", name: "C058F-86 Regeneration Torque Performance", module: "1701", source: "per SAE J2012"}
+- {dtc: "458F87", name: "C058F-87 Regeneration Torque Performance", module: "1701", source: "per SAE J2012"}
+- {dtc: "800111", name: "B0001-11 Driver Frontal Stage 1 Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "800112", name: "B0001-12 Driver Frontal Stage 1 Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80011A", name: "B0001-1A Driver Frontal Stage 1 Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80011B", name: "B0001-1B Driver Frontal Stage 1 Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "800164", name: "B0001-64 Driver Frontal Stage 1 Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "800195", name: "B0001-95 Driver Frontal Stage 1 Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "800295", name: "B0002-95 Driver Frontal Stage 2 Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "800395", name: "B0003-95 Driver Frontal Stage 3 Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "800411", name: "B0004-11 Driver Knee Bolster Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "800412", name: "B0004-12 Driver Knee Bolster Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80041A", name: "B0004-1A Driver Knee Bolster Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80041B", name: "B0004-1B Driver Knee Bolster Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "800464", name: "B0004-64 Driver Knee Bolster Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "800495", name: "B0004-95 Driver Knee Bolster Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "801011", name: "B0010-11 Passenger Frontal Stage 1 Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "801012", name: "B0010-12 Passenger Frontal Stage 1 Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80101A", name: "B0010-1A Passenger Frontal Stage 1 Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80101B", name: "B0010-1B Passenger Frontal Stage 1 Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "801064", name: "B0010-64 Passenger Frontal Stage 1 Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "801095", name: "B0010-95 Passenger Frontal Stage 1 Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "801195", name: "B0011-95 Passenger Frontal Stage 2 Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "801295", name: "B0012-95 Passenger Frontal Stage 3 Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "801311", name: "B0013-11 Passenger Knee Bolster Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "801312", name: "B0013-12 Passenger Knee Bolster Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80131A", name: "B0013-1A Passenger Knee Bolster Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80131B", name: "B0013-1B Passenger Knee Bolster Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "801364", name: "B0013-64 Passenger Knee Bolster Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "801395", name: "B0013-95 Passenger Knee Bolster Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "802011", name: "B0020-11 Left Side Airbag Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "802012", name: "B0020-12 Left Side Airbag Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80201A", name: "B0020-1A Left Side Airbag Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80201B", name: "B0020-1B Left Side Airbag Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "802064", name: "B0020-64 Left Side Airbag Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "802095", name: "B0020-95 Left Side Airbag Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "802111", name: "B0021-11 Left Curtain Deployment Control 1", module: "1C01", source: "per SAE J2012"}
+- {dtc: "802112", name: "B0021-12 Left Curtain Deployment Control 1", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80211A", name: "B0021-1A Left Curtain Deployment Control 1", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80211B", name: "B0021-1B Left Curtain Deployment Control 1", module: "1C01", source: "per SAE J2012"}
+- {dtc: "802164", name: "B0021-64 Left Curtain Deployment Control 1", module: "1C01", source: "per SAE J2012"}
+- {dtc: "802195", name: "B0021-95 Left Curtain Deployment Control 1", module: "1C01", source: "per SAE J2012"}
+- {dtc: "802295", name: "B0022-95 Left Curtain Deployment Control 2", module: "1C01", source: "per SAE J2012"}
+- {dtc: "802811", name: "B0028-11 Right Side Airbag Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "802812", name: "B0028-12 Right Side Airbag Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80281A", name: "B0028-1A Right Side Airbag Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80281B", name: "B0028-1B Right Side Airbag Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "802864", name: "B0028-64 Right Side Airbag Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "802895", name: "B0028-95 Right Side Airbag Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "802911", name: "B0029-11 Right Curtain Deployment Control 1", module: "1C01", source: "per SAE J2012"}
+- {dtc: "802912", name: "B0029-12 Right Curtain Deployment Control 1", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80291A", name: "B0029-1A Right Curtain Deployment Control 1", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80291B", name: "B0029-1B Right Curtain Deployment Control 1", module: "1C01", source: "per SAE J2012"}
+- {dtc: "802964", name: "B0029-64 Right Curtain Deployment Control 1", module: "1C01", source: "per SAE J2012"}
+- {dtc: "802995", name: "B0029-95 Right Curtain Deployment Control 1", module: "1C01", source: "per SAE J2012"}
+- {dtc: "802A95", name: "B002A-95 Right Curtain Deployment Control 2", module: "1C01", source: "per SAE J2012"}
+- {dtc: "804095", name: "B0040-95 Third Row Left Side Airbag Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "804895", name: "B0048-95 Third Row Right Side Airbag Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "805011", name: "B0050-11 Driver Seat Belt Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "805012", name: "B0050-12 Driver Seat Belt Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "805013", name: "B0050-13 Driver Seat Belt Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80501D", name: "B0050-1D Driver Seat Belt Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "805064", name: "B0050-64 Driver Seat Belt Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "805083", name: "B0050-83 Driver Seat Belt Sensor", module: "1601", source: "per SAE J2012"}
+- {dtc: "805095", name: "B0050-95 Driver Seat Belt Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "805111", name: "B0051-11 First Row Center Seat Belt Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "805112", name: "B0051-12 First Row Center Seat Belt Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "805113", name: "B0051-13 First Row Center Seat Belt Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80511D", name: "B0051-1D First Row Center Seat Belt Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "805164", name: "B0051-64 First Row Center Seat Belt Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "805195", name: "B0051-95 First Row Center Seat Belt Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "805212", name: "B0052-12 Passenger Seat Belt Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "805264", name: "B0052-64 Passenger Seat Belt Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "805312", name: "B0053-12 Second Row Left Seat Belt Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "805364", name: "B0053-64 Second Row Left Seat Belt Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "805412", name: "B0054-12 Second Row Center Seat Belt Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "805464", name: "B0054-64 Second Row Center Seat Belt Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "805512", name: "B0055-12 Second Row Right Seat Belt Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "805564", name: "B0055-64 Second Row Right Seat Belt Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "805612", name: "B0056-12 Third Row Left Seat Belt Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "805664", name: "B0056-64 Third Row Left Seat Belt Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "805711", name: "B0057-11 Third Row Center Seat Belt Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "805712", name: "B0057-12 Third Row Center Seat Belt Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "805713", name: "B0057-13 Third Row Center Seat Belt Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80571D", name: "B0057-1D Third Row Center Seat Belt Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "805764", name: "B0057-64 Third Row Center Seat Belt Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "805795", name: "B0057-95 Third Row Center Seat Belt Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "805812", name: "B0058-12 Third Row Right Seat Belt Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "805864", name: "B0058-64 Third Row Right Seat Belt Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "807011", name: "B0070-11 Driver Seat Belt Pretensioner A Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "807012", name: "B0070-12 Driver Seat Belt Pretensioner A Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80701A", name: "B0070-1A Driver Seat Belt Pretensioner A Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80701B", name: "B0070-1B Driver Seat Belt Pretensioner A Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "807064", name: "B0070-64 Driver Seat Belt Pretensioner A Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "807095", name: "B0070-95 Driver Seat Belt Pretensioner A Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "807211", name: "B0072-11 Passenger Seat Belt Pretensioner A Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "807212", name: "B0072-12 Passenger Seat Belt Pretensioner A Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80721A", name: "B0072-1A Passenger Seat Belt Pretensioner A Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80721B", name: "B0072-1B Passenger Seat Belt Pretensioner A Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "807264", name: "B0072-64 Passenger Seat Belt Pretensioner A Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "807295", name: "B0072-95 Passenger Seat Belt Pretensioner A Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "807311", name: "B0073-11 Second Row Left Seat Belt Pretensioner Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "807312", name: "B0073-12 Second Row Left Seat Belt Pretensioner Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80731A", name: "B0073-1A Second Row Left Seat Belt Pretensioner Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80731B", name: "B0073-1B Second Row Left Seat Belt Pretensioner Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "807364", name: "B0073-64 Second Row Left Seat Belt Pretensioner Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "807395", name: "B0073-95 Second Row Left Seat Belt Pretensioner Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "807495", name: "B0074-95 Second Row Center Seat Belt Pretensioner Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "807511", name: "B0075-11 Second Row Right Seat Belt Pretensioner Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "807512", name: "B0075-12 Second Row Right Seat Belt Pretensioner Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80751A", name: "B0075-1A Second Row Right Seat Belt Pretensioner Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80751B", name: "B0075-1B Second Row Right Seat Belt Pretensioner Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "807564", name: "B0075-64 Second Row Right Seat Belt Pretensioner Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "807595", name: "B0075-95 Second Row Right Seat Belt Pretensioner Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "807911", name: "B0079-11 Driver Seat Belt Pretensioner B Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "807912", name: "B0079-12 Driver Seat Belt Pretensioner B Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80791A", name: "B0079-1A Driver Seat Belt Pretensioner B Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80791B", name: "B0079-1B Driver Seat Belt Pretensioner B Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "807964", name: "B0079-64 Driver Seat Belt Pretensioner B Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "807995", name: "B0079-95 Driver Seat Belt Pretensioner B Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "807A11", name: "B007A-11 Passenger Seat Belt Pretensioner B Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "807A12", name: "B007A-12 Passenger Seat Belt Pretensioner B Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "807A1A", name: "B007A-1A Passenger Seat Belt Pretensioner B Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "807A1B", name: "B007A-1B Passenger Seat Belt Pretensioner B Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "807A64", name: "B007A-64 Passenger Seat Belt Pretensioner B Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "807A95", name: "B007A-95 Passenger Seat Belt Pretensioner B Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "808011", name: "B0080-11 Driver Seat Belt Load Limiter Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "808012", name: "B0080-12 Driver Seat Belt Load Limiter Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80801A", name: "B0080-1A Driver Seat Belt Load Limiter Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80801B", name: "B0080-1B Driver Seat Belt Load Limiter Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "808064", name: "B0080-64 Driver Seat Belt Load Limiter Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "808095", name: "B0080-95 Driver Seat Belt Load Limiter Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "808211", name: "B0082-11 Passenger Seat Belt Load Limiter Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "808212", name: "B0082-12 Passenger Seat Belt Load Limiter Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80821A", name: "B0082-1A Passenger Seat Belt Load Limiter Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80821B", name: "B0082-1B Passenger Seat Belt Load Limiter Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "808264", name: "B0082-64 Passenger Seat Belt Load Limiter Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "808295", name: "B0082-95 Passenger Seat Belt Load Limiter Deployment Control", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809011", name: "B0090-11 Left Frontal Restraints Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809012", name: "B0090-12 Left Frontal Restraints Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809013", name: "B0090-13 Left Frontal Restraints Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809064", name: "B0090-64 Left Frontal Restraints Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809081", name: "B0090-81 Left Frontal Restraints Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809095", name: "B0090-95 Left Frontal Restraints Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809096", name: "B0090-96 Left Frontal Restraints Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809211", name: "B0092-11 Left Side Restraints Sensor 2", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809212", name: "B0092-12 Left Side Restraints Sensor 2", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809213", name: "B0092-13 Left Side Restraints Sensor 2", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809264", name: "B0092-64 Left Side Restraints Sensor 2", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809281", name: "B0092-81 Left Side Restraints Sensor 2", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809295", name: "B0092-95 Left Side Restraints Sensor 2", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809296", name: "B0092-96 Left Side Restraints Sensor 2", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809311", name: "B0093-11 Left Side Restraints Sensor 3", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809312", name: "B0093-12 Left Side Restraints Sensor 3", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809313", name: "B0093-13 Left Side Restraints Sensor 3", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809364", name: "B0093-64 Left Side Restraints Sensor 3", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809381", name: "B0093-81 Left Side Restraints Sensor 3", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809395", name: "B0093-95 Left Side Restraints Sensor 3", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809396", name: "B0093-96 Left Side Restraints Sensor 3", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809496", name: "B0094-96 Center Frontal Restraints Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809511", name: "B0095-11 Right Frontal Restraints Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809512", name: "B0095-12 Right Frontal Restraints Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809513", name: "B0095-13 Right Frontal Restraints Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809564", name: "B0095-64 Right Frontal Restraints Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809581", name: "B0095-81 Right Frontal Restraints Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809595", name: "B0095-95 Right Frontal Restraints Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809596", name: "B0095-96 Right Frontal Restraints Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809711", name: "B0097-11 Right Side Restraints Sensor 2", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809712", name: "B0097-12 Right Side Restraints Sensor 2", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809713", name: "B0097-13 Right Side Restraints Sensor 2", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809764", name: "B0097-64 Right Side Restraints Sensor 2", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809781", name: "B0097-81 Right Side Restraints Sensor 2", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809795", name: "B0097-95 Right Side Restraints Sensor 2", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809796", name: "B0097-96 Right Side Restraints Sensor 2", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809811", name: "B0098-11 Right Side Restraints Sensor 3", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809812", name: "B0098-12 Right Side Restraints Sensor 3", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809813", name: "B0098-13 Right Side Restraints Sensor 3", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809864", name: "B0098-64 Right Side Restraints Sensor 3", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809881", name: "B0098-81 Right Side Restraints Sensor 3", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809895", name: "B0098-95 Right Side Restraints Sensor 3", module: "1C01", source: "per SAE J2012"}
+- {dtc: "809896", name: "B0098-96 Right Side Restraints Sensor 3", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80B511", name: "B00B5-11 Driver Seat Track Position Restraints Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80B512", name: "B00B5-12 Driver Seat Track Position Restraints Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80B513", name: "B00B5-13 Driver Seat Track Position Restraints Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80B51D", name: "B00B5-1D Driver Seat Track Position Restraints Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80B564", name: "B00B5-64 Driver Seat Track Position Restraints Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80B595", name: "B00B5-95 Driver Seat Track Position Restraints Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80C511", name: "B00C5-11 Passenger Seat Track Position Restraints Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80C512", name: "B00C5-12 Passenger Seat Track Position Restraints Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80C513", name: "B00C5-13 Passenger Seat Track Position Restraints Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80C51D", name: "B00C5-1D Passenger Seat Track Position Restraints Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80C564", name: "B00C5-64 Passenger Seat Track Position Restraints Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80C595", name: "B00C5-95 Passenger Seat Track Position Restraints Sensor", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80D568", name: "B00D5-68 Restraint System Passenger Disable Indicator", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80D582", name: "B00D5-82 Restraint System Passenger Disable Indicator", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80D583", name: "B00D5-83 Restraint System Passenger Disable Indicator", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80DF1D", name: "B00DF-1D Passenger Restraints Disable Switch", module: "1C01", source: "per SAE J2012"}
+- {dtc: "80DF64", name: "B00DF-64 Passenger Restraints Disable Switch", module: "1C01", source: "per SAE J2012"}
+- {dtc: "C02888", name: "U0028-88 Vehicle Communication Bus A", module: "1601,1656,1672", source: "per SAE J2012"}
+- {dtc: "C03701", name: "U0037-01 Vehicle Communication Bus B", module: "1A01", source: "per SAE J2012"}
+- {dtc: "C03787", name: "U0037-87 Vehicle Communication Bus B", module: "1BB3,1BB4", source: "per SAE J2012"}
+- {dtc: "C03788", name: "U0037-88 Vehicle Communication Bus B", module: "1A01,1A12,1A13,1A21,1A22,1BB3,1BB4", source: "per SAE J2012"}
+- {dtc: "C06487", name: "U0064-87 Vehicle Communication Bus E", module: "1601", source: "per SAE J2012"}
+- {dtc: "C06488", name: "U0064-88 Vehicle Communication Bus E", module: "1001,1601,1633,1635,1C01", source: "per SAE J2012"}
+- {dtc: "C08087", name: "U0080-87 Vehicle Communication Bus F", module: "1601", source: "per SAE J2012"}
+- {dtc: "C08088", name: "U0080-88 Vehicle Communication Bus F", module: "1601", source: "per SAE J2012"}
+- {dtc: "C08987", name: "U0089-87 Vehicle Communication Bus G", module: "1601", source: "per SAE J2012"}
+- {dtc: "C09287", name: "U0092-87 Vehicle Communication Bus H", module: "1601", source: "per SAE J2012"}
+- {dtc: "C10000", name: "U0100-00 Lost Communication With ECM/PCM A", module: "1631,1635,1637", source: "per SAE J2012"}
+- {dtc: "C10007", name: "U0100-07 Lost Communication With ECM/PCM A", module: "1701", source: "per SAE J2012"}
+- {dtc: "C11000", name: "U0110-00 Lost Communication With Drive Motor Control Module A", module: "1635", source: "per SAE J2012"}
+- {dtc: "C11100", name: "U0111-00 Lost Communication With Battery Energy Control Module A", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "C1212F", name: "U0121-2F Lost Communication With Anti-Lock Brake System (ABS) Control Module A", module: "1701", source: "per SAE J2012"}
+- {dtc: "C12183", name: "U0121-83 Lost Communication With Anti-Lock Brake System (ABS) Control Module A", module: "1301", source: "per SAE J2012"}
+- {dtc: "C12287", name: "U0122-87 Lost Communication With Vehicle Dynamics Control Module", module: "1701", source: "per SAE J2012"}
+- {dtc: "C12A00", name: "U012A-00 Lost Communication With Chassis Control Module A", module: "1631,1637,1C01", source: "per SAE J2012"}
+- {dtc: "C13707", name: "U0137-07 Lost Communication With Trailer Brake Control Module", module: "1015", source: "per SAE J2012"}
+- {dtc: "C13787", name: "U0137-87 Lost Communication With Trailer Brake Control Module", module: "1A01", source: "per SAE J2012"}
+- {dtc: "C14000", name: "U0140-00 Lost Communication With Body Control Module", module: "1601,1C01", source: "per SAE J2012"}
+- {dtc: "C14008", name: "U0140-08 Lost Communication With Body Control Module", module: "1201", source: "per SAE J2012"}
+- {dtc: "C14087", name: "U0140-87 Lost Communication With Body Control Module", module: "1701", source: "per SAE J2012"}
+- {dtc: "C15100", name: "U0151-00 Lost Communication With Restraints Control Module", module: "1631,1637", source: "per SAE J2012"}
+- {dtc: "C1552F", name: "U0155-2F Lost Communication With Instrument Panel Cluster (IPC) Control Module", module: "1701", source: "per SAE J2012"}
+- {dtc: "C16808", name: "U0168-08 Lost Communication With Vehicle Security Control Module", module: "1601", source: "per SAE J2012"}
+- {dtc: "C1682F", name: "U0168-2F Lost Communication With Vehicle Security Control Module", module: "1601,1701", source: "per SAE J2012"}
+- {dtc: "C16881", name: "U0168-81 Lost Communication With Vehicle Security Control Module", module: "1701", source: "per SAE J2012"}
+- {dtc: "C16882", name: "U0168-82 Lost Communication With Vehicle Security Control Module", module: "1701", source: "per SAE J2012"}
+- {dtc: "C16883", name: "U0168-83 Lost Communication With Vehicle Security Control Module", module: "1701", source: "per SAE J2012"}
+- {dtc: "C16887", name: "U0168-87 Lost Communication With Vehicle Security Control Module", module: "1015,1670,1676,1701", source: "per SAE J2012"}
+- {dtc: "C29200", name: "U0292-00 Lost Communication With Drive Motor Control Module B", module: "1635", source: "per SAE J2012"}
+- {dtc: "C29387", name: "U0293-87 Lost Communication With Hybrid/EV Powertrain Control Module", module: "1701", source: "per SAE J2012"}
+- {dtc: "C29687", name: "U0296-87 Lost Communication With AC/DC Converter Control Module A", module: "1701", source: "per SAE J2012"}
+- {dtc: "C29900", name: "U0299-00 Lost Communication With DC/DC Converter Control Module B", module: "1635", source: "per SAE J2012"}
+- {dtc: "C29A00", name: "U029A-00 Lost Communication With Hybrid/EV Battery Pack Sensor Module", module: "1635", source: "per SAE J2012"}
+- {dtc: "C2A400", name: "U02A4-00 Lost Communication With NH3 Sensor", module: "1633", source: "per SAE J2012"}
+- {dtc: "C41100", name: "U0411-00 Invalid Data Received From Drive Motor Control Module A", module: "1631", source: "per SAE J2012"}
+- {dtc: "C41783", name: "U0417-83 Invalid Data Received From Park Brake Control Module", module: "1601", source: "per SAE J2012"}
+- {dtc: "C64A00", name: "U064A-00 Lost Communication With Hybrid/EV Battery Pack Current Sensor A", module: "1635", source: "per SAE J2012"}
+- {dtc: "F00000", name: "U3000-00 Control Module", module: "1C01", source: "per SAE J2012"}
+- {dtc: "F00001", name: "U3000-01 Control Module", module: "1C01", source: "per SAE J2012"}
+- {dtc: "F00002", name: "U3000-02 Control Module", module: "1C01", source: "per SAE J2012"}
+- {dtc: "F00004", name: "U3000-04 Control Module", module: "1C01", source: "per SAE J2012"}
+- {dtc: "F00011", name: "U3000-11 Control Module", module: "1A15", source: "per SAE J2012"}
+- {dtc: "F00012", name: "U3000-12 Control Module", module: "1A15", source: "per SAE J2012"}
+- {dtc: "F0001C", name: "U3000-1C Control Module", module: "1BB3,1BB4", source: "per SAE J2012"}
+- {dtc: "F00041", name: "U3000-41 Control Module", module: "1C01", source: "per SAE J2012"}
+- {dtc: "F00047", name: "U3000-47 Control Module", module: "1A27,1A28", source: "per SAE J2012"}
+- {dtc: "F00048", name: "U3000-48 Control Module", module: "1001", source: "per SAE J2012"}
+- {dtc: "F00049", name: "U3000-49 Control Module", module: "1A11", source: "per SAE J2012"}
+- {dtc: "F00057", name: "U3000-57 Control Module", module: "1C01", source: "per SAE J2012"}
+- {dtc: "F00083", name: "U3000-83 Control Module", module: "1701", source: "per SAE J2012"}
+- {dtc: "F00096", name: "U3000-96 Control Module", module: "1A01", source: "per SAE J2012"}
+- {dtc: "F00097", name: "U3000-97 Control Module", module: "1C01", source: "per SAE J2012"}
+- {dtc: "F000A1", name: "U3000-A1 Control Module", module: "1001", source: "per SAE J2012"}
+- {dtc: "F00100", name: "U3001-00 Control Module Improper Shutdown Performance", module: "1635", source: "per SAE J2012"}
+- {dtc: "F00104", name: "U3001-04 Control Module Improper Shutdown Performance", module: "1675", source: "per SAE J2012"}
+- {dtc: "F0018F", name: "U3001-8F Control Module Improper Shutdown Performance", module: "1601", source: "per SAE J2012"}
+- {dtc: "F0031C", name: "U3003-1C Battery Voltage", module: "1A12,1A13,1A21,1A22", source: "per SAE J2012"}
+- {dtc: "F00362", name: "U3003-62 Battery Voltage", module: "1001,1011,1015,1023,1201,1212,1213,1301,1314,1316,1317,1344,1601,1614,1615,1631,1633,1635,1637,1650,1670,1672,1675,1676,1701,1A01,1A11,1A12,1A13,1A15,1A21,1A22,1A30,1BB3,1BB4,1C01", source: "per SAE J2012"}
+- {dtc: "F00386", name: "U3003-86 Battery Voltage", module: "1675", source: "per SAE J2012"}
+- {dtc: "F00387", name: "U3003-87 Battery Voltage", module: "1675", source: "per SAE J2012"}
+- {dtc: "F003A2", name: "U3003-A2 Battery Voltage", module: "1670,1676", source: "per SAE J2012"}
+- {dtc: "F00616", name: "U3006-16 Control Module Input Power A Circuit/Open", module: "1A01", source: "per SAE J2012"}
+- {dtc: "F00617", name: "U3006-17 Control Module Input Power A Circuit/Open", module: "1A01", source: "per SAE J2012"}
+- {dtc: "F00716", name: "U3007-16 Control Module Input Power B Circuit/Open", module: "1A01", source: "per SAE J2012"}
+- {dtc: "F00717", name: "U3007-17 Control Module Input Power B Circuit/Open", module: "1A01", source: "per SAE J2012"}
+- {dtc: "F00801", name: "U3008-01 Control Module Ground A", module: "1675,1701", source: "per SAE J2012"}
+- {dtc: "F00901", name: "U3009-01 Control Module Ground B", module: "1701", source: "per SAE J2012"}
+- {dtc: "F01100", name: "U3011-00 Ignition Input Off", module: "1633", source: "per SAE J2012"}
+- {dtc: "F01101", name: "U3011-01 Ignition Input Off", module: "1675,1701", source: "per SAE J2012"}

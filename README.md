@@ -19,7 +19,7 @@ The image has no git, so the tracked-file list is passed in (`.site-files` and `
 - [`catalogue/hardware.yaml`](catalogue/hardware.yaml): part numbers for every module and the physical components known so far
 - [`catalogue/dids.yaml`](catalogue/dids.yaml): DID names and families (ISO 14229 identity names, common blocks)
 - [`catalogue/hazards.yaml`](catalogue/hazards.yaml): reads that upset a module, as `block` or `caution`, with the evidence
-- [`catalogue/dtc.yaml`](catalogue/dtc.yaml): named diagnostic trouble codes (empty until one is established)
+- [`catalogue/dtc.yaml`](catalogue/dtc.yaml): named diagnostic trouble codes (generic descriptions per SAE J2012, and codes from Polestar bulletins)
 - [`catalogue/checks.yaml`](catalogue/checks.yaml): open questions that new watch logs can answer (one DID against another), with the bar each must meet; `./p4 crosscheck` evaluates them
 - [`docs/did-map.csv`](docs/did-map.csv): every DID that answered on each module (or exists but refused), with status and response length; most are not decoded yet
 - [`docs/modules.md`](docs/modules.md): what each module is and the evidence
@@ -45,7 +45,7 @@ The image has no git, so the tracked-file list is passed in (`.site-files` and `
 | `catalogue/hazards.yaml` | Blocked and cautioned reads; the tool loads it before every car-facing command |
 | `catalogue/hardware.yaml` | Hardware: core and delivery part numbers per module, which addresses share a unit, physical components with sources |
 | `catalogue/dids.yaml` | DID registry: names, families, which values are per-car (masked) |
-| `catalogue/dtc.yaml` | DTC code to name mappings (empty until established) |
+| `catalogue/dtc.yaml` | DTC code to name mappings (generic descriptions per SAE J2012, and codes from Polestar bulletins) |
 | `catalogue/checks.yaml` | Queued pairwise checks (linear or zero-together) with their bars; read by `./p4 crosscheck` |
 | `docs/modules.md` | Module map: what each module is and the evidence |
 | `docs/siblings.md` | Sibling cars and shared parts, FCC filings, help wanted from their owners |
