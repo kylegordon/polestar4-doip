@@ -10,9 +10,9 @@ New Provisional, Stronger, still Provisional, Corrections, Leads, Not found). Wi
 heading per module from catalogue/modules.yaml (a short group name when one heading covers several modules), in address order. Each signal is one bullet, "`MODULE:DID` plain name", in DID order,
 with the evidence as plain sub-bullets that name other signals in words, not codes. -->
 
-## Unreleased - Every seat belt, every seat, the bonnet and the doors
+## Unreleased - Every seat belt, every seat, the doors, the bonnet and the tailgate
 
-A short marked test in the parked car, with the steps spoken aloud by the laptop. Each belt was fastened and undone twice, and each seat sat in and left twice. Nothing else in the airbag module's readings followed the steps, and its fault codes were the same before and after.
+Marked tests in the parked car, with the steps spoken aloud by the laptop. Each belt was fastened and undone twice, each passenger seat sat in and left twice, and the doors, bonnet, tailgate and locks worked twice each way. One walk away from the car gave a first lead on readings that may follow the key. Nothing else in the airbag module's readings followed the steps, and its fault codes were the same before and after.
 
 **Now Confirmed**
 
@@ -84,6 +84,12 @@ A short marked test in the parked car, with the steps spoken aloud by the laptop
 - The module's role is now confirmed: it was a guess from its label until the belts and seats were found.
 
 **Leads**
+
+#### 1023 Key system control module (BNCM)
+- `1023:D965` and `1023:D976`: may show whether the key is at the car
+  - One walk away, on 2026-12-26: both changed 19 to 33 s after the car was shut and locked, so they are not the lock itself, and stayed changed.
+  - All 38 earlier snapshots fit: one pair of values in the 18 with the car in use, another in the 20 with it left parked.
+  - Open: whether they follow the key leaving or a delay after locking. A walk back to the locked car would show it.
 
 #### 1601 Vehicle dynamics / parking brake (VDDM)
 - `1601:E3A6` last byte: a flag that is on for about 6 s after One Pedal Drive or the speed limit warnings are changed from the steering wheel
