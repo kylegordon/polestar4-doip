@@ -16,5 +16,6 @@ Body watch running.
 Charge watch running.
 Arrival watch running.
 Key card watch running.
+Key watch running.
 Tyre snapshot started.
 Tyre snapshot finished.
