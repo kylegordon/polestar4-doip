@@ -165,6 +165,10 @@ changes() {  # changes EXPECT [early]: read the new watch lines; 0 when one of t
 }
 age() { echo $(($(date +%s) - $(stat -c %Y "$WATCHLOG" 2>/dev/null || echo 0))); }
 stale() { (($(age) >= 60)); }   # has the watch stopped writing?
+hole() {  # hole STEP: true, and marked, when the readings had a gap in this step; a change seen after it may be older than it looks
+  ((HOLE)) || return 1
+  HOLDING=0 WHY=lost; mark "$(now_ms)" "prompt $(name "$1"): the watch lost the car, do not count" || :
+}
 await() {  # await STEP END_MS|"" : wait for the change, "ready" or the end. WHY = change | ready | timeout. 1 = cut by an order
   WHY='timeout'
   while [[ -z $2 ]] || (($(now_ms) < $2)); do
@@ -173,15 +177,16 @@ await() {  # await STEP END_MS|"" : wait for the change, "ready" or the end. WHY
     if [[ -n ${EXPECT[$1]} ]] && { ((EARLY)) || changes "${EXPECT[$1]}"; }; then
       ((EARLY)) && note "changed before now: $(name "$1")"
       EARLY=0 WHY=change; note "change seen: $SEEN"
+      hole "$1" && return 2
       until_ms $(($(now_ms) + SETTLE[$1])); return
     fi
     sleep 0.05
   done
   [[ $WHY == ready ]] || orders || return 1
   if [[ -n ${EXPECT[$1]} ]]; then
-    changes "${EXPECT[$1]}" && { WHY=change; note "change seen: $SEEN"; return 0; }
+    changes "${EXPECT[$1]}" && { WHY=change; note "change seen: $SEEN"; hole "$1" && return 2; return 0; }
     stale && { LOST=1 HOLE=1; note "nothing written to $WATCHLOG for a minute"; }
-    ((HOLE)) && { HOLDING=0 WHY=lost; mark "$(now_ms)" "prompt $(name "$1"): the watch lost the car, do not count"; return 2; }
+    hole "$1" && return 2
     mark "$(now_ms)" "prompt $(name "$1"): $([[ $WHY == ready ]] && echo "ended by ready, ")no change seen$(a=$(age); ((a < 10)) || echo " (nothing logged for the last $a s)")" || return 2
   fi
 }

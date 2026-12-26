@@ -109,6 +109,10 @@ c_x_lost() { steps "$S"; run 1 w & until_log 'step 1: A in: now'; echo '2026-12-
 $P 1: A in: the watch lost the car, do not count"; o stop; wait; }
 c_x_gap() { steps 'A in. | pause 0.3 | hold 1 | expect 1C01:5B2D=02'; run 1 w & until_log 'step 1: A in: now'; echo '2026-12-26T12:00:00+00:00 ERROR connection lost' >>$W; echo '2026-12-26T12:00:01+00:00 connected: 2 reads per pass' >>$W; until_log PAUSED
   ok "a hole in the readings: do not count, even when the car is back" "$(marks | tail -1)" "$P 1: A in: the watch lost the car, do not count"; o stop; wait; }
+c_x_gapchange() { steps 'A in. | pause 0.3 | hold 2 | expect 1C01:5B2D=02'; run 1 w & until_log 'step 1: A in: now'; printf '%s\n' '2026-12-26T12:00:00+00:00 ERROR connection lost' '2026-12-26T12:00:08+00:00 connected: 2 reads per pass' '2026-12-26T12:00:08+00:00 1C01:5B2D CHANGE 01 -> 02' >>$W; until_log PAUSED
+  ok "a change first seen after a hole does not count" "$(marks | tail -1)" "$P 1: A in: the watch lost the car, do not count"; o stop; wait; }
+c_x_gapearly() { steps 'A in. | pause 1 | hold 2 | expect 1C01:5B2D=02'; run 1 w & until_log 'prompt step 1'; printf '%s\n' '2026-12-26T12:00:00+00:00 ERROR connection lost' '2026-12-26T12:00:08+00:00 connected: 2 reads per pass' '2026-12-26T12:00:08+00:00 1C01:5B2D CHANGE 01 -> 02' >>$W; until_log PAUSED
+  ok "nor one before now" "$(marks | tail -1)" "$P 1: A in: the watch lost the car, do not count"; o stop; wait; }
 c_x_dead() { steps 'A in. | pause 0.3 | hold 1 | expect 1C01:5B2D=02'; run 1 w & until_log 'step 1: A in: now'; touch -d '-5 min' $W; until_log PAUSED
   ok "the watch dies during a step: do not count" "$(marks | tail -1)" "$P 1: A in: the watch lost the car, do not count"; o stop; wait; }
 c_x_readymiss() { steps 'A in. | pause 0.3 | hold 9 | expect 1C01:5B2D=02'; run 1 w & until_log 'step 1: A in: now'; o ready; wait; ok "ready without the change is marked" "$(marks)" "$P 1: A in: now

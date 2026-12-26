@@ -10,7 +10,7 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 
 ## 2026-12-26 - Spoken test steps
 
-- `scripts/prompts.sh`: speaks a list of test steps and marks the time of each "now". `expect` moves on as soon as a named reading changes in the watch log; the hold is then only the fallback, and a missed change is said and marked. Tests in `tool/tests/test_prompts.py`.
+- `scripts/prompts.sh`: speaks a list of test steps and marks the time of each "now". `expect` moves on as soon as a named reading changes in the watch log; the hold is then only the fallback, and a missed change is said and marked. Tests in `tool/tests/test_prompts.py`. A change first seen after the watch lost the car is marked "do not count".
 - `scripts/prompts/`: step lists for the belt and seat test and the steering wheel buttons, and a player for the car's speakers over Bluetooth with the laptop speaker as fallback.
 - `scripts/prompts-render.sh`: makes the recordings, louder than the announcements, with the same voice.
 
