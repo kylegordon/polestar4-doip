@@ -266,6 +266,8 @@ Found on 2026-12-25 by comparing uncatalogued values with known ones across ever
 - `1601:4A29`: heat pump pressure, high side (kPa)
   - Published with its meaning unknown. That it follows climate stays Confirmed; the pressure reading is Provisional.
   - It fits the boiling curve of the refrigerant R1234yf: within 7 % at rest in 11 snapshots, and with climate running from 1,000 to 1,400 kPa.
+- `1601:D901`, `1601:D921`, `1601:D935`, `1601:D989`: follow climate
+  - Published as weak wheel speed or yaw candidates.
 
 #### 1635 HV battery (BECM)
 - `1635:4946`: not a live temperature
