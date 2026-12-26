@@ -42,7 +42,7 @@ All 45 modules that answer on this car, with the answering DIDs listed in `did-m
 | `1A30` | Interior lighting | guess |
 | `1B61` | Unknown | 29 DIDs, its own part numbers, `F120` holds a part number, `31345452 AA` (published as `14TR AA` until 2026-12-15: the same bytes read as text); first seen after the 4.3.0 update |
 | `1BB3` / `1BB4` | Headlamps L/R | matrix segments |
-| `1C01` | Airbags | guess |
+| `1C01` | Airbags | confirmed |
 
 Other notes:
 - `D904` on several modules moves 0x96/0x97 with load: probably supply voltage in 0.1 V steps.

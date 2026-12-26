@@ -10,6 +10,88 @@ New Provisional, Stronger, still Provisional, Corrections, Leads, Not found). Wi
 heading per module from catalogue/modules.yaml (a short group name when one heading covers several modules), in address order. Each signal is one bullet, "`MODULE:DID` plain name", in DID order,
 with the evidence as plain sub-bullets that name other signals in words, not codes. -->
 
+## Unreleased - Every seat belt, every seat, the bonnet and the doors
+
+A short marked test in the parked car, with the steps spoken aloud by the laptop. Each belt was fastened and undone twice, and each seat sat in and left twice. Nothing else in the airbag module's readings followed the steps, and its fault codes were the same before and after.
+
+**Now Confirmed**
+
+#### 1A01 Central electronics (CEM)
+- `1A01:42F2` bit `80`: bonnet open
+  - Opened and shut twice, marked, with the driver's door open throughout: the bonnet release cannot be reached with it shut.
+  - Rest of the reply: the doors and the tailgate, one bit each (Confirmed)
+
+**New Confirmed**
+
+#### 1A01 Central electronics (CEM)
+- `1A01:4105`: which door or the bonnet is open, one byte each (0 right front, 1 left front, 2 left rear, 3 right rear, 4 bonnet)
+  - Each door and the bonnet opened and shut twice, marked. Every change came with the first copy's.
+  - Rest of the reply: byte 5 not decoded; it never changed, and the tailgate was not tried
+- `1A01:43D6`: any door open
+  - Followed all eight door openings and all eight shuts. A third value means shut and locked: 24 of 24 locked snapshots have it and none of the 17 unlocked ones. That part comes from the recordings only.
+
+#### 1C01 Airbags (SRS)
+- `1C01:5820`: rear middle seat belt
+  - Fastened and undone twice, marked. Each change came within 4 s of its step.
+- `1C01:5821`: rear right seat belt
+  - Fastened and undone twice, marked. Each change came within 4 s of its step.
+- `1C01:5822`: front passenger seat belt
+  - Fastened and undone twice, marked. Each change came within 4 s of its step.
+  - The seat was empty throughout: the belt reads on its own.
+- `1C01:5823`: driver's seat belt
+  - Fastened and undone twice, marked. Each change came within 4 s of its step.
+  - This replaces the driver belt reading withdrawn in 2026.11.13.
+- `1C01:582F`: which door is open
+  - Each door opened and shut twice, marked. Each door has its own value.
+- `1C01:5832` byte 0: which seats are occupied, one bit each (`40` front passenger, `01` rear left, `04` rear middle, `10` rear right)
+  - Followed the four single seat readings at every change, within 2 s.
+  - Rest of the reply: `fffc` throughout, not decoded
+- `1C01:5857`: front passenger seat occupied
+  - Sat in and left twice, marked.
+  - A fastened belt on the empty seat did not make it read occupied.
+- `1C01:5858`: rear left seat occupied
+  - Sat in and left twice, by moving across the seats and by lifting off for about 5 s.
+- `1C01:5859`: rear middle seat occupied
+  - Sat in and left twice, by moving across the seats and by lifting off for about 5 s.
+- `1C01:585A`: rear right seat occupied
+  - Sat in and left twice, by moving across the seats and by lifting off for about 5 s.
+- `1C01:5B2A`: door open, by side of the car (right or left)
+  - Each door opened and shut twice, marked. Both doors on a side give the same value.
+- `1C01:5B2F` byte 0: driver's belt buckle sensor, raw
+  - 28 to 33 undone and 72 to 75 fastened, both rounds. The unit is not known.
+  - Rest of the reply: `ff` throughout, not decoded
+- `1C01:5B30`: front passenger seat belt, second copy
+  - Changed with the first copy both times, each way.
+- `1C01:5B31`: rear left seat belt
+  - Fastened and undone twice, marked. Each change came within 4 s of its step.
+  - The only copy found for this belt.
+- `1C01:5B32`: rear middle seat belt, second copy
+  - Changed with the first copy both times, each way.
+- `1C01:5B33`: rear right seat belt, second copy
+  - Changed with the first copy both times, each way.
+
+**New Provisional**
+
+#### 1A01 Central electronics (CEM)
+- `1A01:42F9` byte 4: driver's seat empty, second copy
+  - Followed the first copy twice each way, and agrees with it in all 119 snapshots.
+  - Rest of the reply: not decoded
+
+**Corrections**
+
+#### 1C01 Airbags (SRS)
+- The module's role is now confirmed: it was a guess from its label until the belts and seats were found.
+
+**Leads**
+
+#### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:E3A6` last byte: a flag that is on for about 6 s after One Pedal Drive or the speed limit warnings are changed from the steering wheel
+  - Two of two and three of three presses. It may mean "a setting was just changed".
+
+**Not found**
+
+- The steering wheel buttons, apart from the one that switches between Range and Performance. The unused button was tried on eight modules. Pilot Assist and panel view were tried on four more with two marked presses each, and the rest once on the modules most likely to have them.
+
 ## 2026.12.26 - Battery level, charging, climate, 12 V load and high voltage confirmed from three remote tests; first full fault-code read
 
 Three marked tests on this car, run remotely with the car parked and locked. The third, a day and a night on the wallbox, has its own sections below. The first two were done unplugged. In the first, at night, climate and all four seat heaters were switched on and off twice from Home Assistant while the battery, charger and drive unit values were watched. The high-voltage system came on within seconds of each start and went off about five and a quarter minutes after each stop. Four full snapshots, two with it on and two with it off, were compared with every earlier snapshot to separate values that follow the high-voltage system from values that follow climate. The second, on the morning of 2026-12-23, switched climate alone on and off twice while those values were watched, and confirmed them.

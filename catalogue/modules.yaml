@@ -48,4 +48,4 @@
 - {addr: "1B61", label: "?", role: "?", status: unknown, note: "first seen 2026-11-22 after the 4.3.0 install (does not answer the 1FFF broadcast, so it may have been there before); 29 DIDs, its own part numbers; F120 has the layout every other module uses for a part number (four bytes of digits, a space, AA): 31345452 AA (the four bytes read as text spell 14TR, as published before 2026-12-15)"}
 - {addr: "1BB3", label: HCML, role: left headlamp, status: confirmed}
 - {addr: "1BB4", label: HCMR, role: right headlamp, status: confirmed}
-- {addr: "1C01", label: SRS, role: airbags, status: unverified}
+- {addr: "1C01", label: SRS, role: airbags, status: confirmed}

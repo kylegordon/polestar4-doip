@@ -11,7 +11,7 @@
 #   pause S      silence before "Now." (2)             hold S     longest time from "Now." to the next step
 #   wait S       moving about: no "Now."               ready      wait for the order "ready", no "Now.", no time limit
 #   release      say "Release." when the hold ends     gap S      silence after that
-#   settle S     time after a change is seen (2)
+#   settle S     wait after a change is seen (0: the next line follows at once)
 #   expect KEY[=VALUE][,KEY...]   go on as soon as the watch log shows this change; hold or wait is then only the fallback, and when
 #                it runs out "No change seen." is said and marked. KEY as in the log (1A01:4218), VALUE may use * and ?. Without a
 #                value any change counts, but only after "Now." and not on a key the watch has muted as noisy. Read errors never
@@ -52,7 +52,7 @@ mark() {  # mark TIME_MS TEXT
 EXPECTED='[0-9A-F]{4}:[0-9A-F]{4}(=[0-9a-f*?]+)?'
 SAY=() PAUSE=() HOLD=() GAP=() REL=() WAIT=() ROUND=() EXPECT=() SETTLE=() READY=()
 add() {  # add LINE ROUND
-  local f parts text p=2000 h='' g=0 r=0 w='' e='' s=2000 y=0
+  local f parts text p=2000 h='' g=0 r=0 w='' e='' s=0 y=0
   IFS='|' read -ra parts <<<"$1"
   text=$(xargs -d '\n' <<<"${parts[0]}" | sed 's/^ *//; s/ *$//')
   [[ -n $text && $text != *[\"\\]* ]] || die "bad line: $1"

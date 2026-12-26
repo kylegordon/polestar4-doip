@@ -548,9 +548,29 @@
 # Unplugged climate test 2026-12-16: small dips with driver heat on, not repeated with driver heat off.
 - {id: bscm_supply_v, module: "1701", did: "F442", name: "Module supply voltage (OBD PID 42)", type: u, scale: 0.001, unit: " V", confidence: P,
    examples: [{raw: "37b5", value: 14.261}]}
-# Bonnet: same byte, bit 80, seen once each way on 2026-11-12 (42 -> c2 open; e2 -> 62 shut).
-- {id: bonnet_ajar, module: "1A01", did: "42F2", name: Bonnet open, bits: {"80": bonnet}, confidence: P,
+# Bonnet: same byte, bit 80, seen once each way on 2026-11-12 (42 -> c2 open; e2 -> 62 shut). C (2026-12-26, watch-buttons-bon.log, spoken steps): open
+# 13:13:57, shut 13:14:10, open 13:14:24, shut 13:14:30. The driver's door bit is set throughout: that door must be open to reach the release (owner).
+- {id: bonnet_ajar, module: "1A01", did: "42F2", name: Bonnet open, bits: {"80": bonnet}, confidence: C,
    examples: [{raw: "c2", value: [bonnet]}, {raw: "62", value: []}]}
+# 4105, one byte an opening: byte 4 followed the bonnet's four changes in the same log, the driver's door open throughout; bytes 0-3 followed the doors in watch-buttons-doors.log
+# (2026-12-26, each door opened and shut twice, marked). 119 snapshots agree with 42F2. Byte 5 has only read 02 (the tailgate was not tried with it).
+- {id: bonnet_open_4105, module: "1A01", did: "4105", offset: 4, len: 1, name: "Bonnet open, second copy", values: {"01": open, "02": shut}, confidence: C,
+   examples: [{raw: "010202020102", value: open}, {raw: "020202020202", value: shut}]}
+- {id: right_front_door_open_4105, module: "1A01", did: "4105", offset: 0, len: 1, name: "Right front door open, second copy", values: {"01": open, "02": shut}, confidence: C,
+   examples: [{raw: "010202020202", value: open}, {raw: "020202020202", value: shut}]}
+- {id: left_front_door_open_4105, module: "1A01", did: "4105", offset: 1, len: 1, name: "Left front door open, second copy", values: {"01": open, "02": shut}, confidence: C,
+   examples: [{raw: "020102020202", value: open}, {raw: "020202020202", value: shut}]}
+- {id: left_rear_door_open_4105, module: "1A01", did: "4105", offset: 2, len: 1, name: "Left rear door open, second copy", values: {"01": open, "02": shut}, confidence: C,
+   examples: [{raw: "020201020202", value: open}, {raw: "020202020202", value: shut}]}
+- {id: right_rear_door_open_4105, module: "1A01", did: "4105", offset: 3, len: 1, name: "Right rear door open, second copy", values: {"01": open, "02": shut}, confidence: C,
+   examples: [{raw: "020202010202", value: open}, {raw: "020202020202", value: shut}]}
+# 43D6: 01 at every one of the eight door openings in watch-buttons-doors.log, 02 at every shut. 03 = shut and locked, from the logs only: in the 41
+# snapshots with the doors shut that also read the driver's door lock (1A12 4054), 03 with all 24 locked and 02 with all 17 unlocked.
+- {id: any_door_open_43d6, module: "1A01", did: "43D6", name: "Any door open", values: {"01": open, "02": all shut, "03": "all shut and locked (from 24 snapshots)"}, confidence: C,
+   examples: [{raw: "01", value: open}, {raw: "02", value: all shut}]}
+# 42F9 byte 4: 01 and 00 with the owner leaving and taking the driver's seat, twice each way on 2026-12-26 and within one pass of 20A8; the same as 20A8 in all 119 snapshots.
+- {id: driver_away_42f9, module: "1A01", did: "42F9", offset: 4, len: 1, name: "Driver's seat empty, second copy", values: {"00": occupied, "01": empty}, confidence: P,
+   examples: [{raw: "0101010100", value: occupied}, {raw: "0101010101", value: empty}]}
 # Mirror defrost 2026-12-20 (watch-mirrordef, watch-mirrordef2): 00 -> 80 at 3 marked ons, back to 00 at 2 marked offs, with both
 # door mirror heaters (1A12/1A13 4051), all within a second in the fast watch; 00 on every other read since 2026-11-12.
 - {id: mirror_defrost_4219, module: "1A01", did: "4219", name: Mirror defrost on, values: {"00": "off", "80": "on"}, confidence: C,
@@ -655,6 +675,46 @@
 # the owner in the passenger or a rear seat, so it is the driver seat only.
 - {id: driver_occupied, module: "1A01", did: "20A8", name: Driver seat occupied, values: {"00": occupied, "80": empty}, confidence: C,
    examples: [{raw: "00", value: occupied}, {raw: "80", value: empty}]}
+# Belts and seats on the airbag module (watch-day_srs.log, 2026-12-26, 50 DIDs, about 2 s a pass, parked, spoken steps marked to 0.1 s). Every belt was
+# fastened and undone twice, one belt at a time, and each reading changed within 4 s of its step and at no other time in the 17 min log. Front passenger
+# belt: seat empty. Rear belts: the owner sat in the back. 26 earlier snapshot and log files read them all undone.
+- {id: driver_belt, module: "1C01", did: "5823", name: "Driver's seat belt", values: {"01": fastened, "00": undone}, confidence: C,
+   examples: [{raw: "01", value: fastened}, {raw: "00", value: undone}]}
+# 5B2F byte 0: 1c-21 undone, 48-4b fastened, both rounds; 1b-21 in 918 earlier readings with the belt undone. The unit is not known.
+- {id: driver_belt_sensor, module: "1C01", did: "5B2F", offset: 0, len: 1, name: "Driver's belt buckle sensor (raw, scale unknown; about 30 undone, 73 fastened)", type: u, confidence: C,
+   examples: [{raw: "1eff", value: 30}, {raw: "49ff", value: 73}]}
+- {id: front_passenger_belt, module: "1C01", did: "5822", name: "Front passenger seat belt", values: {"01": fastened, "00": undone}, confidence: C,
+   examples: [{raw: "01", value: fastened}, {raw: "00", value: undone}]}
+- {id: front_passenger_belt_5b30, module: "1C01", did: "5B30", name: "Front passenger seat belt, second copy", values: {"ffff": fastened, "ff00": undone}, confidence: C,
+   examples: [{raw: "ffff", value: fastened}, {raw: "ff00", value: undone}]}
+- {id: rear_left_belt, module: "1C01", did: "5B31", name: "Rear left seat belt", values: {"ffff": fastened, "ff00": undone}, confidence: C,
+   examples: [{raw: "ffff", value: fastened}, {raw: "ff00", value: undone}]}
+- {id: rear_middle_belt, module: "1C01", did: "5820", name: "Rear middle seat belt", values: {"01": fastened, "00": undone}, confidence: C,
+   examples: [{raw: "01", value: fastened}, {raw: "00", value: undone}]}
+- {id: rear_middle_belt_5b32, module: "1C01", did: "5B32", name: "Rear middle seat belt, second copy", values: {"ffff": fastened, "ff00": undone}, confidence: C,
+   examples: [{raw: "ffff", value: fastened}, {raw: "ff00", value: undone}]}
+- {id: rear_right_belt, module: "1C01", did: "5821", name: "Rear right seat belt", values: {"01": fastened, "00": undone}, confidence: C,
+   examples: [{raw: "01", value: fastened}, {raw: "00", value: undone}]}
+- {id: rear_right_belt_5b33, module: "1C01", did: "5B33", name: "Rear right seat belt, second copy", values: {"ffff": fastened, "ff00": undone}, confidence: C,
+   examples: [{raw: "ffff", value: fastened}, {raw: "ff00", value: undone}]}
+# Seats, same log: the owner sat down on and got off each seat twice (rear seats by moving across and by lifting off for about 5 s). Only the seat in use
+# read occupied each time. A fastened belt on the empty front passenger seat left it empty.
+- {id: front_passenger_occupied, module: "1C01", did: "5857", name: "Front passenger seat occupied", values: {"ff00": occupied, "ffff": empty}, confidence: C,
+   examples: [{raw: "ff00", value: occupied}, {raw: "ffff", value: empty}]}
+- {id: rear_left_occupied, module: "1C01", did: "5858", name: "Rear left seat occupied", values: {"ff00": occupied, "ffff": empty}, confidence: C,
+   examples: [{raw: "ff00", value: occupied}, {raw: "ffff", value: empty}]}
+- {id: rear_middle_occupied, module: "1C01", did: "5859", name: "Rear middle seat occupied", values: {"ff00": occupied, "ffff": empty}, confidence: C,
+   examples: [{raw: "ff00", value: occupied}, {raw: "ffff", value: empty}]}
+- {id: rear_right_occupied, module: "1C01", did: "585A", name: "Rear right seat occupied", values: {"ff00": occupied, "ffff": empty}, confidence: C,
+   examples: [{raw: "ff00", value: occupied}, {raw: "ffff", value: empty}]}
+- {id: seats_occupied_5832, module: "1C01", did: "5832", offset: 0, len: 1, name: "Occupied seats (not the driver)", values: {"00": none, "40": front passenger, "01": rear left, "04": rear middle, "10": rear right}, confidence: C,
+   examples: [{raw: "00fffc", value: none}, {raw: "40fffc", value: front passenger}, {raw: "01fffc", value: rear left}, {raw: "04fffc", value: rear middle}, {raw: "10fffc", value: rear right}]}
+# Doors (watch-buttons-doors.log, 2026-12-26, 7 DIDs, about 0.5 s a pass, spoken steps): each door opened and shut twice, one at a time, from outside; each reading changed
+# within a second of the Confirmed door bits (1A01 42F2). The bonnet does not show in either. Whether the tailgate does was not tried. Right-hand drive car.
+- {id: door_open_582f, module: "1C01", did: "582F", name: "Which door is open", values: {"00": none, "01": right front, "02": left front, "04": right rear, "08": left rear}, confidence: C,
+   examples: [{raw: "00", value: none}, {raw: "01", value: right front}, {raw: "02", value: left front}, {raw: "04", value: right rear}, {raw: "08", value: left rear}]}
+- {id: door_side_open_5b2a, module: "1C01", did: "5B2A", name: "Door open, by side of the car", values: {"01": none, "04": right side, "03": left side, "02": "just woken (seen twice, before 582F answered)"}, confidence: C,
+   examples: [{raw: "01", value: none}, {raw: "04", value: right side}, {raw: "03", value: left side}]}
 # 1C01 D112 was published as a driver-belt bit (2026-11-12). It is the module supply voltage: x 0.08 V tracks 1701 F442 at r 0.98-1.00
 # whenever the 12 V rail swings. The same DID reads the supply on 1316, 1317, 1344 and 1672; 1316/1317 update in coarse steps (af parked, bb on).
 - {id: srs_supply_v, module: "1C01,1316,1317,1344,1672", did: "D112", name: "Module supply voltage", type: u, scale: 0.08, unit: " V", confidence: P,

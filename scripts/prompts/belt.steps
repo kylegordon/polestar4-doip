@@ -1,44 +1,44 @@
 # Belt and seat test on the airbag module (watch 1C01 and 1A01:20A8). Parked. About 2 min of recording first.
-# Each step goes on 2 s after its reading changes; hold is the fallback. Run with the name of the watch: prompts.sh run FILE 1 NAME
+# Each step goes on as soon as its reading changes; hold is the fallback. Run with the name of the watch: prompts.sh run FILE 1 NAME
 
 repeat 2
-Get out of the driver's seat. | pause 1 | hold 40 | expect 1A01:20A8=80
-Sit in the driver's seat. | pause 1 | hold 40 | expect 1A01:20A8=00
+Get out of the driver's seat. | pause 0 | hold 40 | expect 1A01:20A8=80
+Sit in the driver's seat. | pause 0 | hold 40 | expect 1A01:20A8=00
 end
 repeat 2
-Fasten the driver's belt. | pause 1 | hold 40 | expect 1C01:5823=01
-Undo the driver's belt. | pause 1 | hold 40 | expect 1C01:5823=00
+Fasten the driver's belt. | pause 0 | hold 40 | expect 1C01:5823=01
+Undo the driver's belt. | pause 0 | hold 40 | expect 1C01:5823=00
 end
 repeat 2
-Sit in the front passenger seat. | pause 1 | hold 60 | expect 1C01:5857=ff00
-Lift yourself off the front passenger seat. | pause 1 | hold 60 | expect 1C01:5857=ffff
+Sit in the front passenger seat. | pause 0 | hold 60 | expect 1C01:5857=ff00
+Lift yourself off the front passenger seat. | pause 0 | hold 60 | expect 1C01:5857=ffff
 end
 repeat 2
-Fasten the front passenger belt. | pause 1 | hold 40 | expect 1C01:5822=01
-Undo the front passenger belt. | pause 1 | hold 40 | expect 1C01:5822=00
+Fasten the front passenger belt. | pause 0 | hold 40 | expect 1C01:5822=01
+Undo the front passenger belt. | pause 0 | hold 40 | expect 1C01:5822=00
 end
 repeat 2
-Sit in the rear left seat. | pause 1 | hold 60 | expect 1C01:5858=ff00
-Lift yourself off the rear left seat. | pause 1 | hold 60 | expect 1C01:5858=ffff
+Sit in the rear left seat. | pause 0 | hold 60 | expect 1C01:5858=ff00
+Lift yourself off the rear left seat. | pause 0 | hold 60 | expect 1C01:5858=ffff
 end
 repeat 2
-Fasten the rear left belt. | pause 1 | hold 40 | expect 1C01:5B31=ffff
-Undo the rear left belt. | pause 1 | hold 40 | expect 1C01:5B31=ff00
+Fasten the rear left belt. | pause 0 | hold 40 | expect 1C01:5B31=ffff
+Undo the rear left belt. | pause 0 | hold 40 | expect 1C01:5B31=ff00
 end
 repeat 2
-Sit in the rear middle seat. | pause 1 | hold 60 | expect 1C01:5859=ff00
-Lift yourself off the rear middle seat. | pause 1 | hold 60 | expect 1C01:5859=ffff
+Sit in the rear middle seat. | pause 0 | hold 60 | expect 1C01:5859=ff00
+Lift yourself off the rear middle seat. | pause 0 | hold 60 | expect 1C01:5859=ffff
 end
 repeat 2
-Fasten the rear middle belt. | pause 1 | hold 40 | expect 1C01:5820=01
-Undo the rear middle belt. | pause 1 | hold 40 | expect 1C01:5820=00
+Fasten the rear middle belt. | pause 0 | hold 40 | expect 1C01:5820=01
+Undo the rear middle belt. | pause 0 | hold 40 | expect 1C01:5820=00
 end
 repeat 2
-Sit in the rear right seat. | pause 1 | hold 60 | expect 1C01:585A=ff00
-Lift yourself off the rear right seat. | pause 1 | hold 60 | expect 1C01:585A=ffff
+Sit in the rear right seat. | pause 0 | hold 60 | expect 1C01:585A=ff00
+Lift yourself off the rear right seat. | pause 0 | hold 60 | expect 1C01:585A=ffff
 end
 repeat 2
-Fasten the rear right belt. | pause 1 | hold 40 | expect 1C01:5821=01
-Undo the rear right belt. | pause 1 | hold 40 | expect 1C01:5821=00
+Fasten the rear right belt. | pause 0 | hold 40 | expect 1C01:5821=01
+Undo the rear right belt. | pause 0 | hold 40 | expect 1C01:5821=00
 end
 All steps are done. Thank you. | wait 1

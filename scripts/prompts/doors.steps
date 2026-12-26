@@ -1,18 +1,18 @@
 # Doors and tailgate, twice each way, standing outside (watch with 1A01:42F2 in it). Parked, unlocked, the rest shut. Right-hand drive.
 repeat 2
-Open the driver's door. | pause 0.5 | hold 90 | expect 1A01:42F2=2?,1A01:42F2=3?,1A01:42F2=6?,1A01:42F2=7?,1A01:42F2=a?,1A01:42F2=b?,1A01:42F2=e?,1A01:42F2=f?
-Shut the driver's door. | pause 0.5 | hold 90 | expect 1A01:42F2=0?,1A01:42F2=1?,1A01:42F2=4?,1A01:42F2=5?,1A01:42F2=8?,1A01:42F2=9?,1A01:42F2=c?,1A01:42F2=d?
+Open the driver's door. | pause 0 | hold 90 | expect 1A01:42F2=2?,1A01:42F2=3?,1A01:42F2=6?,1A01:42F2=7?,1A01:42F2=a?,1A01:42F2=b?,1A01:42F2=e?,1A01:42F2=f?
+Shut the driver's door. | pause 0 | hold 90 | expect 1A01:42F2=0?,1A01:42F2=1?,1A01:42F2=4?,1A01:42F2=5?,1A01:42F2=8?,1A01:42F2=9?,1A01:42F2=c?,1A01:42F2=d?
 end
 repeat 2
-Open the right rear door. | pause 0.5 | hold 90 | expect 1A01:42F2=?8,1A01:42F2=?9,1A01:42F2=?a,1A01:42F2=?b,1A01:42F2=?c,1A01:42F2=?d,1A01:42F2=?e,1A01:42F2=?f
-Shut the right rear door. | pause 0.5 | hold 90 | expect 1A01:42F2=?0,1A01:42F2=?1,1A01:42F2=?2,1A01:42F2=?3,1A01:42F2=?4,1A01:42F2=?5,1A01:42F2=?6,1A01:42F2=?7
+Open the right rear door. | pause 0 | hold 90 | expect 1A01:42F2=?8,1A01:42F2=?9,1A01:42F2=?a,1A01:42F2=?b,1A01:42F2=?c,1A01:42F2=?d,1A01:42F2=?e,1A01:42F2=?f
+Shut the right rear door. | pause 0 | hold 90 | expect 1A01:42F2=?0,1A01:42F2=?1,1A01:42F2=?2,1A01:42F2=?3,1A01:42F2=?4,1A01:42F2=?5,1A01:42F2=?6,1A01:42F2=?7
 end
 repeat 2
-Open the left rear door. | pause 0.5 | hold 90 | expect 1A01:42F2=?4,1A01:42F2=?5,1A01:42F2=?6,1A01:42F2=?7,1A01:42F2=?c,1A01:42F2=?d,1A01:42F2=?e,1A01:42F2=?f
-Shut the left rear door. | pause 0.5 | hold 90 | expect 1A01:42F2=?0,1A01:42F2=?1,1A01:42F2=?2,1A01:42F2=?3,1A01:42F2=?8,1A01:42F2=?9,1A01:42F2=?a,1A01:42F2=?b
+Open the left rear door. | pause 0 | hold 90 | expect 1A01:42F2=?4,1A01:42F2=?5,1A01:42F2=?6,1A01:42F2=?7,1A01:42F2=?c,1A01:42F2=?d,1A01:42F2=?e,1A01:42F2=?f
+Shut the left rear door. | pause 0 | hold 90 | expect 1A01:42F2=?0,1A01:42F2=?1,1A01:42F2=?2,1A01:42F2=?3,1A01:42F2=?8,1A01:42F2=?9,1A01:42F2=?a,1A01:42F2=?b
 end
 repeat 2
-Open the front passenger door. | pause 0.5 | hold 90 | expect 1A01:42F2=1?,1A01:42F2=3?,1A01:42F2=5?,1A01:42F2=7?,1A01:42F2=9?,1A01:42F2=b?,1A01:42F2=d?,1A01:42F2=f?
-Shut the front passenger door. | pause 0.5 | hold 90 | expect 1A01:42F2=0?,1A01:42F2=2?,1A01:42F2=4?,1A01:42F2=6?,1A01:42F2=8?,1A01:42F2=a?,1A01:42F2=c?,1A01:42F2=e?
+Open the front passenger door. | pause 0 | hold 90 | expect 1A01:42F2=1?,1A01:42F2=3?,1A01:42F2=5?,1A01:42F2=7?,1A01:42F2=9?,1A01:42F2=b?,1A01:42F2=d?,1A01:42F2=f?
+Shut the front passenger door. | pause 0 | hold 90 | expect 1A01:42F2=0?,1A01:42F2=2?,1A01:42F2=4?,1A01:42F2=6?,1A01:42F2=8?,1A01:42F2=a?,1A01:42F2=c?,1A01:42F2=e?
 end
 All steps are done. Thank you. | wait 1
