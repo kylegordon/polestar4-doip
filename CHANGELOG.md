@@ -3,6 +3,11 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-26 - Spoken announcements
+
+- `scripts/announce.sh`: plays a recorded line after a chime, offline. It returns at once and always exits 0, so a recording never waits for it. Nothing calls it yet.
+- `scripts/announce-render.sh`, `scripts/announce/`: make the recordings from `phrases.txt` with Piper. Sound files and the voice stay in `local/`, never in git.
+
 ## 2026-12-26 - Day test on the wallbox graded
 
 - `catalogue/signals.yaml`: 69 new entries, 65 of them C: charging and climate values on `1601`, `displayed_soc_2050`, `cell_soc_avg_2049`, `pack_current_e3a2`, `lv_load_current`, `lv_spare_power`, seat heater temperatures and rear door lock copies.

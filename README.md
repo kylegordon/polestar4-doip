@@ -55,6 +55,8 @@ The image has no git, so the tracked-file list is passed in (`.site-files` and `
 | `tool/` | The `p4` tool, a simulated gateway and the tests |
 | `web/` | Optional status site and live DID view (Docker image, http://localhost:8088) |
 | `scripts/drive-watch.sh` | Fast watch list for a drive (power, speed, gear, lamps, steering, chassis mode, matrix headlamps) |
+| `scripts/announce.sh` | Speaks one recorded line on the in-car laptop, chime first, with no internet: `scripts/announce.sh "Fast watch running."`. Returns at once and never fails its caller; a line that is not in `scripts/announce/phrases.txt` is logged, not spoken |
+| `scripts/announce-render.sh` | Makes the recordings in `local/announce/wav/` from `scripts/announce/phrases.txt` (Docker). Voice: Piper `en_GB-alba-medium`, trained on [CC BY 4.0 recordings](https://datashare.ed.ac.uk/handle/10283/3270) |
 | `scripts/pcap_uds.py` | Offline decoder for DoIP/UDS in pcap files |
 | `scripts/patterns.txt` | The identifying-content patterns, shared by the prepublish check and the public site's output scan |
 | `scripts/prepublish-check.sh` | Fails if anything identifying (VIN, SIM or modem IDs, phone numbers, raw runs, pcaps) is tracked, or if `docs/did-map.csv` or `docs/coverage.csv` is stale where `runs/` exists |

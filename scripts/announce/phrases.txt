@@ -1,0 +1,18 @@
+# Lines scripts/announce.sh can speak, one per line. After a change run scripts/announce-render.sh.
+# Keep them short. Never a VIN, serial, place or reading.
+Announcements are working.
+Recording started.
+Recording stopped.
+The car is not answering.
+The car is answering again.
+Parked scan started. Stay in park.
+Parked scan finished.
+Drive watch running.
+Fast watch running.
+Brake watch running.
+Body watch running.
+Charge watch running.
+Arrival watch running.
+Key card watch running.
+Tyre snapshot started.
+Tyre snapshot finished.

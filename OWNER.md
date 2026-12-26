@@ -115,6 +115,11 @@ When they do apply, they replace the contributor rules. The shared rules in `AGE
   local/unattended/run.sh` on the laptop (it prints the suites chosen at 40 and 90 km/h and fails if a required one is
   missing; the script also refuses to start then) and quote that line to the owner. A syntax check is not enough (2026-12-12: a drive probe was added only to
   the parked rotation and never ran on the drive).
+- Spoken announcements (owner 2026-12-26): whenever a new watch suite, scan, test or mode is created, or one is renamed, give it a
+  spoken line in the same piece of work, without being asked: add it to `scripts/announce/phrases.txt` (short, plain words, never
+  a reading, place or identifier), run `scripts/announce-render.sh`, copy `phrases.txt` and `local/announce/wav/` to the in-car
+  laptop (`rsync -a --delete` for the recordings) and have the script call `scripts/announce.sh` with exactly that line. Remove
+  the line when the watch is retired. A line missing from the list is logged, not spoken: check `local/announce/announce.log`.
 - Before every unattended drive, pick the scan and watch candidates yourself: open checks and leads, P signals one
   or two passes from C, and every open module-identity guess (poll the candidate's known DIDs next to the module it
   should match). `./p4 similar --identity` lists what the scans already say about such a pair (DID overlap, shared
