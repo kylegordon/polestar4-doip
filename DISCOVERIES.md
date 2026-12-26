@@ -24,11 +24,12 @@ A short marked test in the parked car, with the steps spoken aloud by the laptop
 **New Confirmed**
 
 #### 1A01 Central electronics (CEM)
-- `1A01:4105`: which door or the bonnet is open, one byte each (0 right front, 1 left front, 2 left rear, 3 right rear, 4 bonnet)
-  - Each door and the bonnet opened and shut twice, marked. Every change came with the first copy's.
-  - Rest of the reply: byte 5 not decoded; it never changed, and the tailgate was not tried
-- `1A01:43D6`: any door open
-  - Followed all eight door openings and all eight shuts. A third value means shut and locked: 24 of 24 locked snapshots have it and none of the 17 unlocked ones. That part comes from the recordings only.
+- `1A01:4105`: which door, the bonnet or the tailgate is open, one byte each (0 right front, 1 left front, 2 left rear, 3 right rear, 4 bonnet, 5 tailgate)
+  - Each door, the bonnet and the tailgate opened and shut twice, marked. Every change came with the first copy's.
+- `1A01:43D6`: any door open, or all shut and locked
+  - Followed all eight door openings and all eight shuts.
+  - A third value means shut and locked: locked and unlocked twice with the inside button, marked. 24 of 24 locked snapshots have it and none of the 17 unlocked ones.
+  - It also read open when the tailgate alone was opened (once).
 
 #### 1C01 Airbags (SRS)
 - `1C01:5820`: rear middle seat belt

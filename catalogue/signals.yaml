@@ -553,7 +553,8 @@
 - {id: bonnet_ajar, module: "1A01", did: "42F2", name: Bonnet open, bits: {"80": bonnet}, confidence: C,
    examples: [{raw: "c2", value: [bonnet]}, {raw: "62", value: []}]}
 # 4105, one byte an opening: byte 4 followed the bonnet's four changes in the same log, the driver's door open throughout; bytes 0-3 followed the doors in watch-buttons-doors.log
-# (2026-12-26, each door opened and shut twice, marked). 119 snapshots agree with 42F2. Byte 5 has only read 02 (the tailgate was not tried with it).
+# (2026-12-26, each door opened and shut twice, marked). 119 snapshots agree with 42F2. Byte 5 followed the tailgate, opened and
+# shut twice, marked, with 42F2 bit 01 in the same pass (watch-buttons-locktail.log, 2026-12-26).
 - {id: bonnet_open_4105, module: "1A01", did: "4105", offset: 4, len: 1, name: "Bonnet open, second copy", values: {"01": open, "02": shut}, confidence: C,
    examples: [{raw: "010202020102", value: open}, {raw: "020202020202", value: shut}]}
 - {id: right_front_door_open_4105, module: "1A01", did: "4105", offset: 0, len: 1, name: "Right front door open, second copy", values: {"01": open, "02": shut}, confidence: C,
@@ -564,9 +565,12 @@
    examples: [{raw: "020201020202", value: open}, {raw: "020202020202", value: shut}]}
 - {id: right_rear_door_open_4105, module: "1A01", did: "4105", offset: 3, len: 1, name: "Right rear door open, second copy", values: {"01": open, "02": shut}, confidence: C,
    examples: [{raw: "020202010202", value: open}, {raw: "020202020202", value: shut}]}
-# 43D6: 01 at every one of the eight door openings in watch-buttons-doors.log, 02 at every shut. 03 = shut and locked, from the logs only: in the 41
+- {id: tailgate_open_4105, module: "1A01", did: "4105", offset: 5, len: 1, name: "Tailgate open, second copy", values: {"01": open, "02": shut}, confidence: C,
+   examples: [{raw: "020202020201", value: open}, {raw: "020202020202", value: shut}]}
+# 43D6: 01 at every one of the eight door openings in watch-buttons-doors.log, 02 at every shut. 03 = shut and locked: locked and unlocked twice with the
+# inside button, marked, 02 -> 03 -> 02 both times in the same second as 1A12 and 1A13 4054 (watch-buttons-locktail.log, 2026-12-26). Also 01 when the tailgate opened with every door shut (once). In the 41
 # snapshots with the doors shut that also read the driver's door lock (1A12 4054), 03 with all 24 locked and 02 with all 17 unlocked.
-- {id: any_door_open_43d6, module: "1A01", did: "43D6", name: "Any door open", values: {"01": open, "02": all shut, "03": "all shut and locked (from 24 snapshots)"}, confidence: C,
+- {id: any_door_open_43d6, module: "1A01", did: "43D6", name: "Any door open", values: {"01": open, "02": all shut, "03": all shut and locked}, confidence: C,
    examples: [{raw: "01", value: open}, {raw: "02", value: all shut}]}
 # 42F9 byte 4: 01 and 00 with the owner leaving and taking the driver's seat, twice each way on 2026-12-26 and within one pass of 20A8; the same as 20A8 in all 119 snapshots.
 - {id: driver_away_42f9, module: "1A01", did: "42F9", offset: 4, len: 1, name: "Driver's seat empty, second copy", values: {"00": occupied, "01": empty}, confidence: P,

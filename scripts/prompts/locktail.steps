@@ -1,0 +1,10 @@
+# Inside lock button, then the tailgate, twice each way (watch with 1A13:4054, 1A01:42F2 and a busy reading in it). Parked, all shut, unlocked, starting in the driver's seat.
+repeat 2
+Press the lock button. | pause 0 | hold 90 | expect 1A13:4054=01
+Press the unlock button. | pause 0 | hold 90 | expect 1A13:4054=02
+end
+repeat 2
+Open the tailgate. | pause 0 | hold 180 | expect 1A01:42F2=?1,1A01:42F2=?3,1A01:42F2=?5,1A01:42F2=?7,1A01:42F2=?9,1A01:42F2=?b,1A01:42F2=?d,1A01:42F2=?f
+Shut the tailgate. | pause 0 | hold 180 | expect 1A01:42F2=?0,1A01:42F2=?2,1A01:42F2=?4,1A01:42F2=?6,1A01:42F2=?8,1A01:42F2=?a,1A01:42F2=?c,1A01:42F2=?e
+end
+All steps are done. Thank you. | wait 1

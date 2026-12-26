@@ -5,7 +5,7 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 
 ## 2026-12-26 - Belts, seats and bonnet graded
 
-- `catalogue/signals.yaml`: new C on `1C01` (five belts with their second copies and the raw driver's buckle, four seats with a combined copy, which door is open, which side) and on `1A01` (`4105` doors and bonnet, `any_door_open_43d6`); new P `driver_away_42f9`. `bonnet_ajar` P to C.
+- `catalogue/signals.yaml`: new C on `1C01` (five belts with their second copies and the raw driver's buckle, four seats with a combined copy, which door is open, which side) and on `1A01` (`4105` doors, bonnet and tailgate, `any_door_open_43d6`, which also shows shut and locked); new P `driver_away_42f9`. `bonnet_ajar` P to C.
 - `catalogue/modules.yaml`, `docs/modules.md`: `1C01` (airbags) confirmed.
 
 ## 2026-12-26 - Spoken test steps
