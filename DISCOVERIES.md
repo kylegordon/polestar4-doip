@@ -10,9 +10,9 @@ New Provisional, Stronger, still Provisional, Corrections, Leads, Not found). Wi
 heading per module from catalogue/modules.yaml (a short group name when one heading covers several modules), in address order. Each signal is one bullet, "`MODULE:DID` plain name", in DID order,
 with the evidence as plain sub-bullets that name other signals in words, not codes. -->
 
-## Unreleased - Every seat belt, every seat, the doors, the bonnet and the tailgate
+## Unreleased - Every seat belt, every seat, the doors, the bonnet, the tailgate and the key in range
 
-24 signals Confirmed, 1 Provisional, 2 leads. No other airbag module reading followed the belts or seats, and its fault codes did not change.
+24 signals Confirmed, 4 Provisional, 2 leads. No other airbag module reading followed the belts or seats, and its fault codes did not change.
 
 **Now Confirmed**
 
@@ -73,6 +73,17 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 
 **New Provisional**
 
+#### 1023 Key system control module (BNCM)
+- `1023:D960` byte 1: car locked, key system copy
+  - `b0` locked, `90` unlocked: 6 of 6 each way, within 1 s of the door lock.
+  - Rest of the reply: not decoded
+- `1023:D965`: key in range of the car
+  - `fc00` no key, `2000` then `2400` within 2 to 3 s when it arrives.
+  - 4 of 4 approaches, 9 to 29 s before the unlock; 4 of 4 departures, 9 to 75 s after the last lock.
+  - 38 of 38 snapshots fit: 18 in use, 20 left parked.
+- `1023:D976`: key in range of the car, second copy
+  - `2080`... with the key, zeros without; changed with the first copy at every approach and departure.
+
 #### 1A01 Central electronics (CEM)
 - `1A01:42F9` byte 4: driver's seat empty, second copy
   - 2 of 2 each way with the first copy; the two agree in 119 of 119 snapshots.
@@ -85,15 +96,13 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 
 **Leads**
 
-#### 1023 Key system control module (BNCM)
-- `1023:D965` and `1023:D976`: may show whether the key is at the car
-  - In use: `2000` and `2080`... (18 of 18 snapshots; the first reads `2400` in 2 of them). Left parked: `fc00` and zeros (20 of 20).
-  - 1 of 1 change on leaving with the key, 19 to 33 s after locking.
-  - Open: the key leaving range, or a delay after locking.
-
 #### 1601 Vehicle dynamics / parking brake (VDDM)
 - `1601:E3A6` last byte: a flag that is on for about 6 s after One Pedal Drive or the speed limit warnings are changed from the steering wheel
   - 2 of 2 and 3 of 3 presses.
+
+#### 1A13 Passenger door (PDM)
+- `1A13:4054` value `03`: a second locked state
+  - 2 of 6 locks, 13 s after the first locked value; seen on all four doors once before. What sets it apart is not known.
 
 **Not found**
 

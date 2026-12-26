@@ -804,10 +804,11 @@
    examples: [{raw: "4e5c6200", value: 98}]}
 - {id: rear_air_distribution_target, module: "1A11", did: "980A", name: Rear air distribution flap position (second reading), offset: 3, len: 1, type: u, confidence: C,
    examples: [{raw: "101c0023", value: 35}, {raw: "372a0060", value: 96}, {raw: "372a0039", value: 57}]}
-# 03 seen once (2026-12-07, after a key card lock; remote locks give 01), P; 01/02 carry the C rating. Same on 4056.
-- {id: front_door_lock, module: "1A12,1A13", did: "4054", name: Door lock (front doors), values: {"02": unlocked, "01": locked, "03": "locked (seen once, after a key card lock)"}, confidence: C,
+# 03, P: on all four doors after a key card lock on 2026-12-07 (from 02), and on 1A13 twice on 2026-12-26, each 13 s after a lock to 01 (watch-buttons-walkback.log;
+# four other locks there stayed 01). Remote locks give 01. 01/02 carry the C rating. 4056 read 03 once.
+- {id: front_door_lock, module: "1A12,1A13", did: "4054", name: Door lock (front doors), values: {"02": unlocked, "01": locked, "03": "locked (three times; what sets it apart from 01 is not known)"}, confidence: C,
    examples: [{raw: "02", value: unlocked}, {raw: "01", value: locked}]}
-- {id: rear_door_lock, module: "1A21,1A22", did: "4056", name: Door lock (rear doors), values: {"02": unlocked, "01": locked, "03": "locked (seen once, after a key card lock)"}, confidence: C,
+- {id: rear_door_lock, module: "1A21,1A22", did: "4056", name: Door lock (rear doors), values: {"02": unlocked, "01": locked, "03": "locked (three times; what sets it apart from 01 is not known)"}, confidence: C,
    examples: [{raw: "02", value: unlocked}, {raw: "01", value: locked}]}
 # Off/3 on both front seats (2026-11-14 buttons, 2026-11-22 app x2). On 2026-12-16 each of the four seats
 # went 1 -> 2 -> 1 twice with the others off (watch-seat-levels, owner marks).
@@ -1538,3 +1539,14 @@
 # in the two with climate off and about 7 A in the third, and fell back each time. The same bursts are in drive logs of 2026-11-12 and 2026-11-15. No marked step moves it.
 - {id: pump_level_988a, module: "1601", did: "988A", name: "Probably a coolant pump speed (tenths of a percent; 310 at rest, 30 s bursts to 870)", type: u, confidence: P,
    examples: [{raw: "00000136", value: 310}, {raw: "00000366", value: 870}]}
+# 1023 key system. D965 and D976, key in range or not: watch-buttons-walkback.log (2026-12-26, about 1 s a pass, the owner walking to and from the locked car, no marks): both
+# changed together at four approaches, 9 to 29 s before the unlock and 4 to 8 s before the welcome lamp, and back at four departures, 9 to 75 s after the last lock; they held through
+# a lock and unlock with the key near. One more departure the same day (watch-buttons-walkaway.log). 38 of 38 snapshots fit: 18 in use, 20 left parked. No marked positions: P.
+# D965 goes 2000 then 2400 within 2 to 3 s at each approach; 2000 is also what it reads with someone in the car.
+- {id: key_in_range_d965, module: "1023", did: "D965", name: "Key in range of the car", values: {"fc00": no key in range, "2000": key in range, "2400": key in range (second state)}, confidence: P,
+   examples: [{raw: "2400", value: key in range (second state)}, {raw: "fc00", value: no key in range}]}
+- {id: key_in_range_d976, module: "1023", did: "D976", name: "Key in range of the car, second copy", values: {"20800000000000000000": key in range, "00000000000000000000": no key in range}, confidence: P,
+   examples: [{raw: "20800000000000000000", value: key in range}, {raw: "00000000000000000000", value: no key in range}]}
+# D960 byte 1 follows the locks: b0 at six locks and 90 at six unlocks, each within 1 s of 1A13 4054 (watch-buttons-walkback.log, 2026-12-26). From the log only: P. Byte 0 reads aa, and 6a with the driver's door open once.
+- {id: lock_state_d960, module: "1023", did: "D960", offset: 1, len: 1, name: "Car locked, key system copy", values: {"b0": locked, "90": unlocked}, confidence: P,
+   examples: [{raw: "aab00000", value: locked}, {raw: "aa900000", value: unlocked}]}
