@@ -115,6 +115,16 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 
 - Steering wheel buttons, apart from Range/Performance. The unused button: nothing on 8 modules.
 
+#### 1212 Audio amplifier (AUD)
+- Extra readings in the extended diagnostic session: none.
+  - All of 0000-FFFF read there: the same 20 DIDs answer as in the default session.
+  - No stored fault codes, and its 60 supported codes at status 00, before and after.
+
+#### 1A30 Interior lighting (ILCM)
+- Extra readings in the extended diagnostic session: none in the default ranges (8,191 DIDs).
+  - The same 29 DIDs answer as in the default session.
+  - 27 of its 28 supported fault codes read status 40 before, 00 on leaving the session and 40 again 6 seconds later, with one read unanswered in between. In 81 reads over 24 minutes later the same day, with no session change, they stayed at 40. No code failed or confirmed. The module is no longer on the list for that session.
+
 ## 2026.12.26 - Battery level, charging, climate, 12 V load and high voltage confirmed from three remote tests; first full fault-code read
 
 Three marked tests on this car, run remotely with the car parked and locked. The third, a day and a night on the wallbox, has its own sections below. The first two were done unplugged. In the first, at night, climate and all four seat heaters were switched on and off twice from Home Assistant while the battery, charger and drive unit values were watched. The high-voltage system came on within seconds of each start and went off about five and a quarter minutes after each stop. Four full snapshots, two with it on and two with it off, were compared with every earlier snapshot to separate values that follow the high-voltage system from values that follow climate. The second, on the morning of 2026-12-23, switched climate alone on and off twice while those values were watched, and confirmed them.

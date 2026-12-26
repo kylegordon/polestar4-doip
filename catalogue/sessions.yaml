@@ -9,5 +9,13 @@
 
 - {module: "1212", approved: "owner 2026-12-26",
    why: "audio amplifier: first module to try, parked; nothing safety-related"}
-- {module: "1A30", approved: "owner 2026-12-26",
-   why: "interior lighting: second module to try, parked; nothing safety-related"}
+# 1212, first try 2026-12-26: 10 03 accepted, back to session 01 on 10 01. All of 0000-FFFF read in the extended
+# session: the same 20 DIDs answer as in the default session, none only there. No stored fault codes and the 60
+# supported codes at status 00 before and after.
+#
+# Taken off the list:
+# 1A30 (interior lighting), approved by the owner and tried 2026-12-26, default ranges only: 10 03 accepted, back
+# to session 01 on 10 01, the same 29 DIDs answer, none only there. 27 of its 28 supported fault codes read status 40
+# before the scan, 00 at the leave, and 40 again 6 s later, with one read unanswered in between. In 81 reads over
+# 24 minutes awake later that day, with no session change, they stayed at 40. No code failed or confirmed. Not to be
+# listed again without the owner's word.
