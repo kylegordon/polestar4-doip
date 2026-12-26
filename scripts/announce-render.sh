@@ -22,4 +22,5 @@ fetch "$VOICE" "$SUM"
 fetch "$VOICE.json" "$CONFIG_SUM"
 docker build -q -t p4announce:local "$ROOT/scripts/announce" >/dev/null
 exec docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$ROOT/scripts/announce":/s:ro \
-  -v "$OUT/model":/m:ro -v "$OUT/wav":/o p4announce:local python /s/render.py /s/phrases.txt "/m/$VOICE" /o
+  -v "$ROOT/scripts/prompts":/q:ro -v "$OUT/model":/m:ro -v "$OUT/wav":/o p4announce:local \
+  sh -ec "python /s/render.py /s/phrases.txt /m/$VOICE /o; python /q/louder.py /o"

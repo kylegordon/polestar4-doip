@@ -9,6 +9,8 @@ Parked scan started. Stay in park.
 Parked scan finished.
 Drive watch running.
 Fast watch running.
+Performance mode seen.
+Fast watch finished.
 Brake watch running.
 Body watch running.
 Charge watch running.
