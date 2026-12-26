@@ -1,5 +1,7 @@
 #!/bin/bash
 # Play one file through the car over Bluetooth (the login screen's sound server holds the link); the laptop speaker if that fails.
+# The car is only heard with Bluetooth as its source and after play was pressed once on its screen. With the radio on the line is lost, and this
+# still exits 0. The link reports a delay of about 0.3 s.
 W=/tmp/p4-prompt-wav; F=$W/$(basename "$1"); G=$(id -u Debian-gdm)
 cmp -s "$1" "$F" || { mkdir -p "$W"; cp "$1" "$F"; chmod 755 "$W"; chmod 644 "$F"; }
 g() { sudo -n -u Debian-gdm XDG_RUNTIME_DIR="/run/user/$G" timeout 11 "$@"; }

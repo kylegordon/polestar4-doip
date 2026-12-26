@@ -113,6 +113,10 @@ c_x_dead() { steps 'A in. | pause 0.3 | hold 1 | expect 1C01:5B2D=02'; run 1 w &
   ok "the watch dies during a step: do not count" "$(marks | tail -1)" "$P 1: A in: the watch lost the car, do not count"; o stop; wait; }
 c_x_readymiss() { steps 'A in. | pause 0.3 | hold 9 | expect 1C01:5B2D=02'; run 1 w & until_log 'step 1: A in: now'; o ready; wait; ok "ready without the change is marked" "$(marks)" "$P 1: A in: now
 $P 1: A in: ended by ready, no change seen"; }
+c_x_quiet() { steps 'A in. | pause 0.3 | hold 1 | expect 1C01:5B2D=02'; run 1 w & until_log 'step 1: A in: now'; touch -d '-30 sec' $W; wait
+  ok "a log gone quiet shows in the mark" "$(marks | tail -1 | sed 's/3[0-9] s/30 s/')" "$P 1: A in: no change seen (nothing logged for the last 30 s)"; }
+c_x_earlyready() { touch slow; steps 'A in. | pause 1 | hold 2 | expect 1C01:5B2D=02'; run 1 w & until_log 'prompt step 1'; sleep 2.9; line '5B2D CHANGE 01 -> 02'; for _ in {1..150}; do grep -q now.wav played && break; sleep 0.05; done; o ready; wait
+  ok "ready after an early change is no miss" "$(marks | grep -c 'no change seen')" 0; }
 c_x_old() { steps "$S"; touch -d '-5 min' $W; run 1 w; ok "a finished watch is refused" "$? $(marks 2>/dev/null)" "1 "; }
 c_x_during() { touch slow; steps 'A in. | pause 0.3 | hold 1 | settle 0.1 | expect 1C01:5B2D'; run 1 w & until_log 'prompt step 1'; for _ in {1..150}; do grep -q now.wav played && break; sleep 0.05; done; sleep 0.3; line '5B2D CHANGE 01 -> 02'; wait
   ok "a change while Now is spoken counts" "$(marks)" "$P 1: A in: now"; }
