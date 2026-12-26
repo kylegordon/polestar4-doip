@@ -50,7 +50,7 @@ Decode rests on values seen on the car; no full payload hex in the docs (or labe
 | `1601` | `E467`,`E468` | axle speeds?: pair at `0x7F80` at rest, ~128 counts/km/h | findings.md § 1601 |
 | `1601` | `E46A` | total deceleration demand?: `0x4000` = none; stop lamps on at/above ~`0x4380` | findings.md § 1601; DISCOVERIES.md entry 2026.11.13 |
 | `1635` | `4801` (second entry) | refuted: the display-SoC formula does not hold near full (DISCOVERIES.md entries 2026.11.14, 2026.11.15); displayed SoC is `1601:E4A1` (`displayed_soc`) | findings.md § 1635 |
-| `1635` | `49F6`,`49F7` | landed as `charge_to_full_49f6` and `charge_left_49f7` (P, 2026-12-22) | findings.md § 1635 |
+| `1635` | `49F6`,`49F7` | landed as `charge_to_full_49f6` and `charge_left_49f7` (P, 2026-12-22; C, 2026-12-25) | findings.md § 1635 |
 | `1635` | `496D`,`496B` | SOH? constant 10000 = 100.00 % (Polestar 2 scaling); tracking unproven | findings.md § 1635 |
 | `1635` | `4898` | nominal pack energy, 100000 Wh | findings.md § 1635 |
 | `1635` | `DA06` | nominal capacity, 242,730,000 uAh | findings.md § 1635 |

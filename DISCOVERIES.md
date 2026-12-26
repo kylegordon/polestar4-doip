@@ -88,6 +88,110 @@ Two marked tests on this car, run remotely with the car parked, locked and unplu
 - `1650:FD42`: charger DC voltage, another copy (x 0.1 V)
   - Up and down twice with the confirmed reading; within 0.8 V of it in all 33 snapshots with both, 25.5 to 458 V.
 
+**Now Confirmed: day test, plugged in**
+
+A marked day test on 2026-12-25 and 2026-12-26, run from Home Assistant with the car parked, locked and plugged in: charging, climate, target temperature, seat heat, wallbox current and door locks were each switched on and off at least twice.
+
+#### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:E3A1`: HV pack voltage (x 0.01 V, in 0.25 V steps)
+  - Fell 1.6 and 2.7 V at two charge stops and rose 2.3 and 2.2 V at the starts after them, with the confirmed pack voltage.
+- `1601:E4A2`: energy left in the HV battery (x 5 Wh)
+  - Rose 1,200 and 1,080 Wh over two 10-minute charges and fell 760 and 800 Wh over two heating runs.
+
+#### 1635 HV battery (BECM)
+- `1635:0343`: accumulated energy into the HV battery (Wh)
+  - Rose 1,032 and 1,029 Wh in the two charges and did not move in the two heating runs.
+- `1635:2047` bytes 0-1, `1635:2048`: highest and lowest cell charge level, in tenths of a percent
+  - Followed the confirmed readings up and down twice.
+  - Rest of `2047`: bytes 2-3 repeat the low half of the energy counter above; bytes 4-5 not decoded.
+- `1635:495E`, `1635:495F`, `1635:4960`: highest, lowest and average cell charge level, second copies
+  - Followed the confirmed readings up and down twice.
+- `1635:49F6`: charge needed to fill the HV battery (raw count)
+  - Fell 55 in each charge and rose 39 and 40 in the heating runs.
+- `1635:49F7`: charge left in the HV battery (raw count)
+  - Rose 60 and 54, fell 38 and 40.
+- `1635:4A23`: energy left in the HV battery (Wh)
+  - Rose 1,196 and 1,086 Wh, fell 766 and 797. It moves 5 to 16 % more than the energy counters do, so it is the car's estimate.
+
+**New Confirmed: day test, plugged in**
+
+#### 1601 Vehicle dynamics / parking brake (VDDM): charging and battery current
+- `1601:E319`, `1601:E329`, `1601:E36F`, `1601:E39A`, `1601:E3A9`, `1601:E4A0`, `1601:EE25`: change while the car charges from AC
+  - Changed at every marked charge start and stop and not with climate. All 8 snapshots taken while charging differ from all 23 others.
+- `1601:E3A2` bytes 0-1: pack current, second reading (x 0.1 A)
+  - Changed sides with charging and with climate, twice each way. Half-minute means are within 1.5 A of the confirmed reading.
+  - Rest of the reply: none.
+- `1601:E41F` byte 0, `1601:E424` byte 0, `1601:E426` byte 1, `1601:E42F` byte 1, `1601:E4D1` byte 1, `1601:EF1D` byte 1: one bit set while the car charges from AC
+  - The same steps and snapshots as above.
+  - Rest of `E41F`, `E424`, `E426`, `E42F`, `E4D1` and `EF1D`: not decoded.
+- `1601:EF09` byte 0: 03 while the car charges from AC
+  - The same steps and snapshots as above.
+  - Rest of the reply: not decoded.
+
+#### 1601 Vehicle dynamics / parking brake (VDDM): climate and heat pump
+- `1601:2059`, `1601:D281` bytes 0-3: heat pump pressure, low side (kPa)
+  - Fell from 425 or more to between 318 and 352 at both climate starts and rose again after both stops. The kPa scale is Provisional: with the high side at 700 or more, most reads sit where the refrigerant R1234yf boils at -5 to 3 °C.
+  - Rest of `D281`: bytes 4-7, the high side (Confirmed, next).
+- `1601:D281` bytes 4-7: heat pump pressure, high side, second copy (kPa)
+  - Rose to between 750 and 951 at both starts and came back level with the low side after both stops. It follows the known high-side reading at a correlation of 1.000. The kPa scale is Provisional.
+  - Rest of the reply: bytes 0-3, the low side (Confirmed, above).
+- `1601:4327` byte 2, `1601:E35D`, `1601:E389`, `1601:EE06`, `1601:EE07`: climate running
+  - Changed at both starts and both stops, and one resting value in all 14 snapshots with climate off.
+  - Rest of `4327`: not decoded.
+- `1601:9889`, `1601:D901`, `1601:D286` bytes 0-3: 90 with climate off, 370 to 810 with it running
+  - 90 to 810 and back twice while charging and twice with charging stopped. It looks like a pump speed in tenths of a percent.
+  - Rest of `D286`: bytes 4-7, 0 with climate off (Confirmed, below).
+- `1601:D902`, `1601:D904`, `1601:E394`, `1601:E39C`: change in a heating run
+  - At both marked starts and stops; some earlier climate runs left them at rest.
+- `1601:D285`, `1601:D286` bytes 4-7, `1601:E362`, `1601:E391`, `1601:E392`, `1601:E39D`, `1601:EE14`: 0 with climate off, and 0 again in short pauses while it runs
+  - They pause together, as a machine that cycles would. The sixth reads 500 to 1,100 and is probably the compressor speed.
+- `1601:D921`, `1601:D922`, `1601:D923`, `1601:D935`, `1601:D939`, `1601:D943`, `1601:D949`, `1601:D989` byte 0, `1601:EE29`, `1601:EE2B`, `1601:EE32`: one fixed value with climate off, others with it running
+  - Both marked starts and stops. The third and sixth are the same number, probably a valve position or speed. What the others measure is not known.
+  - Rest of `D989`: not decoded.
+- `1601:E396`, `1601:EE1A`: follow the climate target
+  - The target went 28, 18, 28, 18 °C. The first read 95 to 103 at 28 and 61 to 62 at 18; the second 226 to 249 and 163. At rest 40 and 130.
+- `1601:EE15`, `1601:EE16`, `1601:EE17`, `1601:EE2A`, `1601:EE2E`: heating output
+  - The first four ran at 28 °C and were 0 within 10 seconds of each change to 18 °C, twice. The fifth reads the same as the second and followed climate on and off twice. The unit is not known.
+
+#### 1635 HV battery (BECM)
+- `1635:2049` bytes 0-1: average cell charge level, in tenths of a percent
+  - Up in two charges, down after both stops, and within 0.31 % of the confirmed average in every snapshot.
+  - Rest of the reply: bytes 2-3 repeat the low half of the energy-in counter; the others are not decoded.
+- `1635:2050`: battery level as the Polestar app shows it, in tenths of a percent
+  - Took the same steps as the app through two charges and two stops: 21.7 and 22.3 % at the tops in both. Unlike the app it keeps the tenth when charging stops.
+- `1635:49EC`: 37 to 64 while the car charges from AC, 0 otherwise
+  - The same steps as the charging values above, and all 44 snapshots agree. What it measures is not known.
+
+#### 1650 Charger and charge inlet (CDD)
+- `1650:EE1F` byte 0: charger cooling temperature (°C, minus 40)
+  - Rose from 19 to 33 and 21 to 35 °C in two charges and fell to 19 and 21 °C after them. That it follows charging is Confirmed; the scale and that it is coolant are Provisional.
+  - Rest of the reply: not decoded.
+
+#### 1A01 Central electronics (CEM)
+- `1A01:40E2`: falls by about 14.5 for each amp of 12 V load
+  - Climate on and off twice, seat and wheel heat on and off twice. It is probably the converter power still to spare in watts (Provisional).
+- `1A01:460B`: 12 V load of the car (A)
+  - Followed the same steps, 1.6 A below the converter's own output. With the converter off it still read 22, so it counts what the car draws.
+
+#### 1A21, 1A22 Rear doors (RLDM, RRDM)
+- `1A21:4019`, `1A21:D90D` byte 1, `1A21:D921`, `1A21:FE11` and the same on `1A22`: rear door lock
+  - All four changed on both doors at each of three remote unlocks and three locks. The last two also show the lock moving.
+  - Rest of `D90D`: byte 0 is set for about a second while the lock moves.
+
+#### 1A27, 1A28, 1A29 Seats (SMD, SMP, SMB)
+- `1A27:41F4`, `1A28:41F4`, `1A29:41F4` bytes 0 and 1: seat heater temperature (raw; driver, passenger, rear left, rear right)
+  - Each climbed when its own seat heated at level 3 and fell after it stopped, twice. The scale is not known.
+
+**New Provisional: day test, plugged in**
+
+#### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:988A`: probably a coolant pump speed (tenths of a percent)
+  - Ran from 310 to 870 for 30 seconds three times, 30.5 minutes apart, while charging with nothing switched. The 12 V converter output rose by about 5 A each time. No marked step moves it.
+
+#### 1A27, 1A28, 1A29 Seats (SMD, SMP, SMB)
+- `1A27:F1F2`, `1A28:F1F2`, `1A29:F1F2` bytes 0-1 and 2-3: seat heater temperature sensor, raw
+  - Falls as the seat heater temperature rises (correlation -0.998 over 43 and 49 snapshots at the front).
+
 **New Provisional: cooling loops and heat pump**
 
 Found by going back over every saved reading, then read together on four drive logs on 2026-12-24; no marked test yet.
@@ -120,22 +224,11 @@ Found by going back over every saved reading, then read together on four drive l
 - `1635:4804`: battery cooling loop temperature (°C, minus 50)
   - Within 2.5 °C of the pack when parked; swings between 4 and 27 °C on drives while the pack hardly moves.
 
-#### 1650 Charger and charge inlet (CDD)
-- `1650:EE1F` byte 0: charger cooling temperature (°C, minus 40)
-  - Climbed from 24 to 32 °C through an overnight AC charge and falls 2 to 4 °C within 5 minutes of most charge stops.
-  - Rest of the reply: not decoded.
-
 **New Provisional: speeds, pressures and copies found in earlier recordings**
 
 Found on 2026-12-25 by comparing uncatalogued values with known ones across every drive log and snapshot. No marked test yet.
 
 #### 1601 Vehicle dynamics / parking brake (VDDM)
-- `1601:D281` bytes 0-3: heat pump pressure, low side (kPa)
-  - Level with the high side when the system is at rest, and never above it by more than 5 in 5,057 reads. With the high side at 700 or more, 80 % of reads are 263 to 350, which is where the refrigerant R1234yf boils at -5 to 3 °C.
-  - Rest of the reply: bytes 4-7, the high side (Provisional, next).
-- `1601:D281` bytes 4-7: heat pump pressure, high side, second copy (kPa)
-  - Follows the known high-side reading at a correlation of 1.000 over 5,449 reads on 21 days.
-  - Rest of the reply: bytes 0-3, the low side (Provisional, above).
 - `1601:D39F` bytes 16-17: charger DC voltage, another copy (x 0.1 V)
   - Within 1.2 V of the confirmed copy in 47 snapshots. It read 26 V in the three with the high-voltage system off, while the pack stayed above 390 V.
   - Rest of the reply: not decoded.
@@ -166,16 +259,6 @@ Found on 2026-12-25 by comparing uncatalogued values with known ones across ever
   - Published as a climate-related value of unknown meaning. Settles near the outside temperature with climate off.
 - `1601:4A33`: heat pump temperature, hot side, first of two (x 0.1 °C, minus 40)
   - Published as a climate-related value of unknown meaning. Up to 58 °C with climate on, and it matches the boiling point at the measured refrigerant pressure within about 2 °C between 41 and 55 °C.
-- `1601:E4A2`: energy left in the HV battery (x 5 Wh)
-  - Fell 780 and 860 Wh over the two loads. A marked rise is missing.
-
-#### 1635 HV battery (BECM)
-- `1635:49F6`: charge needed to fill the HV battery (raw count)
-  - Rose 39 and 42 over the two loads. A marked fall is missing.
-- `1635:49F7`: charge left in the HV battery (raw count)
-  - Fell 39 and 43. A marked rise is missing.
-- `1635:4A23`: energy left in the HV battery (Wh)
-  - Fell 789 and 844 Wh where 789 and 841 Wh were drawn. A marked rise is missing.
 
 **Corrections**
 
@@ -188,11 +271,20 @@ Found on 2026-12-25 by comparing uncatalogued values with known ones across ever
 - `1635:4946`: not a live temperature
   - It holds one value for hours. Published as a lead that toggles while climate runs.
 
+- `1635:489E`: the discharge power limit falls with cold as well as with charge
+  - Published with the cause of its lowest reading open. Over 13,094 readings it falls gradually with both: near 14.5 % charge, 145 kW with the pack at about 4.5 °C and 173.5 kW at about 8.5 °C.
+
+#### 1650 Charger and charge inlet (CDD)
+- `1650:EE1C`: AC charge power can go stale
+  - When the car ended a charge itself, it held 6,810 W for over three minutes while the wallbox measured 0.2 A. It stays Confirmed.
+
 #### 1A01 Central electronics (CEM)
 - `1A01:4026`, `1A01:40CE`: counters that can fall
   - The findings said they only ever rose. Both fell once, by 1 and 2, across the software update on 2026-11-22. They do not count distance: the first rose 84 over 37 km and 5 over the 790 km before.
 
 #### 1A27, 1A28, 1A29 Seats (SMD, SMP, SMB)
+- `1A28:41F4`: a temperature, not a sign of someone in the seat
+  - The findings listed a single step of it as a weak occupancy guess.
 - `1A27:F1F4`, `1A28:F1F4`, `1A29:F1F4`: seat heater output
   - Published as 100 at all three levels. It is not fixed: at level 3 for 10 minutes twice, both front seats held 100 for 5.5 and 2.5 minutes and then ran mostly between about 40 and 75. The rear seats held 100 through the first load and dropped twice in the second, once to 0, before returning to 100.
 
@@ -211,6 +303,7 @@ Found on 2026-12-25 by comparing uncatalogued values with known ones across ever
 - First full read of the car: 40 modules list 4,741 codes, and nearly all of them read "check not run". `1012`, `1202`, `1251`, `1691` and `1B61` do not answer the request.
 - The driver assistance camera computer (`1301`) had seven codes confirmed and failing at the time. The car was locked and empty, and one of the seven was already failing and two more already confirmed on 2026-11-14, so this is not evidence of a real fault.
 - The battery module supports the two codes per Polestar bulletin TJ 37772 (replacement of the combined charger unit). Neither is set. The full list is in the findings.
+- A code's freeze frame holds the car's clock and the odometer, so the moment it was set can be worked out. Three codes were set by steps of the day test itself: 0D9000 and 0E9800 on `1650` and E81593 on `1601`.
 - 836 of the supported codes fall in the ranges the SAE J2012 standard defines. `catalogue/dtc.yaml` now gives the generic description of 832 of them.
 
 **Battery heating and cooling, estimated**
@@ -221,9 +314,6 @@ Found on 2026-12-25 by comparing uncatalogued values with known ones across ever
 **Leads**
 
 #### 1601 Vehicle dynamics / parking brake (VDDM)
-- `1601:988A`, `1601:9889`: probably two more coolant pump speeds (tenths of a percent)
-  - The first reads 310, 460 or 710 parked and up to 870 on drives, and another value rises with it about as the cube, as pump or fan power does.
-  - The second reads 90 in 11 snapshots with climate off and 370 to 810 in 11 with it on.
 - `1601:E3CF`, `1601:E3D1`: a mirrored pair that follows speed
   - They add up to 32767. One falls and the other rises by 150 from 14 to 122 km/h.
 - `1601:E4CA` to `1601:E4CE` bytes 1-2 and 5-6: speed (x 1/128 km/h)
@@ -231,10 +321,6 @@ Found on 2026-12-25 by comparing uncatalogued values with known ones across ever
   - Rest of `E4CA` to `E4CE`: not decoded.
 - `1601:EE24`: follows the motor cooling loop, 1 to 5 °C colder
   - 50 snapshots on 10 days.
-
-#### 1601, 1691 Vehicle dynamics / parking brake (VDDM)
-- `1601:D901`, `1601:D902`, `1601:D904`, `1601:D949`, `1601:E35D`, `1601:E362`, `1601:E389`, `1601:E391`, `1601:E392`, `1601:E39D`, `1601:EE06`, `1601:EE07`, `1601:EE14` to `1601:EE17`, `1601:EE1A`, `1601:EE29` to `1601:EE2B`, `1601:EE2E`, `1601:EE32` and others listed in the findings: follow climate, not the high-voltage system
-  - One fixed value in all eleven snapshots with climate off, eight of them with the high-voltage system on.
 
 #### 1635 HV battery (BECM)
 - `1635:4975`, `1635:497B`: read the same as the confirmed `1635:4974` and `1635:497A` in all 41 snapshots

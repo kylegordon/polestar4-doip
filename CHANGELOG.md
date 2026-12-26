@@ -3,6 +3,11 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-26 - Day test on the wallbox graded
+
+- `catalogue/signals.yaml`: 69 new entries, 65 of them C: charging and climate values on `1601`, `displayed_soc_2050`, `cell_soc_avg_2049`, `pack_current_e3a2`, `lv_load_current`, `lv_spare_power`, seat heater temperatures and rear door lock copies.
+- P to C: `pack_voltage_e3a1`, `energy_left`, `energy_left_e4a2`, `energy_charged`, `charge_left_49f7`, `charge_to_full_49f6`, the five cell level copies, `charger_loop_temp`, `heat_pump_pressure_low_d281` and `heat_pump_pressure_high_d281`.
+
 ## 2026-12-25 - Speed, pressure and voltage copies
 
 - `catalogue/signals.yaml`: new P `speed_e406`, `speed_e467`, `speed_e468`, `speed_e47c`, `speed_ef10`, `speeds_ef11`, `wheel_speeds_d3a3`, `heat_pump_pressure_low_d281`, `heat_pump_pressure_high_d281`, `charger_dc_voltage_d39f`, `drive_loop_temp_ee22` and `traction_follow_e304`.

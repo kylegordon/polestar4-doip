@@ -401,7 +401,7 @@ def test_help_wanted_counts_every_lead_and_not_found_block(site):
     assert n_leads and n_nf and got_leads >= n_leads and got_nf >= n_nf
     help_body = text[text.index("<h2>Leads</h2>"):]
     # nested and plain-label forms are found too, with their sub-lines
-    for nested in ("<code>E500</code> begins with the odometer", "<code>41F8</code>", "<code>460B</code> rose",
+    for nested in ("<code>E500</code> begins with the odometer", "<code>41F8</code>", "<code>EE71</code> bytes 5 and 19",
                    "Rear auto against manual", "one-pedal level"):
         assert nested.lower() in help_body.lower(), nested
     assert "Tyre pressure" in text  # findings' own Open questions section

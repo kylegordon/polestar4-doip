@@ -26,15 +26,16 @@
 # Copies of the three above (P, 2026-12-22, from the logs, no marked test). 495E/495F/4960 equal DA17/DA18/DA19 to the last digit in 32 of 40
 # snapshots on 10 days (13.5 to 86.5 %) and are within 0.008 % in the rest. 2047 bytes 0-1 and 2048 are DA17 and DA18 rounded to 0.1 % in all
 # 28 snapshots that read them. 2047 bytes 2-3 are the low 16 bits of 0343 (energy_charged) in all 28; bytes 4-5 are not decoded.
-- {id: cell_soc_max_495e, module: "1635", did: "495E", name: "Max cell SOC, second copy", type: u, scale: 0.000001, unit: "%", confidence: P,
+# C (2026-12-25, watch-day_B.log, marked): two charges and two heat runs of 10 min. All five moved with DA17/DA18/DA19 both ways twice (2048: +1.1, -0.7, +1.1, -0.6 %).
+- {id: cell_soc_max_495e, module: "1635", did: "495E", name: "Max cell SOC, second copy", type: u, scale: 0.000001, unit: "%", confidence: C,
    examples: [{raw: "041731aa", value: 68.628906}]}
-- {id: cell_soc_min_495f, module: "1635", did: "495F", name: "Min cell SOC, second copy", type: u, scale: 0.000001, unit: "%", confidence: P,
+- {id: cell_soc_min_495f, module: "1635", did: "495F", name: "Min cell SOC, second copy", type: u, scale: 0.000001, unit: "%", confidence: C,
    examples: [{raw: "040d080a", value: 67.96289}]}
-- {id: cell_soc_avg_4960, module: "1635", did: "4960", name: "Average cell SOC, second copy", type: u, scale: 0.000001, unit: "%", confidence: P,
+- {id: cell_soc_avg_4960, module: "1635", did: "4960", name: "Average cell SOC, second copy", type: u, scale: 0.000001, unit: "%", confidence: C,
    examples: [{raw: "0413f9b0", value: 68.417968}]}
-- {id: cell_soc_max_2047, module: "1635", did: "2047", name: "Max cell SOC, in tenths", offset: 0, len: 2, type: u, scale: 0.1, unit: "%", confidence: P,
+- {id: cell_soc_max_2047, module: "1635", did: "2047", name: "Max cell SOC, in tenths", offset: 0, len: 2, type: u, scale: 0.1, unit: "%", confidence: C,
    examples: [{raw: "02aed7480000", value: 68.6}]}
-- {id: cell_soc_min_2048, module: "1635", did: "2048", name: "Min cell SOC, in tenths", type: u, scale: 0.1, unit: "%", confidence: P,
+- {id: cell_soc_min_2048, module: "1635", did: "2048", name: "Min cell SOC, in tenths", type: u, scale: 0.1, unit: "%", confidence: C,
    examples: [{raw: "02a8", value: 68.0}]}
 # 49EF/49E5/49DD (2026-12-05, C): 49EF and 49E5 went 00 -> 01 and 49DD 24 -> 00 within one or two watch passes (5-10 s) of each of two
 # logged charger stops, and back within 5-10 s of each of two logged resumes (local/session-log.md, 2026-12-05 backfill). 49E5 equals 49EF
@@ -62,22 +63,27 @@
 # (4802) x voltage (1601 E3A1), and did not move in either spell with the high-voltage system off. 0343 did not move all night (nothing charging): still P.
 - {id: energy_discharged, module: "1635", did: "0300", name: "Accumulated energy out of the HV battery (Wh, gross: regen not netted off)", type: u, unit: " Wh", confidence: C,
    examples: [{raw: "0064895f", value: 6588767}]}
-- {id: energy_charged, module: "1635", did: "0343", name: "Accumulated energy into the HV battery (Wh, plug charging and regen)", type: u, unit: " Wh", confidence: P,
+# 0343 C (same steps): +1,032 and +1,029 Wh over the two charges, where EE14 counted 2,625 and 2,618 mAh (393 Wh per Ah), and no count at all in the two heat runs.
+- {id: energy_charged, module: "1635", did: "0343", name: "Accumulated energy into the HV battery (Wh, plug charging and regen)", type: u, unit: " Wh", confidence: C,
    examples: [{raw: "0066d748", value: 6739784}]}
 # Energy left, charge left (P, 2026-12-22 reference sweep, no marked test). 4A23 and E4A2 x 5 agree within 45 Wh in the 8 snapshots that read
 # both below the 65,535 cap (16 of 37 snapshots read the cap); 1691 and 1601 E4A2 within 80 Wh (11 snapshots). Four charging steps on 2026-12-16:
 # 0343 rose 394, 493, 479 and 1,157 Wh with 0300 still, 4A23 399, 500, 476 and 1,172. Drive on 2026-11-14: 0300 - 0343 2,479 Wh, E4A2 fell 2,500.
 # An estimate, not a meter: parked on 2026-11-11 (22:12 to 22:39) 4A23 fell 726 Wh while EE13 counted 0.94 Ah (about 400 Wh). 886 to 932 Wh per
 # displayed percent (E4A1) over 46 snapshots, 11 to 85 %.
-- {id: energy_left, module: "1635", did: "4A23", name: "Energy left in the HV battery (Wh; the reading stops at 65,535)", type: u, unit: " Wh", confidence: P,
+# C (2026-12-25, watch-day_A.log, marked): two charges and two climate-and-seat-heat runs with charging stopped, 10 min each. Rose 1,196 and 1,086 Wh, fell 766 and 797,
+# against 1,032 and 1,029 Wh in (0343) and 724 and 750 out (0300): right direction every time, 5 to 16 % larger, so an estimate as above.
+- {id: energy_left, module: "1635", did: "4A23", name: "Energy left in the HV battery (Wh; the reading stops at 65,535)", type: u, unit: " Wh", confidence: C,
    examples: [{raw: "961d", value: 38429}]}
-- {id: energy_left_e4a2, module: "1601,1691", did: "E4A2", name: "Energy left in the HV battery (5 Wh steps)", type: u, scale: 5, unit: " Wh", confidence: P,
+# E4A2 C (same steps): +1,200, -760, +1,080, -800 Wh. 1691 was not in that watch; it is the same unit.
+- {id: energy_left_e4a2, module: "1601,1691", did: "E4A2", name: "Energy left in the HV battery (5 Wh steps)", type: u, scale: 5, unit: " Wh", confidence: C,
    examples: [{raw: "1e00", value: 38400}]}
 # 49F7 rose 20, 25, 23 and 59 and 49F6 fell 20, 25, 24 and 58 over the same four charging steps, where 4801 rose 0.404, 0.504, 0.486 and 1.172 %:
 # about 50 counts per 1 %. The two add up to 4401 to 4566 over 40 snapshots, so the total is not constant.
-- {id: charge_left_49f7, module: "1635", did: "49F7", name: "Charge left in the HV battery (raw count, about 50 per 1 %)", type: u, confidence: P,
+# 49F7 and 49F6 C (same steps): 49F7 +60, -38, +54, -40; 49F6 -55, +39, -55, +40.
+- {id: charge_left_49f7, module: "1635", did: "49F7", name: "Charge left in the HV battery (raw count, about 50 per 1 %)", type: u, confidence: C,
    examples: [{raw: "0781", value: 1921}]}
-- {id: charge_to_full_49f6, module: "1635", did: "49F6", name: "Charge needed to fill the HV battery (raw count, about 50 per 1 %)", type: u, confidence: P,
+- {id: charge_to_full_49f6, module: "1635", did: "49F6", name: "Charge needed to fill the HV battery (raw count, about 50 per 1 %)", type: u, confidence: C,
    examples: [{raw: "0a42", value: 2626}]}
 
 # -- charger / inlet (CDD 1650) --------------------------------------------
@@ -426,7 +432,9 @@
    examples: [{raw: "0226", value: 550}, {raw: "0000", value: 0}]}
 - {id: hv_state_491a, module: "1635", did: "491A", name: "Follows the high-voltage system on/off", values: {"3b80": "high voltage off", "1380": "high voltage on", "2380": "switching on (seen once)", "2b80": "switching on (seen once)"}, confidence: C,
    examples: [{raw: "1380", value: "high voltage on"}, {raw: "3b80", value: "high voltage off"}]}
-- {id: pack_voltage_e3a1, module: "1601,1691", did: "E3A1", name: "HV pack voltage (0.25 V steps)", type: u, scale: 0.01, unit: " V", confidence: P,
+# E3A1 C (2026-12-25, watch-day_A.log, marked): fell 1.6 and 2.7 V at two charge stops (the second with climate and seat heat on) and rose 2.3 and 2.2 V at the two starts after them; 497C
+# in the same half-minutes -1.5, -2.5, +2.3 and +2.2 V. 1691 was not in that watch; it is the same unit.
+- {id: pack_voltage_e3a1, module: "1601,1691", did: "E3A1", name: "HV pack voltage (0.25 V steps)", type: u, scale: 0.01, unit: " V", confidence: C,
    examples: [{raw: "9fdd", value: 409.25}]}
 # E3A0 P (2026-12-22 reference sweep): x 0.1 V within 0.9 V of 1650 EE00 in every snapshot with both (18 on 1601, 11 on 1691), 388 to 457 V and
 # also with the high-voltage system off (2026-12-10: 25.6 against 26.3 V).
@@ -485,6 +493,8 @@
    examples: [{raw: "36ab", value: 13.995}]}
 - {id: charge_power_limit_kw, module: "1635", did: "489C", name: Charge power limit, type: u, scale: 0.000001, unit: " kW", confidence: P,
    examples: [{raw: "04f27ac0", value: 83.0}]}
+# 489E over all runs (13,094 pairs, 2026-12-25): it falls gradually with charge and with cold, no step. 2026-12-11 at 14.5 % (4801): 144.6 to 145.2 kW with the pack
+# near 4.5 C and 173.5 kW near 8.5 C. 2026-12-25 (marked): 184.5 -> 193.8 and 192.5 -> 201.5 kW over two charges, down 1.3 and 5.4 kW over two heat runs. P: no outside measure of kW.
 # 489E: 196.2 kW in a parked whole-car snapshot on 2026-12-10 at hv_soc 17.35 % with pack sensors at 8.5-11 °C (earlier watch and snapshot
 # minimum 299.7 kW); 138.6 kW on 2026-12-11 at hv_soc 13.58 % (app 6 %) with the pack at 4.0-5.5 °C, the lowest so far. Low SoC and a cold
 # pack both apply, so the cause of the drop is not separated.
@@ -832,6 +842,7 @@
 - {id: last_charge_duration, module: "1650", did: "EE73", name: "Length of the last charge (6-minute steps, rounded down; as read at the charge end, 0 after a longer time with no reads)", type: u, scale: 0.1, unit: " h", confidence: C,
    examples: [{raw: "0040", value: 6.4}, {raw: "0002", value: 0.2}]}
 # V2L (2026-12-20, marked): a fixed 3215 the whole time V2L ran (did not move with the load), 0 at both stops, 3215 at both starts.
+# EE1C can hold a stale value: on 2026-12-25 the car ended the charge itself at 12:39:04 (charge timer) and EE1C stayed at 6810 W until 12:42:29 with 0.2 A at the wallbox.
 - {id: ac_charge_power, module: "1650", did: "EE1C", name: "AC charge power (a fixed 3215 while V2L runs)", len: 2, type: u, unit: " W", confidence: C,
    examples: [{raw: "1ac6", value: 6854}, {raw: "0000", value: 0}, {raw: "0c8f", value: 3215}]}
 # EE00 C: 25.5 -> 416 -> 26 -> 415 -> 25.5 V at the four high-voltage steps of the 2026-12-22 night test (see 1635 EE80).
@@ -1122,9 +1133,10 @@
 # 1601 D281 (2026-12-25, all runs): 2 x u32. Bytes 4-7 are 4A29 (r 1.000, 5449 reads, 94 logs, 21 days; within 8 in 47 snapshots). Bytes 0-3 are the low side:
 # within 5 of the high side at rest (11 snapshots with bytes 4-7 at 424 or below) and never more than 5 above it in 5057 reads. With the high side at 700 or more
 # (4467 reads) 80 % of reads are 263 to 350, where R1234yf boils at -5 to 3 C; on 2026-12-18 342 to 348 give 2.4 to 2.9 C and 4A30/4A32 read 2.7 to 4.0 C. P.
-- {id: heat_pump_pressure_low_d281, module: "1601", did: "D281", offset: 0, len: 4, name: "Heat pump pressure, low side", type: u, unit: " kPa", confidence: P,
+# D281 C for following climate (2026-12-25, watch-day_wide.log, marked): two starts and two stops, low side 425 to 499 at rest, 320 to 352 running; high side level with it at rest, 750 to 951 running.
+- {id: heat_pump_pressure_low_d281, module: "1601", did: "D281", offset: 0, len: 4, name: "Heat pump pressure, low side (follows climate, C; kPa scale provisional)", type: u, unit: " kPa", confidence: C,
    examples: [{raw: "0000014e000001fb", value: 334}]}
-- {id: heat_pump_pressure_high_d281, module: "1601", did: "D281", offset: 4, len: 4, name: "Heat pump pressure, high side, second copy", type: u, unit: " kPa", confidence: P,
+- {id: heat_pump_pressure_high_d281, module: "1601", did: "D281", offset: 4, len: 4, name: "Heat pump pressure, high side, second copy (follows climate, C; kPa scale provisional)", type: u, unit: " kPa", confidence: C,
    examples: [{raw: "0000014e000001fb", value: 507}]}
 # 1601 4A33: rose at both climate starts on 2026-11-22 and at all three on 2026-12-19 (watch-thermal.log, target 28, marked; wake 457 -> 690,
 # pass 1 575 -> 711 two minutes after the start, pass 2 535 -> 696 five minutes after, most of it in a surge at 10:41 seen also in
@@ -1202,7 +1214,8 @@
    examples: [{raw: "64", value: 100}, {raw: "00", value: 0}]}
 - {id: drive_unit_inner_temp, module: "1631,1637", did: "E305", name: "Temperature inside the drive unit (rises above the coolant under load)", type: u, add: -50, unit: " C", confidence: P,
    examples: [{raw: "4b", value: 25}]}
-- {id: charger_loop_temp, module: "1650", did: "EE1F", offset: 0, len: 1, name: "Charger cooling temperature (probably coolant)", type: u, add: -40, unit: " C", confidence: P,
+# EE1F byte 0 C for following the charge (2026-12-25, watch-day_C.log, marked, climate off): 19 -> 33, 31 -> 19, 21 -> 35 and 32 -> 21 C over two charges and two stops. The scale and that it is coolant stay provisional.
+- {id: charger_loop_temp, module: "1650", did: "EE1F", offset: 0, len: 1, name: "Charger cooling temperature (warms and cools with AC charging, C; scale and coolant provisional)", type: u, add: -40, unit: " C", confidence: C,
    examples: [{raw: "382828", value: 16}]}
 - {id: battery_loop_temp, module: "1635", did: "4804", name: "Battery cooling loop temperature (probably coolant)", type: u, add: -50, unit: " C", confidence: P,
    examples: [{raw: "3c", value: 10}]}
@@ -1298,3 +1311,166 @@
    examples: [{raw: "f8", value: 97.254936}]}
 - {id: displayed_soc_obd, module: "1635", did: "F45B", name: "Displayed state of charge (OBD; US-spec cars, FF on EMEA)", len: 1, type: u, scale: 0.392157, unit: "%", unavailable: ["ff"], tested_on: "US-spec, issue #2", confidence: P,
    examples: [{raw: "ad", value: 67.843161}]}
+# --- Day test, 2026-12-25 and 2026-12-26: parked, locked, plugged in; charging, climate and seats switched from Home Assistant, every step marked.
+# Climate on and off twice at 28 C with charging stopped (watch-day_wide.log: on 17:38 and 18:07, off 17:53 and 18:22, 709 readings, one pass a minute). Each reading below had
+# one resting value in all the climate-off time, charging or not, left it at both starts and was back at it within two passes of both stops, with high voltage still on for
+# 5 minutes. The same resting value stands in all 14 snapshots with climate off. The meanings are not known unless the name gives one.
+- {id: climate_4327, module: "1601", did: "4327", offset: 2, len: 1, name: "Climate running (04 in both marked runs)", values: {"00": "climate off", "04": "climate on"}, confidence: C,
+   examples: [{raw: "008f0000", value: "climate off"}, {raw: "008e0400", value: "climate on"}]}
+- {id: climate_9889, module: "1601", did: "9889", name: "Follows climate: 90 with it off, 370 to 810 running (probably a pump speed, tenths of a percent)", type: u, confidence: C,
+   examples: [{raw: "0000005a", value: 90}, {raw: "0000032a", value: 810}]}
+- {id: climate_d285, module: "1601", did: "D285", name: "0 with climate off, up to 30 running, 0 again in short pauses (meaning unknown)", type: u, confidence: C,
+   examples: [{raw: "00000000", value: 0}, {raw: "00000018", value: 24}]}
+- {id: climate_d286_level, module: "1601", did: "D286", offset: 0, len: 4, name: "Copy of 1601 9889 (follows climate)", type: u, confidence: C,
+   examples: [{raw: "0000005a00000000", value: 90}, {raw: "0000032a00000017", value: 810}]}
+- {id: climate_d286_rate, module: "1601", did: "D286", offset: 4, len: 4, name: "Copy of 1601 D285 (follows climate)", type: u, confidence: C,
+   examples: [{raw: "0000005a00000000", value: 0}, {raw: "0000032a00000018", value: 24}]}
+- {id: climate_d902, module: "1601", did: "D902", name: "01 with climate off, 00 in a heating run (stayed 01 in some other climate runs)", values: {"01": "climate off", "00": "heating run"}, confidence: C,
+   examples: [{raw: "01", value: "climate off"}, {raw: "00", value: "heating run"}]}
+- {id: climate_d904, module: "1601", did: "D904", name: "01 with climate off, 00 in a heating run (stayed 01 in some other climate runs)", values: {"01": "climate off", "00": "heating run"}, confidence: C,
+   examples: [{raw: "01", value: "climate off"}, {raw: "00", value: "heating run"}]}
+- {id: climate_d901, module: "1601", did: "D901", name: "Copy of 1601 9889 (follows climate)", type: u, confidence: C,
+   examples: [{raw: "0000005a", value: 90}, {raw: "0000032a", value: 810}]}
+- {id: climate_d921, module: "1601", did: "D921", name: "500 with climate off, 0 to 78 running (meaning unknown)", type: u, confidence: C,
+   examples: [{raw: "01f4", value: 500}, {raw: "0000", value: 0}]}
+- {id: climate_d922, module: "1601", did: "D922", name: "150 with climate off, 0 running (meaning unknown)", type: u, confidence: C,
+   examples: [{raw: "0096", value: 150}, {raw: "0000", value: 0}]}
+- {id: climate_d923, module: "1601", did: "D923", name: "75 with climate off, moves between 0 and about 340 running (probably a valve position or speed)", type: u, confidence: C,
+   examples: [{raw: "004b", value: 75}, {raw: "00c8", value: 200}]}
+- {id: climate_d935, module: "1601", did: "D935", name: "500 with climate off, 0 to 77 running (meaning unknown)", type: u, confidence: C,
+   examples: [{raw: "01f4", value: 500}, {raw: "0000", value: 0}]}
+- {id: climate_d939, module: "1601", did: "D939", name: "150 with climate off, 0 running (meaning unknown)", type: u, confidence: C,
+   examples: [{raw: "0096", value: 150}, {raw: "0000", value: 0}]}
+- {id: climate_d943, module: "1601", did: "D943", name: "Copy of 1601 D923 (follows climate)", type: u, confidence: C,
+   examples: [{raw: "004b", value: 75}, {raw: "00c8", value: 200}]}
+- {id: climate_d949, module: "1601", did: "D949", name: "0 with climate off, 12 or 28 running (meaning unknown)", type: u, confidence: C,
+   examples: [{raw: "00000000", value: 0}, {raw: "0000001c", value: 28}]}
+- {id: climate_d989, module: "1601", did: "D989", offset: 0, len: 1, name: "125 with climate off, 0 to 19 running (meaning unknown)", type: u, confidence: C,
+   examples: [{raw: "7d1000", value: 125}, {raw: "001000", value: 0}]}
+- {id: climate_e35d, module: "1601", did: "E35D", name: "Climate running", values: {"00": "climate off", "01": "climate on"}, confidence: C,
+   examples: [{raw: "00", value: "climate off"}, {raw: "01", value: "climate on"}]}
+- {id: climate_e389, module: "1601", did: "E389", name: "Climate running, second flag", values: {"00": "climate off", "01": "climate on"}, confidence: C,
+   examples: [{raw: "00", value: "climate off"}, {raw: "01", value: "climate on"}]}
+- {id: climate_e362, module: "1601", did: "E362", name: "0 with climate off, 6 to 26 running, 0 again in short pauses (meaning unknown)", type: u, confidence: C,
+   examples: [{raw: "00", value: 0}, {raw: "12", value: 18}]}
+- {id: climate_e394, module: "1601", did: "E394", name: "01 in a heating run, 00 with climate off (stayed 00 in some other climate runs)", values: {"00": "climate off", "01": "heating run"}, confidence: C,
+   examples: [{raw: "00", value: "climate off"}, {raw: "01", value: "heating run"}]}
+- {id: climate_e39c, module: "1601", did: "E39C", name: "00 in a heating run, 01 with climate off (stayed 01 in some other climate runs)", values: {"01": "climate off", "00": "heating run"}, confidence: C,
+   examples: [{raw: "01", value: "climate off"}, {raw: "00", value: "heating run"}]}
+- {id: climate_e391, module: "1601", did: "E391", name: "0 with climate off, 16 to 30 running, 0 again in short pauses (meaning unknown)", type: u, confidence: C,
+   examples: [{raw: "00000000", value: 0}, {raw: "00000018", value: 24}]}
+- {id: climate_e392, module: "1601", did: "E392", name: "0 with climate off, up to 30 running, close to 1601 E391 (meaning unknown)", type: u, confidence: C,
+   examples: [{raw: "00000000", value: 0}, {raw: "00000018", value: 24}]}
+- {id: climate_e39d, module: "1601", did: "E39D", name: "0 with climate off, 500 to 1,100 running, 0 again in short pauses (probably the compressor speed)", type: u, confidence: C,
+   examples: [{raw: "0000", value: 0}, {raw: "0344", value: 836}]}
+- {id: climate_ee06, module: "1601", did: "EE06", name: "Climate running, third flag", values: {"00": "climate off", "01": "climate on"}, confidence: C,
+   examples: [{raw: "00", value: "climate off"}, {raw: "01", value: "climate on"}]}
+- {id: climate_ee07, module: "1601", did: "EE07", name: "Climate running, fourth flag", values: {"00": "climate off", "01": "climate on"}, confidence: C,
+   examples: [{raw: "00", value: "climate off"}, {raw: "01", value: "climate on"}]}
+- {id: climate_ee14, module: "1601", did: "EE14", name: "0 with climate off, 1 to 13 running, on and off with 1601 E39D (meaning unknown)", type: u, confidence: C,
+   examples: [{raw: "0000", value: 0}, {raw: "0008", value: 8}]}
+- {id: climate_ee29, module: "1601", did: "EE29", name: "0 with climate off, 25 to 52 running, heating or cooling (meaning unknown)", type: u, confidence: C,
+   examples: [{raw: "0000", value: 0}, {raw: "002c", value: 44}]}
+- {id: climate_ee2b, module: "1601", did: "EE2B", name: "0 with climate off, 45 to 544 running (meaning unknown)", type: u, confidence: C,
+   examples: [{raw: "0000", value: 0}, {raw: "0140", value: 320}]}
+- {id: climate_ee32, module: "1601", did: "EE32", name: "0 with climate off, 4 to 24 running (meaning unknown)", type: u, confidence: C,
+   examples: [{raw: "0000", value: 0}, {raw: "0018", value: 24}]}
+# Climate target 28, 18, 28, 18 C, 5 minutes each (marked): charging for watch-day_climtemp.log on 2026-12-25; the car ended the charge partway through
+# watch-day_climtemp2.log on 2026-12-26. EE15, EE16, EE17 and EE2A ran only at 28 C and were 0 within 10 s of each change to 18 C.
+# EE16 is about 5 x EE15 (rank correlation 0.993 over 53 snapshots). E396 and EE1A take one level per target. EE2E follows EE16 (0.97) but was only in the wide watch.
+- {id: climate_ee15, module: "1601", did: "EE15", name: "Heating output: 0 with climate off or cooling, up to 72 when heating (about a fifth of 1601 EE16; unit unknown)", type: u, confidence: C,
+   examples: [{raw: "00", value: 0}, {raw: "10", value: 16}]}
+- {id: climate_ee16, module: "1601", did: "EE16", name: "Heating output: 0 with climate off or cooling, up to 364 when heating (unit unknown)", type: u, confidence: C,
+   examples: [{raw: "0000", value: 0}, {raw: "0051", value: 81}]}
+- {id: climate_ee17, module: "1601", did: "EE17", name: "Heating output, second copy (unit unknown)", type: u, confidence: C,
+   examples: [{raw: "0000", value: 0}, {raw: "0055", value: 85}]}
+- {id: climate_ee2a, module: "1601", did: "EE2A", name: "Heating output, slower to settle: 0 with climate off or cooling, 88 to 365 when heating (unit unknown)", type: u, confidence: C,
+   examples: [{raw: "0000", value: 0}, {raw: "007e", value: 126}]}
+- {id: climate_ee2e, module: "1601", did: "EE2E", name: "0 with climate off, about the same as 1601 EE16 in a heating run (unit unknown)", type: u, confidence: C,
+   examples: [{raw: "0000", value: 0}, {raw: "004b", value: 75}]}
+- {id: climate_e396, module: "1601", did: "E396", name: "Follows the climate target: 40 with climate off, 61 to 62 at 18 C, 95 to 103 at 28 C (meaning unknown)", type: u, confidence: C,
+   examples: [{raw: "00000028", value: 40}, {raw: "0000003e", value: 62}, {raw: "00000061", value: 97}]}
+- {id: climate_ee1a, module: "1601", did: "EE1A", name: "Follows the climate target: 130 with climate off, 163 at 18 C, 226 to 249 at 28 C (meaning unknown)", type: u, confidence: C,
+   examples: [{raw: "0082", value: 130}, {raw: "00a3", value: 163}, {raw: "00f9", value: 249}]}
+# Refrigerant low side, second copy (same wide watch): with D281 bytes 0-3 at both starts and both stops. The kPa scale is provisional.
+- {id: climate_2059, module: "1601", did: "2059", name: "Heat pump pressure, low side, second copy (follows climate, C; kPa scale provisional)", type: u, unit: " kPa", confidence: C,
+   examples: [{raw: "000001bd", value: 445}, {raw: "00000141", value: 321}]}
+# Pack current, second reading (same two logs): changed sides with charging (about -16 A) and climate (about +5 A), both ways twice. Against 1635 4802 (C) in 40 half-minute
+# means it differs by a median 0.1 A and at most 1.5 A, r 0.991, while charging from -16 to +3 A. The two move too fast to compare read by read.
+- {id: pack_current_e3a2, module: "1601", did: "E3A2", name: "HV pack current, second reading (+ = discharge)", type: u, scale: 0.1, add: -3276.8, unit: " A", confidence: C,
+   examples: [{raw: "7f63", value: -15.7}, {raw: "8038", value: 5.6}]}
+# AC charging (watch-day_wide.log): changed at both marked stops (16:54, 17:23) and the marked start between them (17:08), and stayed at the resting value through both climate runs.
+# Second start: resting to 18:36 on 2026-12-25, charging value in the snapshot at 04:43 on 2026-12-26 after the logged start at 03:30. All 8 snapshots taken while charging have the charging
+# value and none of the 23 others does (36 for 1635 49EC), with the high-voltage system on or off. Not read on a DC charge.
+- {id: ac_charging_e319, module: "1601", did: "E319", name: "Set while charging from AC", values: {"00": "not charging", "80": "charging"}, confidence: C,
+   examples: [{raw: "00", value: "not charging"}, {raw: "80", value: "charging"}]}
+- {id: ac_charging_e329, module: "1601", did: "E329", name: "Changes while charging from AC", values: {"0d00": "not charging", "0000": "charging"}, confidence: C,
+   examples: [{raw: "0d00", value: "not charging"}, {raw: "0000", value: "charging"}]}
+- {id: ac_charging_e36f, module: "1601", did: "E36F", name: "Changes while charging from AC", values: {"0a": "not charging", "02": "charging"}, confidence: C,
+   examples: [{raw: "0a", value: "not charging"}, {raw: "02", value: "charging"}]}
+- {id: ac_charging_e39a, module: "1601", did: "E39A", name: "00 while charging from AC", values: {"01": "not charging", "00": "charging"}, confidence: C,
+   examples: [{raw: "01", value: "not charging"}, {raw: "00", value: "charging"}]}
+- {id: ac_charging_e3a9, module: "1601", did: "E3A9", name: "03 while charging from AC", values: {"01": "not charging", "03": "charging"}, confidence: C,
+   examples: [{raw: "01", value: "not charging"}, {raw: "03", value: "charging"}]}
+- {id: ac_charging_e41f, module: "1601", did: "E41F", offset: 0, len: 1, name: "Bit set while charging from AC", bits: {"10": charging}, confidence: C,
+   examples: [{raw: "3af081c9", value: ["charging"]}, {raw: "2bd481c9", value: []}]}
+- {id: ac_charging_e424, module: "1601", did: "E424", offset: 0, len: 1, name: "Bit set while charging from AC", bits: {"08": charging}, confidence: C,
+   examples: [{raw: "8c0001c5", value: ["charging"]}, {raw: "840001c5", value: []}]}
+- {id: ac_charging_e426, module: "1601", did: "E426", offset: 1, len: 1, name: "Bit set while charging from AC", bits: {"80": charging}, confidence: C,
+   examples: [{raw: "04998070", value: ["charging"]}, {raw: "04198070", value: []}]}
+- {id: ac_charging_e42f, module: "1601", did: "E42F", offset: 1, len: 1, name: "Bit set while charging from AC", bits: {"02": charging}, confidence: C,
+   examples: [{raw: "00227007", value: ["charging"]}, {raw: "00207007", value: []}]}
+- {id: ac_charging_e4a0, module: "1601", did: "E4A0", name: "10 while charging from AC, 0 otherwise (meaning unknown)", type: u, confidence: C,
+   examples: [{raw: "00000000", value: 0}, {raw: "0000000a", value: 10}]}
+- {id: ac_charging_e4d1, module: "1601", did: "E4D1", offset: 1, len: 1, name: "Bit set while charging from AC", bits: {"80": charging}, confidence: C,
+   examples: [{raw: "00930121", value: ["charging"]}, {raw: "00100121", value: []}]}
+- {id: ac_charging_ee25, module: "1601", did: "EE25", name: "40 while charging from AC, 0 otherwise (meaning unknown)", type: u, confidence: C,
+   examples: [{raw: "00", value: 0}, {raw: "28", value: 40}]}
+- {id: ac_charging_ef1d, module: "1601", did: "EF1D", offset: 1, len: 1, name: "Bit set while charging from AC", bits: {"20": charging}, confidence: C,
+   examples: [{raw: "0220", value: ["charging"]}, {raw: "0200", value: []}]}
+- {id: ac_charging_ef09, module: "1601", did: "EF09", offset: 0, len: 1, name: "03 while charging from AC", values: {"01": "not charging", "03": "charging"}, confidence: C,
+   examples: [{raw: "0100", value: "not charging"}, {raw: "0300", value: "charging"}]}
+- {id: ac_charging_49ec, module: "1635", did: "49EC", name: "37 to 64 while charging from AC, 0 otherwise (meaning unknown)", type: u, confidence: C,
+   examples: [{raw: "0000", value: 0}, {raw: "0041", value: 65}]}
+# Battery level in tenths. 2050 (watch-day_bat2.log) against the level the Polestar app shows, logged by Home Assistant: 21.2 -> 21.7 and 21.7 -> 22.3 over two charges on the same
+# steps, 21.7 -> 21.6 and 22.3 -> 22.0 over the two stops, and within 0.6 in seven snapshots from 8 to 76 %. The app drops to a whole percent when a charge stops; 2050 keeps the tenth.
+# 2049 (watch-day_bat1.log): +0.4, -0.1, +0.5, -0.3 over the same kind of steps, within 0.31 % of DA19 in every snapshot.
+- {id: cell_soc_avg_2049, module: "1635", did: "2049", offset: 0, len: 2, name: "Average cell SOC, in tenths", type: u, scale: 0.1, unit: "%", confidence: C,
+   examples: [{raw: "00fe00000000", value: 25.4}, {raw: "010400000000", value: 26.0}]}
+- {id: displayed_soc_2050, module: "1635", did: "2050", name: "Battery level as the app shows it, in tenths", type: u, scale: 0.1, unit: "%", confidence: C,
+   examples: [{raw: "00d9", value: 21.7}, {raw: "00df", value: 22.3}]}
+# 12 V load (watch-day_lv.log, marked): climate on and off twice, seat and wheel heat on and off twice. 460B: 18.7, 27, 56, 32, 48, 29, 18 A over the last seven steps, 1.6 A below the converter's own
+# output (1650 EE06, C) with slope 1.003 and r 0.999. With the converter off it still read 22, so it counts what the car draws, not what the converter gives.
+# 40E2 falls 14.5 per amp over the same steps (r -1.000), about the rail voltage; the fit gives about 3,400 at no load; it read -100 with the converter off.
+- {id: lv_load_current, module: "1A01", did: "460B", name: "12 V load of the car, whole amps (1 to 2 A below the converter output)", type: u, unit: " A", confidence: C,
+   examples: [{raw: "0012", value: 18}, {raw: "0038", value: 56}]}
+- {id: lv_spare_power, module: "1A01", did: "40E2", name: "Falls about 14.5 per amp of 12 V load (probably spare converter power in W; negative with the converter off)", type: s, confidence: C,
+   examples: [{raw: "0c30", value: 3120}, {raw: "ff9c", value: -100}]}
+# Seat heater temperature (watch-day_seats.log on 2026-12-25, watch-day_rearseats.log on 2026-12-26, marked): each seat at level 3 twice, peaks 198 and 199 from 127 and 144 (driver), 198 and 199 from 126 and 143 (passenger),
+# 109 -> 169 and 117 -> 171 (rear left), 114 -> 181 and 123 -> 185 (rear right), and falling after each switch-off while the other seat heated. The scale is not known.
+# F1F2 falls as 41F4 rises (r -0.998 over 43 and 49 snapshots, 1A29 the same with one word a side): the sensor's own raw reading, P from the logs.
+- {id: seat_heater_temp, module: "1A27,1A28", did: "41F4", name: "Seat heater temperature (raw, scale unknown)", type: u, confidence: C,
+   examples: [{raw: "7f", value: 127}, {raw: "c5", value: 197}]}
+- {id: rear_seat_heater_temp_left, module: "1A29", did: "41F4", offset: 0, len: 1, name: "Left rear seat heater temperature (raw, scale unknown)", type: u, confidence: C,
+   examples: [{raw: "6f73", value: 111}]}
+- {id: rear_seat_heater_temp_right, module: "1A29", did: "41F4", offset: 1, len: 1, name: "Right rear seat heater temperature (raw, scale unknown)", type: u, confidence: C,
+   examples: [{raw: "6f73", value: 115}]}
+- {id: seat_heater_sensor_raw, module: "1A27,1A28", did: "F1F2", name: "Seat heater temperature sensor, raw (falls as the seat warms)", type: u, confidence: P,
+   examples: [{raw: "0239", value: 569}]}
+- {id: rear_seat_heater_sensor_raw_left, module: "1A29", did: "F1F2", offset: 0, len: 2, name: "Left rear seat heater temperature sensor, raw (falls as the seat warms)", type: u, confidence: P,
+   examples: [{raw: "02480231", value: 584}]}
+- {id: rear_seat_heater_sensor_raw_right, module: "1A29", did: "F1F2", offset: 2, len: 2, name: "Right rear seat heater temperature sensor, raw (falls as the seat warms)", type: u, confidence: P,
+   examples: [{raw: "02480231", value: 561}]}
+# Rear door locks, more copies (watch-day_doors.log, 2026-12-25, marked): three remote unlocks and three locks, both doors at every one, about 1 s apart from each other. Doors shut.
+- {id: rear_door_lock_4019, module: "1A21,1A22", did: "4019", name: "Rear door unlocked", values: {"08": unlocked, "00": locked}, confidence: C,
+   examples: [{raw: "08", value: "unlocked"}, {raw: "00", value: "locked"}]}
+- {id: rear_door_lock_d90d, module: "1A21,1A22", did: "D90D", offset: 1, len: 1, name: "Rear door unlocked, second copy", values: {"01": unlocked, "00": locked}, confidence: C,
+   examples: [{raw: "0001", value: "unlocked"}, {raw: "0000", value: "locked"}]}
+- {id: rear_door_lock_d921, module: "1A21,1A22", did: "D921", name: "Rear door lock state", values: {"80": unlocked, "40": locked, "00": "lock moving (under 1 s)"}, confidence: C,
+   examples: [{raw: "80", value: "unlocked"}, {raw: "40", value: "locked"}, {raw: "00", value: "lock moving (under 1 s)"}]}
+- {id: rear_door_lock_fe11, module: "1A21,1A22", did: "FE11", name: "Rear door lock state, second copy", values: {"48": unlocked, "0a": locked, "08": "lock moving (under 1 s)"}, confidence: C,
+   examples: [{raw: "48", value: "unlocked"}, {raw: "0a", value: "locked"}, {raw: "08", value: "lock moving (under 1 s)"}]}
+# 1601 988A P: three 30 s bursts from 310 to 870 on 2026-12-25 at 13:43:17, 14:13:47 and 14:44:17 (30.5 min apart, charging, nothing switched). The 12 V converter output (1650 EE06) rose 5.4 A, about 75 W,
+# in the two with climate off and about 7 A in the third, and fell back each time. The same bursts are in drive logs of 2026-11-12 and 2026-11-15. No marked step moves it.
+- {id: pump_level_988a, module: "1601", did: "988A", name: "Probably a coolant pump speed (tenths of a percent; 310 at rest, 30 s bursts to 870)", type: u, confidence: P,
+   examples: [{raw: "00000136", value: 310}, {raw: "00000366", value: 870}]}
