@@ -74,7 +74,7 @@ Not in the repository (git-ignored): `runs/` (tool output, which can contain the
 
 ## Connecting
 
-DoIP gateway logical address `1001`, tester `0E80`, routing activation type `00`, TCP 13400, DoIP protocol version 2, no TLS. Functional address `1FFF` reaches every module (`E400` is rejected). All reads are `22 xxxx` in the default session; no session change or security access is used. The gateway accepts one tester at a time.
+DoIP gateway logical address `1001`, tester `0E80`, routing activation type `00`, TCP 13400, DoIP protocol version 2, no TLS. Functional address `1FFF` reaches every module (`E400` is rejected). All reads are `22 xxxx` in the default session; no security access is used. The one session change the tool can make is `./p4 xscan` (below). The gateway accepts one tester at a time.
 
 ## Tool
 
@@ -96,6 +96,7 @@ Global options go before the command: `--host`, `--port`, `--retries`, `--retry-
 | `./p4 dtc 1316` | Stored and supported fault codes (`all` works too); `--names` labels from `catalogue/dtc.yaml`, `--freeze D12345` reads a freeze frame, `--json` |
 | `./p4 read 1601:E37B,2B15` | Read chosen DIDs once; `--repeat N`, `--interval s`, `--json`. `--multi` sends one `0x22` with several DIDs (experimental: needs known lengths in `docs/did-map.csv`) |
 | `./p4 scan 1316` | Which DIDs answer (default ranges ~6 min; `--ranges 0000-FFFF` ~45 min). Skips DIDs already answered in any earlier run, blocked/caution reads, hazards and suspects; `--rescan` overrides answered ones. If the module stops answering mid-scan while the gateway still answers, the reads it did not answer (up to five) are recorded as `suspect`: a re-run skips them, also with `--rescan`, and only `--paced` reads them again (a DID that answered OK before is never marked). A scan stopped with unanswered reads pending settles them the same way before it exits |
+| `./p4 xscan 1212` | Not a read: scans one module listed in `catalogue/sessions.yaml` in the extended diagnostic session and lists what answers only there. Parked only (refuses unless the car reads P); saves the fault codes before and after, checks the session after every 100 DIDs and returns the module to the default session at the end or on any stop. Results in `runs/<date>/ext-<module>.jsonl`, kept out of the DID map. `--ranges` (default `0000-FFFF`), `--rescan` |
 | `./p4 scan 1316 --dids-file candidates.txt` | Scan an explicit list (hex, spaces/commas, `#` comments, ranges allowed); `--names` labels the OK lines |
 | `./p4 scan 1316 --adaptive-timeout` | Speeds up long silent ranges: after 20 DIDs with no answer in a row the per-DID timeout drops to 40% (min 0.2 s); every 50th DID is still probed at the full timeout and any answer restores it. Never applies to `--paced` |
 | `./p4 scan 1316 --skip-silent-after 7` | Also skip DIDs that were silent within the last 7 days (resume a full-range scan without re-probing everything) |
@@ -150,7 +151,7 @@ Unknown plan keys are an error (a typo cannot silently become a default). `--dry
 
 `--json` is available on `hazards`, `did`, `read`, `known`, `strings`, `signals`, `whois`, `dtc`, `diff`, `similar`, `timein`, `stepsize`, `events`, `ranges`, `scandiff`, `dtcdiff`, `runs`, `tree`, `doctor` and `export`.
 
-The tool can only send UDS reads (0x22, 0x19, 0x3E). Anything else, and any blocked or (without `--allow-caution`) caution read, is refused in `tool/p4doip/client.py` before it reaches the socket, and the tests cover that. Every command except the offline ones shares the container name `p4-live`, so a second one fails instead of knocking the first off; `docker stop p4-live` frees the gateway. The offline ones listed in `./p4` run with no network at all (`--network none`). Disconnect any other diagnostic tool first.
+The tool can only send UDS reads (0x22, 0x19, 0x3E). Anything else, and any blocked or (without `--allow-caution`) caution read, is refused in `tool/p4doip/client.py` before it reaches the socket, and the tests cover that. One exception, which is not a read: `./p4 xscan` asks a single module for the extended diagnostic session (`10 03`) and back (`10 01`). Only those two requests exist, only for modules listed in `catalogue/sessions.yaml`, never for a broadcast address, and brakes, steering, airbags, the high-voltage battery, the motors, the driver assistance computer and the gateway can never be listed. Writes, routines and security access stay refused in every session. Every command except the offline ones shares the container name `p4-live`, so a second one fails instead of knocking the first off; `docker stop p4-live` frees the gateway. The offline ones listed in `./p4` run with no network at all (`--network none`). Disconnect any other diagnostic tool first.
 
 ## Status site
 

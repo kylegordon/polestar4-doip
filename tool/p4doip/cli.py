@@ -11,10 +11,11 @@ import signal
 import struct
 import sys
 import time
+from typing import NoReturn
 
 import yaml
 
-from . import __version__, analysis, decode, hazards, identity, store
+from . import __version__, analysis, decode, hazards, identity, sessions, store
 from .client import (NACK_UNKNOWN_TARGET, ActivationRefused, BlockedRead, CautionedRead, ConnectionLost, DoIP, FunctionalTarget,
                      Result, blocked_reason, caution_reason, is_functional, is_transient, nrc_name)
 from .privacy import MASKED_DIDS  # noqa: F401 - re-exported (see below)
@@ -485,6 +486,311 @@ def cmd_scan(args):
 
 
 INTERRUPT_WAIT = 1.5  # s of a careful scan's pause still sat out after an interrupt, before the module check
+
+
+SESSION_DID = 0xF186        # active diagnostic session: 01 default, 03 extended (docs/did-identity.md)
+PARK_GEAR = (0x1601, 0xE4A9)  # selected gear, 00 = P (catalogue: selected_gear, C)
+XSCAN_BLOCK = 100           # DIDs read between checks that the module is still in the extended session
+XSCAN_MAX_LOSSES = 3        # times the session may be found lost and entered again before the scan gives up
+XSCAN_SILENT = 5            # unanswered reads in a row before the module is checked
+
+
+def xscan_path(target: int) -> str:
+    """Not scan-<TGT>.jsonl on purpose: nothing that builds the DID map, exports or reports picks this file up."""
+    return os.path.join(store.run_dir(), "ext-%04X.jsonl" % target)
+
+
+def cmd_xscan(args):
+    """Scan one listed module in the extended diagnostic session and compare with its default-session scan.
+
+    Order: the car must read Park and the module must report the default session; its fault codes are saved;
+    10 03 is sent and the session DID must then read 03; DIDs are read in blocks, and a block is kept only if
+    the session DID still reads 03 after it; at the end, and on any stop, 10 01 is sent and the fault codes are
+    read again and compared. Results go to runs/<date>/ext-<TGT>.jsonl."""
+    target = args.target
+    refuse_broadcast([target])
+    why = sessions.refusal(target)
+    if why:
+        raise SystemExit("refusing: %s" % why)
+    path = xscan_path(target)
+    old = store.read_jsonl(path) if os.path.exists(path) else []
+    done = set() if args.rescan else {int(r["did"], 16) for r in old if "did" in r}
+    # Never read again, on any day and even with --rescan: DIDs after which this module went silent in an earlier
+    # extended scan, and hazards or suspects recorded by the ordinary scans.
+    never = {d for d, r in store.load_scans(target).items() if r["status"] in ("hazard", "suspect")}
+    for p in glob.glob(os.path.join(store.root(), "runs", "*", "ext-%04X.jsonl" % target)):
+        never |= {int(r["did"], 16) for r in store.read_jsonl(p) if r.get("status") == "suspect"}
+    todo = []
+    for d in parse_ranges(args.ranges):
+        if d in done or d == SESSION_DID:
+            continue
+        if d in never:
+            print("skipping %04X: recorded as a hazard or suspect on this module" % d, file=sys.stderr)
+            continue
+        hazard = blocked_reason(target, d) or caution_reason(target, d)
+        if hazard:
+            print("skipping %s" % hazard, file=sys.stderr)
+            continue
+        todo.append(d)
+    if not todo:
+        print("%04X: nothing left to read in that range (use --rescan to read it again)" % target)
+        xscan_summary(target, path)
+        return
+
+    def stop_on_term(signum, frame):
+        raise KeyboardInterrupt  # docker stop: leave through the finally below, which sends 10 01
+
+    link = Link(args)
+
+    def session_byte() -> str:
+        """The active session as hex, or the failure text. One more try after a lost or busy reply."""
+        r = link.do("read_did", target, SESSION_DID)
+        if r.status != "ok":
+            r = link.do("read_did", target, SESSION_DID)
+        return r.payload.hex() if r.status == "ok" else r.text()
+
+    def dtcs() -> dict[str, str]:
+        out = {}
+        for kind, req in (("stored", b"\x19\x02\xff"), ("supported", b"\x19\x0a")):
+            r = link.do("request", target, req, 3.0)
+            out[kind] = r.data.hex() if r.status == "ok" else r.text()
+        return out
+
+    def event(what: str, **more) -> None:
+        store.append_jsonl(path, {"t": store.stamp(), "tgt": "%04X" % target, "event": what, **more})
+
+    def need_park() -> None:
+        gear = link.do("read_did", *PARK_GEAR)
+        if gear.status != "ok":  # one lost reply must not end a long scan
+            gear = link.do("read_did", *PARK_GEAR)
+        if gear.status != "ok" or gear.payload != b"\x00":
+            raise SystemExit("refusing: the car does not read Park (%04X:%04X %s). Extended-session scans are parked only."
+                             % (PARK_GEAR[0], PARK_GEAR[1], gear.text()))
+
+    need_park()
+    was = session_byte()
+    if was != "01":
+        raise SystemExit("refusing: %04X:%04X reads %s, not 01; the session cannot be checked on this module"
+                         % (target, SESSION_DID, was))
+    mode = link.do("read_did", target, USAGE_MODE_DID)
+    before = dtcs()
+    if before["stored"][:2] != "59":
+        raise SystemExit("refusing: the stored fault codes of %04X could not be read first (%s), so a change could not be seen"
+                         % (target, before["stored"]))
+    store.append_jsonl(path, {"v": 1, "tool": __version__, "commit": os.environ.get("P4_COMMIT", ""), "run": store.stamp(),
+                              "session": "extended", "usage_mode": mode.payload.hex() if mode.status == "ok" else mode.text(),
+                              "timeout": args.timeout, "dtc_before": before})
+    entered = False
+    ok = losses = busy = i = 0
+    lost_at = -1
+    problems: list[str] = []
+    not_given: list[str] = []
+    start = time.monotonic()
+
+    def enter() -> None:
+        nonlocal entered
+        need_park()  # again before every re-entry: a lost session can mean the car is in use
+        entered = True  # from here the request may have reached the module, whatever happens to the answer
+        try:
+            r = link.c.session(target, True)  # sent once: a reconnect would send it again without a new Park check
+        except ConnectionLost as e:
+            raise SystemExit("the connection dropped while asking %04X for the extended session (%s)" % (target, e))
+        detail = {"data": r.data.hex()} if r.status == "ok" else {"code": "%02X" % r.code} if r.code is not None else {}
+        event("enter", status=r.status, **detail)
+        if r.status != "ok":
+            name = " (%s)" % nrc_name(r.code) if r.status == "nrc" and r.code is not None else ""
+            raise SystemExit("%04X did not enter the extended session: %s%s" % (target, r.text(), name))
+        now = session_byte()
+        if now != "03":
+            event("not-extended", session=now)
+            raise SystemExit("%04X accepted 10 03 but %04X reads %s, not 03" % (target, SESSION_DID, now))
+
+    def alive(addr: int) -> bool:
+        try:
+            return any(link.do("tester_present", addr).status in ("ok", "nrc") for _ in range(3))
+        except SystemExit:  # Link.do gave up reconnecting
+            return False
+
+    def blame(recs: list[dict], extra: dict | None = None) -> int:
+        """Record as suspect, never to be read again: the block's unanswered reads, every read answered just before one
+        of them (a knockout can land a moment after the answer), the last read of the block, and `extra`. Only if the
+        gateway still answers: otherwise the car went to sleep and no read is to blame. Other answers in the block were
+        never checked against the session, so a later run reads them again."""
+        if not alive(link.c.gateway or GATEWAY):
+            return -1
+        suspects = [q for n, q in enumerate(recs) if q["status"] == "timeout" or n + 1 == len(recs)
+                    or recs[n + 1]["status"] == "timeout"] + ([extra] if extra else [])
+        for q in suspects:
+            store.append_jsonl(path, {"t": q["t"], "tgt": q["tgt"], "did": q["did"], "status": "suspect"})
+        return len(suspects)
+
+    def gone_silent(recs: list[dict], did: int, extra: dict | None = None, what: str = "stopped answering") -> NoReturn:
+        n = blame(recs, extra)
+        if n < 0:
+            raise SystemExit("the car stopped answering near DID %04X (the gateway too); the block in progress was not "
+                             "recorded. Wake the car and run again to resume." % did)
+        raise SystemExit("%04X %s near DID %04X in the extended session; the gateway still answers. %d reads of this block "
+                         "are recorded as suspect and will not be read again; the rest of the block was not recorded. "
+                         "Check the car before any further read." % (target, what, did, n))
+
+    old_term = signal.signal(signal.SIGTERM, stop_on_term)
+    old_int = signal.getsignal(signal.SIGINT)
+    try:
+        enter()
+        print("%04X: in the extended session; reading %d DIDs" % (target, len(todo)), file=sys.stderr, flush=True)
+        while i < len(todo):
+            block, recs, silent = todo[i:i + XSCAN_BLOCK], [], 0
+            cur: dict | None = None  # the read in flight
+            try:
+                for did in block:
+                    rec: dict = {"t": store.stamp(), "tgt": "%04X" % target, "did": "%04X" % did, "status": "timeout"}
+                    cur = rec
+                    try:
+                        r = link.c.read_did(target, did, args.timeout)  # sent once: never repeated after a dropped connection
+                    except ConnectionLost as e:
+                        # Recorded whatever the gateway does next: a read that drops the connection is never sent again.
+                        store.append_jsonl(path, {**rec, "status": "suspect"})
+                        cur = None
+                        gone_silent(recs, did, None, "dropped the connection (%s; that read is recorded as suspect)" % e)
+                    rec["status"] = r.status
+                    if r.status == "nack":
+                        store.append_jsonl(path, {**rec, "status": "suspect"})
+                        cur = None
+                        gone_silent(recs, did, None, "was refused by the gateway (%s; that read is recorded as suspect)"
+                                    % explain_nack(r.code or 0, target))
+                    if r.status == "ok":
+                        rec["data"] = stored_value(did, r.payload)
+                    elif r.status == "nrc":
+                        rec["code"] = "%02X" % (r.code or 0)
+                        if is_transient(r.code):
+                            rec["busy"] = True  # not an answer, so not kept: a later run reads it again
+                    recs.append(rec)
+                    cur = None
+                    silent = silent + 1 if r.status == "timeout" else 0
+                    if silent >= XSCAN_SILENT:
+                        if not alive(target):
+                            gone_silent(recs, did)
+                        silent = 0
+                now = session_byte()
+                unanswered = [q for q in recs if q["status"] == "timeout"]
+                if now not in ("01", "03") and not alive(target):  # the session read itself went unanswered: silent, not "lost"
+                    gone_silent(recs, block[-1])
+            except KeyboardInterrupt:
+                # Stopped before the block was settled: if the module has gone silent, its reads must not be sent again.
+                signal.signal(signal.SIGTERM, signal.SIG_IGN)
+                signal.signal(signal.SIGINT, signal.SIG_IGN)
+                if cur is not None:
+                    recs.append({**cur, "status": "timeout"})  # cut short: it had no time to answer
+                if any(q["status"] == "timeout" for q in recs) and not alive(target):
+                    blame(recs)
+                raise
+            if now == "03":
+                for q in recs:
+                    if q.get("busy"):
+                        busy += 1
+                        continue
+                    store.append_jsonl(path, q)
+                    if q["status"] == "ok":
+                        ok += 1
+                        print("%04X %s OK %s" % (target, q["did"], q["data"]), flush=True)
+                i += len(block)
+                need_park()
+                if (i // XSCAN_BLOCK) % 10 == 0 and i < len(todo):
+                    rate = i / (time.monotonic() - start)
+                    print("  %d/%d, %d OK, %.0f/s, ~%.0f min left" % (i, len(todo), ok, rate, (len(todo) - i) / rate / 60),
+                          file=sys.stderr, flush=True)
+                continue
+            losses += 1
+            event("session-lost", session=now, near="%04X" % block[0])
+            span = "%04X-%04X" % (block[0], block[-1])
+            if unanswered:
+                # It answers again but is out of the session, and some reads in the block went unanswered: one of them
+                # may have restarted it. Record them and stop; never repeat them.
+                gone_silent(recs, block[-1], None, "left the extended session in block %s with %d reads unanswered (%04X reads %s)"
+                            % (span, len(unanswered), SESSION_DID, now))
+            if lost_at == i or losses > XSCAN_MAX_LOSSES:
+                raise SystemExit("%04X left the extended session %s (%04X reads %s); giving up. The block was not recorded: "
+                                 "one of its reads may be the cause, so scan it in smaller ranges."
+                                 % (target, "twice in block " + span if lost_at == i else "%d times" % losses, SESSION_DID, now))
+            lost_at = i
+            print("%s %04X left the extended session in block %s (%s); entering again and repeating the block once"
+                  % (store.now(), target, span, now), file=sys.stderr, flush=True)
+            enter()
+    finally:
+        try:
+            if entered:
+                signal.signal(signal.SIGTERM, signal.SIG_IGN)  # finish leaving: the container is given 30 s to stop
+                signal.signal(signal.SIGINT, signal.SIG_IGN)
+                back = "not read"
+                try:
+                    r = link.do("session", target, False)
+                    back = session_byte()
+                    if back != "01":
+                        problems.append("%04X reads session %s after 10 01 (%s)" % (target, back, r.text()))
+                        print("WARNING: %04X is not confirmed back in the default session (%04X reads %s after 10 01: %s). "
+                              "It returns by itself within seconds of the tester going quiet; read %04X:%04X to check."
+                              % (target, SESSION_DID, back, r.text(), target, SESSION_DID), file=sys.stderr, flush=True)
+                    event("leave", status=r.status, session=back)
+                    if back in ("01", "03"):
+                        after = dtcs()
+                        event("dtc-after", dtc_after=after)
+                    else:  # the module is not answering: do not spend the stop time on two more unanswered requests
+                        after = {"stored": "not read", "supported": "not read"}
+                    for kind in ("stored", "supported"):
+                        if after[kind][:3] == "NRC" and before[kind] == after[kind]:
+                            not_given.append(kind)  # refused the same way both times: this module does not give that list
+                            continue
+                        if after[kind][:2] != "59" or before[kind][:2] != "59":
+                            problems.append("%04X %s fault codes could not be compared (before: %s, after: %s)"
+                                            % (target, kind, "read" if before[kind][:2] == "59" else before[kind],
+                                               "read" if after[kind][:2] == "59" else after[kind]))
+                        elif after[kind] != before[kind]:
+                            problems.append("%04X %s fault codes differ after the scan: run ./p4 dtc %04X and compare"
+                                            % (target, kind, target))
+                except BaseException as e:  # whatever went wrong, the warning below must still be printed
+                    problems.append("could not finish leaving the extended session on %04X (%s: %s); session reads %s"
+                                    % (target, type(e).__name__, e, back))
+                    if back != "01":
+                        print("WARNING: %04X is not confirmed back in the default session. It returns by itself within "
+                              "seconds of the tester going quiet; read %04X:%04X to check." % (target, target, SESSION_DID),
+                              file=sys.stderr, flush=True)
+                for msg in problems:
+                    print("WARNING: " + msg, file=sys.stderr, flush=True)
+        finally:
+            link.close()
+            signal.signal(signal.SIGTERM, old_term)
+            signal.signal(signal.SIGINT, old_int)
+    xscan_summary(target, path)
+    if busy:
+        print("%d reads stayed busy and were not recorded; run again to read them" % busy)
+    if problems:
+        raise SystemExit("%04X: the scan finished, but: %s" % (target, "; ".join(problems)))
+    print("%04X: back in the default session (%04X reads 01); fault codes unchanged%s"
+          % (target, SESSION_DID, "".join(" (%s list refused before and after: not compared)" % k for k in not_given)))
+
+
+def xscan_summary(target: int, path: str) -> int:
+    """What the extended session answered that the default session did not, and the other way round."""
+    if not os.path.exists(path):
+        return 0
+    ext: dict[int, dict] = {}
+    for r in store.read_jsonl(path):
+        if "did" in r and ext.get(int(r["did"], 16), {}).get("status") != "ok":  # an answer once seen stays, as in load_scans
+            ext[int(r["did"], 16)] = r
+    default = store.load_scans(target)
+    ok_ext = {d for d, r in ext.items() if r["status"] == "ok"}
+    ok_def = {d for d, r in default.items() if r["status"] == "ok"}
+    new = sorted(ok_ext - ok_def)
+    lost = sorted(d for d in ok_def & set(ext) if ext[d]["status"] == "nrc")  # a refusal, not a missed reply
+    print("%04X extended session: %d DIDs read, %d answer; %d answer only there, %d answer only in the default session"
+          % (target, len(ext), len(ok_ext), len(new), len(lost)))
+    for d in new:
+        was = default.get(d)
+        print("  new %04X %s (default: %s)" % (d, ext[d]["data"], "not read" if was is None else
+                                               "NRC " + was["code"] if was.get("code") else was["status"]))
+    for d in lost:
+        print("  gone %04X: %s%s" % (d, ext[d]["status"], " " + ext[d]["code"] if ext[d].get("code") else ""))
+    return len(new)
 
 
 def paced_scan(args, target: int, link: "Link", todo: list[int], path: str, paced: float, timeout: float) -> int:
@@ -2751,6 +3057,13 @@ def main(argv=None):
     s.add_argument("--recover", type=float, default=300.0, help="paced mode: seconds to wait for a silent module to come back")
     s.add_argument("--recover-poll", type=float, default=5.0, help="paced mode: seconds between checks while waiting")
     s.set_defaults(fn=cmd_scan)
+
+    s = sub.add_parser("xscan", help="scan one listed module in the extended diagnostic session (parked only; not a read)")
+    s.add_argument("target", type=hexint)
+    s.add_argument("--ranges", default="0000-FFFF")
+    s.add_argument("--timeout", type=float, default=0.5)
+    s.add_argument("--rescan", action="store_true", help="read DIDs again even if an earlier extended scan today recorded them")
+    s.set_defaults(fn=cmd_xscan)
 
     s = sub.add_parser("sweep", help="run a scan plan unattended: slots from a YAML file, watch after each, progress for the web")
     s.add_argument("--plan", required=True,

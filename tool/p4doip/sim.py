@@ -36,6 +36,10 @@ class SimGateway:
         self.nack_dids: set[tuple[int, int]] = set()  # the gateway NACKs a read of this DID
         self.script: dict[tuple[int, int], list[str]] = {}  # values served in order; the last one repeats
         self.seen: list[tuple[int, bytes]] = []      # every UDS request received
+        self.session: dict[int, int] = {}            # module -> active diagnostic session (default 1)
+        self.extended: dict[int, dict[int, bytes]] = {}  # DIDs a module answers only in session 03
+        self.session_nrc: dict[int, int] = {}        # module refuses 10 03 with this NRC
+        self.session_drops: dict[int, int] = {}      # module falls back to session 01 after this many more reads, once
         self.frames: list[int] = []                  # every DoIP payload type received
         self.alive_check_next = False
         self.drop_after: int | None = None           # close the connection after this many more requests
@@ -179,8 +183,22 @@ class SimGateway:
                     return b"\x7f\x22\x31"  # one unknown DID fails the whole request
                 out += uds[i:i + 2] + val
             return out
+        if sid == 0x10:
+            if uds not in (b"\x10\x01", b"\x10\x03"):
+                return b"\x7f\x10\x12"
+            if uds[1] == 3 and addr in self.session_nrc:
+                return b"\x7f\x10" + bytes([self.session_nrc[addr]])
+            self.session[addr] = uds[1]
+            return b"\x50" + uds[1:2] + b"\x00\x32\x01\xf4"
         if sid == 0x22 and len(uds) >= 3:
             did = struct.unpack(">H", uds[1:3])[0]
+            if did == 0xF186 and did in self.modules[addr]:  # active session, only on modules given the DID
+                return b"\x62\xf1\x86" + bytes([self.session.get(addr, 1)])
+            if addr in self.session_drops:
+                self.session_drops[addr] -= 1
+                if self.session_drops[addr] <= 0:
+                    del self.session_drops[addr]
+                    self.session[addr] = 1
             nrcs = self.nrc_script.get((addr, did))
             if nrcs:
                 code = nrcs.pop(0)
@@ -188,6 +206,8 @@ class SimGateway:
                     del self.nrc_script[(addr, did)]
                 return b"\x7f\x22" + bytes([code])
             val = self.modules[addr].get(did)
+            if val is None and self.session.get(addr, 1) == 3:
+                val = self.extended.get(addr, {}).get(did)
             seq = self.script.get((addr, did))
             if seq:
                 val = bytes.fromhex(seq.pop(0) if len(seq) > 1 else seq[0])

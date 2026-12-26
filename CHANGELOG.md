@@ -3,6 +3,12 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-26 - Extended diagnostic session scan
+
+- `./p4 xscan MODULE`: scans one module in the extended diagnostic session and lists the DIDs that answer only there. This is the tool's one request that is not a read (`10 03`, and `10 01` to return). Parked only; fault codes saved before and after; the session is checked after every 100 DIDs; results in `runs/<date>/ext-<module>.jsonl`, outside the DID map.
+- `catalogue/sessions.yaml`: the modules it may be used on (`1212`, `1A30`). `tool/p4doip/sessions.py` holds the never-list: brakes, steering, airbags, the high-voltage battery, the motors, the driver assistance computer and the gateway.
+- `tool/p4doip/client.py`: session requests have their own check and cannot pass the ordinary read path or reach a broadcast address.
+
 ## 2026-12-26 - Belts, seats and bonnet graded
 
 - `catalogue/signals.yaml`: new C on `1C01` (five belts with their second copies and the raw driver's buckle, four seats with a combined copy, which door is open, which side) and on `1A01` (`4105` doors, bonnet and tailgate, `any_door_open_43d6`, which also shows shut and locked); new P `driver_away_42f9`. `bonnet_ajar` P to C.

@@ -34,8 +34,9 @@ case "$SUB" in
 esac
 if [ "$offline" = 1 ]; then net=none; else net=host; fi
 # --init: Ctrl-C, a closed terminal or `docker stop` ends the run at once and frees the gateway.
+# --stop-timeout: xscan finishes leaving the extended session on a stop before it may be killed; every other command ends at once.
 # /etc/localtime: run dates and timestamps match the laptop clock and the pcap file names.
-set -- --rm --init --user "$(id -u):$(id -g)" --network "$net" -e P4_HOST -e P4_PORT \
+set -- --rm --init --stop-timeout 30 --user "$(id -u):$(id -g)" --network "$net" -e P4_HOST -e P4_PORT \
   -e P4_COMMIT="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || true)" \
   -v /etc/localtime:/etc/localtime:ro -v "$ROOT":/w "$IMG" "$@"
 if [ "$offline" = 0 ]; then set -- --name p4-live "$@"; fi

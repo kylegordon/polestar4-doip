@@ -1,0 +1,13 @@
+# Modules that `./p4 xscan` may ask for the extended diagnostic session (UDS 10 03). Nothing else in the tool
+# can send a session request, and no module outside this list can be sent one.
+#
+# The request is not a read: the module stays in that session until the tester goes quiet for a few seconds
+# or sends 10 01. Each entry needs who approved it and why. Brakes, steering, airbags, the high-voltage
+# battery, the motors, the driver assistance computer and the gateway can never be listed
+# (BUILTIN_NEVER in tool/p4doip/sessions.py). Add a module only after an earlier one has shown no ill effect,
+# and write the result of each first try next to its entry.
+
+- {module: "1212", approved: "owner 2026-12-26",
+   why: "audio amplifier: first module to try, parked; nothing safety-related"}
+- {module: "1A30", approved: "owner 2026-12-26",
+   why: "interior lighting: second module to try, parked; nothing safety-related"}

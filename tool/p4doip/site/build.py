@@ -817,7 +817,7 @@ On a Mac or Windows PC, Docker cannot reach the adaptor; only the offline comman
 <li>An OBD-to-Ethernet adaptor that supports DoIP, plugged into the car's OBD port and your computer.</li>
 <li>The car parked, with a healthy 12 V battery. About an hour.</li>
 </ul>
-<p>The tool only sends read requests and refuses the reads on the <a href="hazards.html">Hazards</a> page.
+<p>The commands on this page only send read requests, and the tool refuses the reads on the <a href="hazards.html">Hazards</a> page.
 Read-only is still not risk-free: you use it at your own risk.</p>
 <h2>Steps</h2>
 <ol class="steps">

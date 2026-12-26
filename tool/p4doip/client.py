@@ -1,9 +1,16 @@
 """Read-only DoIP/UDS client.
 
 Only UDS services in ALLOWED_SIDS can be sent. There is no flag to widen that:
-anything that writes, runs routines, changes session or unlocks security is out
-of scope for this tool. Every diagnostic send goes through _send_diag, which
-calls check_read_only first.
+anything that writes, runs routines or unlocks security is out of scope for this
+tool. Every diagnostic send goes through _send_diag, which calls check_read_only
+first (or, for the exception below, check_session_request in its place).
+
+One exception, kept apart from the reads: DoIP.session() may ask a single module
+for the extended diagnostic session (10 03) or back to the default one (10 01).
+Only those two byte strings pass check_session_request, only to a module listed in
+catalogue/sessions.yaml (see sessions.py), never to a broadcast address, and only
+`./p4 xscan` calls it. The session unlocks nothing by itself: writes, routines and
+security access stay refused in every session.
 """
 import socket
 import struct
@@ -14,8 +21,12 @@ from typing import NoReturn
 from .hazards import BUILTIN_BLOCKED as BLOCKED_READS  # noqa: F401  (re-exported for docs/back-compat)
 from .hazards import blocked_reason as _hazard_blocked
 from .hazards import caution_reason as _hazard_caution
+from .sessions import refusal as _session_refusal
 
 ALLOWED_SIDS = {0x22: "ReadDataByIdentifier", 0x19: "ReadDTCInformation", 0x3E: "TesterPresent"}
+
+# The only non-read requests the tool can build, and only through DoIP.session(): see check_session_request.
+SESSION_REQUESTS = {b"\x10\x01": "default", b"\x10\x03": "extended"}
 
 # UDS negative response codes (ISO 14229-1) by name, for readable output. Stored records keep the raw code.
 NRC_NAMES = {0x10: "generalReject", 0x11: "serviceNotSupported", 0x12: "subFunctionNotSupported",
@@ -108,6 +119,22 @@ def check_not_cautioned(target: int, uds: bytes) -> None:
         if why:
             raise CautionedRead("refusing caution read %04X:%04X without --allow-caution: %s"
                                 % (target, did, why))
+
+
+class SessionRefused(ReadOnlyViolation):
+    """Raised before anything is sent if a session request is not one of the two allowed, or its module is not listed."""
+
+
+def check_session_request(target: int, uds: bytes) -> None:
+    """The whole rule for the one non-read the tool can send. Exact bytes only, so no other sub-function and no
+    suppress-response bit; one listed module only, so never a broadcast."""
+    if uds not in SESSION_REQUESTS:
+        raise SessionRefused("only 10 01 and 10 03 can be sent as session requests, got %s" % (uds.hex() or "nothing"))
+    if is_functional(target):
+        raise SessionRefused("refusing a session request to %04X: a broadcast address reaches every module" % target)
+    why = _session_refusal(target)
+    if why:
+        raise SessionRefused("refusing a session request: %s" % why)
 
 
 class ConnectionLost(Exception):
@@ -252,11 +279,14 @@ class DoIP:
             pass
         self._desync = False
 
-    def _send_diag(self, target: int, uds: bytes, multi: bool = False) -> None:
-        check_read_only(uds, allow_multi=multi)
-        check_not_blocked(target, uds)
-        if not self.allow_caution:
-            check_not_cautioned(target, uds)
+    def _send_diag(self, target: int, uds: bytes, multi: bool = False, session: bool = False) -> None:
+        if session:
+            check_session_request(target, uds)
+        else:
+            check_read_only(uds, allow_multi=multi)
+            check_not_blocked(target, uds)
+            if not self.allow_caution:
+                check_not_cautioned(target, uds)
         if self.sock is None:
             raise ConnectionLost("not connected")
         if self._desync:
@@ -276,18 +306,18 @@ class DoIP:
             return None
         if uds[0] == 0x22 and resp[1:3] != uds[1:3]:
             return None  # reply for another DID
-        if uds[0] == 0x19 and resp[1:2] != uds[1:2]:
+        if uds[0] in (0x19, 0x10) and resp[1:2] != uds[1:2]:
             return None  # reply for another sub-function
         return "ok"
 
     # -- requests ---------------------------------------------------------
-    def request(self, target: int, uds: bytes, timeout: float = 1.0, multi: bool = False) -> Result:
+    def request(self, target: int, uds: bytes, timeout: float = 1.0, multi: bool = False, session: bool = False) -> Result:
         """Physical request: one answer expected from `target`. `multi` allows a 0x22 with several DIDs.
         A broadcast address is refused here, so every command built on this is covered; request_all is the only
         broadcast path and no command uses it."""
         if is_functional(target):
             raise FunctionalTarget("refusing %04X: a broadcast address reaches every module at once; name one module" % target)
-        self._send_diag(target, uds, multi)
+        self._send_diag(target, uds, multi, session)
         deadline = time.monotonic() + timeout
         pending = 0
         while True:
@@ -357,3 +387,7 @@ class DoIP:
 
     def tester_present(self, target: int, timeout: float = 0.5) -> Result:
         return self.request(target, b"\x3e\x00", timeout)
+
+    def session(self, target: int, extended: bool, timeout: float = 2.0) -> Result:
+        """Ask one listed module for the extended session (10 03) or back to the default one (10 01)."""
+        return self.request(target, b"\x10\x03" if extended else b"\x10\x01", timeout, session=True)

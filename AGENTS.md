@@ -15,6 +15,7 @@ These win over anything below them.
 - Assume no smart home, wallbox link or second laptop. The person wakes the car by opening a door and does each marked
   step at the car.
 - Never use or suggest `--allow-caution` or `--paced`: both allow risky reads.
+- Never run or suggest `./p4 xscan`, and never add a module to `catalogue/sessions.yaml`: it changes a module's diagnostic session, which is not a read.
 - Never open, paste or share `runs/`, or any value read from a car. They can hold the VIN or location.
 - Never put serials or VIN-like values into a web search.
 - Work on a branch in a fork. Run `./p4 test` and `scripts/prepublish-check.sh`, then ask the person before opening a
@@ -28,6 +29,10 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   suite (`./p4 test`) passes before the next car-facing `./p4` command. The read-only guard
   (`ALLOWED_SIDS` in `tool/p4doip/client.py`, hazards in `catalogue/hazards.yaml`) runs from the working
   tree, so treat any edit under `tool/` or `catalogue/hazards.yaml` as a change to what reaches the car.
+  `catalogue/sessions.yaml` counts the same way everywhere this file names `hazards.yaml`: it lists the modules
+  `./p4 xscan` may ask for the extended diagnostic session (owner 2026-12-26). A new module goes in only on the owner's
+  word for that module, parked, after an earlier one showed no ill effect; the never-list is `BUILTIN_NEVER` in
+  `tool/p4doip/sessions.py`.
 - Hazards: never read `1301:EE13` or `1301:EE14` (blocked); `1251` (head-up display) `D110`, `D904`, `D905`, `D992`, `D993`, `D995`-`D998` are caution (needs `--allow-caution` or
   `--paced`). Add new hazards to `catalogue/hazards.yaml` with the evidence, not to code.
 - The gateway takes one tester. Car-facing commands share the `p4-live` container name; `docker stop p4-live`
