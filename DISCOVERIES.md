@@ -12,92 +12,92 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 
 ## Unreleased - Every seat belt, every seat, the doors, the bonnet and the tailgate
 
-Marked tests in the parked car, with the steps spoken aloud by the laptop. Each belt was fastened and undone twice, each passenger seat sat in and left twice, and the doors, bonnet, tailgate and locks worked twice each way. One walk away from the car gave a first lead on readings that may follow the key. Nothing else in the airbag module's readings followed the steps, and its fault codes were the same before and after.
+24 signals Confirmed, 1 Provisional, 2 leads. No other airbag module reading followed the belts or seats, and its fault codes did not change.
 
 **Now Confirmed**
 
 #### 1A01 Central electronics (CEM)
 - `1A01:42F2` bit `80`: bonnet open
-  - Opened and shut twice, marked, with the driver's door open throughout: the bonnet release cannot be reached with it shut.
+  - 2 of 2 each way.
   - Rest of the reply: the doors and the tailgate, one bit each (Confirmed)
 
 **New Confirmed**
 
 #### 1A01 Central electronics (CEM)
 - `1A01:4105`: which door, the bonnet or the tailgate is open, one byte each (0 right front, 1 left front, 2 left rear, 3 right rear, 4 bonnet, 5 tailgate)
-  - Each door, the bonnet and the tailgate opened and shut twice, marked. Every change came with the first copy's.
+  - 2 of 2 each way for all six, each change together with the first copy.
+  - `01` open, `02` shut.
 - `1A01:43D6`: any door open, or all shut and locked
-  - Followed all eight door openings and all eight shuts.
-  - A third value means shut and locked: locked and unlocked twice with the inside button, marked. 24 of 24 locked snapshots have it and none of the 17 unlocked ones.
-  - It also read open when the tailgate alone was opened (once).
+  - `01` a door open (8 of 8), `02` all shut (8 of 8), `03` shut and locked (2 of 2 each way).
+  - `03` in 24 of 24 locked snapshots and 0 of 17 unlocked.
+  - `01` with only the tailgate open (1 of 1).
 
 #### 1C01 Airbags (SRS)
 - `1C01:5820`: rear middle seat belt
-  - Fastened and undone twice, marked. Each change came within 4 s of its step.
+  - 2 of 2 each way, within 4 s.
 - `1C01:5821`: rear right seat belt
-  - Fastened and undone twice, marked. Each change came within 4 s of its step.
+  - 2 of 2 each way, within 4 s.
 - `1C01:5822`: front passenger seat belt
-  - Fastened and undone twice, marked. Each change came within 4 s of its step.
-  - The seat was empty throughout: the belt reads on its own.
+  - 2 of 2 each way, within 4 s.
+  - Reads the belt with the seat empty.
 - `1C01:5823`: driver's seat belt
-  - Fastened and undone twice, marked. Each change came within 4 s of its step.
-  - This replaces the driver belt reading withdrawn in 2026.11.13.
+  - 2 of 2 each way, within 4 s.
+  - Replaces the reading withdrawn in 2026.11.13.
 - `1C01:582F`: which door is open
-  - Each door opened and shut twice, marked. Each door has its own value.
+  - 2 of 2 each way for each door; each door has its own value.
 - `1C01:5832` byte 0: which seats are occupied, one bit each (`40` front passenger, `01` rear left, `04` rear middle, `10` rear right)
-  - Followed the four single seat readings at every change, within 2 s.
+  - Matches the four single seat readings at every change, within 2 s.
   - Rest of the reply: `fffc` throughout, not decoded
 - `1C01:5857`: front passenger seat occupied
-  - Sat in and left twice, marked.
-  - A fastened belt on the empty seat did not make it read occupied.
+  - 2 of 2 each way. A fastened belt on the empty seat does not set it.
 - `1C01:5858`: rear left seat occupied
-  - Sat in and left twice, by moving across the seats and by lifting off for about 5 s.
+  - 2 of 2 each way.
 - `1C01:5859`: rear middle seat occupied
-  - Sat in and left twice, by moving across the seats and by lifting off for about 5 s.
+  - 2 of 2 each way.
 - `1C01:585A`: rear right seat occupied
-  - Sat in and left twice, by moving across the seats and by lifting off for about 5 s.
+  - 2 of 2 each way.
 - `1C01:5B2A`: door open, by side of the car (right or left)
-  - Each door opened and shut twice, marked. Both doors on a side give the same value.
+  - 2 of 2 each way for each door; both doors on a side give the same value.
 - `1C01:5B2F` byte 0: driver's belt buckle sensor, raw
-  - 28 to 33 undone and 72 to 75 fastened, both rounds. The unit is not known.
+  - 28 to 33 undone, 72 to 75 fastened, 2 of 2 each way. Unit not known.
   - Rest of the reply: `ff` throughout, not decoded
 - `1C01:5B30`: front passenger seat belt, second copy
-  - Changed with the first copy both times, each way.
+  - 2 of 2 each way, with the first copy.
 - `1C01:5B31`: rear left seat belt
-  - Fastened and undone twice, marked. Each change came within 4 s of its step.
+  - 2 of 2 each way, within 4 s.
   - The only copy found for this belt.
 - `1C01:5B32`: rear middle seat belt, second copy
-  - Changed with the first copy both times, each way.
+  - 2 of 2 each way, with the first copy.
 - `1C01:5B33`: rear right seat belt, second copy
-  - Changed with the first copy both times, each way.
+  - 2 of 2 each way, with the first copy.
 
 **New Provisional**
 
 #### 1A01 Central electronics (CEM)
 - `1A01:42F9` byte 4: driver's seat empty, second copy
-  - Followed the first copy twice each way, and agrees with it in all 119 snapshots.
+  - 2 of 2 each way with the first copy; the two agree in 119 of 119 snapshots.
   - Rest of the reply: not decoded
 
 **Corrections**
 
 #### 1C01 Airbags (SRS)
-- The module's role is now confirmed: it was a guess from its label until the belts and seats were found.
+- Module role: Confirmed (was a guess from its label).
 
 **Leads**
 
 #### 1023 Key system control module (BNCM)
 - `1023:D965` and `1023:D976`: may show whether the key is at the car
-  - One walk away, on 2026-12-26: both changed 19 to 33 s after the car was shut and locked, so they are not the lock itself, and stayed changed.
-  - All 38 earlier snapshots fit: one pair of values in the 18 with the car in use, another in the 20 with it left parked.
-  - Open: whether they follow the key leaving or a delay after locking. A walk back to the locked car would show it.
+  - In use: `2000` and `2080`... (18 of 18 snapshots; the first reads `2400` in 2 of them). Left parked: `fc00` and zeros (20 of 20).
+  - 1 of 1 change on leaving with the key, 19 to 33 s after locking.
+  - Open: the key leaving range, or a delay after locking.
 
 #### 1601 Vehicle dynamics / parking brake (VDDM)
 - `1601:E3A6` last byte: a flag that is on for about 6 s after One Pedal Drive or the speed limit warnings are changed from the steering wheel
-  - Two of two and three of three presses. It may mean "a setting was just changed".
+  - 2 of 2 and 3 of 3 presses.
 
 **Not found**
 
-- The steering wheel buttons, apart from the one that switches between Range and Performance. The unused button was tried on eight modules. Pilot Assist and panel view were tried on four more with two marked presses each, and the rest once on the modules most likely to have them.
+- Steering wheel buttons, apart from Range/Performance. The unused button: nothing on 8 modules.
 
 ## 2026.12.26 - Battery level, charging, climate, 12 V load and high voltage confirmed from three remote tests; first full fault-code read
 
