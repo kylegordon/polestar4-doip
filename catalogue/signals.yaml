@@ -498,6 +498,8 @@
 # 489E: 196.2 kW in a parked whole-car snapshot on 2026-12-10 at hv_soc 17.35 % with pack sensors at 8.5-11 °C (earlier watch and snapshot
 # minimum 299.7 kW); 138.6 kW on 2026-12-11 at hv_soc 13.58 % (app 6 %) with the pack at 4.0-5.5 °C, the lowest so far. Low SoC and a cold
 # pack both apply, so the cause of the drop is not separated.
+# 489E against pack power (4802 x 497C): six full-throttle pulls on 2026-12-26, 16:25 to 16:33 (watch-powerlim.log, 179 samples over 200 kW): peaks of 391, 393, 401, 407,
+# 403 and 396 kW with 489E at 409.5 to 413.0 kW, 95.5 to 98.9 % of it; no sample above it. Power held within 5 % of the peak for 1 to 5 s, and the peaks did not follow the limit. P.
 - {id: discharge_power_limit_kw, module: "1635", did: "489E", name: Discharge power limit, type: u, scale: 0.000001, unit: " kW", confidence: P,
    examples: [{raw: "1755d0e0", value: 391.5}]}
 # 4947: C by the 2026-12-18 step test above, on both modules. 1635 read about 0.25 V below the meter at 14.2 V; 1656 about 0.1 V low.
@@ -715,7 +717,7 @@
    examples: [{raw: "00fffc", value: none}, {raw: "40fffc", value: front passenger}, {raw: "01fffc", value: rear left}, {raw: "04fffc", value: rear middle}, {raw: "10fffc", value: rear right}]}
 # Doors (watch-buttons-doors.log, 2026-12-26, 7 DIDs, about 0.5 s a pass, spoken steps): each door opened and shut twice, one at a time, from outside; each reading changed
 # within a second of the Confirmed door bits (1A01 42F2). The bonnet does not show in either. Whether the tailgate does was not tried. Right-hand drive car.
-- {id: door_open_582f, module: "1C01", did: "582F", name: "Which door is open", values: {"00": none, "01": right front, "02": left front, "04": right rear, "08": left rear}, confidence: C,
+- {id: door_open_582f, module: "1C01", did: "582F", name: "Which door is open", values: {"00": none, "01": right front, "02": left front, "04": right rear, "08": left rear, "0f": "just woken (seen once, for 4 s)"}, confidence: C,
    examples: [{raw: "00", value: none}, {raw: "01", value: right front}, {raw: "02", value: left front}, {raw: "04", value: right rear}, {raw: "08", value: left rear}]}
 - {id: door_side_open_5b2a, module: "1C01", did: "5B2A", name: "Door open, by side of the car", values: {"01": none, "04": right side, "03": left side, "02": "just woken (seen twice, before 582F answered)"}, confidence: C,
    examples: [{raw: "01", value: none}, {raw: "04", value: right side}, {raw: "03", value: left side}]}
@@ -1542,7 +1544,8 @@
 # 1023 key system. D965 and D976, key in range or not: watch-buttons-walkback.log (2026-12-26, about 1 s a pass, the owner walking to and from the locked car, no marks): both
 # changed together at four approaches, 9 to 29 s before the unlock and 4 to 8 s before the welcome lamp, and back at four departures, 9 to 75 s after the last lock; they held through
 # a lock and unlock with the key near. One more departure the same day (watch-buttons-walkaway.log). 38 of 38 snapshots fit: 18 in use, 20 left parked. No marked positions: P.
-# D965 goes 2000 then 2400 within 2 to 3 s at each approach; 2000 is also what it reads with someone in the car.
+# D965 goes 2000 then 2400 within 2 to 3 s at each approach; 2000 is also what it reads with someone in the car. Fifth approach 2026-12-26 16:20:04, 38 s before the unlock
+# (watch-powerlim-light.log). There it left 2400 for 2000 within 2 s of the gear leaving P (twice) and came back with P (once), but 7 snapshots in P read 2000, so P is not what sets it.
 - {id: key_in_range_d965, module: "1023", did: "D965", name: "Key in range of the car", values: {"fc00": no key in range, "2000": key in range, "2400": key in range (second state)}, confidence: P,
    examples: [{raw: "2400", value: key in range (second state)}, {raw: "fc00", value: no key in range}]}
 - {id: key_in_range_d976, module: "1023", did: "D976", name: "Key in range of the car, second copy", values: {"20800000000000000000": key in range, "00000000000000000000": no key in range}, confidence: P,

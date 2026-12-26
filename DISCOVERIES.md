@@ -79,7 +79,7 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
   - Rest of the reply: not decoded
 - `1023:D965`: key in range of the car
   - `fc00` no key, `2000` then `2400` within 2 to 3 s when it arrives.
-  - 4 of 4 approaches, 9 to 29 s before the unlock; 4 of 4 departures, 9 to 75 s after the last lock.
+  - 5 of 5 approaches, 9 to 38 s before the unlock; 4 of 4 departures, 9 to 75 s after the last lock.
   - 38 of 38 snapshots fit: 18 in use, 20 left parked.
 - `1023:D976`: key in range of the car, second copy
   - `2080`... with the key, zeros without; changed with the first copy at every approach and departure.
@@ -88,6 +88,13 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 - `1A01:42F9` byte 4: driver's seat empty, second copy
   - 2 of 2 each way with the first copy; the two agree in 119 of 119 snapshots.
   - Rest of the reply: not decoded
+
+**Stronger, still Provisional**
+
+#### 1635 HV battery (BECM)
+- `1635:489E`: discharge power limit
+  - Six full-throttle pulls: battery power peaked at 391 to 407 kW, with the limit at 409.5 to 413 kW. No sample above it (179 over 200 kW).
+  - 407 kW is the highest battery power logged so far.
 
 **Corrections**
 
