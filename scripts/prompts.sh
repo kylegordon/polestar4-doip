@@ -14,7 +14,9 @@
 #   settle S     time after a change is seen (2)
 #   expect KEY[=VALUE][,KEY...]   go on as soon as the watch log shows this change; hold or wait is then only the fallback, and when
 #                it runs out "No change seen." is said and marked. KEY as in the log (1A01:4218), VALUE may use * and ?. Without a
-#                value any change counts, but only after "Now." and not on a key the watch has muted as noisy.
+#                value any change counts, but only after "Now." and not on a key the watch has muted as noisy. Read errors never
+#                count. A list with expect needs a watch that writes at least once a minute: put a busy reading in it. If the watch
+#                loses the car the step is marked "do not count" and the list pauses.
 # The next step then follows the reading, so a missed change shows as "no change seen", never as a normal step.
 # Marks: "now" and "release" go to runs/<day>/marks.jsonl and local/session-log.md, everything to local/prompts/steps.log.
 # A step whose sound failed gets no "now" mark, and the list pauses. Cut, unheard and wrong steps are marked as such.
@@ -36,10 +38,13 @@ note() { local l; l="$(date '+%F %T.%3N') $*"; echo "$l" >>"$LOG"; echo "$l" 2>/
 slug() { local s=${1,,}; s=${s//[^a-z0-9]/-}; while [[ $s == *--* ]]; do s=${s//--/-}; done; s=${s#-}; printf %s "${s%-}"; }
 ms() { [[ $1 =~ ^([0-9]{1,3})(\.([0-9]))?$ ]] || die "not a number of seconds: $1"; echo $((10#${BASH_REMATCH[1]} * 1000 + ${BASH_REMATCH[3]:-0} * 100)); }
 
+REPAIR='{"_p4_repaired": true}'   # REPAIR_MARKER in tool/p4doip/store.py
 mark() {  # mark TIME_MS TEXT
   local day; day=$(stamp "$1" %F)
+  local f=$ROOT/runs/$day/marks.jsonl
   mkdir -p "$ROOT/runs/$day"
-  if printf '{"t": "%s", "mark": "%s"}\n' "$(stamp "$1" %FT%T.%3N%:z)" "$2" >>"$ROOT/runs/$day/marks.jsonl" &&
+  [[ ! -s $f || -z $(tail -c 1 "$f") ]] || printf '\n%s\n' "$REPAIR" >>"$f"
+  if printf '{"t": "%s", "mark": "%s"}\n' "$(stamp "$1" %FT%T.%3N%:z)" "$2" >>"$f" &&
      printf -- '- %s %s\n' "$(stamp "$1" %T.%3N)" "$2" >>"$ROOT/local/session-log.md"; then note "mark $(stamp "$1" %T.%3N) $2"
   else note "MARK NOT SAVED $(stamp "$1" %FT%T.%3N%:z) $2"; return 1; fi
 }
@@ -103,6 +108,7 @@ play() {  # play LINE: T0 = start, T1 = end
   # A player that fell back to another speaker says the line late: then count back from its end.
   ((rc == 0 && T1 - T0 > $(wav_ms "$1") + 1500)) && { note "sound started late: took $((T1 - T0)) ms: $1"; T0=$((T1 - $(wav_ms "$1"))); }
   ((rc == 0)) || { note "sound failed, exit $rc: $1 ${err:0:200}"; return 1; }
+  [[ -z $err ]] || note "player: ${err:0:200}"
 }
 
 NEXT=0 PAUSED=0 LAST=-1 CUR=0 HOLDING=0 NOWED=0 GO=0
@@ -130,20 +136,24 @@ orders() {  # take every waiting order; returns 1 when the step under way must b
   return "$cut"
 }
 leave() { ((HOLDING)) && mark "$(now_ms)" "prompt $(name "$CUR"): cut short"; HOLDING=0; }
-quit() { leave; [[ -z $FOLLOW ]] || { kill "$FOLLOW"; wait "$FOLLOW"; } 2>/dev/null; }
-WATCHLOG='' FOLLOW='' PART='' SEEN='' HIT=0
+cut_early() { ((ASKED && !NOWED)) && mark "$(now_ms)" "prompt $(name "$CUR"): announced, cut before now"; ASKED=0; }
+quit() { leave; cut_early; [[ -z $FOLLOW ]] || { kill "$FOLLOW"; wait "$FOLLOW"; } 2>/dev/null; }
+WATCHLOG='' FOLLOW='' PART='' SEEN='' HIT=0 LOST=0 ASKED=0
 changes() {  # changes EXPECT [early]: read the new watch lines; 0 when one of them is the expected change
   local line e k v kind rest key
   HIT=0
   while :; do
     if IFS= read -r -t 0.02 -u 6 line; then line=$PART$line PART=''; else PART+=$line; break; fi
-    ((HIT)) && continue
     read -r _ key kind rest <<<"$line"
+    [[ $key != ERROR* ]] || { LOST=1; note "the watch lost the car: $kind $rest"; }
+    [[ $key != connected: ]] || LOST=0
+    ((HIT)) && continue
     case "$kind" in CHANGE | MUTED | noisy) ;; *) continue ;; esac
     IFS=, read -ra e <<<"$1"
     for k in "${e[@]}"; do
       [[ $key == "${k%%=*}" ]] || continue
       v=${rest#*-> }; v=${v%% *}
+      [[ ${rest%% *}$v =~ ^[0-9a-f]+$ || $kind != CHANGE ]] || { note "not counted (read error): $key ${rest:0:60}"; continue; }
       if [[ $k == *=* ]]; then
         # shellcheck disable=SC2053  # * and ? in the wanted value are meant to match
         [[ $v == ${k#*=} ]] || continue
@@ -166,7 +176,10 @@ await() {  # await STEP END_MS|"" : wait for the change, "ready" or the end. WHY
     sleep 0.05
   done
   orders || return 1
-  [[ -z ${EXPECT[$1]} ]] || mark "$(now_ms)" "prompt $(name "$1"): no change seen"
+  if [[ -n ${EXPECT[$1]} ]]; then
+    ((LOST)) && { HOLDING=0 WHY=lost; mark "$(now_ms)" "prompt $(name "$1"): the watch lost the car, do not count"; return 2; }
+    mark "$(now_ms)" "prompt $(name "$1"): no change seen"
+  fi
 }
 until_ms() { while (($(now_ms) < $1)); do orders || return 1; sleep 0.05; done; orders; }
 
@@ -174,25 +187,28 @@ say_late() { exec 9>>"$LOCK"; flock -w 15 9 && play "$1"; local rc=$?; exec 9>&-
 step() {  # 0 done, 1 cut by an order, 2 not heard
   local i=$1 t EARLY=0 WHY
   GO=0
-  [[ -n $WATCHLOG ]] && changes ''
+  [[ -n $WATCHLOG ]] && changes "${EXPECT[$i]}" "before the step"
+  ((LOST)) && { note "the watch has lost the car"; return 2; }
   exec 9>>"$LOCK" || return 2
   flock -w 15 9 || { note "another voice kept the sound"; return 2; }
   note "prompt $(name "$i")"
   play "${SAY[$i]}" || return 2
   if [[ -z ${HOLD[$i]} ]]; then
     exec 9>&-
-    await "$i" "${WAIT[$i]:+$((T1 + ${WAIT[$i]:-0}))}" || return 1
+    await "$i" "${WAIT[$i]:+$((T1 + ${WAIT[$i]:-0}))}" || return
     [[ $WHY == timeout && -n ${EXPECT[$i]} ]] && { say_late "No change seen." || return 2; }
     return 0
   fi
+  ASKED=1
   until_ms $((T1 + PAUSE[i])) || return 1
-  play Now. || return 2
   [[ -n ${EXPECT[$i]} ]] && changes "${EXPECT[$i]}" "before now" && EARLY=1
+  play Now. || return 2
   t=$T0 LAST=$i NOWED=1 HOLDING=1 GO=0
   mark "$t" "prompt $(name "$i"): now" || return 2
+  ((!EARLY)) || mark "$(now_ms)" "prompt $(name "$i"): changed before now" || return 2
   note "now: played for $((T1 - T0)) ms, recording is $(wav_ms Now.) ms"
   ((REL[i])) || exec 9>&-
-  await "$i" $((t + HOLD[i])) || return 1
+  await "$i" $((t + HOLD[i])) || return
   if ((REL[i])); then
     play Release. || { HOLDING=0; mark "$(now_ms)" "prompt $(name "$i"): release not heard"; return 2; }
     HOLDING=0
@@ -225,21 +241,22 @@ case "${1:-}" in
       [[ -n ${4:-} ]] || die "this list follows readings: give the watch name, e.g. run $2 1 day_srs"
       for d in "$ROOT"/runs/*/watch-"$4".log; do [[ -r $d && ( -z $WATCHLOG || $d -nt $WATCHLOG ) ]] && WATCHLOG=$d; done
       [[ -n $WATCHLOG ]] || die "no watch log watch-$4.log"
+      (($(date +%s) - $(stat -c %Y "$WATCHLOG") < 60)) || die "nothing written to $WATCHLOG for a minute: is the watch running?"
       for d in $(printf '%s\n' "${EXPECT[@]}" | tr , '\n' | sed 's/=.*//' | sort -u); do
         grep -qF -- " $d " "$WATCHLOG" || die "$d is not in $WATCHLOG"
       done
-      exec 6< <(exec tail -n 0 -F "$WATCHLOG" 2>/dev/null); FOLLOW=$!
+      exec 6< <(exec tail -s 0.1 -n 0 -F "$WATCHLOG" 2>/dev/null); FOLLOW=$!
       note "following $WATCHLOG"
     fi
     trap '' PIPE; trap quit EXIT; trap 'exit 1' HUP INT TERM
     note "start $2, ${#SAY[@]} steps, from $((CUR + 1))"
     while :; do
       while ((CUR < ${#SAY[@]})); do
-        NEXT=$((CUR + 1)) NOWED=0
+        NEXT=$((CUR + 1)) NOWED=0 ASKED=0
         step "$CUR"; rc=$?
         exec 9>&-
         leave
-        ((rc && !NOWED)) && [[ -n ${HOLD[$CUR]} ]] && mark "$(now_ms)" "prompt $(name "$CUR"): announced, cut before now"
+        ((rc)) && cut_early
         ((rc == 2)) && { PAUSED=1 NEXT=$CUR; note "PAUSED: $(name "$CUR") was not heard or not marked. Then: resume"; }
         CUR=$NEXT
         while ((PAUSED)); do orders || CUR=$NEXT; sleep 0.1; done

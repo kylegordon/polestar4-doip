@@ -12,10 +12,11 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_prompts_cases(tmp_path: Path) -> None:
     cases = Path(__file__).with_name("prompts_cases.sh")
     r = subprocess.run(
-        ["bash", str(cases), str(ROOT / "scripts/prompts.sh")], cwd=tmp_path, capture_output=True, text=True, timeout=90
+        ["bash", str(cases), str(ROOT / "scripts/prompts.sh")], cwd=tmp_path, capture_output=True, text=True, timeout=100
     )
     assert "FAIL" not in r.stdout and r.returncode == 0, r.stdout + r.stderr
-    assert r.stdout.count("ok   ") >= 20, r.stdout
+    cases_text = cases.read_text()
+    assert r.stdout.count("ok   ") >= cases_text.count("\nc_"), r.stdout
 
 
 @pytest.mark.parametrize("steps", sorted((ROOT / "scripts/prompts").glob("*.steps")), ids=lambda p: p.stem)

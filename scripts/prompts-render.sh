@@ -6,7 +6,8 @@ set -euo pipefail
 R=$(cd "$(dirname "$0")/.." && pwd); H=$R/local/prompts; mkdir -p "$H/wav"
 { echo "Now."; echo "Release."; echo "No change seen."; echo "This is a sound test."; grep -hvE '^[[:space:]]*(#|$|repeat |end[[:space:]]*$)' "$R"/scripts/prompts/*.steps | sed -E 's/[[:space:]]*\|.*//' | sort -u; } | awk '!s[$0]++' >"$H/lines.txt"
 docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$R/scripts/announce":/s:ro -v "$R/scripts/prompts":/q:ro \
-  -v "$R/local/announce/model":/m:ro -v "$H":/p p4announce:local sh -c 'python /s/render.py /p/lines.txt /m/en_GB-alba-medium.onnx /p/wav && python - <<PY
+  -v "$R/local/announce/model":/m:ro -v "$H":/p p4announce:local sh -ec 'python /s/render.py /p/lines.txt /m/en_GB-alba-medium.onnx /p/wav
+python - <<PY
 import sys, wave
 import numpy as np
 sys.path.insert(0, "/s")

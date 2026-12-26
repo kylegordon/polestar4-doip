@@ -5,4 +5,9 @@ cmp -s "$1" "$F" || { mkdir -p "$W"; cp "$1" "$F"; chmod 755 "$W"; chmod 644 "$F
 g() { sudo -n -u Debian-gdm XDG_RUNTIME_DIR="/run/user/$G" timeout 11 "$@"; }
 T=$(g pw-cli ls Node 2>/dev/null | grep -oE 'bluez_output[^"]*' | head -1)
 [[ -n $T ]] && g pw-play --target "$T" --volume 0.7 "$F" && exit 0
+for c in Master Speaker; do
+  v=$(amixer -c PCH sget $c 2>/dev/null)
+  if [[ $v != *'[on]'* || ! $v =~ \[([0-9]+)%\] ]] || ((BASH_REMATCH[1] < 30)); then echo "no Bluetooth, and the laptop speaker is off or under 30 % ($c)" >&2; exit 1; fi
+done
+echo "laptop speaker" >&2
 exec aplay -q -D plughw:CARD=PCH "$1"

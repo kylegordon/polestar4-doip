@@ -65,7 +65,7 @@ c_kill() { ./prompts.sh run t.steps >/dev/null 2>&1 & k=$!; until_log 'A in: now
 ${A1%now}cut short"; }
 c_pipe() { ./prompts.sh run t.steps 2>&1 | head -1 >/dev/null; ok "output reader gone: carries on" "$(marks)" "$ALL"; }
 c_lock() { mkdir -p r/local/announce; flock r/local/announce/announce.lock sleep 1 & sleep 0.2; s=$(date +%s%N); run 6; ok "waits for another voice" "$(( ($(date +%s%N)-s)/1000000 > 2500 ))" 1; wait; }
-c_missing() { rm wav/a-out.wav; run; ok "missing recording: refuses" "$? $(marks)" "1 "; }
+c_missing() { local n; for n in a-out now release no-change-seen; do mv wav/$n.wav x; run; ok "missing recording $n: refuses" "$? $(marks 2>/dev/null)" "1 "; mv x wav/$n.wav; done; }
 c_mute() { unset P4_PROMPT_PLAYER; mkdir bin; printf '#!/bin/bash\ncat vol\n' >bin/amixer; printf '#!/bin/bash\n' >bin/aplay; chmod +x bin/*; PATH=$PWD/bin:$PATH
   for v in '[50%] [off] 1' '[0%] [on] 1' '[9%] [on] 1' '[60%] [on] 0'; do echo "Mono: Playback 8 ${v% *}" >vol; run 6; ok "volume ${v% *}" $? "${v##* }"; done; }
 W=r/runs/2026-12-26/watch-w.log
@@ -81,10 +81,10 @@ d=(f(sys.argv[2])-f(sys.argv[1])).total_seconds(); print(float(sys.argv[3])<=d<=
 Y
 }
 S='A in. | pause 0.3 | hold 4 | settle 0.5 | expect 1C01:5B2D=02'
-c_x_seen() { steps "$S" 'A out. | pause 0.3 | hold 4 | settle 0.5 | expect 1C01:5B2E,1C01:5B2D=0*'; run 1 w & until_log 'A in: now'; line '5B2E CHANGE 0a0b -> 0a0c'; line '5B2D CHANGE 01 -> 03'; sleep 0.5; printf '2026-12-26T12:00:00+00:00 1C01:5B2D CHA' >>$W; sleep 0.2; echo 'NGE 03 -> 02  [x=1]' >>$W
-  ok "the follower is visible while running" "$(cat /proc/[0-9]*/cmdline 2>/dev/null | tr "\0" " " | grep -c "[t]ail -n 0 -F $PWD/")" 1; until_log 'A out: now'; line '5B2E CHANGE 0a0c -> 0a0b'; wait
+c_x_seen() { steps "$S" 'A out. | pause 0.3 | hold 4 | settle 0.5 | expect 1C01:5B2E,1C01:5B2D=0*'; run 1 w & until_log 'A in: now'; line '5B2E CHANGE 0a0b -> 0a0c'; line '5B2D CHANGE 01 -> 03'; sleep 0.9; ok 'another value does not count' "$(grep -c 'step 2' r/local/prompts/steps.log)" 0; printf '2026-12-26T12:00:00+00:00 1C01:5B2D CHA' >>$W; sleep 0.2; echo 'NGE 03 -> 02  [x=1]' >>$W
+  ok "the follower is visible while running" "$(cat /proc/[0-9]*/cmdline 2>/dev/null | tr "\0" " " | grep -c "[t]ail -s 0.1 -n 0 -F $PWD/")" 1; until_log 'A out: now'; line '5B2E CHANGE 0a0c -> 0a0b'; wait
   ok "change moves on, half-written line is joined" "$(marks)" "$P 1: A in: now
-$P 2: A out: now"; ok "settles, then speaks at once" "$(took 'change seen: 1C01:5B2D' 'prompt step 2' 0.5 0.9)" True; ok "no follower left" "$(cat /proc/[0-9]*/cmdline 2>/dev/null | tr "\0" " " | grep -c "[t]ail -n 0 -F $PWD/")" 0; }
+$P 2: A out: now"; ok "settles, then speaks at once" "$(took 'change seen: 1C01:5B2D' 'prompt step 2' 0.5 0.9)" True; ok "no follower left" "$(cat /proc/[0-9]*/cmdline 2>/dev/null | tr "\0" " " | grep -c "[t]ail -s 0.1 -n 0 -F $PWD/")" 0; }
 c_x_timeout() { steps 'A in. | pause 0.3 | hold 1 | expect 1C01:5B2D=02' "$S"; run 1 w & until_log 'step 2: A in: now'; line '5B2D CHANGE 01 -> 02'; wait
   ok "timeout is marked and said" "$(marks; grep -c no-change played)" "$P 1: A in: now
 $P 1: A in: no change seen
@@ -92,9 +92,37 @@ $P 2: A in: now
 1"; }
 c_x_early() { steps 'A in. | pause 1 | hold 2 | settle 0.2 | expect 1C01:5B2D=02' 'A out. | pause 1 | hold 1 | expect 1C01:5B2D'; run 1 w & until_log 'prompt step 1'; line '5B2D CHANGE 01 -> 02'; until_log 'prompt step 2'; line '5B2D CHANGE 02 -> 01'; wait
   ok "early: named value counts, any-change does not" "$(marks; grep -c 'changed before now' r/local/prompts/steps.log)" "$P 1: A in: now
+$P 1: A in: changed before now
 $P 2: A out: now
 $P 2: A out: no change seen
-1"; }
+2"; }
+c_x_stale() { steps "$S" "$S"; run 1 w & until_log 'step 1: A in: now'; line '5B2D CHANGE 01 -> 02'; until_log 'change seen'; line '5B2D CHANGE 02 -> 03'; line '5B2D CHANGE 03 -> 02'; wait
+  ok "a change left over from the last step does not count" "$(marks)" "$P 1: A in: now
+$P 2: A in: now
+$P 2: A in: no change seen"; }
+c_x_error() { steps 'A in. | pause 0.3 | hold 1 | expect 1C01:5B2D' 'A out. | pause 0.3 | hold 1 | expect 1C01:5B2D=00'; run 1 w & until_log 'step 1: A in: now'; line '5B2D CHANGE 01 -> NRC 22'; until_log 'step 2: A out: now'; line '5B2D CHANGE NRC 22 -> 00'; wait
+  ok "read errors do not count" "$(marks)" "$P 1: A in: now
+$P 1: A in: no change seen
+$P 2: A out: now
+$P 2: A out: no change seen"; }
+c_x_lost() { steps "$S"; run 1 w & until_log 'step 1: A in: now'; echo '2026-12-26T12:00:00+00:00 ERROR connection lost' >>$W; until_log PAUSED; ok "watch lost: marked and paused" "$(marks)" "$P 1: A in: now
+$P 1: A in: the watch lost the car, do not count"; o stop; wait; }
+c_x_old() { steps "$S"; touch -d '-5 min' $W; run 1 w; ok "a finished watch is refused" "$? $(marks 2>/dev/null)" "1 "; }
+c_x_during() { touch slow; steps 'A in. | pause 0.3 | hold 1 | settle 0.1 | expect 1C01:5B2D'; run 1 w & until_log 'prompt step 1'; for _ in {1..150}; do grep -q now.wav played && break; sleep 0.05; done; sleep 0.3; line '5B2D CHANGE 01 -> 02'; wait
+  ok "a change while Now is spoken counts" "$(marks)" "$P 1: A in: now"; }
+c_unheard() { echo a-in.wav >broken; run 2 & until_log PAUSED; ok "instruction not heard: no now, paused" "$(marks)" ""; o stop; wait; }
+c_norelease() { echo release.wav >broken; run 6 & until_log PAUSED; ok "Release not heard: marked, paused" "$(marks)" "$P 6: Press: now
+$P 6: Press: release not heard"; o stop; wait; }
+c_order() { run & until_log 'step 2 round 1: A in: now'; o skip; until_log 'step 3 round 1: A out: now'; o repeat; for _ in {1..150}; do (($(grep -c 'mark .*step 3 round 1: A out: now' r/local/prompts/steps.log) == 2)) && break; sleep 0.05; done; o stop; wait
+  ok "skip goes on, repeat says the same step" "$(marks)" "$A1
+${A1%now}cut short
+$P 3 round 1: A out: now
+$P 3 round 1: A out: cut short
+$P 3 round 1: A out: now
+$P 3 round 1: A out: cut short"; }
+c_repair() { mkdir -p "r/runs/$(date +%F)"; printf '{"t": "2026' >"r/runs/$(date +%F)/marks.jsonl"; run 6; ok "a half-written line does not swallow the next mark" "$(sed 1d r/runs/*/marks.jsonl | cut -c1-24; sed -n '3s/.*step/step/p' r/runs/*/marks.jsonl)" '{"_p4_repaired": true}
+'"$(sed -n '3,4p' r/runs/*/marks.jsonl | cut -c1-24)"'
+step 6: Press: now"}'; }
 c_x_muted() { steps 'A in. | pause 0.3 | hold 1 | expect 1C01:5B2D'; run 1 w & until_log 'A in: now'; line '5B2D MUTED after 01 -> 02 (changing more than 5 times in 10s; still logged)'; line '5B2D noisy 02 -> 03'; wait; ok "noisy key: any change does not count" "$(marks | tail -1)" "$P 1: A in: no change seen"; }
 c_x_ready() { steps 'move. | ready' 'move. | wait 9' 'move. | wait 9 | settle 0.1 | expect 1C01:5B2D=02' 'A in. | pause 0.3 | hold 9'; run 1 w & until_log 'prompt step 1'; sleep 1; ok "ready step waits" "$(grep -c 'step 2' r/local/prompts/steps.log)" 0; o ready
   until_log 'prompt step 2'; sleep 0.4; o ready; until_log 'prompt step 3'; sleep 0.4; line '5B2D CHANGE 01 -> 02'; until_log 'step 4: A in: now'; o ready; wait; ok "ready ends a wait and a hold, a change ends a wait" "$(marks) $(took 'prompt step 1' 'end of the list' 1 8)" "$P 4: A in: now True"; }
