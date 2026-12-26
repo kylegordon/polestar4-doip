@@ -138,15 +138,15 @@ orders() {  # take every waiting order; returns 1 when the step under way must b
 leave() { ((HOLDING)) && mark "$(now_ms)" "prompt $(name "$CUR"): cut short"; HOLDING=0; }
 cut_early() { ((ASKED && !NOWED)) && mark "$(now_ms)" "prompt $(name "$CUR"): announced, cut before now"; ASKED=0; }
 quit() { leave; cut_early; [[ -z $FOLLOW ]] || { kill "$FOLLOW"; wait "$FOLLOW"; } 2>/dev/null; }
-WATCHLOG='' FOLLOW='' PART='' SEEN='' HIT=0 LOST=0 ASKED=0
+WATCHLOG='' FOLLOW='' PART='' SEEN='' HIT=0 LOST=0 HOLE=0 ASKED=0
 changes() {  # changes EXPECT [early]: read the new watch lines; 0 when one of them is the expected change
   local line e k v kind rest key
   HIT=0
   while :; do
     if IFS= read -r -t 0.02 -u 6 line; then line=$PART$line PART=''; else PART+=$line; break; fi
     read -r _ key kind rest <<<"$line"
-    [[ $key != ERROR* ]] || { LOST=1; note "the watch lost the car: $kind $rest"; }
-    [[ $key != connected: ]] || LOST=0
+    [[ $key != ERROR* ]] || { LOST=1 HOLE=1; note "the watch lost the car: $kind $rest"; }
+    [[ $key != connected: ]] || LOST=0   # HOLE stays: this step had a hole in its readings
     ((HIT)) && continue
     case "$kind" in CHANGE | MUTED | noisy) ;; *) continue ;; esac
     IFS=, read -ra e <<<"$1"
@@ -163,11 +163,12 @@ changes() {  # changes EXPECT [early]: read the new watch lines; 0 when one of t
   done
   ((HIT))
 }
+stale() { (($(date +%s) - $(stat -c %Y "$WATCHLOG" 2>/dev/null || echo 0) >= 60)); }   # is the watch still writing?
 await() {  # await STEP END_MS|"" : wait for the change, "ready" or the end. WHY = change | ready | timeout. 1 = cut by an order
   WHY='timeout'
   while [[ -z $2 ]] || (($(now_ms) < $2)); do
     orders || return 1
-    ((GO)) && { GO=0 WHY=ready; note "ready: $(name "$1")"; return 0; }
+    ((GO)) && { GO=0 WHY=ready; note "ready: $(name "$1")"; break; }
     if [[ -n ${EXPECT[$1]} ]] && { ((EARLY)) || changes "${EXPECT[$1]}"; }; then
       ((EARLY)) && note "changed before now: $(name "$1")"
       EARLY=0 WHY=change; note "change seen: $SEEN"
@@ -175,10 +176,12 @@ await() {  # await STEP END_MS|"" : wait for the change, "ready" or the end. WHY
     fi
     sleep 0.05
   done
-  orders || return 1
+  [[ $WHY == ready ]] || orders || return 1
   if [[ -n ${EXPECT[$1]} ]]; then
-    ((LOST)) && { HOLDING=0 WHY=lost; mark "$(now_ms)" "prompt $(name "$1"): the watch lost the car, do not count"; return 2; }
-    mark "$(now_ms)" "prompt $(name "$1"): no change seen"
+    changes "${EXPECT[$1]}" && { WHY=change; note "change seen: $SEEN"; return 0; }
+    stale && { LOST=1 HOLE=1; note "nothing written to $WATCHLOG for a minute"; }
+    ((HOLE)) && { HOLDING=0 WHY=lost; mark "$(now_ms)" "prompt $(name "$1"): the watch lost the car, do not count"; return 2; }
+    mark "$(now_ms)" "prompt $(name "$1"): $([[ $WHY == ready ]] && echo "ended by ready, ")no change seen" || return 2
   fi
 }
 until_ms() { while (($(now_ms) < $1)); do orders || return 1; sleep 0.05; done; orders; }
@@ -186,8 +189,8 @@ until_ms() { while (($(now_ms) < $1)); do orders || return 1; sleep 0.05; done; 
 say_late() { exec 9>>"$LOCK"; flock -w 15 9 && play "$1"; local rc=$?; exec 9>&-; return $rc; }
 step() {  # 0 done, 1 cut by an order, 2 not heard
   local i=$1 t EARLY=0 WHY
-  GO=0
-  [[ -n $WATCHLOG ]] && changes "${EXPECT[$i]}" "before the step"
+  GO=0 HOLE=0
+  [[ -n $WATCHLOG ]] && changes "${EXPECT[$i]}" "before the step" && note "not counted (before the step): $SEEN"
   ((LOST)) && { note "the watch has lost the car"; return 2; }
   exec 9>>"$LOCK" || return 2
   flock -w 15 9 || { note "another voice kept the sound"; return 2; }
@@ -241,7 +244,7 @@ case "${1:-}" in
       [[ -n ${4:-} ]] || die "this list follows readings: give the watch name, e.g. run $2 1 day_srs"
       for d in "$ROOT"/runs/*/watch-"$4".log; do [[ -r $d && ( -z $WATCHLOG || $d -nt $WATCHLOG ) ]] && WATCHLOG=$d; done
       [[ -n $WATCHLOG ]] || die "no watch log watch-$4.log"
-      (($(date +%s) - $(stat -c %Y "$WATCHLOG") < 60)) || die "nothing written to $WATCHLOG for a minute: is the watch running?"
+      ! stale || die "nothing written to $WATCHLOG for a minute: is the watch running?"
       for d in $(printf '%s\n' "${EXPECT[@]}" | tr , '\n' | sed 's/=.*//' | sort -u); do
         grep -qF -- " $d " "$WATCHLOG" || die "$d is not in $WATCHLOG"
       done

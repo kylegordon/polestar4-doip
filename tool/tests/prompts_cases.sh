@@ -107,6 +107,12 @@ $P 2: A out: now
 $P 2: A out: no change seen"; }
 c_x_lost() { steps "$S"; run 1 w & until_log 'step 1: A in: now'; echo '2026-12-26T12:00:00+00:00 ERROR connection lost' >>$W; until_log PAUSED; ok "watch lost: marked and paused" "$(marks)" "$P 1: A in: now
 $P 1: A in: the watch lost the car, do not count"; o stop; wait; }
+c_x_gap() { steps 'A in. | pause 0.3 | hold 1 | expect 1C01:5B2D=02'; run 1 w & until_log 'step 1: A in: now'; echo '2026-12-26T12:00:00+00:00 ERROR connection lost' >>$W; echo '2026-12-26T12:00:01+00:00 connected: 2 reads per pass' >>$W; until_log PAUSED
+  ok "a hole in the readings: do not count, even when the car is back" "$(marks | tail -1)" "$P 1: A in: the watch lost the car, do not count"; o stop; wait; }
+c_x_dead() { steps 'A in. | pause 0.3 | hold 1 | expect 1C01:5B2D=02'; run 1 w & until_log 'step 1: A in: now'; touch -d '-5 min' $W; until_log PAUSED
+  ok "the watch dies during a step: do not count" "$(marks | tail -1)" "$P 1: A in: the watch lost the car, do not count"; o stop; wait; }
+c_x_readymiss() { steps 'A in. | pause 0.3 | hold 9 | expect 1C01:5B2D=02'; run 1 w & until_log 'step 1: A in: now'; o ready; wait; ok "ready without the change is marked" "$(marks)" "$P 1: A in: now
+$P 1: A in: ended by ready, no change seen"; }
 c_x_old() { steps "$S"; touch -d '-5 min' $W; run 1 w; ok "a finished watch is refused" "$? $(marks 2>/dev/null)" "1 "; }
 c_x_during() { touch slow; steps 'A in. | pause 0.3 | hold 1 | settle 0.1 | expect 1C01:5B2D'; run 1 w & until_log 'prompt step 1'; for _ in {1..150}; do grep -q now.wav played && break; sleep 0.05; done; sleep 0.3; line '5B2D CHANGE 01 -> 02'; wait
   ok "a change while Now is spoken counts" "$(marks)" "$P 1: A in: now"; }

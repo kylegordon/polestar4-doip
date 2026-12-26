@@ -1,0 +1,6 @@
+# Bonnet, twice each way (watch with 1A01:42F2 in it). Parked. Each step goes on when bit 80 of the reading changes.
+repeat 2
+Open the bonnet. | pause 1 | hold 180 | expect 1A01:42F2=8?,1A01:42F2=9?,1A01:42F2=a?,1A01:42F2=b?,1A01:42F2=c?,1A01:42F2=d?,1A01:42F2=e?,1A01:42F2=f?
+Shut the bonnet. | pause 1 | hold 180 | expect 1A01:42F2=0?,1A01:42F2=1?,1A01:42F2=2?,1A01:42F2=3?,1A01:42F2=4?,1A01:42F2=5?,1A01:42F2=6?,1A01:42F2=7?
+end
+All steps are done. Thank you. | wait 1
