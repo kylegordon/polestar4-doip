@@ -10,9 +10,9 @@ New Provisional, Stronger, still Provisional, Corrections, Leads, Not found). Wi
 heading per module from catalogue/modules.yaml (a short group name when one heading covers several modules), in address order. Each signal is one bullet, "`MODULE:DID` plain name", in DID order,
 with the evidence as plain sub-bullets that name other signals in words, not codes. -->
 
-## 2026.12.23 - High voltage outside the battery and energy used confirmed; first full fault-code read
+## 2026.12.26 - Battery level, charging, climate, 12 V load and high voltage confirmed from three remote tests; first full fault-code read
 
-Two marked tests on this car, run remotely with the car parked, locked and unplugged. In the first, at night, climate and all four seat heaters were switched on and off twice from Home Assistant while the battery, charger and drive unit values were watched. The high-voltage system came on within seconds of each start and went off about five and a quarter minutes after each stop. Four full snapshots, two with it on and two with it off, were compared with every earlier snapshot to separate values that follow the high-voltage system from values that follow climate. The second, on the morning of 2026-12-23, switched climate alone on and off twice while those values were watched, and confirmed them.
+Three marked tests on this car, run remotely with the car parked and locked. The third, a day and a night on the wallbox, has its own sections below. The first two were done unplugged. In the first, at night, climate and all four seat heaters were switched on and off twice from Home Assistant while the battery, charger and drive unit values were watched. The high-voltage system came on within seconds of each start and went off about five and a quarter minutes after each stop. Four full snapshots, two with it on and two with it off, were compared with every earlier snapshot to separate values that follow the high-voltage system from values that follow climate. The second, on the morning of 2026-12-23, switched climate alone on and off twice while those values were watched, and confirmed them.
 
 **Now Confirmed**
 
