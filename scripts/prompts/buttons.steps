@@ -1,0 +1,14 @@
+# Steering wheel buttons, one round of 12. Parked. Run once for each group of readings; none is known to follow them yet.
+Press and hold the left pad centre button. | pause 2 | hold 20 | release | gap 15
+Press and hold the left top resume button. | pause 2 | hold 20 | release | gap 15
+Press and hold the left middle Pilot Assist button. | pause 2 | hold 20 | release | gap 15
+Press and hold the left bottom cancel button. | pause 2 | hold 20 | release | gap 15
+Press and hold the right pad up button. | pause 2 | hold 20 | release | gap 15
+Press and hold the right pad down button. | pause 2 | hold 20 | release | gap 15
+Press and hold the right pad left button. | pause 2 | hold 20 | release | gap 15
+Press and hold the right pad right button. | pause 2 | hold 20 | release | gap 15
+Press and hold the right pad centre button. | pause 2 | hold 20 | release | gap 15
+Press and hold the right top voice assistant button. | pause 2 | hold 20 | release | gap 15
+Press and hold the right middle panel view button. | pause 2 | hold 20 | release | gap 15
+Press and hold the right bottom panel menu button. | pause 2 | hold 20 | release | gap 15
+All steps are done. Thank you. | wait 1

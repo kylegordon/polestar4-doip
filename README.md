@@ -57,6 +57,8 @@ The image has no git, so the tracked-file list is passed in (`.site-files` and `
 | `scripts/drive-watch.sh` | Fast watch list for a drive (power, speed, gear, lamps, steering, chassis mode, matrix headlamps) |
 | `scripts/announce.sh` | Speaks one recorded line on the in-car laptop, chime first, with no internet: `scripts/announce.sh "Fast watch running."`. Returns at once and never fails its caller; a line that is not in `scripts/announce/phrases.txt` is logged, not spoken |
 | `scripts/announce-render.sh` | Makes the recordings in `local/announce/wav/` from `scripts/announce/phrases.txt` (Docker). Voice: Piper `en_GB-alba-medium`, trained on [CC BY 4.0 recordings](https://datashare.ed.ac.uk/handle/10283/3270) |
+| `scripts/prompts.sh` | Speaks the steps of a hands-on test one at a time ("Fasten the driver's belt." ... "Now.") and writes the time of each "now" next to the recording. A step can go on as soon as its reading changes in the running watch. Parked only; it never talks to the car. `check` lists the steps and `run` speaks them; the rest of its use is at the top of the file |
+| `scripts/prompts-render.sh` | Makes the recordings for `scripts/prompts/*.steps` in `local/prompts/wav/`, with the same voice (Docker) |
 | `scripts/pcap_uds.py` | Offline decoder for DoIP/UDS in pcap files |
 | `scripts/patterns.txt` | The identifying-content patterns, shared by the prepublish check and the public site's output scan |
 | `scripts/prepublish-check.sh` | Fails if anything identifying (VIN, SIM or modem IDs, phone numbers, raw runs, pcaps) is tracked, or if `docs/did-map.csv` or `docs/coverage.csv` is stale where `runs/` exists |

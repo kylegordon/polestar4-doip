@@ -1,0 +1,8 @@
+#!/bin/bash
+# Play one file through the car over Bluetooth (the login screen's sound server holds the link); the laptop speaker if that fails.
+W=/tmp/p4-prompt-wav; F=$W/$(basename "$1"); G=$(id -u Debian-gdm)
+cmp -s "$1" "$F" || { mkdir -p "$W"; cp "$1" "$F"; chmod 755 "$W"; chmod 644 "$F"; }
+g() { sudo -n -u Debian-gdm XDG_RUNTIME_DIR="/run/user/$G" timeout 11 "$@"; }
+T=$(g pw-cli ls Node 2>/dev/null | grep -oE 'bluez_output[^"]*' | head -1)
+[[ -n $T ]] && g pw-play --target "$T" --volume 0.7 "$F" && exit 0
+exec aplay -q -D plughw:CARD=PCH "$1"
