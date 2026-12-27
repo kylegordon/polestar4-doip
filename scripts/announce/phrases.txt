@@ -58,3 +58,5 @@ Switch failed.
 Another job is running. Nothing changed.
 Mark saved.
 Mark failed.
+Driver assistance group. Slow reads.
+Driver assistance reads finished.
