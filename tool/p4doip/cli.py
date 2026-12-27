@@ -1,9 +1,11 @@
 """p4 — read-only DoIP discovery tools for the Polestar 4. See README.md."""
 import argparse
+import collections
 import contextlib
 import csv
 import datetime
 import glob
+import itertools
 import json
 import math
 import os
@@ -16,7 +18,7 @@ from typing import Callable, NoReturn
 
 import yaml
 
-from . import __version__, analysis, decode, hazards, identity, sessions, store
+from . import __version__, analysis, decode, faults, hazards, identity, sessions, store
 from .client import (NACK_UNKNOWN_TARGET, ActivationRefused, BlockedRead, CautionedRead, ConnectionLost, DoIP, FunctionalTarget,
                      Result, blocked_reason, caution_reason, is_functional, is_transient, nrc_name)
 from .privacy import MASKED_DIDS  # noqa: F401 - re-exported (see below)
@@ -1225,44 +1227,86 @@ def dtc_records(data: bytes) -> list[bytes]:
     return [body[i:i + 4] for i in range(0, len(body) - 3, 4)]
 
 
+def dtc_codes(text: str, option: str) -> list[bytes]:
+    """The 3-byte codes of a comma-separated option value."""
+    out = []
+    for word in text.split(","):
+        try:
+            code = bytes.fromhex(word)
+        except ValueError:
+            raise SystemExit("%s needs a 3-byte hex DTC, e.g. D12345" % option)
+        if len(code) != 3:
+            raise SystemExit("%s needs exactly 3 bytes (6 hex digits), e.g. D12345" % option)
+        out.append(code)
+    return out
+
+
 def cmd_dtc(args):
-    """Stored (19 02 FF) and supported (19 0A) DTCs, optionally a freeze frame (19 04); names from
+    """Stored (19 02 FF) and supported (19 0A) DTCs; or one code's freeze frame (19 04) or extended data records (19 06); names from
     catalogue/dtc.yaml. What a module monitors hints at what it is."""
     names = decode.load_dtcs() if getattr(args, "names", False) else {}
-    freeze = None
-    if args.freeze:
-        try:
-            freeze = bytes.fromhex(args.freeze)
-        except ValueError:
-            raise SystemExit("--freeze needs a 3-byte hex DTC, e.g. D12345")
-        if len(freeze) != 3:
-            raise SystemExit("--freeze needs exactly 3 bytes (6 hex digits), e.g. D12345")
+    if sum(bool(x) for x in (args.freeze, args.extended, args.frames)) > 1:
+        raise SystemExit("--freeze, --extended and --frames are separate reads: give one of them")
+    if args.record is not None and not args.extended:
+        raise SystemExit("--record goes with --extended")
+    record = 0xFF if args.record is None else args.record
+    if not 1 <= record <= 0xFF:
+        raise SystemExit("--record needs a number from 01 to FF (FF = every record)")
+    single = [("freeze", b"\x19\x04" + c + b"\xff", None) for c in dtc_codes(args.freeze, "--freeze")] if args.freeze else []
+    single += [("extended", b"\x19\x06" + c + bytes([record]), None) for c in dtc_codes(args.extended, "--extended")] if args.extended else []
+    tgts = targets(args)
+    earlier = faults.load(store.root(), {"%04X" % t for t in tgts}) if args.frames else None
     link = Link(args)
     out = []
-    for tgt in targets(args):
-        jobs = ([("freeze", b"\x19\x04" + freeze + b"\xff")] if freeze
-                else [("stored", b"\x19\x02\xff"), ("supported", b"\x19\x0a")])
-        for kind, req in jobs:
-            r = link.do("request", tgt, req, 3.0)
-            rec = {"t": store.stamp(), "kind": kind, "status": r.status}
-            if r.status == "ok":
-                recs = dtc_records(r.data)
-                rec["raw"] = r.data.hex()
-                if kind != "freeze":
-                    rec["dtcs"] = [{"dtc": d[:3].hex().upper(), "status": "%02X" % d[3]} for d in recs]
-                if not getattr(args, "json", False):
-                    print("%04X %s: %d DTCs" % (tgt, kind, len(recs)) if kind != "freeze"
-                          else "%04X freeze %s: %s" % (tgt, args.freeze.upper(), r.data.hex()))
-                    for d in recs:
-                        label = names.get(int.from_bytes(d[:3], "big"), {}).get("name", "")
-                        print("  %s status %02X (%s)%s" % (d[:3].hex().upper(), d[3], dtc_status(d[3]),
-                                                          "  " + label if label else ""))
+    say = (lambda *a: None) if getattr(args, "json", False) else print
+
+    def ask(tgt: int, kind: str, req: bytes, bits: int | None) -> dict[str, int] | None:
+        """One request, printed and saved; the codes of an answered list."""
+        r = link.do("request", tgt, req, 3.0)
+        rec = {"t": store.stamp(), "kind": kind, "status": r.status}
+        codes = None
+        if kind in ("freeze", "extended"):
+            what = "%s %s" % (kind, req[2:5].hex().upper())
+            rec["dtc"] = req[2:5].hex().upper()  # a refusal does not name the code
+            if bits is not None:
+                rec["dtc_status"] = "%02X" % bits
+            if kind == "extended":
+                rec["record"] = "%02X" % req[5]
+        else:
+            what = kind
+        if r.status == "ok":
+            rec["raw"] = r.data.hex()
+            if kind == "freeze":
+                say("%04X %s: %s" % (tgt, what, r.data.hex() if bits is None else "%d bytes" % len(r.data)))
+            elif kind == "extended":
+                say("%04X %s: %s" % (tgt, what, "status %02X, records %s" % (r.data[5], r.data[6:].hex() or "none")
+                                     if len(r.data) > 5 else r.data.hex()))
             else:
-                if not getattr(args, "json", False):
-                    print("%04X %s: %s" % (tgt, kind, r.text()))
-                rec["code"] = None if r.code is None else "%02X" % r.code
-            store.append_jsonl(os.path.join(store.run_dir(), "dtc-%04X.jsonl" % tgt), rec)
-            out.append(rec)
+                recs = dtc_records(r.data)
+                codes = faults.records(r.data)
+                rec["dtcs"] = [{"dtc": d[:3].hex().upper(), "status": "%02X" % d[3]} for d in recs]
+                say("%04X %s: %d DTCs" % (tgt, what, len(recs)))
+                for d in recs:
+                    label = names.get(int.from_bytes(d[:3], "big"), {}).get("name", "")
+                    say("  %s status %02X (%s)%s" % (d[:3].hex().upper(), d[3], dtc_status(d[3]), "  " + label if label else ""))
+        else:
+            say("%04X %s: %s" % (tgt, what, r.text()))
+            rec["code"] = None if r.code is None else "%02X" % r.code
+        store.append_jsonl(os.path.join(store.run_dir(), "dtc-%04X.jsonl" % tgt), rec)
+        out.append(rec)
+        return codes
+
+    for tgt in tgts:
+        if single:
+            for job in single:
+                ask(tgt, *job)
+            continue
+        lists = [ask(tgt, kind, req, None) for kind, req in (("stored", b"\x19\x02\xff"), ("supported", b"\x19\x0a"))]
+        if earlier:  # some modules answer only one of the two
+            codes = next((c for c in lists if c is not None), {})
+            mod = "%04X" % tgt
+            for code in faults.frames_due(codes, earlier.frames.get(mod, []), earlier.reads.get(mod, []), time.time()):
+                ask(tgt, "freeze", b"\x19\x04" + bytes.fromhex(code) + b"\xff", codes[code])
     link.close()
     if getattr(args, "json", False):
         print(json.dumps(out, indent=1, sort_keys=True))
@@ -2825,6 +2869,102 @@ def cmd_dtcdiff(args):
         print(json.dumps({"day_a": day_a, "day_b": day_b, "modules": doc}, indent=1, sort_keys=True))
 
 
+def cmd_dtclog(args):
+    """Every fault code status seen in runs/, over time: real changes apart from those a new cycle makes (status 40 on a wake), and when
+    each code was set, from its freeze frame's clock and odometer (offline)."""
+    want = {"%04X" % t for t in targets(args)} if args.targets else None
+    code = args.code.upper() if args.code else None
+    if code and not re.fullmatch(r"[0-9A-F]{6}", code):
+        raise SystemExit("--code needs 6 hex digits, e.g. D12345")
+    saved = faults.load(store.root(), want)
+    mods = sorted(set(saved.reads) | set(saved.silent) | set(saved.frames))
+    if not mods:
+        raise SystemExit("no fault code reads in runs/ for that; run ./p4 dtc first")
+    names = decode.load_dtcs()
+    clock = faults.CarClock(faults.clock_points(store.root()) if any(f.status == "ok" for fs in saved.frames.values() for f in fs) else [])
+    didmap = load_didmap() if os.path.exists(os.path.join(store.root(), "docs", "did-map.csv")) else {}
+    titles = {"%04X" % a: name for a, name in catalogue_modules().items()}
+
+    def at(t: float, form: str = "%Y-%m-%d %H:%M") -> str:
+        return datetime.datetime.fromtimestamp(t).strftime(form)
+
+    def named(c: str) -> str:
+        name = names.get(int(c, 16), {}).get("name", "")
+        return "%s (%s)" % (c, name) if name else c
+
+    doc = []
+    for mod in mods:
+        reads = saved.reads.get(mod, [])
+        changes = [s for s in faults.steps(reads) if code in (None, s.code)]
+        history = {c: seen for c, seen in faults.history(reads).items() if code in (None, c)}
+        failed = {c: seen[-1][1] for c, seen in history.items() if seen[-1][1] & faults.FAILED}
+        frames = [f for f in saved.frames.get(mod, []) if code in (None, f.code)]
+        if code and not history and not frames:
+            continue
+        lengths = faults.lengths_for(didmap, mod)
+        dated: dict[tuple, dict] = {}
+        for f in frames:
+            for snap in faults.snapshots(f.data, lengths) if f.status == "ok" else []:
+                if (f.code, snap.record, snap.values.get(faults.CLOCK_DID)) in dated:
+                    continue  # the same frame read again: the first read sets the tighter limit on its time
+                raw, km = snap.values.get(faults.CLOCK_DID), snap.values.get(faults.ODOMETER_DID)
+                km = None if km and set(km) == {0xFF} else km
+                c = faults.clock_seconds(raw) if raw else None
+                when = clock.when(c) if c is not None else None
+                if when and when[0] > f.t + faults.CarClock.GAP:
+                    when = None  # later than the read itself: not a time on this clock
+                elif when and when[1] > f.t + faults.CarClock.GAP:
+                    when = when[0], when[0]  # the clock stopped only after this read
+                dated[(f.code, snap.record, raw)] = {
+                    "code": f.code, "record": "%02X" % snap.record, "from": when and when[0], "to": when and when[1],
+                    "km": int.from_bytes(km, "big") if km else None, "whole": snap.whole,
+                    "before_clock": bool(c is not None and clock.first is not None and c < clock.first)}
+        sets = sorted(dated.values(), key=lambda d: (d["from"] or 0, d["code"], d["record"]))
+        undated = sorted(set(failed) - {d["code"] for d in sets if d["from"]})
+        again = sorted(faults.failed_again(reads, frames) & set(failed))
+        got = {f.code for f in frames if f.status == "ok"}
+        asked = collections.Counter(f.code for f in frames if f.code not in got)
+        doc.append({"module": mod, "reads": len(reads), "refused_or_unanswered": saved.silent.get(mod, 0), "set": sets, "failed_not_dated": undated, "failed_again": again,
+                    "codes": {c: [{**s, "status": "%02X" % s["status"]} for s in faults.spans(seen)] for c, seen in history.items()
+                              if any(v for _, v in seen)},
+                    "changes": [{"code": s.code, "from": "%02X" % s.old, "to": "%02X" % s.new, "after": s.after, "by": s.by, "real": s.real, "same_read": s.lists,
+                                 "what": faults.words(s.old, s.new) if s.real else "new cycle"} for s in changes]})
+        if args.json:
+            continue
+        span = ", %s to %s" % (at(reads[0].t), at(reads[-1].t)) if reads else ""
+        print("%s %s: %d lists read%s%s" % (mod, titles.get(mod, ""), len(reads), span,
+                                            "; %d refused or not answered" % saved.silent[mod] if saved.silent.get(mod) else ""))
+        for (after, by, old, new), group in itertools.groupby((s for s in changes if s.real or args.all), key=lambda s: (s.after, s.by, s.old, s.new)):
+            codes = [s.code for s in group]
+            label = faults.words(old, new) if faults.real_change(old, new) else "new cycle"
+            if by - after < 5:
+                label += " (or the two lists of one read disagree)"
+            print("  %s -> %s  %02X -> %02X %s: %s" % (at(after), at(by), old, new, label, ", ".join(named(c) for c in codes)))
+        quiet = {s.code for s in changes if not s.real}
+        if quiet and not args.all:
+            print("  new cycle only (bits 40, 10 and 02): %d codes, %d changes" % (len(quiet), sum(not s.real for s in changes)))
+        if code:
+            for c, seen in history.items():
+                print("  %s: %s" % (named(c), "; ".join("%02X %s to %s (%d reads)" % (s["status"], at(s["first"]), at(s["last"]), s["reads"])
+                                                        for s in faults.spans(seen))))
+        for d in sets:
+            if d["from"] is None:
+                when = "no usable clock in the freeze frame"
+            elif d["to"] - d["from"] > 1:
+                when = "between %s and %s (the car's clock stopped in between)" % (at(d["from"]), at(d["to"]))
+            else:
+                when = at(d["from"], "%Y-%m-%d %H:%M:%S") + (" or earlier (before the first saved clock reading)" if d["before_clock"] else "")
+            print("  set %s: %s, record %s%s" % (when, named(d["code"]), d["record"], ("" if d["km"] is None else ", %d km" % d["km"]) + ("" if d["whole"] else "; rest of the frame not read (unknown lengths)")))
+        if undated:
+            print("  failed, not dated: %s" % ", ".join("%s %02X%s" % (c, failed[c], " (asked %d times, no frame)" % asked[c] if asked[c] else "") for c in undated))
+        if again:
+            print("  failed again since the last freeze frame read: %s" % ", ".join("%s %02X" % (c, failed[c]) for c in again))
+    if args.json:
+        print(json.dumps(doc, indent=1, sort_keys=True))
+    elif not doc:
+        print("%s: in no saved list" % code)
+
+
 def cmd_signals(args):
     sigs = decode.load()
     if getattr(args, "json", False):
@@ -3171,7 +3311,11 @@ def main(argv=None):
     s = sub.add_parser("dtc", help="read stored and supported DTCs")
     s.add_argument("targets", nargs="+", help="module addresses, or 'all'")
     s.add_argument("--names", action="store_true", help="label codes from catalogue/dtc.yaml")
-    s.add_argument("--freeze", metavar="DTC", help="also/only read the freeze frame for this 3-byte DTC (19 04)")
+    s.add_argument("--freeze", metavar="DTC[,DTC]", help="read only the freeze frame of these 3-byte DTCs (19 04)")
+    s.add_argument("--extended", metavar="DTC[,DTC]", help="read only the extended data records of these 3-byte DTCs (19 06)")
+    s.add_argument("--record", type=hexint, metavar="NN", help="with --extended: one record number, hex (default FF, every record)")
+    s.add_argument("--frames", action="store_true",
+                   help="after the lists, read the freeze frame of each code that failed and has no saved one since its status changed, or is failing in this cycle")
     s.add_argument("--json", action="store_true", help="machine-readable output")
     s.set_defaults(fn=cmd_dtc)
 
@@ -3320,6 +3464,13 @@ def main(argv=None):
     s.add_argument("--day-b", metavar="YYYY-MM-DD", help="second day (default: latest with a dtc file)")
     add_json(s)
     s.set_defaults(fn=cmd_dtcdiff)
+
+    s = sub.add_parser("dtclog", help="fault code statuses over time, and when each code was set (offline)")
+    s.add_argument("targets", nargs="*", help="module addresses, or 'all' (default: every module with fault code reads)")
+    s.add_argument("--code", metavar="DTC", help="one 3-byte code: every status it had")
+    s.add_argument("--all", action="store_true", help="also list the changes a new cycle makes (bits 40, 10 and 02)")
+    add_json(s)
+    s.set_defaults(fn=cmd_dtclog)
 
     s = sub.add_parser("ranges", help="suggested --ranges specs from answered DIDs (offline)")
     s.add_argument("--module", type=hexint, help="one module (default: every module in docs/did-map.csv)")

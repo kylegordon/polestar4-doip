@@ -27,7 +27,7 @@ GATE_DIDS = ("1201:D938", "1631:D003", "1635:4802", "1011:FD50")
 PLAN = re.compile(r"drive plan: 40 km/h: ([a-z0-9 ]+); 90 km/h: ([a-z0-9 ]+);")
 DECIDED = re.compile(r"suite choice: |suite cut to |car is charging: |scan \S+: start$|tyre snapshot \((?:drive|parked)\): start |"
                      r"CEM scan while moving: start|key card test: |tyre snapshot: due in |drive starts near |tyre snapshot \(drive\): not complete|"
-                     r"1301 drive read \d|1301 drive reads: ended|watch (?!charge|keycard)\w+: start ")
+                     r"1301 drive read \d|1301 drive reads: ended|fault codes: (?:start|giving up)|watch (?!charge|keycard)\w+: start ")
 CUT = re.compile(r"suite choice: (\w+) for (\d+)s (.*) \(cut: nearing (home|the destination)\)")
 HOME_M, ARRIVE_M = 1000, 1500  # the library's zone sizes
 RULES_SINCE = datetime(2026, 12, 14, 19, 24)  # the choice rules in the library; earlier drives followed older ones
@@ -40,6 +40,7 @@ class Gate:
     logged: list[str] = field(default_factory=list)  # decisions, in the replay's wording
     slot: str = ""
     missed: str = ""
+    nofault: str = ""  # modules the fault code read missed, or "stop": it was stopped, which is not a try
     moved: bool = False  # the runner made its last-moved file here, whatever drives came before
     then: str = ""  # wide 1301 pass at this gate: SPEED:POSITION of the last gate read inside it
     then_secs: int = 0  # and how long after this gate the suite was chosen
@@ -50,6 +51,7 @@ class Gate:
     def line(self, t: int, pos: str | None = None) -> str:
         gear, speed, cur, gps = (self.reads.get(d, "-") for d in GATE_DIDS)
         extra = (f" slot={self.slot}" if self.slot else "") + (f" missed={self.missed}" if self.missed else "")
+        extra += f" nofault={self.nofault}" if self.nofault else ""
         extra += (" then=parked" if self.no_suite else f" then={self.then}:{self.then_secs}" if self.then else "") + (" wide=ended" if self.wide_ended else "")
         return f"gate {t} {gear} {speed} {cur} {gps if pos is None else pos}{extra}"
 
@@ -68,6 +70,7 @@ class Session:
     tyre_after: str = ""
     tyre_mods: str = ""
     tyres: bool = False
+    faults: bool = False
     gates: list[Gate] = field(default_factory=list)
 
 
@@ -96,6 +99,8 @@ def decision(text: str) -> str:
         return f"scan {m[1]}"
     if m := re.match(r"tyre snapshot \((drive|parked)\): start ([0-9A-F ]+?) \(", text):
         return f"tyres-{m[1]} {m[2]}"
+    if m := re.match(r"fault codes: start (\d+) modules", text):
+        return f"faults {m[1]}"
     if text.startswith("CEM scan"):
         return "cem-scan"
     if text.startswith("1301 drive reads: ended (drive over"):
@@ -113,7 +118,7 @@ def read_sessions(days: list[Path]) -> list[Session]:
     plan = ("", "")
     used = 0
     in_pass = False  # inside a wide 1301 pass the runner reads the gate after every four DIDs, only for speed and position
-    tyres = False  # the tyre snapshots exist from their first line in a log
+    tyres = faults = False  # the tyre snapshots and the fault code reads exist from their first line in a log
     for d in days:
         if not (d / "unattended.log").exists():
             continue
@@ -133,7 +138,7 @@ def read_sessions(days: list[Path]) -> list[Session]:
                 if in_pass:
                     sessions[-1].gates[-1].no_suite = True
                 in_pass = False
-                sessions.append(Session(t, mid=plan[0], fast=plan[1], tyres=tyres))
+                sessions.append(Session(t, mid=plan[0], fast=plan[1], tyres=tyres, faults=faults))
                 plan = ("", "")  # every start writes its own
                 continue
             if not sessions:
@@ -141,6 +146,8 @@ def read_sessions(days: list[Path]) -> list[Session]:
             s = sessions[-1]
             if text.startswith("tyre snapshot"):
                 s.tyres = tyres = True
+            if text.startswith("fault codes: start"):
+                s.faults = faults = True
             slow = text.startswith("1301 slow reads: ")
             if DECIDED.match(text) or slow:  # any other line may be older than the gate read in the same second
                 while used < len(gates) and gates[used].t <= t:
@@ -166,6 +173,10 @@ def read_sessions(days: list[Path]) -> list[Session]:
             if m := re.match(r"tyre snapshot \((?:drive|parked)\): incomplete, missing (.*)", text):
                 if s.gates:
                     s.gates[-1].missed = m[1].replace(" ", ",")
+            if (m := re.match(r"fault codes: incomplete, missing (.*)", text)) and s.gates:
+                s.gates[-1].nofault = m[1].replace(" ", ",")
+            if text.startswith("fault codes: exit 130") and s.gates:
+                s.gates[-1].nofault = "stop"
             if not DECIDED.match(text):
                 continue
             what = decision(text)
@@ -225,7 +236,11 @@ def full_replay(sessions: list[Session], zone: dict[str, str]) -> list[tuple[Gat
     lines = [f"set {k} {v}" for k, v in zone.items()]
     order: dict[int, Gate] = {}
     done, mob = "", False
+    count = 0
     for s in sessions:
+        count = next((int(x.split()[1]) for g in s.gates for x in g.logged if x.startswith("faults ")), count)  # a start asks for all of them first
+        if s.faults:
+            lines.append("faults " + " ".join(f"M{i}" for i in range(count)))  # how many matters, not which
         lines += session_lines(s)
         if any("cem-scan" in g.logged for g in s.gates):
             lines.append("flag cem off")
@@ -415,7 +430,7 @@ def fixture(d: Drive, zone: dict[str, str], part: slice) -> str:
         out.append(Gate(g.t, shown, missed=g.missed).line(t, word))  # no scan slot: that is the scan list's business, not the drive's
         secs = int((gates[i + 1].t - g.t).total_seconds()) if i + 1 < len(gates) else 0
         for x in g.logged:
-            if x.startswith(("scan ", "watch ")):
+            if x.startswith(("scan ", "watch ", "faults ", "fault codes: ")):  # a fixture's runner reads no fault codes
                 continue
             if m := CUT.match(x):
                 made_up = max(60, int(word.split("-")[1]))

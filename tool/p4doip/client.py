@@ -316,6 +316,8 @@ class DoIP:
             return None  # reply for another DID
         if uds[0] in (0x19, 0x10) and resp[1:2] != uds[1:2]:
             return None  # reply for another sub-function
+        if uds[0] == 0x19 and uds[1:2] in (b"\x04", b"\x06") and resp[2:5] != uds[2:5]:
+            return None  # reply about another fault code
         return "ok"
 
     # -- requests ---------------------------------------------------------

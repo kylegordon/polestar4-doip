@@ -10,6 +10,14 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 - `./p4 watch` with every DID taken out by `--hide` stops with "nothing left to watch"; it used to read nothing in a loop.
 - One difference that is meant: what goes by the age of the log file now moves with every pass. In `scripts/prompts.sh` a list with `expect` pauses when the watch log has not been written for a minute; a watch that is reading quiet values no longer looks stopped. A minute of passes with no read answered counts as that silence (timed from the lines, so it also counts when it ended before the step did), such a pass does not end one, and a list is refused when the log's last line is a pass with no answer. On the private status site the watch's age and the "no active watch" text follow the last pass, not the last change.
 
+## 2026-12-27 - Fault codes over time
+
+- `./p4 dtclog` (`tool/p4doip/faults.py`): a timeline per module and code from every fault code list in `runs/`, `./p4 xscan`'s lists before and after a scan included. Changes that only a new cycle makes (bits 40, 10 and 02) are counted apart from real ones. Codes are dated from their freeze frames; the car's clock is matched to real time from the `DD00` values in watches and scans, and a date that falls where that clock stopped is given as a range.
+- `./p4 dtc`: `--frames` reads the freeze frames still missing, `--extended DTC` the extended data records (`19 06`), and `--freeze` takes several codes. A freeze frame record now names its code when there is no answer.
+- `tool/p4doip/client.py`: a late reply about one fault code is no longer taken as the answer about the next.
+- `tool/p4doip/sim.py`: chosen stored lists, extended data records, and modules or codes that do not answer.
+- `scripts/suite-choice.sh`: a fault code read at the first gate in Park after each drive and once a day, for a runner that sets `FAULTS_FILE`; the replay follows it. Not yet deployed to the car.
+
 ## 2026-12-27 - The unattended runner's suite choice is tested
 
 - `scripts/suite-choice.sh`: the runner's decisions at each gate (Park, charging, zones, speed bands, tyre snapshot and slow `1301` reads), taken out of the untracked runner with no change in what they decide, for it to source. No positions or watch lists in it. The runner in the car still has its own copy until the version that sources this is deployed.

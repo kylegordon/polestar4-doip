@@ -83,6 +83,16 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
   - 779 of them were compared under a 40 mph limit and at a 70 mph cruise.
   - Of the 132 readings on the driver assistance computer (Mobileye), four were read while moving; none is the limit.
 
+**Fault codes**
+
+- Ten more fault codes dated from the clock and odometer in their freeze frames, on eight modules, from 2026-11-23 to 2026-12-24.
+  - The key receiver's (`1015`) 503448 was set in the second the car pulled away. Its 9B4835 was set on two drives, 11 days apart.
+  - The five on the doors (`1A12`, `1A13`, `1A21`, `1A22`) are from 2026-11-24 to 2026-12-17.
+  - One on the front radar (`1344`) and one on `1675` were set with the car parked and unlocked, and one on the body controller (`1A01`) with it parked at night.
+- The car's clock lost 20 min 38 s during the software update of 2026-11-22. Before and after it, it stays within 10 s of the laptop's clock for weeks.
+- 1,856 of 1,953 fault code status changes from one list to the next only moved the bits that say whether a check has run yet, which start again at a wake. The airbag module, headlamps, driver's door and interior lighting do this most, with no code failing.
+- 64 codes on `1614` had their stored results reset between 2026-12-22 and 2026-12-25.
+
 ## 2026.12.27 - Every seat belt, every seat, the doors, the bonnet, the tailgate and the key in range
 
 27 signals Confirmed, 3 Provisional, 16 leads. No other airbag module reading followed the belts or seats, and its fault codes did not change.

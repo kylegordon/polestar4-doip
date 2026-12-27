@@ -7,7 +7,7 @@ Behaviour copied from what the car did on 2026-11-10:
 - only one tester connection at a time: a second one is dropped
 
 Knobs (pending, stale, delay, ignore, silent, knockout, knockout_drop, nack_dids, script, drop_after, activation_code,
-nack_code, alive_check_next) let tests reproduce awkward timing a real gateway can show.
+nack_code, alive_check_next, stored_silent, no_dtc_reply) let tests reproduce awkward timing a real gateway can show.
 """
 import socket
 import struct
@@ -26,7 +26,11 @@ class SimGateway:
         self.pending_count: dict[tuple[int, int], int] = {}  # ... this many times (default 1)
         self.nrc_script: dict[tuple[int, int], list[int]] = {}  # negative responses served in order
         self.supported: dict[int, list[bytes]] = {}  # 19 0A: 4-byte DTC records per module (default NRC 12)
+        self.stored: dict[int, list[bytes]] = {}  # 19 02: 4-byte DTC records per module (default: one, D12345 status 08)
         self.freeze: dict[tuple[int, int], bytes] = {}  # (module, DTC) -> 19 04 extra bytes
+        self.extended_data: dict[tuple[int, int], dict[int, bytes]] = {}  # (module, DTC) -> 19 06 record number -> its bytes
+        self.stored_silent: set[int] = set()         # modules that never answer 19 02
+        self.no_dtc_reply: set[tuple[int, int]] = set()  # (module, DTC): a 19 04 or 19 06 about it is never answered
         self.stale: set[tuple[int, int]] = set()     # send an unrelated positive reply first
         self.delay: dict[tuple[int, int], float] = {}  # final answer arrives this many seconds late
         self.ignore: set[tuple[int, int]] = set()    # DIDs a live module never answers
@@ -162,6 +166,10 @@ class SimGateway:
             return out
         if key in self.ignore:
             return out
+        if uds[:1] == b"\x19" and (target, int.from_bytes(uds[2:5], "big")) in self.no_dtc_reply:
+            return out
+        if uds[:2] == b"\x19\x02" and target in self.stored_silent:
+            return out
         if key in self.stale:
             out.append((0, frame(0x8001, struct.pack(">HH", target, tester) + b"\x62\xff\xff\xaa")))
         if key in self.pending:
@@ -213,7 +221,7 @@ class SimGateway:
                 val = bytes.fromhex(seq.pop(0) if len(seq) > 1 else seq[0])
             return b"\x62" + uds[1:3] + val if val is not None else b"\x7f\x22\x31"
         if sid == 0x19 and uds[1:2] == b"\x02":
-            return b"\x59\x02\xff" + bytes.fromhex("d1234508")  # one stored DTC
+            return b"\x59\x02\xff" + b"".join(self.stored.get(addr, [bytes.fromhex("d1234508")]))
         if sid == 0x19 and uds[1:2] == b"\x0a":
             recs = self.supported.get(addr)
             if recs is not None:
@@ -224,6 +232,14 @@ class SimGateway:
             extra = self.freeze.get((addr, dtc))
             if extra is not None:
                 return b"\x59\x04" + uds[2:5] + b"\x08\x01\x01" + extra
+            return b"\x7f\x19\x31"
+        if sid == 0x19 and uds[1:2] == b"\x06":
+            if len(uds) != 6:
+                return b"\x7f\x19\x13"
+            recs = self.extended_data.get((addr, int.from_bytes(uds[2:5], "big")), {})
+            recs = recs if uds[5] == 0xFF else {n: v for n, v in recs.items() if n == uds[5]}
+            if recs:
+                return b"\x59\x06" + uds[2:5] + b"\x08" + b"".join(bytes([n]) + v for n, v in sorted(recs.items()))
             return b"\x7f\x19\x31"
         if sid == 0x19:
             return b"\x7f\x19\x12"

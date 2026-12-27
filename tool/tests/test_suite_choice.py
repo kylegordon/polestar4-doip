@@ -343,6 +343,82 @@ def test_scan_of_the_body_controller_while_moving_runs_once() -> None:
     assert got == ["idle", "watch", "cem-scan", "tyres-drive", "watch"]
 
 
+# --- fault codes -----------------------------------------------------------------------------------
+FAULTS = "faults 1601 1650"
+
+
+def faults(got: list[tuple[int, str]]) -> list[tuple[int, str]]:
+    return [(t, x) for t, x in got if x.startswith("fault")]
+
+
+def test_fault_codes_at_the_first_parked_gate_after_each_drive_and_once_a_day() -> None:
+    got = run(FAULTS, gate(0), gate(60), gate(120, "40"), gate(500), gate(560), gate(600, "40"), gate(900), gate(80000), gate(86400), gate(86460))
+    assert faults(got) == [(t, "faults 2") for t in (0, 500, 900, 80000)]  # the day changes at 79,200 s: T0 is 01:46:40
+
+
+def test_fault_codes_are_not_read_while_moving_or_by_a_runner_without_the_step() -> None:
+    assert faults(run(FAULTS, gate(0, "40"), gate(300, "- - -"), gate(400, "01 0000 4100"))) == []
+    assert faults(run(gate(0), gate(60, "40"), gate(300))) == []
+
+
+def test_modules_that_gave_no_fault_codes_are_asked_again_twice_ten_minutes_apart() -> None:
+    miss = "nofault=1650"
+    got = run(FAULTS, gate(0, more=miss), gate(599, more=miss), gate(600, more=miss), gate(1200, more=miss), gate(1800, more=miss), gate(1900, "40"), gate(2000))
+    assert faults(got) == [(0, "faults 2"), (600, "faults 1"), (1200, "faults 1"),
+                           (1200, "fault codes: giving up on 1650 until the next drive or day"), (2000, "faults 2")]
+    assert faults(run(FAULTS, gate(0, more=miss), gate(600), gate(1200))) == [(0, "faults 2"), (600, "faults 1")]
+
+
+def test_a_restart_neither_repeats_nor_loses_a_fault_code_read() -> None:
+    assert faults(run(FAULTS, gate(0), f"start {T0 + 60}", gate(60))) == [(0, "faults 2")]
+    assert faults(run(FAULTS, gate(0, more="nofault=stop"), f"start {T0 + 60}", gate(60), gate(120))) == [(0, "faults 2"), (60, "faults 2")]
+    assert faults(run(FAULTS, gate(0), gate(60, "40"), f"start {T0 + 100}", gate(100))) == [(0, "faults 2"), (100, "faults 2")]
+
+
+def test_no_empty_fault_code_read_when_the_result_cannot_be_saved(tmp_path: Path) -> None:
+    script = f"""log() {{ :; }}; TYRE_RETRY=0; MOVED_FILE={tmp_path}/moved; FAULTS_FILE={tmp_path}/none/faults; FAULT_MODS=(1601)
+. {ROOT}/scripts/suite-choice.sh; TYRE_RETRY=0
+faults_due && echo due; faults_tried 2>/dev/null; faults_due || echo "not due" """
+    assert subprocess.run(["bash", "-c", script], capture_output=True, text=True).stdout == "due\nnot due\n"
+
+
+def test_fault_codes_come_before_everything_else_in_park() -> None:
+    got = run(TYRES, FAULTS, f"start {T0}", f"moved {T0 - 20000}", *(gate(t, "00 0000 3f00", more="slot=1656:X") for t in (0, 60, 120, 180)), tyres=True)
+    assert steps(got) == ["tyres-parked", "charge", "scan"] and faults(got) == [(0, "faults 2")]
+
+
+def test_replay_of_logged_fault_code_reads(tmp_path: Path) -> None:
+    gates = [("10:00:01", "00", "0000", "far"), ("10:05:00", "01", "1639", "far"), ("10:10:03", "00", "0000", "far"), ("10:21:00", "00", "0000", "far")]
+    log = """10:00:01 fault codes: start 39 modules
+10:00:20 fault codes: exit 0, 39 of 39 modules answered, 12 freeze frames read
+10:05:00 suite choice: probe for 300s (speed 80 km/h)
+10:05:00 watch probe: start (300s, 1601:E450)
+10:10:03 fault codes: start 39 modules
+10:10:20 fault codes: exit 0, 38 of 39 modules answered, 0 freeze frames read
+10:10:20 fault codes: incomplete, missing 1A30
+10:21:00 fault codes: start 1 modules
+10:21:04 fault codes: exit 0, 1 of 1 modules answered, 0 freeze frames read"""
+    write_logs(tmp_path / "a", gates, log)
+    r = tool(tmp_path / "a")
+    assert r.returncode == 0 and "1 of 1 suite choices, 4 of 4 other decisions" in r.stdout, r.stdout + r.stderr
+    write_logs(tmp_path / "b", gates, log.replace("10:21:00 fault codes: start 1 modules\n", ""))
+    r = tool(tmp_path / "b")
+    assert r.returncode == 1 and "replayed ['faults 1']" in r.stdout
+    stopped = """10:00:01 fault codes: start 39 modules
+10:00:05 fault codes: exit 130, 3 of 39 modules answered, 0 freeze frames read
+10:05:00 fault codes: start 39 modules
+10:05:20 fault codes: exit 0, 37 of 39 modules answered, 0 freeze frames read
+10:05:20 fault codes: incomplete, missing 1A30 1012
+10:16:00 fault codes: start 2 modules
+10:16:04 fault codes: incomplete, missing 1012
+10:27:00 fault codes: start 1 modules
+10:27:04 fault codes: incomplete, missing 1012
+10:27:04 fault codes: giving up on 1012 until the next drive or day"""
+    write_logs(tmp_path / "c", [(t, "00", "0000", "far") for t in ("10:00:01", "10:05:00", "10:16:00", "10:27:00")], stopped)
+    r = tool(tmp_path / "c")
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
 # --- 1301 ------------------------------------------------------------------------------------------
 def test_slow_1301_reads_need_their_flag_and_30_s_and_end_in_park() -> None:
     moving = [gate(t, "10") for t in (60, 89, 90, 120, 150, 180)]

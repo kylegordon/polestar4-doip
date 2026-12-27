@@ -3,7 +3,8 @@
 # Functions only; the runner (local/unattended/run.sh, not in git) sources this file, so tool/tests/test_suite_choice.py
 # tests the code that runs in the car. Nothing here talks to the car or holds a position.
 # The runner sets, before calling: HOME_LL and DEST_LL ("lat lon"), ROT_FAST, ROT_MID, DRIVE_REQUIRED, GATED, SCANS, TYRE_MODS
-# and the flag files MOVED_FILE, TYRE_PARKED_FILE, CEM_FLAG, KEYCARD_FLAG, MOB_OK, MOBW_OK; and a log function.
+# and the flag files MOVED_FILE, TYRE_PARKED_FILE, CEM_FLAG, KEYCARD_FLAG, MOB_OK, MOBW_OK; and a log function. A runner that reads
+# fault codes also sets FAULT_MODS and FAULTS_FILE.
 # shellcheck disable=SC2034  # the runner reads the variables set here
 
 ARRIVE_M=${ARRIVE_M:-1500}  # arrival zone radius round DEST_LL
@@ -161,6 +162,23 @@ tyre_parked_due() {  # once a day, not within TYRE_COLD seconds of the last gate
   ((TYRE_P_TRIES < 3)) && ((TYRE_P_TRIES == 0 || SECONDS - TYRE_P_LAST >= TYRE_RETRY))
 }
 
+# --- fault code timing ------------------------------------------------------------------------------
+# At the first gate in Park after each drive and once a day. FAULTS_FILE holds the day and the last moving gate that the last complete
+# read answered for, so a restart neither repeats nor loses one. Modules that did not answer are asked again TYRE_RETRY apart, 3 tries in all.
+FAULTS_FOR="" FAULTS_LEFT=() FAULTS_TRIES=0 FAULTS_LAST=0
+faults_due() {
+  [[ -n ${FAULTS_FILE:-} ]] || return 1  # a runner without the step
+  local now; now="$(date +%F) $(stat -c %Y "$MOVED_FILE" 2>/dev/null || echo 0)"
+  [[ $(cat "$FAULTS_FILE" 2>/dev/null) == "$now" ]] && return 1
+  [[ $FAULTS_FOR == "$now" ]] || { FAULTS_FOR=$now; FAULTS_LEFT=("${FAULT_MODS[@]}"); FAULTS_TRIES=0; }
+  ((FAULTS_TRIES < 3 && ${#FAULTS_LEFT[@]})) && ((FAULTS_TRIES == 0 || SECONDS - FAULTS_LAST >= TYRE_RETRY))
+}
+faults_tried() {  # faults_tried [MODULE...]: one try is over; the modules that did not answer
+  FAULTS_TRIES=$((FAULTS_TRIES + 1)); FAULTS_LAST=$SECONDS; FAULTS_LEFT=("$@")
+  if (($# == 0)); then echo "$FAULTS_FOR" >"$FAULTS_FILE" || log "fault codes: cannot write $FAULTS_FILE"
+  elif ((FAULTS_TRIES >= 3)); then log "fault codes: giving up on $* until the next drive or day"; fi
+}
+
 # --- 1301 (driver assistance computer): slow reads only, never a watch --------------------------------
 suites_ok() {  # suites_ok SPEC...: 1301 is in no watch suite (EE13 and EE14 knock it off the network)
   local s; for s in "$@"; do [[ ${s%%:*} == 1301 ]] && { echo "refusing: 1301 in a suite" >&2; return 1; }; done; return 0
@@ -203,11 +221,12 @@ gate_update() {
   LAST_PARKED_ROT=$parked
 }
 # next_step PARKED: sets STEP to what the runner does before it reads the gate again:
-#   tyres-parked, charge, keycard, scan (SCAN_SLOT), idle; moving: cem-scan (once ever, by its flag), tyres-drive, or drive (1301 slow
+#   faults, tyres-parked, charge, keycard, scan (SCAN_SLOT), idle; moving: cem-scan (once ever, by its flag), tyres-drive, or drive (1301 slow
 #   reads if on, then choose_suite). No scan while moving, cem-scan apart. While charging, the charge watch and one scan slot take turns.
 next_step() {
   SCAN_SLOT=""
   if (($1)); then
+    if faults_due; then STEP=faults; return; fi  # first: the driver may lock the car within a minute, and then it sleeps
     if tyre_parked_due; then STEP=tyres-parked; return; fi
     if ((CHARGING && CHARGE_TURN == 0)); then STEP=charge; CHARGE_TURN=1; return; fi
     CHARGE_TURN=0
