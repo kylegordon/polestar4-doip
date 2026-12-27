@@ -65,7 +65,7 @@ identity DIDs (part numbers, serials, VIN) into findings; the commands read valu
   stored payload hex (`tool/p4doip/cli.py paced_scan`). `./p4 known <addr> --list` prints the latest value per DID.
 - `runs/<date>/snap-<name>.json` — `{t, values: {"TGT:DID": hex}}`; the VIN is stored as zeros
   (`cli.py stored_value`). runs/ is local; Session D results are in the ledger (2026-12-07).
-- `runs/<date>/watch-<name>.log` — `HH:MM:SS TGT:DID [CHANGE] old -> new` lines. The drive list (`scripts/drive-watch.sh`) polls `1631:D003` and `1672:3019` but none
+- `runs/<date>/watch-<name>.log` — `<time> TGT:DID [CHANGE] old -> new` lines (the time is `HH:MM:SS` in the oldest logs, a full date and offset later, with milliseconds and a `pass N: ...` line after each pass since 2026-12-27). The drive list (`scripts/drive-watch.sh`) polls `1631:D003` and `1672:3019` but none
   of the other candidate keys, so most drive rows below hinge on whether a custom watch covered them.
 - `./p4 diff a b` resolves a bare name to its most recent day (`cli.py find_snapshot`); pass explicit paths when a
   name exists on several days: `./p4 diff runs/2026-11-13/snap-a.json runs/2026-11-13/snap-b.json`.

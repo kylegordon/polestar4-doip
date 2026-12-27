@@ -14,16 +14,18 @@ SRV = os.environ.get("P4_WEB_OUT", "/srv")
 HOST = os.environ.get("P4_WEB_HOST", "127.0.0.1")  # localhost by default: the pages hold car data
 PORT = int(os.environ.get("P4_WEB_PORT", "8088"))
 HIST = 600  # points kept per DID
-LINE = re.compile(r"(?:(\d{4}-\d\d-\d\d)T)?(\d\d:\d\d:\d\d)([+-]\d\d:\d\d)? ([0-9A-F]{4}:[0-9A-F]{4}) (.*)")
+# Watch lines carry milliseconds since 2026-12-27 ("10:00:00.123"): read to the whole second, like the older logs.
+LINE = re.compile(r"(?:(\d{4}-\d\d-\d\d)T)?(\d\d:\d\d:\d\d)(?:\.\d+)?([+-]\d\d:\d\d)? ([0-9A-F]{4}:[0-9A-F]{4}) (.*)")
+FRACTION = re.compile(r"^((?:\d{4}-\d\d-\d\dT)?\d\d:\d\d:\d\d)\.\d+")
 EXTRA = re.compile(r"\[([^\]=]+)=([^\]]*)\]")
 NUM = re.compile(r"-?\d+(?:\.\d+)?")
 
 lock = threading.Lock()
 state = {"file": None, "pos": 0, "keys": {}, "events": []}
-MATRIX = re.compile(r"^(?:\d{4}-\d\d-\d\dT)?(\d\d:\d\d:\d\d)(?:[+-]\d\d:\d\d)? (1BB[34]):7022 (.*)$")
+MATRIX = re.compile(r"^(?:\d{4}-\d\d-\d\dT)?(\d\d:\d\d:\d\d)(?:\.\d+)?(?:[+-]\d\d:\d\d)? (1BB[34]):7022 (.*)$")
 MATRIX_HEX = re.compile(r"[0-9a-f]{64}")
 NO_DATA = "ff" * 32  # drawn grey: the lamp did not answer (NRC, timeout) on that read
-SPEED = re.compile(r"^(?:\d{4}-\d\d-\d\dT)?(\d\d:\d\d:\d\d)(?:[+-]\d\d:\d\d)? (1631:D003|1601:E36E) (.*)$")
+SPEED = re.compile(r"^(?:\d{4}-\d\d-\d\dT)?(\d\d:\d\d:\d\d)(?:\.\d+)?(?:[+-]\d\d:\d\d)? (1631:D003|1601:E36E) (.*)$")
 SPEED_SCALE = {"1631:D003": 0.0140625, "1601:E36E": 1 / 256}  # km/h per count (catalogue vehicle_speed, vddm_speed)
 
 
@@ -72,7 +74,7 @@ def matrix_logs():
     return out
 
 
-CHARGE_LINE = re.compile(r"^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:[+-]\d\d:\d\d)?) 1635:(4801|4802|497C|489C|EE83|DA31) (.*)$")
+CHARGE_LINE = re.compile(r"^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.\d+)?([+-]\d\d:\d\d)? 1635:(4801|4802|497C|489C|EE83|DA31) (.*)$")
 CHARGE_GAP = 900  # s between readings that starts a new charge session
 CHARGE_LOG = re.compile(r"watch-(?:.*-)?charge(?:-.*)?\.log$")  # charge watches, not chargelid/discharge
 CHARGE_HEX = {"4801": 4, "4802": 4, "497C": 4, "489C": 8, "EE83": 112, "DA31": 440}  # full-length values only
@@ -126,15 +128,15 @@ def charge_sessions():
                         m = CHARGE_LINE.match(ln.rstrip("\n"))
                         if not m:
                             continue
-                        rest = m.group(3)
+                        rest = m.group(4)
                         new = rest.rsplit("-> ", 1)[1] if "-> " in rest else rest
-                        try:
-                            ep = datetime.datetime.fromisoformat(m.group(1)).timestamp()  # honours the logged offset
+                        try:  # honours the logged offset; whole seconds
+                            ep = datetime.datetime.fromisoformat(m.group(1) + (m.group(2) or "")).timestamp()
                         except ValueError:
                             continue
                         h = re.match(r"[0-9a-f]+", new)
-                        ok = h is not None and len(h.group()) >= CHARGE_HEX[m.group(2)]
-                        rows.append([ep, m.group(2), h.group() if ok else None])  # None: failed or short read
+                        ok = h is not None and len(h.group()) >= CHARGE_HEX[m.group(3)]
+                        rows.append([ep, m.group(3), h.group() if ok else None])  # None: failed or short read
                 charge_cache[p] = (mt, rows)
         except OSError:
             continue
@@ -363,7 +365,7 @@ def update():
         m = LINE.match(ln)
         if not m:
             if " connected" in ln or "ERROR" in ln or "baseline" in ln:
-                state["events"] = (state["events"] + [ln])[-20:]
+                state["events"] = (state["events"] + [FRACTION.sub(r"\1", ln)])[-20:]
             continue
         lday, t, off, key, rest = m.groups()  # older logs: time only (date from the runs/<day> folder, local time)
         parts = rest.split()

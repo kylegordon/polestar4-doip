@@ -3,6 +3,13 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-27 - Watch logs: millisecond stamps and a line per pass
+
+- `./p4 watch` and the watch after a sweep slot stamp every log line to the millisecond and write a line after each finished pass, in the log only: `pass 12: 0.412s, 10 answered, 0 failed` (number in that watch, seconds its reads took, reads that gave a value, reads refused or not answered). A pass cut short by a lost connection gets none. Which lines belong to one pass, and whether a DID was read at all at a given time, no longer have to be worked out from whole-second stamps. The screen output has the new stamps and no pass lines. Marks, scan and hazard records keep whole-second stamps.
+- Every reader takes both forms and gives the same result for the same recording: `changes`, `correlate`, `events`, `timein`, `stepsize`, `crosscheck`, `report`, the private status site (`web/gen.py`, `web/server.py`) and `scripts/prompts.sh`. They read stamps to the whole second and leave pass lines out; `analysis.readings` gives the pass lines (`stats["passes"]`) and, with `exact=True`, the millisecond times to a reader that asks. Proved by `tool/tests/test_watch_format.py` on one made-up recording kept in both forms (`tool/tests/data/watch-format/`) and on the drive log of the crosscheck tests, and by running every `expect` case of `tool/tests/prompts_cases.sh` in both forms.
+- `./p4 watch` with every DID taken out by `--hide` stops with "nothing left to watch"; it used to read nothing in a loop.
+- One difference that is meant: what goes by the age of the log file now moves with every pass. In `scripts/prompts.sh` a list with `expect` pauses when the watch log has not been written for a minute; a watch that is reading quiet values no longer looks stopped. A minute of passes with no read answered counts as that silence (timed from the lines, so it also counts when it ended before the step did), such a pass does not end one, and a list is refused when the log's last line is a pass with no answer. On the private status site the watch's age and the "no active watch" text follow the last pass, not the last change.
+
 ## 2026-12-27 - The unattended runner's suite choice is tested
 
 - `scripts/suite-choice.sh`: the runner's decisions at each gate (Park, charging, zones, speed bands, tyre snapshot and slow `1301` reads), taken out of the untracked runner with no change in what they decide, for it to source. No positions or watch lists in it. The runner in the car still has its own copy until the version that sources this is deployed.

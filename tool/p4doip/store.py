@@ -30,6 +30,11 @@ def stamp() -> str:
     return datetime.datetime.now().astimezone().isoformat(timespec="seconds")
 
 
+def stamp_ms() -> str:
+    """The same with milliseconds, for watch log lines only: marks, scan and hazard records keep stamp()."""
+    return datetime.datetime.now().astimezone().isoformat(timespec="milliseconds")
+
+
 REPAIR_MARKER = b'{"_p4_repaired": true}'
 
 

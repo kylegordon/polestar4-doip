@@ -15,8 +15,10 @@
 #   expect KEY[=VALUE][,KEY...]   go on as soon as the watch log shows this change; hold or wait is then only the fallback, and when
 #                it runs out "No change seen." is said and marked. KEY as in the log (1A01:4218), VALUE may use * and ?. Without a
 #                value any change counts, but only after "Now." and not on a key the watch has muted as noisy. Read errors never
-#                count. A list with expect needs a watch that writes at least once a minute: put a busy reading in it. If the watch
-#                loses the car the step is marked "do not count" and the list pauses.
+#                count. A list with expect needs a watch that writes at least once a minute. A watch from 2026-12-27 on writes a
+#                line after every pass, so it does while it gets answers (a minute of passes with no read answered counts as
+#                silence); an older one only when a value changes (put a busy reading in it). If the watch loses the car the step
+#                is marked "do not count" and the list pauses.
 # The next step then follows the reading, so a missed change shows as "no change seen", never as a normal step.
 # Marks: "now" and "release" go to runs/<day>/marks.jsonl and local/session-log.md, everything to local/prompts/steps.log.
 # A step whose sound failed gets no "now" mark, and the list pauses. Cut, unheard and wrong steps are marked as such.
@@ -140,15 +142,39 @@ leave() { ((HOLDING)) && mark "$(now_ms)" "prompt $(name "$CUR"): cut short"; HO
 cut_early() { ((ASKED && !NOWED)) && mark "$(now_ms)" "prompt $(name "$CUR"): announced, cut before now"; ASKED=0; }
 quit() { leave; cut_early; [[ -z $FOLLOW ]] || { kill "$FOLLOW"; wait "$FOLLOW"; } 2>/dev/null; }
 BACK=0 WATCHLOG='' FOLLOW='' PART='' SEEN='' HIT=0 LOST=0 STALE=0 HOLE=0 ASKED=0
+S=0 DEAD=0   # when the passes with no read answered began (0: the last pass or line had an answer)
+STALE_S=${P4_PROMPT_STALE:-60}; [[ $STALE_S =~ ^[1-9][0-9]*$ ]] || STALE_S=60
+DEADPASS='^[^ ]+ pass [0-9]+: [0-9.]+s, 0 answered,' UNANSWERED='(-> |^[^ ]+ [^ ]+ )(no response|NACK |NRC )'
+at_s() {  # at_s STAMP: S = its time in seconds; now, with a note, when date cannot read it or it is ahead of the clock
+  S=$(date -d "$1" +%s 2>/dev/null); [[ $S =~ ^[1-9][0-9]*$ ]] && ((S <= EPOCHSECONDS)) && return
+  S=$EPOCHSECONDS; note "cannot read the time $1: taken as now"
+}
+answered() {  # answered STAMP: the watch has an answer again. A minute or more of passes with none is a hole in this step's readings
+  ((DEAD)) || return 0
+  at_s "$1"
+  ((S - DEAD < STALE_S)) || { HOLE=1; note "no read answered for $((S - DEAD)) s"; }
+  DEAD=0
+}
 changes() {  # changes EXPECT [early]: read the new watch lines; 0 when one of them is the expected change
   local line e k v kind rest key at
   HIT=0
   while :; do
     if IFS= read -r -t 0.02 -u 6 line; then line=$PART$line PART=''; else PART+=$line; break; fi
-    ((STALE)) && LOST=0 STALE=0   # the watch is writing again
     read -r at key kind rest <<<"$line"
+    # Stamps carry milliseconds since 2026-12-27: dropped here, not every date reads them.
+    [[ $at =~ ^([^.]*)\.[0-9]+(.*)$ ]] && at=${BASH_REMATCH[1]}${BASH_REMATCH[2]}
+    if [[ $key == pass ]]; then   # the line after each pass (logs since 2026-12-27): no reading. One with an answer shows the watch reads;
+      if [[ $rest != *" 0 answered,"* ]]; then answered "$at"; ((STALE)) && LOST=0 STALE=0   # one with none starts a silence, as if nothing were written
+      elif ((!DEAD)); then at_s "$at"; DEAD=$S; fi   # timed by the line itself: it may be read long after it was written (a paused list, a step with no expect)
+      continue
+    fi
+    # A reading with a value is an answer. A read that failed in a new way is not, nor is a watch that started again.
+    [[ $key =~ ^[0-9A-F]{4}:[0-9A-F]{4}$ && ! $line =~ $UNANSWERED ]] && answered "$at"
+    ((STALE && !DEAD)) && LOST=0 STALE=0   # the watch is writing again (not while its passes still get no answer)
     [[ $key != ERROR* ]] || { LOST=1 HOLE=1; note "the watch lost the car: $kind $rest"; }
-    [[ $key != connected: ]] || LOST=0 BACK=$(($(date -d "$at" +%s) + 10))   # HOLE stays: this step had a hole in its readings
+    if [[ $key == connected: ]]; then   # HOLE stays: this step had a hole in its readings
+      at_s "$at"; LOST=0 BACK=$((S + 10))
+    fi
     ((HIT)) && continue
     case "$kind" in CHANGE | MUTED | noisy) ;; *) continue ;; esac
     IFS=, read -ra e <<<"$1"
@@ -165,8 +191,9 @@ changes() {  # changes EXPECT [early]: read the new watch lines; 0 when one of t
   done
   ((HIT))
 }
-age() { echo $(($(date +%s) - $(stat -c %Y "$WATCHLOG" 2>/dev/null || echo 0))); }
-stale() { (($(age) >= 60)); }   # has the watch stopped writing?
+# Seconds since the watch last wrote, or since its passes stopped getting answers if that is longer.
+age() { local a=$((EPOCHSECONDS - $(stat -c %Y "$WATCHLOG" 2>/dev/null || echo 0))); ((DEAD && EPOCHSECONDS - DEAD > a)) && a=$((EPOCHSECONDS - DEAD)); echo "$a"; }
+stale() { (($(age) >= STALE_S)); }   # has the watch stopped writing, or reading?
 hole() {  # hole STEP: true, and marked, when the readings had a gap in this step; a change seen after it may be older than it looks
   ((HOLE)) || return 1
   HOLDING=0 WHY=lost; mark "$(now_ms)" "prompt $(name "$1"): the watch lost the car, do not count" || :
@@ -187,9 +214,9 @@ await() {  # await STEP END_MS|"" : wait for the change, "ready" or the end. WHY
   [[ $WHY == ready ]] || orders || return 1
   if [[ -n ${EXPECT[$1]} ]]; then
     changes "${EXPECT[$1]}" && { WHY=change; note "change seen: $SEEN"; hole "$1" && return 2; return 0; }
-    stale && { ((LOST)) || STALE=1; LOST=1 HOLE=1; note "nothing written to $WATCHLOG for a minute"; }
+    stale && { ((LOST)) || STALE=1; LOST=1 HOLE=1; note "$( ((DEAD)) && echo "no read answered in" || echo "nothing written to") $WATCHLOG for a minute"; }
     hole "$1" && return 2
-    mark "$(now_ms)" "prompt $(name "$1"): $([[ $WHY == ready ]] && echo "ended by ready, ")no change seen$(a=$(age); ((a < 10)) || echo " (nothing logged for the last $a s)")" || return 2
+    mark "$(now_ms)" "prompt $(name "$1"): $([[ $WHY == ready ]] && echo "ended by ready, ")no change seen$(a=$(age); ((a < 10)) || echo " ($( ((DEAD)) && echo "no read answered" || echo "nothing logged") for the last $a s)")" || return 2
   fi
 }
 until_ms() { while (($(now_ms) < $1)); do orders || return 1; sleep 0.05; done; orders; }
@@ -262,6 +289,7 @@ case "${1:-}" in
       for d in "$ROOT"/runs/*/watch-"$4".log; do [[ -r $d && ( -z $WATCHLOG || $d -nt $WATCHLOG ) ]] && WATCHLOG=$d; done
       [[ -n $WATCHLOG ]] || die "no watch log watch-$4.log"
       ! stale || die "nothing written to $WATCHLOG for a minute: is the watch running?"
+      [[ ! $(tail -n 1 "$WATCHLOG") =~ $DEADPASS ]] || die "the last pass in $WATCHLOG had no read answered: is the car awake?"
       for d in $(printf '%s\n' "${EXPECT[@]}" | tr , '\n' | sed 's/=.*//' | sort -u); do
         grep -qF -- " $d " "$WATCHLOG" || die "$d is not in $WATCHLOG"
       done

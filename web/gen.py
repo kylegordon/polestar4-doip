@@ -69,6 +69,15 @@ def scans():
     return res
 
 
+# Watch lines carry milliseconds since 2026-12-27; the pages show whole seconds, as for the older logs.
+FRACTION = re.compile(r"^((?:\d{4}-\d\d-\d\dT)?\d\d:\d\d:\d\d)\.\d+")
+
+
+def log_lines(p):
+    """A watch log's lines for its page: changes, connections and errors."""
+    return [FRACTION.sub(r"\1", ln) for ln in open(p).read().splitlines() if " CHANGE " in ln or "connected" in ln or "ERROR" in ln]
+
+
 def watch_last():
     """addr:did -> (value, time, file) from the newest watch logs."""
     last = {}
@@ -79,7 +88,7 @@ def watch_last():
         except OSError:
             continue
         for ln in lines:
-            m = re.match(r"(?:\d{4}-\d\d-\d\dT)?(\d\d:\d\d:\d\d)(?:[+-]\d\d:\d\d)? ([0-9A-F]{4}:[0-9A-F]{4}) (.*)", ln)
+            m = re.match(r"(?:\d{4}-\d\d-\d\dT)?(\d\d:\d\d:\d\d)(?:\.\d+)?(?:[+-]\d\d:\d\d)? ([0-9A-F]{4}:[0-9A-F]{4}) (.*)", ln)
             if not m:
                 continue
             t, k, rest = m.groups()
@@ -441,7 +450,7 @@ def main():
     li = []
     for p in logs:
         name = "log-%s-%s.html" % (p.split("/")[-2], os.path.basename(p)[:-4])
-        lines = [ln for ln in open(p).read().splitlines() if " CHANGE " in ln or "connected" in ln or "ERROR" in ln]
+        lines = log_lines(p)
         page(name, os.path.basename(p), "<p class=mut>%d changes (newest first)</p><pre>%s</pre>" % (len(lines), e("\n".join(reversed(lines)))), refresh=60)
         li.append('<tr><td><a href="%s">%s</a></td><td>%s</td><td>%d</td></tr>' % (name, e(p.split("/")[-2]), e(os.path.basename(p)), len(lines)))
     page("logs.html", "Watch logs", "<table><tr><th>Day</th><th>Log</th><th>Changes</th></tr>%s</table>" % "".join(li))

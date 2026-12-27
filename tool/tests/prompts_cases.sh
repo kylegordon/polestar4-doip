@@ -77,7 +77,10 @@ c_missing() { local n; for n in a-out now release no-change-seen; do mv wav/$n.w
 c_mute() { unset P4_PROMPT_PLAYER; mkdir bin; printf '#!/bin/bash\ncat vol\n' >bin/amixer; printf '#!/bin/bash\n' >bin/aplay; chmod +x bin/*; PATH=$PWD/bin:$PATH
   for v in '[50%] [off] 1' '[0%] [on] 1' '[9%] [on] 1' '[60%] [on] 0'; do echo "Mono: Playback 8 ${v% *}" >vol; run 6; ok "volume ${v% *}" $? "${v##* }"; done; }
 W=r/runs/2026-12-26/watch-w.log
-line() { echo "2026-12-26T12:00:00+00:00 1C01:$*" >>$W; }
+# NEWFMT: the watch log as written since 2026-12-27, a millisecond stamp on every line and a line after each pass. Every c_x_ case
+# runs in both forms and must end the same.
+PASSLINE='pass 7: 0.090s, 10 answered, 0 failed'
+line() { if [[ -n ${NEWFMT:-} ]]; then printf '%s\n' "2026-12-26T12:00:00.250+00:00 1C01:$*" "2026-12-26T12:00:00.297+00:00 $PASSLINE" >>$W; else echo "2026-12-26T12:00:00+00:00 1C01:$*" >>$W; fi; }
 steps() { mkdir -p r/runs/2026-12-26; line '5B2D 01'; line '5B2E 0a0b'; printf '%s\n' "$@" >t.steps; }
 took() { python - "$@" <<'Y'
 import sys,datetime
@@ -138,6 +141,27 @@ $P 1: A in: the watch lost the car, do not count
 $P 1: A in: now"; }
 c_x_readymiss() { steps 'A in. | pause 0.3 | hold 9 | expect 1C01:5B2D=02'; run 1 w & until_log 'step 1: A in: now'; o ready; wait; ok "ready without the change is marked" "$(marks)" "$P 1: A in: now
 $P 1: A in: ended by ready, no change seen"; }
+c_x_passalive() { steps 'A in. | pause 0.3 | hold 1 | settle 0.1 | expect 1C01:5B2D=02'; run 1 w & until_log 'step 1: A in: now'; touch -d '-5 min' $W; until_log PAUSED; echo "2026-12-26T12:00:09.120+00:00 $PASSLINE" >>$W; o resume
+  for _ in {1..150}; do (($(marks | grep -c ': now') == 2)) && break; sleep 0.05; done; line '5B2D CHANGE 01 -> 02'; wait
+  ok "a pass line with answers after a silence: the watch reads again" "$(marks)" "$P 1: A in: now
+$P 1: A in: the watch lost the car, do not count
+$P 1: A in: now"; }
+c_x_passdead() { steps 'A in. | pause 0.3 | hold 1 | settle 0.1 | expect 1C01:5B2D=02'; run 1 w & until_log 'step 1: A in: now'; touch -d '-5 min' $W; until_log PAUSED; printf '%s\n' '2026-12-26T12:00:09.120+00:00 pass 8: 2.004s, 0 answered, 2 failed' '2026-12-26T12:00:09.320+00:00 1C01:5B2E CHANGE no response -> NRC 22' >>$W; o resume
+  until_log 'the watch has lost the car'; ok "a pass line with no answer is no sign of life" "$(marks | grep -c ': now')" 1; o stop; wait; }
+c_x_passfresh() { export P4_PROMPT_STALE=5; steps 'A in. | pause 0.3 | hold 8 | expect 1C01:5B2D=02'; run 1 w & until_log 'step 1: A in: now'; line '5B2D CHANGE 01 -> no response'
+  for n in {1..80}; do grep -q PAUSED r/local/prompts/steps.log && break; ((n != 20)) || echo "$(date -u +%FT%T.090+00:00) connected: 2 reads per pass -> x" >>$W; printf '%s\n' "$(date -u +%FT%T.100+00:00) 1C01:5B2E CHANGE no response -> NRC 22" "$(date -u +%FT%T.120+00:00) pass $n: 2.004s, 0 answered, 2 failed" >>$W; sleep 0.2; done
+  ok "passes with no read answered, still being written: the watch lost the car" "$(marks | tail -1)" "$P 1: A in: the watch lost the car, do not count"; o stop; wait; }
+c_x_badstamp() { steps 'move. | wait 1' 'A in. | pause 0.3 | hold 1 | settle 0.1 | expect 1C01:5B2D=02'; run 1 w & until_log 'prompt step 1'; printf '%s\n' '2026-12-26T12:00:00+00:00 ERROR connection lost' 'not-a-time connected: 2 reads per pass' >>$W; until_log 'cannot read the time'; until_log 'waiting for the first readings'
+  ok "a stamp that cannot be read: the pass after the gap still goes by" "$(marks | grep -c ': now')" 0; o stop; wait; }
+c_x_passlate() { steps 'move. | wait 1' 'A in. | pause 0.3 | hold 1 | expect 1C01:5B2D=02'; run 1 w & until_log 'prompt step 1'; echo "$(date -u -d '-5 min' +%FT%T.120+00:00) pass 8: 2.004s, 0 answered, 2 failed" >>$W
+  until_log PAUSED; ok "a pass with no answer, read long after it was written, counts from its own time" "$(marks | tail -1)" "$P 2: A in: the watch lost the car, do not count"; o stop; wait; }
+c_x_passgap() { steps 'A in. | pause 0.3 | hold 4 | expect 1C01:5B2D=02'; run 1 w & until_log 'step 1: A in: now'
+  printf '%s\n' "$(date -u -d '-90 sec' +%FT%T.120+00:00) pass 8: 2.004s, 0 answered, 2 failed" "$(date -u +%FT%T.120+00:00) 1C01:5B2D CHANGE 01 -> 02" >>$W
+  until_log 'no read answered for'; until_log PAUSED; ok "a silence that ended inside the step still spoils it" "$(marks | tail -1)" "$P 1: A in: the watch lost the car, do not count"; o stop; wait; }
+c_x_passshort() { steps 'A in. | pause 0.3 | hold 4 | settle 0.1 | expect 1C01:5B2D=02'; run 1 w & until_log 'step 1: A in: now'
+  printf '%s\n' "$(date -u -d '-10 sec' +%FT%T.120+00:00) pass 8: 2.004s, 0 answered, 2 failed" "$(date -u -d '-2 sec' +%FT%T.120+00:00) $PASSLINE" "$(date -u +%FT%T.120+00:00) 1C01:5B2D CHANGE 01 -> 02" >>$W; wait
+  ok "a short silence spoils nothing" "$(marks)" "$P 1: A in: now"; }
+c_x_passrefuse() { steps "$S"; echo '2026-12-26T12:00:09.120+00:00 pass 8: 2.004s, 0 answered, 2 failed' >>$W; run 1 w; ok "a watch whose last pass had no answer is refused" "$? $(marks 2>/dev/null)" "1 "; }
 c_x_quiet() { steps 'A in. | pause 0.3 | hold 1 | expect 1C01:5B2D=02'; run 1 w & until_log 'step 1: A in: now'; touch -d '-30 sec' $W; wait
   ok "a log gone quiet shows in the mark" "$(marks | tail -1 | sed 's/3[0-9] s/30 s/')" "$P 1: A in: no change seen (nothing logged for the last 30 s)"; }
 c_x_earlyready() { touch slow; steps 'A in. | pause 1 | hold 2 | expect 1C01:5B2D=02'; run 1 w & until_log 'prompt step 1'; sleep 2.9; line '5B2D CHANGE 01 -> 02'; for _ in {1..150}; do grep -q now.wav played && break; sleep 0.05; done; o ready; wait
@@ -162,14 +186,18 @@ c_x_muted() { steps 'A in. | pause 0.3 | hold 1 | expect 1C01:5B2D'; run 1 w & u
 c_x_ready() { steps 'move. | ready' 'move. | wait 9' 'move. | wait 9 | settle 0.1 | expect 1C01:5B2D=02' 'A in. | pause 0.3 | hold 9'; run 1 w & until_log 'prompt step 1'; sleep 1; ok "ready step waits" "$(grep -c 'step 2' r/local/prompts/steps.log)" 0; o ready
   until_log 'prompt step 2'; sleep 0.4; o ready; until_log 'prompt step 3'; sleep 0.4; line '5B2D CHANGE 01 -> 02'; until_log 'step 4: A in: now'; o ready; wait; ok "ready ends a wait and a hold, a change ends a wait" "$(marks) $(took 'prompt step 1' 'end of the list' 1 8)" "$P 4: A in: now True"; }
 c_x_refuse() { steps "$S"; run; ok "expect without a watch: refuses" $? 1; run 1 nolog; ok "no such watch log: refuses" $? 1; steps 'A in. | hold 1 | expect 1C01:9999'; run 1 w; ok "reading not watched: refuses" $? 1; steps 'A in. | hold 1 | expect 5B2D'; run 1 w; ok "bad expect: refuses" $? 1; }
-for c in c_all c_late - $(compgen -A function c_ | grep -vxE 'c_all|c_late'); do  # those two measure times: they run before the others
+# The stamps a case writes by itself get milliseconds too in the new form.
+newfmt() { declare -f "$1" | sed -E 's/(2026-12-26T12:00:[0-9]{2})\+00:00/\1.250+00:00/g; s/\+%FT%T%:z/+%FT%T.250%:z/g'; }
+for c in c_all c_late - $(compgen -A function c_ | grep -vxE 'c_all|c_late') $(compgen -A function c_x_ | sed 's/$/@new/'); do  # those two measure times: they run before the others
   [[ $c == - ]] && { wait; continue; }
   while (($(jobs -rp | wc -l) >= 12)); do wait -n; done; (  # more at once starve each other on a small machine
-  mkdir -p "$TOP/$c/wav" "$TOP/$c/r/local"; cd "$TOP/$c" || exit; cp "$SCRIPT" prompts.sh
+  [[ $c != *@new ]] || { c=${c%@new}; export NEWFMT=1; eval "$(newfmt "$c")"; }
+  mkdir -p "$TOP/$c${NEWFMT:+_new}/wav" "$TOP/$c${NEWFMT:+_new}/r/local"; cd "$TOP/$c${NEWFMT:+_new}" || exit; cp "$SCRIPT" prompts.sh
   for n in now release a-in a-out move press no-change-seen; do head -c 13274 /dev/zero >wav/$n.wav; done
   printf '#!/bin/bash\necho "$(date +%%s.%%N) ${!###*/}" >>played\n[[ -e broken && $(<broken) == "${!###*/}" ]] && exit 1\n[[ -e slow ]] && sleep 2.5\nsleep 0.2\n' >player; chmod +x player
   export P4_PROMPT_PLAYER=$PWD/player P4_PROMPT_ROOT=$PWD/r P4_PROMPT_WAV=$PWD/wav
   printf 'move. | wait 0.2\nrepeat 2\nA in. | pause 0.3 | hold 0.6\nA out. | pause 0.3 | hold 0.6\nend\nPress. | pause 0.3 | hold 0.5 | release | gap 0.2\n' >t.steps
-  export -f marks ok until_log slow_steps run o line steps took "$c"; export P A1 REST ALL W S
-  timeout 90 bash -c "$c; exit 0" >out 2>&1 || echo "FAIL $c ended with $?" >>out ) & done; wait
+  export -f marks ok until_log slow_steps run o line steps took "$c"; export P A1 REST ALL W S PASSLINE
+  timeout 90 bash -c "$c; exit 0" >out 2>&1 || echo "FAIL $c ended with $?" >>out
+  [[ -z ${NEWFMT:-} ]] || { sed -i 's/^ok   /ok   new form: /' out; grep -q 'pass 7' r/runs/*/watch-w.log && ! grep -vE '^[0-9T:-]{19}\.[0-9]{3}[+-]' r/runs/*/watch-w.log | grep -qv '^not-a-time ' || echo "FAIL $c did not run in the new form" >>out; } ) & done; wait
 cat "$TOP"/c_*/out; ! grep -q FAIL "$TOP"/c_*/out

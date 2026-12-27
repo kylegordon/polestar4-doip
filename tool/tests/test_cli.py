@@ -1303,7 +1303,7 @@ def test_watch_log_lines_carry_the_date(root, tmp_path):
     p = str(tmp_path / "w.log")
     WatchLog(p)("1601:E37B 03", show=False)
     line = open(p).read().strip()
-    assert re.match(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:[+-]\d\d:\d\d)? ", line), line
+    assert re.match(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}[+-]\d\d:\d\d ", line), line  # milliseconds since 2026-12-27
 
 
 def test_correlate_uses_the_date_in_a_new_log(root, capsys):

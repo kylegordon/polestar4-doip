@@ -1101,18 +1101,21 @@ def sweep_watch(args, target: int, dids: list[int], secs: float, should_stop=Non
     last: dict[tuple[int, int], str] = {}
     raw: dict[tuple[int, int], bytes] = {}
     c = None
+    passes = 0
     end = time.monotonic() + secs
     while time.monotonic() < end and not (should_stop and should_stop()):
         try:
             if c is None:
                 c = connect(args, forever=True)
                 emit("connected: %d reads per pass -> %s" % (len(pairs), log))
+            began, answered = time.monotonic(), 0
             for key in pairs:
                 if time.monotonic() >= end or (should_stop and should_stop()):
                     break
                 r = c.read_did(*key)
                 if r.status == "ok":
                     raw[key] = r.payload
+                    answered += 1
                 val = stored_value(key[1], r.payload) if r.status == "ok" else r.text()
                 if val == last.get(key):
                     continue
@@ -1124,6 +1127,9 @@ def sweep_watch(args, target: int, dids: list[int], secs: float, should_stop=Non
                 else:
                     emit("%s %s%s" % (name, val, extra), show=False)  # first values stay off the screen, like cmd_watch
                 last[key] = val
+            else:  # every DID was read: a pass that ran out of time gets no line
+                passes += 1
+                emit.done(passes, time.monotonic() - began, answered, len(pairs) - answered)
         except ConnectionLost as e:
             emit("ERROR connection lost: %s; reconnecting" % e)
             c = None
@@ -1451,7 +1457,7 @@ def shown_number(v) -> str:
 
 
 TIMEIN_NOTES = [
-    "Time is taken from change-only logs with whole-second stamps: a value counts from its line to the DID's next "
+    "Time is taken from change-only logs, read to the whole second: a value counts from its line to the DID's next "
     "line, the next stop of polling or the last line of the log.",
     "Time while polling was stopped, and after the last line of a log, is not counted. Time after a failed read is "
     "in the unknown rows, never under the old value.",
@@ -1669,17 +1675,28 @@ def sibling_context(raw: dict[tuple[int, int], bytes], tgt: int) -> dict[int, by
 
 
 class WatchLog:
-    """cmd_watch's emit: timestamped lines appended to a watch log and shown on screen unless quiet."""
+    """cmd_watch's emit: timestamped lines appended to a watch log and shown on screen unless quiet.
+    Stamps are ISO date, time to the millisecond and UTC offset (no midnight guesswork in correlate/web; whole seconds
+    until 2026-12-27, and every reader takes both). `done` writes the pass line."""
 
     def __init__(self, path: str):
         self.path = path
 
     def __call__(self, line: str, show: bool = True) -> None:
-        line = "%s %s" % (store.stamp(), line)  # ISO date+offset: no midnight guesswork in correlate/web
+        line = "%s %s" % (store.stamp_ms(), line)
         with open(self.path, "a") as f:
             f.write(line + "\n")
         if show:
             print(line, flush=True)
+
+    def done(self, number: int, seconds: float, answered: int, failed: int) -> None:
+        """One line per finished pass, in the log only (scripts read the screen lines, and a person could not): its
+        number in this watch, how long its reads took, and how many gave a value and how many did not (refused or
+        no response). A watch logs a value only when it changes, so this line is what shows that every DID of the
+        `connected:` line was read again, and which lines belong to one pass: those since the pass line before it,
+        or since a `connected:` line if one came later. A pass cut short by a lost connection gets no line, so the
+        lines before that `connected:` line are of no finished pass. analysis.PASS reads it."""
+        self("pass %d: %.3fs, %d answered, %d failed" % (number, seconds, answered, failed), show=False)
 
 
 def cmd_watch(args):
@@ -1690,6 +1707,8 @@ def cmd_watch(args):
     nothing is hidden automatically, unless --mute N is given (N changes within 10 s).
     """
     pairs = [p for p in parse_watch_specs(args.specs, getattr(args, "allow_caution", False)) if "%04X:%04X" % p not in args.hide and "%04X" % p[1] not in args.hide]
+    if not pairs:  # --hide took them all: passes with no read would follow each other at full speed, a log line each
+        raise SystemExit("nothing left to watch")
     sigs = decode.index(decode.load())
     log = os.path.join(store.run_dir(), "watch-%s.log" % (args.name or time.strftime("%H%M%S")))
     last: dict[tuple[int, int], str] = {}
@@ -1710,10 +1729,12 @@ def cmd_watch(args):
                     started = time.monotonic()
                     if not baseline_done:
                         emit("baseline: leave the car alone for %gs" % args.baseline)
+            began, answered = time.monotonic(), 0
             for key in pairs:
                 r = c.read_did(*key)
                 if r.status == "ok":
                     raw[key] = r.payload
+                    answered += 1
                 val = stored_value(key[1], r.payload) if r.status == "ok" else r.text()
                 if not baseline_done and time.monotonic() - started >= args.baseline:
                     baseline_done = True
@@ -1742,6 +1763,7 @@ def cmd_watch(args):
                         emit("%s CHANGE %s -> %s%s" % (name, last[key], val, extra))
                 last[key] = val
             passes += 1
+            emit.done(passes, time.monotonic() - began, answered, len(pairs) - answered)
             if args.keepalive and args.interval > args.keepalive:
                 end = time.monotonic() + args.interval
                 while time.monotonic() < end and c is not None:
@@ -2109,22 +2131,24 @@ def cmd_strings(args):
 
 
 # Watch lines that record a value change: CHANGE, and the hidden kinds (MUTED, noisy, baseline-noise).
-# New logs start with a full ISO timestamp; old ones (and hand-written test logs) with HH:MM:SS. Both parse.
-WATCH_LINE = re.compile(r"^(?:\d{4}-\d\d-\d\dT)?\d\d:\d\d:\d\d(?:[+-]\d\d:\d\d)? (\S+) "
+# New logs start with a full ISO timestamp (with milliseconds since 2026-12-27); old ones (and hand-written test
+# logs) with HH:MM:SS. All parse, to the whole second.
+WATCH_LINE = re.compile(r"^(?:\d{4}-\d\d-\d\dT)?\d\d:\d\d:\d\d(?:\.\d+)?(?:[+-]\d\d:\d\d)? (\S+) "
                         r"(CHANGE|MUTED after|noisy|baseline-noise) (.*)$")
 
 
 def watch_changes(path: str, day: datetime.date):
     """(changes, first, last) of a watch log: changes are (local time, text) for every line that records a
     value change; first/last are the log's time span. Dates as analysis.Clock (run directory plus midnight
-    rollover for old HH:MM:SS lines)."""
+    rollover for old HH:MM:SS lines). Pass lines are left out of the span, so a log gives the same span whether or
+    not it has them."""
     out = []
     first = prev = None
     clock = analysis.Clock(day)
     with open(path) as f:
         for line in f:
             t = clock(line)
-            if t is None:
+            if t is None or analysis.is_pass(line):
                 continue
             first = first or t
             prev = t

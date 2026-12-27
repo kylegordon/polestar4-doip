@@ -43,12 +43,24 @@ def flips(snaps: list[dict], include_noise: bool = False, stats: dict | None = N
 
 
 # -- watch logs: one parser for every reading line ---------------------------
-# New logs start each line with an ISO timestamp and offset; old ones (and hand-written test logs) with HH:MM:SS.
-CLOCK = re.compile(r"^(?:(\d{4}-\d\d-\d\d)T)?(\d\d):(\d\d):(\d\d)(Z|[+-]\d\d:\d\d)? ")
-READING = re.compile(r"^(?:\d{4}-\d\d-\d\dT)?\d\d:\d\d:\d\d(?:Z|[+-]\d\d:\d\d)? ([0-9A-F]{4}:[0-9A-F]{4}) (.*)$")
+# Lines start with an ISO timestamp and offset, with milliseconds since 2026-12-27 ("2026-12-27T10:11:12.345+00:00");
+# the oldest logs (and hand-written test logs) with HH:MM:SS. Every reader takes all three and, unless it asks for
+# the exact time (Clock's `exact`), drops the fraction: that is the stamp a whole-second log would carry, so the same
+# recording reads the same in either form.
+CLOCK = re.compile(r"^(?:(\d{4}-\d\d-\d\d)T)?(\d\d):(\d\d):(\d\d)(?:\.(\d+))?(Z|[+-]\d\d:\d\d)? ")
+READING = re.compile(r"^(?:\d{4}-\d\d-\d\dT)?\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)? ([0-9A-F]{4}:[0-9A-F]{4}) (.*)$")
 # The watch writes "KEY CHANGE|noisy|baseline-noise|MUTED after old -> new" for a change, "KEY value" on the first pass.
 # Values can hold one space ("NRC 22", "no response", "NACK 06"); a decode follows after two spaces.
 TRANSITION = re.compile(r"^(CHANGE|noisy|baseline-noise|MUTED after) (.+?) -> (.+?)(?: \(changing more than .*\))?$")
+# The line a watch writes after each finished pass (cli.WatchLog.done), after its stamp.
+PASS = re.compile(r"^pass (\d+): (\d+(?:\.\d+)?)s, (\d+) answered, (\d+) failed$")
+
+
+def is_pass(line: str) -> bool:
+    """True for a pass line. It records no value and no break: the readers of values skip it, and the ones that
+    time a log by its lines leave it out, so a log reads the same with or without its pass lines."""
+    m = CLOCK.match(line)
+    return m is not None and PASS.match(line[m.end():].rstrip("\n")) is not None
 
 
 class Clock:
@@ -56,10 +68,11 @@ class Clock:
     comes from the run directory and rolls over when the clock goes backwards by more than 12 h; new lines carry
     their own date and need no guess. Stamps are wall-clock times as written (what marks and the session log are
     compared with); with `utc`, a stamp that carries a UTC offset is turned into naive UTC instead, so durations
-    stay true across a clock change (wall time jumps or repeats an hour there)."""
+    stay true across a clock change (wall time jumps or repeats an hour there). Times are whole seconds, the
+    fraction of a millisecond stamp dropped; with `exact` it is kept."""
 
-    def __init__(self, day: datetime.date, utc: bool = False):
-        self.day, self.utc = day, utc
+    def __init__(self, day: datetime.date, utc: bool = False, exact: bool = False):
+        self.day, self.utc, self.exact = day, utc, exact
         self.prev: datetime.datetime | None = None
 
     def __call__(self, line: str) -> datetime.datetime | None:
@@ -67,10 +80,11 @@ class Clock:
         if not m:
             return None
         try:  # a stamp that is no real time (hour 25, offset +99:00): the line is not understood
-            clock = datetime.time(int(m.group(2)), int(m.group(3)), int(m.group(4)))
+            clock = datetime.time(int(m.group(2)), int(m.group(3)), int(m.group(4)),
+                                  int(m.group(5)[:6].ljust(6, "0")) if self.exact and m.group(5) else 0)
             date = datetime.date.fromisoformat(m.group(1)) if m.group(1) else None
-            tz = (None if not (self.utc and date and m.group(5)) else datetime.timezone.utc if m.group(5) == "Z"
-                  else datetime.datetime.strptime(m.group(5), "%z").tzinfo)
+            tz = (None if not (self.utc and date and m.group(6)) else datetime.timezone.utc if m.group(6) == "Z"
+                  else datetime.datetime.strptime(m.group(6), "%z").tzinfo)
         except ValueError:
             return None
         if date and tz:
@@ -92,16 +106,28 @@ class Reading(NamedTuple):
     kind: str   # "first", "CHANGE", "noisy", "baseline-noise" or "MUTED after"
 
 
+class Pass(NamedTuple):
+    """A pass line: every DID of the watch was read once more, ending at `t`."""
+    t: datetime.datetime
+    number: int     # counted from 1 in each watch; a new watch appended to the same file starts again at 1
+    seconds: float  # from the first read sent to the last answered or given up: the pause between passes is not in it
+    answered: int   # reads that gave a value
+    failed: int     # reads refused or not answered; each is also a reading line when it is the DID's first failure
+    before: int     # reading lines of the log before this line. This pass's are those since the previous pass line,
+    #                 or since a `connected:` line if one came later: lines before that are of a pass that was cut
+
+
 HEADER = re.compile(r"^(connected: |baseline|ERROR )")
 CONNECTED = re.compile(r"^connected: (\d+) reads per pass")
 # A logged value: hex bytes, or one of the failure texts client.Result writes ("NRC 22", "NACK 06", "no response").
 VALUE = re.compile(r"^(?:(?:[0-9a-fA-F]{2})+|(?:NRC|NACK) [0-9a-fA-F]{2}|no response)$")
 
 
-def readings(lines, day: datetime.date, stats: dict | None = None, utc: bool = False) -> list[Reading]:
+def readings(lines, day: datetime.date, stats: dict | None = None, utc: bool = False,
+             exact: bool = False) -> list[Reading]:
     """Every reading line of one watch log in file order: first-pass values and CHANGE, noisy, baseline-noise and
-    MUTED lines (each carries the value read), failures included. `connected:`, `baseline` and `ERROR` lines are
-    skipped. A watch logs a DID only when its value differs from the previous pass, so between two of its lines
+    MUTED lines (each carries the value read), failures included. `connected:`, `baseline`, `ERROR` and pass lines
+    are skipped. A watch logs a DID only when its value differs from the previous pass, so between two of its lines
     the DID was read on every pass with the earlier value.
     `stats`, if given, gets "unparsed" (lines that are neither a reading nor a known header, so a format change
     cannot pass unnoticed; also reading lines whose value is neither hex nor a failure text the client writes, and
@@ -109,13 +135,16 @@ def readings(lines, day: datetime.date, stats: dict | None = None, utc: bool = F
     there) and "break_info" (the same lines, and the `baseline` lines, in file order as (time, "connected", "error" or
     "baseline", number of readings before the line, reads per pass of a `connected:` line or None), for readers that
     need to know which side of a reading a break fell on; a `baseline` line is not a break, only a time at which the
-    watch was polling). `utc`: see Clock."""
-    clock = Clock(day, utc)
+    watch was polling) and "passes" (a Pass per pass line; logs from before 2026-12-27 have none. They are in no
+    other list, so everything else reads the same with or without them). `utc`, `exact`: see Clock; without `exact`
+    every time is a whole second."""
+    clock = Clock(day, utc, exact)
     out: list[Reading] = []
     st = stats if stats is not None else {}
     st.setdefault("unparsed", 0)
     st.setdefault("breaks", [])
     st.setdefault("break_info", [])
+    st.setdefault("passes", [])
     for line in lines:
         line = line.rstrip("\n")
         if not line.strip():
@@ -124,7 +153,11 @@ def readings(lines, day: datetime.date, stats: dict | None = None, utc: bool = F
         m = READING.match(line) if t else None
         if t is None or not m:
             body = CLOCK.sub("", line, count=1) if t else line
-            if t is not None and HEADER.match(body):
+            done = PASS.match(body)
+            if t is not None and done:
+                st["passes"].append(Pass(t, int(done.group(1)), float(done.group(2)), int(done.group(3)),
+                                         int(done.group(4)), len(out)))
+            elif t is not None and HEADER.match(body):
                 if body.startswith("baseline"):  # polling was running then: not a break, but a time the log proves
                     st["break_info"].append((t, "baseline", len(out), None))
                 else:
@@ -156,7 +189,7 @@ def payload(value: str) -> bytes | None:
     return _hex_bytes(value) if value and " " not in value else None
 
 
-CHANGE_LINE = re.compile(r"^(?:\d{4}-\d\d-\d\dT)?(\d\d:\d\d:\d\d)(?:Z|[+-]\d\d:\d\d)? (\S+) CHANGE (.+?) -> (.*?)(?:  \[(.*)\])?$")
+CHANGE_LINE = re.compile(r"^(?:\d{4}-\d\d-\d\dT)?(\d\d:\d\d:\d\d)(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)? (\S+) CHANGE (.+?) -> (.*?)(?:  \[(.*)\])?$")
 HIDDEN_LINE = re.compile(r" (?:MUTED after|noisy|baseline-noise) ")
 HMS = re.compile(r"^\d\d:\d\d:\d\d$")
 
@@ -393,7 +426,7 @@ def clock_events(rs: list[Reading], break_info, keys) -> tuple[list[tuple], date
 def timein(logs, keys: list[str], labellers: dict, max_hold: float = MAX_HOLD) -> dict:
     """Seconds each combination of states of `keys` was current, over `logs` ((day, readings, break_info) each).
 
-    A watch logs a DID only when its value changes, with whole-second stamps, so a value is current from its line
+    A watch logs a DID only when its value changes, and times are read to the whole second, so a value is current from its line
     until the DID's next line, the next stop of polling, or the last line of the log (time after the last line is
     not counted: nothing says how long the watch ran on). Within a log the clock runs only once every key has a
     line. A failed read makes that key UNKNOWN until its next good line; that time is counted under UNKNOWN, never
