@@ -1,5 +1,6 @@
 """p4 — read-only DoIP discovery tools for the Polestar 4. See README.md."""
 import argparse
+import contextlib
 import csv
 import datetime
 import glob
@@ -11,7 +12,7 @@ import signal
 import struct
 import sys
 import time
-from typing import NoReturn
+from typing import Callable, NoReturn
 
 import yaml
 
@@ -126,8 +127,9 @@ def refuse_broadcast(addrs) -> None:
         raise SystemExit("refusing %04X: a broadcast address reaches every module at once; name one module" % bad[0])
 
 
-def connect(args, forever: bool = False) -> DoIP:
-    """Connect, retrying while the gateway refuses us (it allows one tester at a time)."""
+def connect(args, forever: bool = False, once: Callable[[], bool] = lambda: False) -> DoIP:
+    """Connect, retrying while the gateway refuses us (it allows one tester at a time). `once` is asked
+    after every failed try: true means no more."""
     c = DoIP(args.host, args.port, allow_caution=getattr(args, "allow_caution", False))
     attempt = 0
     while True:
@@ -135,7 +137,7 @@ def connect(args, forever: bool = False) -> DoIP:
             return c.connect()
         except (ConnectionLost, ActivationRefused) as e:
             attempt += 1
-            if not forever and attempt > args.retries:
+            if once() or (not forever and attempt > args.retries):
                 raise SystemExit("cannot connect to %s: %s (is another diagnostic tool or another p4 still connected?)" % (args.host, e))
             print("%s connect failed (%s); retrying in %gs" % (store.now(), e, args.retry_wait), file=sys.stderr, flush=True)
             time.sleep(args.retry_wait)
@@ -146,6 +148,7 @@ class Link:
 
     def __init__(self, args):
         self.args = args
+        self.hurry = False  # being stopped: one try to reconnect, so the caller can finish within the stop time
         self.c = connect(args)
 
     def do(self, method: str, *a, **kw):
@@ -154,7 +157,7 @@ class Link:
                 return getattr(self.c, method)(*a, **kw)
             except ConnectionLost as e:
                 print("%s connection lost (%s); reconnecting" % (store.now(), e), file=sys.stderr, flush=True)
-                self.c = connect(self.args)
+                self.c = connect(self.args, once=lambda: self.hurry)
         raise SystemExit("the connection keeps dropping; giving up. Results so far are saved.")
 
     def close(self):
@@ -493,6 +496,8 @@ PARK_GEAR = (0x1601, 0xE4A9)  # selected gear, 00 = P (catalogue: selected_gear,
 XSCAN_BLOCK = 100           # DIDs read between checks that the module is still in the extended session
 XSCAN_MAX_LOSSES = 3        # times the session may be found lost and entered again before the scan gives up
 XSCAN_SILENT = 5            # unanswered reads in a row before the module is checked
+XSCAN_PARK_S = 10.0         # longest the scan reads on without checking that the car is still in Park
+XSCAN_STOPS = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)  # docker stop, Ctrl-C, a closed terminal
 
 
 def xscan_path(target: int) -> str:
@@ -537,16 +542,31 @@ def cmd_xscan(args):
         xscan_summary(target, path)
         return
 
-    def stop_on_term(signum, frame):
-        raise KeyboardInterrupt  # docker stop: leave through the finally below, which sends 10 01
+    def hurry(signum, frame) -> None:
+        link.hurry = True
+
+    def ignore_stops() -> None:
+        """From here a stop only shortens the reconnecting: it must not cut the leaving short."""
+        for sig in XSCAN_STOPS:
+            signal.signal(sig, hurry)
+
+    def on_stop(signum, frame):
+        ignore_stops()
+        link.hurry = True
+        raise KeyboardInterrupt  # leave through the finally below, which sends 10 01
 
     link = Link(args)
 
-    def session_byte() -> str:
-        """The active session as hex, or the failure text. One more try after a lost or busy reply."""
-        r = link.do("read_did", target, SESSION_DID)
-        if r.status != "ok":
-            r = link.do("read_did", target, SESSION_DID)
+    def read_twice(addr: int, did: int, direct: bool):
+        """One more try after a lost or busy reply. `direct`: a dropped connection is raised, not hidden by a reconnect."""
+        def read():
+            return link.c.read_did(addr, did) if direct else link.do("read_did", addr, did)
+        r = read()
+        return r if r.status == "ok" else read()
+
+    def session_byte(direct: bool = False) -> str:
+        """The active session as hex, or the failure text."""
+        r = read_twice(target, SESSION_DID, direct)
         return r.payload.hex() if r.status == "ok" else r.text()
 
     def dtcs() -> dict[str, str]:
@@ -559,13 +579,15 @@ def cmd_xscan(args):
     def event(what: str, **more) -> None:
         store.append_jsonl(path, {"t": store.stamp(), "tgt": "%04X" % target, "event": what, **more})
 
-    def need_park() -> None:
-        gear = link.do("read_did", *PARK_GEAR)
-        if gear.status != "ok":  # one lost reply must not end a long scan
-            gear = link.do("read_did", *PARK_GEAR)
+    parked = 0.0  # when the car last read Park
+
+    def need_park(direct: bool = False) -> None:
+        nonlocal parked
+        gear = read_twice(*PARK_GEAR, direct)  # twice: one lost reply must not end a long scan
         if gear.status != "ok" or gear.payload != b"\x00":
             raise SystemExit("refusing: the car does not read Park (%04X:%04X %s). Extended-session scans are parked only."
                              % (PARK_GEAR[0], PARK_GEAR[1], gear.text()))
+        parked = time.monotonic()
 
     need_park()
     was = session_byte()
@@ -630,12 +652,14 @@ def cmd_xscan(args):
             raise SystemExit("the car stopped answering near DID %04X (the gateway too); the block in progress was not "
                              "recorded. Wake the car and run again to resume." % did)
         raise SystemExit("%04X %s near DID %04X in the extended session; the gateway still answers. %d reads of this block "
-                         "are recorded as suspect and will not be read again; the rest of the block was not recorded. "
+                         "are recorded as suspect and xscan will not read them again; the rest of the block was not recorded. "
                          "Check the car before any further read." % (target, what, did, n))
 
-    old_term = signal.signal(signal.SIGTERM, stop_on_term)
-    old_int = signal.getsignal(signal.SIGINT)
+    old_stops = {sig: signal.getsignal(sig) for sig in XSCAN_STOPS}
     try:
+        for sig, was_set in old_stops.items():
+            if not (sig == signal.SIGHUP and was_set == signal.SIG_IGN):  # started with nohup: keep ignoring it
+                signal.signal(sig, on_stop)
         enter()
         print("%04X: in the extended session; reading %d DIDs" % (target, len(todo)), file=sys.stderr, flush=True)
         while i < len(todo):
@@ -643,6 +667,13 @@ def cmd_xscan(args):
             cur: dict | None = None  # the read in flight
             try:
                 for did in block:
+                    if time.monotonic() - parked > XSCAN_PARK_S:
+                        try:
+                            need_park(direct=True)
+                        except SystemExit:
+                            if recs and not alive(target):
+                                blame(recs)
+                            raise
                     rec: dict = {"t": store.stamp(), "tgt": "%04X" % target, "did": "%04X" % did, "status": "timeout"}
                     cur = rec
                     try:
@@ -671,18 +702,25 @@ def cmd_xscan(args):
                         if not alive(target):
                             gone_silent(recs, did)
                         silent = 0
-                now = session_byte()
+                now = session_byte(direct=True)
                 unanswered = [q for q in recs if q["status"] == "timeout"]
                 if now not in ("01", "03") and not alive(target):  # the session read itself went unanswered: silent, not "lost"
                     gone_silent(recs, block[-1])
+            except ConnectionLost as e:  # during a check between reads: the last read may be the cause
+                ignore_stops()
+                if recs:  # recorded before anything else, whatever the gateway does next
+                    store.append_jsonl(path, {**{k: recs[-1][k] for k in ("t", "tgt", "did")}, "status": "suspect"})
+                gone_silent(recs, int(recs[-1]["did"], 16) if recs else block[0], None, "dropped the connection (%s)" % e)
             except KeyboardInterrupt:
                 # Stopped before the block was settled: if the module has gone silent, its reads must not be sent again.
-                signal.signal(signal.SIGTERM, signal.SIG_IGN)
-                signal.signal(signal.SIGINT, signal.SIG_IGN)
+                ignore_stops()
                 if cur is not None:
                     recs.append({**cur, "status": "timeout"})  # cut short: it had no time to answer
-                if any(q["status"] == "timeout" for q in recs) and not alive(target):
-                    blame(recs)
+                if recs and not alive(target) and blame(recs) < 0 and cur is not None:
+                    # The gateway is gone too, so the car may only be asleep; but this read may have dropped the connection.
+                    store.append_jsonl(path, {**cur, "status": "suspect"})
+                    print("%04X:%s was in flight when the scan was stopped and the gateway no longer answers: recorded as "
+                          "suspect" % (target, cur["did"]), file=sys.stderr, flush=True)
                 raise
             if now == "03":
                 for q in recs:
@@ -719,18 +757,17 @@ def cmd_xscan(args):
     finally:
         try:
             if entered:
-                signal.signal(signal.SIGTERM, signal.SIG_IGN)  # finish leaving: the container is given 30 s to stop
-                signal.signal(signal.SIGINT, signal.SIG_IGN)
+                ignore_stops()  # finish leaving: the container is given 30 s to stop
                 back = "not read"
                 try:
                     r = link.do("session", target, False)
                     back = session_byte()
+                    event("leave", status=r.status, session=back)
                     if back != "01":
                         problems.append("%04X reads session %s after 10 01 (%s)" % (target, back, r.text()))
                         print("WARNING: %04X is not confirmed back in the default session (%04X reads %s after 10 01: %s). "
                               "It returns by itself within seconds of the tester going quiet; read %04X:%04X to check."
                               % (target, SESSION_DID, back, r.text(), target, SESSION_DID), file=sys.stderr, flush=True)
-                    event("leave", status=r.status, session=back)
                     if back in ("01", "03"):
                         after = dtcs()
                         event("dtc-after", dtc_after=after)
@@ -748,6 +785,8 @@ def cmd_xscan(args):
                             problems.append("%04X %s fault codes differ after the scan: run ./p4 dtc %04X and compare"
                                             % (target, kind, target))
                 except BaseException as e:  # whatever went wrong, the warning below must still be printed
+                    with contextlib.suppress(OSError):
+                        event("leave", status="failed", session=back)
                     problems.append("could not finish leaving the extended session on %04X (%s: %s); session reads %s"
                                     % (target, type(e).__name__, e, back))
                     if back != "01":
@@ -758,8 +797,8 @@ def cmd_xscan(args):
                     print("WARNING: " + msg, file=sys.stderr, flush=True)
         finally:
             link.close()
-            signal.signal(signal.SIGTERM, old_term)
-            signal.signal(signal.SIGINT, old_int)
+            for sig, was_set in old_stops.items():
+                signal.signal(sig, was_set)
     xscan_summary(target, path)
     if busy:
         print("%d reads stayed busy and were not recorded; run again to read them" % busy)

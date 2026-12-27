@@ -121,17 +121,23 @@ def check_not_cautioned(target: int, uds: bytes) -> None:
                                 % (target, did, why))
 
 
+_ASKED_IN: set[int] = set()  # modules this process has sent 10 03 to: 10 01 to them is always allowed
+
+
 class SessionRefused(ReadOnlyViolation):
     """Raised before anything is sent if a session request is not one of the two allowed, or its module is not listed."""
 
 
 def check_session_request(target: int, uds: bytes) -> None:
     """The whole rule for the one non-read the tool can send. Exact bytes only, so no other sub-function and no
-    suppress-response bit; one listed module only, so never a broadcast."""
+    suppress-response bit; one listed module only, so never a broadcast. A module already asked in may always be asked
+    back out, even if sessions.yaml was edited or broken meanwhile."""
     if uds not in SESSION_REQUESTS:
         raise SessionRefused("only 10 01 and 10 03 can be sent as session requests, got %s" % (uds.hex() or "nothing"))
     if is_functional(target):
         raise SessionRefused("refusing a session request to %04X: a broadcast address reaches every module" % target)
+    if uds == b"\x10\x01" and target in _ASKED_IN:
+        return
     why = _session_refusal(target)
     if why:
         raise SessionRefused("refusing a session request: %s" % why)
@@ -291,6 +297,8 @@ class DoIP:
             raise ConnectionLost("not connected")
         if self._desync:
             self._drain()
+        if session and uds == b"\x10\x03":
+            _ASKED_IN.add(target)
         self._send(frame(0x8001, struct.pack(">HH", self.tester, target) + uds))
 
     @staticmethod

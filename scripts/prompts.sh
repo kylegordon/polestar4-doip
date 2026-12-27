@@ -138,15 +138,16 @@ orders() {  # take every waiting order; returns 1 when the step under way must b
 leave() { ((HOLDING)) && mark "$(now_ms)" "prompt $(name "$CUR"): cut short"; HOLDING=0; }
 cut_early() { ((ASKED && !NOWED)) && mark "$(now_ms)" "prompt $(name "$CUR"): announced, cut before now"; ASKED=0; }
 quit() { leave; cut_early; [[ -z $FOLLOW ]] || { kill "$FOLLOW"; wait "$FOLLOW"; } 2>/dev/null; }
-WATCHLOG='' FOLLOW='' PART='' SEEN='' HIT=0 LOST=0 HOLE=0 ASKED=0
+BACK=0 WATCHLOG='' FOLLOW='' PART='' SEEN='' HIT=0 LOST=0 STALE=0 HOLE=0 ASKED=0
 changes() {  # changes EXPECT [early]: read the new watch lines; 0 when one of them is the expected change
-  local line e k v kind rest key
+  local line e k v kind rest key at
   HIT=0
   while :; do
     if IFS= read -r -t 0.02 -u 6 line; then line=$PART$line PART=''; else PART+=$line; break; fi
-    read -r _ key kind rest <<<"$line"
+    ((STALE)) && LOST=0 STALE=0   # the watch is writing again
+    read -r at key kind rest <<<"$line"
     [[ $key != ERROR* ]] || { LOST=1 HOLE=1; note "the watch lost the car: $kind $rest"; }
-    [[ $key != connected: ]] || LOST=0   # HOLE stays: this step had a hole in its readings
+    [[ $key != connected: ]] || LOST=0 BACK=$(($(date -d "$at" +%s) + 10))   # HOLE stays: this step had a hole in its readings
     ((HIT)) && continue
     case "$kind" in CHANGE | MUTED | noisy) ;; *) continue ;; esac
     IFS=, read -ra e <<<"$1"
@@ -185,7 +186,7 @@ await() {  # await STEP END_MS|"" : wait for the change, "ready" or the end. WHY
   [[ $WHY == ready ]] || orders || return 1
   if [[ -n ${EXPECT[$1]} ]]; then
     changes "${EXPECT[$1]}" && { WHY=change; note "change seen: $SEEN"; hole "$1" && return 2; return 0; }
-    stale && { LOST=1 HOLE=1; note "nothing written to $WATCHLOG for a minute"; }
+    stale && { ((LOST)) || STALE=1; LOST=1 HOLE=1; note "nothing written to $WATCHLOG for a minute"; }
     hole "$1" && return 2
     mark "$(now_ms)" "prompt $(name "$1"): $([[ $WHY == ready ]] && echo "ended by ready, ")no change seen$(a=$(age); ((a < 10)) || echo " (nothing logged for the last $a s)")" || return 2
   fi
@@ -195,9 +196,17 @@ until_ms() { while (($(now_ms) < $1)); do orders || return 1; sleep 0.05; done; 
 say_late() { exec 9>>"$LOCK"; flock -w 15 9 && play "$1"; local rc=$?; exec 9>&-; return $rc; }
 step() {  # 0 done, 1 cut by an order, 2 not heard
   local i=$1 t EARLY=0 WHY
-  GO=0 HOLE=0
+  GO=0
   [[ -n $WATCHLOG ]] && changes "${EXPECT[$i]}" "before the step" && note "not counted (before the step): $SEEN"
   ((LOST)) && { note "the watch has lost the car"; return 2; }
+  # A gap that ended before this step does not spoil it, but what changed in the gap is logged in the first pass after
+  # it: let that pass go by (10 s), and drop what it says.
+  while ((HOLE)); do
+    HOLE=0
+    until_ms $((BACK * 1000)) || return 1
+    changes "${EXPECT[$i]}" "before the step" && note "not counted (before the step): $SEEN"
+    ((LOST)) && { note "the watch has lost the car"; return 2; }
+  done
   exec 9>>"$LOCK" || return 2
   flock -w 15 9 || { note "another voice kept the sound"; return 2; }
   note "prompt $(name "$i")"
