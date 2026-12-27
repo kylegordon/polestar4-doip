@@ -12,7 +12,7 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 
 ## Unreleased - Every seat belt, every seat, the doors, the bonnet, the tailgate and the key in range
 
-24 signals Confirmed, 4 Provisional, 2 leads. No other airbag module reading followed the belts or seats, and its fault codes did not change.
+26 signals Confirmed, 2 Provisional, 7 leads. No other airbag module reading followed the belts or seats, and its fault codes did not change.
 
 **Now Confirmed**
 
@@ -22,6 +22,15 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
   - Rest of the reply: the doors and the tailgate, one bit each (Confirmed)
 
 **New Confirmed**
+
+#### 1023 Key system control module (BNCM)
+- `1023:D965`: key in range of the car
+  - Walked away with the key 3 of 3: `fc00` 17 to 43 s after locking. Walked back 3 of 3: `2000` 3 to 30 s before the unlock.
+  - 11 of 11 arrivals and 11 of 11 departures with the second copy, over all logs.
+  - 38 of 38 snapshots fit: 18 in use, 20 left parked.
+  - `2000` and `2400` both mean in range. `2400` to `2000` within 2 s of the gear leaving P (4 of 4), back to `2400` within 1 s of the first door opening after the drive (4 of 4); that split is Provisional.
+- `1023:D976`: key in range of the car, second copy
+  - `2080`... with the key, zeros without; changed with the first copy every time.
 
 #### 1A01 Central electronics (CEM)
 - `1A01:4105`: which door, the bonnet or the tailgate is open, one byte each (0 right front, 1 left front, 2 left rear, 3 right rear, 4 bonnet, 5 tailgate)
@@ -77,13 +86,6 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 - `1023:D960` byte 1: car locked, key system copy
   - `b0` locked, `90` unlocked: 6 of 6 each way, within 1 s of the door lock.
   - Rest of the reply: not decoded
-- `1023:D965`: key in range of the car
-  - `fc00` no key, `2000` then `2400` within 2 to 3 s when it arrives.
-  - 11 of 11 arrivals and 10 of 10 departures with the second copy. 8 arrivals were followed by an unlock, 3 to 38 s later; the last departure came 9 to 75 s after the lock.
-  - `2400` to `2000` within 2 s of the gear leaving P (4 of 4), back to `2400` within 1 s of the first door opening after the drive (4 of 4).
-  - 38 of 38 snapshots fit: 18 in use, 20 left parked.
-- `1023:D976`: key in range of the car, second copy
-  - `2080`... with the key, zeros without; changed with the first copy at every approach and departure.
 
 #### 1A01 Central electronics (CEM)
 - `1A01:42F9` byte 4: driver's seat empty, second copy
@@ -105,6 +107,9 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
   - 407 kW is the highest battery power logged so far.
 
 **Corrections**
+
+#### 1023 Key system control module (BNCM)
+- Module role: Confirmed (was unverified): two of its readings follow the key.
 
 #### 1C01 Airbags (SRS)
 - Module role: Confirmed (was a guess from its label).
