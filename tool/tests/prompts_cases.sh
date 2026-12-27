@@ -1,5 +1,5 @@
 #!/bin/bash
-# shellcheck disable=SC2016,SC2163  # the pretend player is written as text; $c is a function name
+# shellcheck disable=SC2016,SC2030,SC2031,SC2163  # the pretend player is written as text; PATH is changed for one case only; $c is a function name
 # Runs prompts.sh with a pretend player, each case in its own folder, 12 at once, no sound: run by test_prompts.py; one argument: the script to test. Works in the current folder.
 export P4_PROMPT_LINGER=1
 TOP=$PWD SCRIPT=$1
@@ -21,13 +21,19 @@ $P 6: Press: release"
 ALL="$A1
 $REST"
 c_all() { run; ok "all steps, both rounds" "$(marks)" "$ALL"; ok "session log has the same marks" "$(cut -d' ' -f3- r/local/session-log.md)" "$ALL"
-  ok "mark is within 200 ms before the sound starts" "$(python - <<'Y'
+  ok "mark is within 60 ms before the sound starts" "$(python - <<'Y'
 import json,glob,datetime
 p=[float(l.split()[0]) for l in open("played") if l.split()[1] in("now.wav","release.wav")]
 m=[datetime.datetime.fromisoformat(json.loads(l)["t"]).timestamp() for l in open(glob.glob("r/runs/*/marks.jsonl")[0])]
-print(len(p)==len(m) and all(-0.002<=a-b<0.2 for a,b in zip(p,m)))
+print(len(p)==len(m) and all(-0.002<=a-b<0.06 for a,b in zip(p,m)))
 Y
 )" True; }
+c_date() { mkdir bin; printf '#!/bin/bash\nfor a; do [[ $a == @*.* || $a == *%%*N* ]] && { echo "date was given a fraction: $a" >&2; exit 1; }; done\nexec %s "$@"\n' "$(command -v date)" >bin/date; chmod +x bin/date
+  eval "$(grep '^stamp()' prompts.sh)"; ok "milliseconds keep their zeros" "$(PATH=$PWD/bin:$PATH; for t in 1798389091009 1798389091050 1798389091000; do TZ=UTC stamp $t %FT%T.%3N%:z; done)" "2026-12-27T16:31:31.009+00:00
+2026-12-27T16:31:31.050+00:00
+2026-12-27T16:31:31.000+00:00"
+  sed -i "s|date +%s.%N|$(command -v date) +%s.%N|" player; PATH=$PWD/bin:$PATH run 6; ok "no fraction is handed to date" "$(marks)" "$P 6: Press: now
+$P 6: Press: release"; }
 c_broken() { echo now.wav >broken; run & until_log PAUSED; ok "now not heard: no now mark, paused" "$(marks)" "${A1%now}announced, cut before now"
   rm broken; o resume; wait; ok "resume says the step again" "$(marks)" "${A1%now}announced, cut before now
 $ALL"; }

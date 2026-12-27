@@ -33,8 +33,9 @@ read -ra PLAYER <<<"${P4_PROMPT_PLAYER:-aplay -q -D plughw:CARD=PCH}"
 
 die() { echo "prompts: $*" >&2; exit 1; }
 now_ms() { local t=$EPOCHREALTIME; echo $((${t/./} / 1000)); }
-stamp() { date -d "@$(($1 / 1000)).$(printf %03d $(($1 % 1000)))" "+$2"; }
-note() { local l; l="$(date '+%F %T.%3N') $*"; echo "$l" >>"$LOG"; echo "$l" 2>/dev/null || :; }
+# The milliseconds are put in here: the date of Ubuntu 26.04 reads .009 as .9 and prints 009 as 9.
+stamp() { local f; f=${2//%3N/$(printf %03d $(($1 % 1000)))}; date -d "@$(($1 / 1000))" "+$f"; }
+note() { local l; l="$(stamp "$(now_ms)" '%F %T.%3N') $*"; echo "$l" >>"$LOG"; echo "$l" 2>/dev/null || :; }
 slug() { local s=${1,,}; s=${s//[^a-z0-9]/-}; while [[ $s == *--* ]]; do s=${s//--/-}; done; s=${s#-}; printf %s "${s%-}"; }
 ms() { [[ $1 =~ ^([0-9]{1,3})(\.([0-9]))?$ ]] || die "not a number of seconds: $1"; echo $((10#${BASH_REMATCH[1]} * 1000 + ${BASH_REMATCH[3]:-0} * 100)); }
 
