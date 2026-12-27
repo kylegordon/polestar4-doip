@@ -3,7 +3,7 @@
 #   except 1001 VGM, which this car's own FD03 build string carries and Polestar TJ 37280 uses for the Polestar 4 gateway,
 #   and 1601 VDDM and 1631 BCM, which trace back to this project's first note; no related-car source places them at these addresses.
 # role: usual meaning of that label.
-# status: confirmed = behaviour checked on this car; unverified = label only; unknown = no label anywhere.
+# status: confirmed = identified on this car by its behaviour or its part numbers; unverified = label only; unknown = no label anywhere.
 - {addr: "1001", label: VGM, role: "gateway (the DoIP entity: answers routing activation and routes every request); its own FD03 build string starts GEA2VGMP, and Polestar TJ 37280 calls the Polestar 4 gateway VGM, Vehicle Gateway Module", status: confirmed}
 - {addr: "1011", label: TEM, role: "telematics: a used Neusoft unit labelled Telematics Module carries this module's supplier code (F18A 111003) and the part numbers one below its own", status: confirmed}
 - {addr: "1012", label: DMM, role: driver monitoring, status: unverified}
@@ -25,7 +25,7 @@
 - {addr: "1631", label: BCM, role: "front drive motor controller: E303 = 0x4000 + motor speed (about 83 counts per km/h, the scale of 1601:E3E8) in bursts while driving, matches the rear inverter's 1637:E303 (rear motor speed) at a ratio of about 1.0 when both motors turn, and reads 0 when the front motor is off; vehicle speed D003; brake and parking-brake DIDs refuse", status: confirmed, note: "the BCM label traces back to this project's first note and does not match the measured role; every one of 1637's 93 DIDs is also on 1631"}
 - {addr: "1633", label: EGSM, role: "gear stalk: reports each push towards R and towards N or D (D914, D915, D919, DA03), not the selected gear", status: confirmed}
 - {addr: "1635", label: BECM, role: HV battery, status: confirmed}
-- {addr: "1637", label: IEM, role: rear inverter / e-machine (drive engaged E307, torque direction E319, rear motor speed E303), status: confirmed}
+- {addr: "1637", label: IEM, role: "rear inverter / e-machine (drive engaged E307, torque direction E319, rear motor speed E303)", status: confirmed}
 - {addr: "1650", label: CDD, role: "charger and charge inlet; per Polestar TJ 37772 the CDD (Charger and DCDC Module) also holds the DC-DC converter", status: confirmed}
 - {addr: "1656", label: "?", role: "charging-related: F80A reads BCC1-B+ChargerCtrl1 (since 4.3.0); EE13 carries the AC charge pilot (duty follows the charger's current limit); 4947 reads the 12 V rail in mV; D110 a second 12 V reading, about 0.1 V above 4947; hardware string HX1100; two dismantlers sell the part as an EVCC, a charging communication controller (docs/siblings.md)", status: confirmed, note: "answers 52 DIDs on 4.3.0, 37 on 4.2.11 (the F4xx and F8xx DIDs refused before the update)"}
 - {addr: "1670", label: PSCM, role: "power steering, first channel (3019 = 0x3853 - 0.5614 x 1672:3019, opposite sign; D901 load rises at right lock and falls at left lock)", status: confirmed}
@@ -43,7 +43,7 @@
 - {addr: "1A22", label: RRDM, role: right rear door, status: confirmed}
 - {addr: "1A27", label: SMD, role: driver seat, status: confirmed}
 - {addr: "1A28", label: SMP, role: passenger seat, status: confirmed}
-- {addr: "1A29", label: SMB, role: rear seats (heating, recline), status: confirmed}
+- {addr: "1A29", label: SMB, role: "rear seats (heating, recline)", status: confirmed}
 - {addr: "1A30", label: ILCM, role: "interior lighting: the label on a used unit carries this module's delivery part number and the name ILCM", status: confirmed}
 - {addr: "1B61", label: "?", role: "?", status: unknown, note: "first seen 2026-11-22 after the 4.3.0 install (does not answer the 1FFF broadcast, so it may have been there before); 29 DIDs, its own part numbers; F120 has the layout every other module uses for a part number (four bytes of digits, a space, AA): 31345452 AA (the four bytes read as text spell 14TR, as published before 2026-12-15); D904 holds a number in the A2C form Continental uses, A2C7705430700, so perhaps a Continental unit"}
 - {addr: "1BB3", label: HCML, role: left headlamp, status: confirmed}

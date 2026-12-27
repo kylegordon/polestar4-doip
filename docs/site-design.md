@@ -139,7 +139,7 @@ Pages (all static HTML, generated):
 1. **Home** `index.html`: one paragraph on what the project is, the headline numbers (signals decoded C/P, modules identified, DIDs answered, hazards), latest three discovery entries, two buttons (Scan your car, Browse signals), and the warning box about hazards.
 2. **Discoveries** `discoveries/` and `discoveries/<yyyy-mm-dd>.html`: reverse-chronological list from `DISCOVERIES.md` (one page per entry, anchor links, entry headings preserved), summary line per entry (new signals, hazards, corrections).
 3. **Signals** `signals.html`: searchable table, client-side JS over an inlined `signals.json` (id, module, DID, name, unit, confidence, example). Filters: module, confidence C/P, free text matching DID/name/id; URL hash keeps the filter so results are shareable. Row expands to encoding, values map, examples. Each signal also gets a static page or anchor so it is findable without JS (progressive enhancement: the table is in the HTML, JS only filters). Link "edit in repo" to the line in `signals.yaml`.
-4. **Modules** `modules.html` and `modules/<addr>.html`: grid of cards per address: label, status (confirmed/unverified/unknown), DIDs answered, decoded signals count. Module page: description from `docs/findings.md` section, signals list, hazards on this module, answering DIDs table from `did-map.csv` (DID, status, length). Cards link to the findings section.
+4. **Modules** `modules.html` and `module-<addr>.html` (built 2026-12-27; flat names keep the links relative; `1011` gives its count only, not its DID table): table with one row per address: label, role, DIDs answered, decoded signals count. Module page: description from `docs/findings.md` section, signals list, hazards on this module, answering DIDs table from `did-map.csv` (DID, length, what it is decoded as). Each address links to its module page.
 5. **Hazards** `hazards.html`: prominent, red-bordered. Table: DID, severity (block = never read, caution = needs flag), what happened (evidence from `hazards.yaml`), how the tool guards it. A copy-paste block of the exact rule so other tools can adopt it. Linked from Contribute and the footer.
 6. **Findings** `findings.html`: `docs/findings.md` rendered with a table of contents by module, anchors per module, leads vs confirmed visually distinguished (taken from the document's own wording, no re-interpretation).
 7. **Demos** `demos/` index plus:
@@ -185,13 +185,13 @@ Search: the signal filter on `signals.html` plus a site-wide JSON index (`search
 **Phase 1: smallest useful release (no demo data, no new disclosure)**
 - `site/build.py` with the shell and CSS (light/dark, responsive), Markdown rendering for `DISCOVERIES.md`, `docs/findings.md`.
 - Pages: Home, Discoveries, Findings, Hazards, Contribute/Scan (from README), About.
-- Signals page with client-side filter; Modules page (table, shipped) with counts from `coverage.csv`; per-module cards stay Phase 2.
+- Signals page with client-side filter; Modules page (table, shipped) with counts from `coverage.csv`; per-module pages followed on 2026-12-27.
 - `pages.yml` with prepublish gate, build, output scan, internal link check, deploy.
 - Tests: builder canary/tripwire test, hazards-on-page test, signals-count test.
 - Update `AGENTS.md`/README/`.gitignore` in the same PR (the instruction files are load-bearing).
 
 **Phase 2: contribution funnel**
-- Issue templates, a "what to send back" checklist, per-module pages with answering-DID tables.
+- Issue templates, a "what to send back" checklist, per-module pages with answering-DID tables (done 2026-12-27).
 - Weekly external link check. PR build-without-deploy.
 
 **Phase 3: demos**

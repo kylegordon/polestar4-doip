@@ -115,7 +115,7 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   - the build fails if any rendered string would be changed by `privacy.mask`, or matches the shared
     pattern file used by `scripts/prepublish-check.sh`;
   - every page also gets a Markdown copy (`<page>.md`) and a line in `llms.txt`, under the same privacy rules and output
-    scan; a new page needs a `PAGE_NOTES` entry in `build.py`, and an HTML tag the site has not used before needs a rule
+    scan; a new page needs a `PAGE_NOTES` entry in `build.py` (module pages, `module-<address>.html`, are made from the catalogue and need none), and an HTML tag the site has not used before needs a rule
     in `to_markdown.py` (the build fails without either);
   - plain English for owners: Confirmed / Provisional / Unconfirmed labels, hazards with recovery steps,
     an honest scan guide (Linux, Docker, terminal) with stop-if lines;

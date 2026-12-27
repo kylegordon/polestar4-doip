@@ -3,6 +3,11 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-27 - A page per module on the public site
+
+- `tool/p4doip/site/build.py`: `module-<address>.html` for every catalogued module, linked from Modules: name and role, reads to avoid, signals, its Findings section and the DIDs that answered (code and length, never a value; `1011` gives the count only). Each has a Markdown copy and a line in `llms.txt`. The build now reads `docs/did-map.csv` and fails if its counts differ from `docs/coverage.csv`, or if a Findings heading names a module in any form but `1A01 Name`.
+- `catalogue/modules.yaml`: the roles of `1637` and `1A29` were cut short at a comma; now quoted.
+
 ## 2026-12-27 - Drives, key and part numbers
 
 - `catalogue/signals.yaml`: `rear_door_lock_4019` removed (not the lock); `lock_state_d960` P to C; new P `vehicle_speed_doors`.

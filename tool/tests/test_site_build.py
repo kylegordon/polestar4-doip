@@ -18,7 +18,7 @@ from p4doip.site.inputs import Inputs  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # What the builder reads; a tree holding only these (plus poisoned private dirs) must build.
-INPUTS = ["catalogue/signals.yaml", "catalogue/hazards.yaml", "catalogue/modules.yaml", "catalogue/software.yaml", "catalogue/checks.yaml", "docs/coverage.csv", "docs/findings.md",
+INPUTS = ["catalogue/signals.yaml", "catalogue/hazards.yaml", "catalogue/modules.yaml", "catalogue/software.yaml", "catalogue/checks.yaml", "docs/coverage.csv", "docs/did-map.csv", "docs/findings.md",
           "scripts/patterns.txt"]
 
 
@@ -42,7 +42,136 @@ def page(site, name):
 
 def test_builds_the_phase1_pages(site):
     assert site[1] == ["index.html", "modules.html", "hazards.html", "signals.html", "findings.html", "help.html",
-                       "contribute.html", "glossary.html", "ai.html"]
+                       "contribute.html", "glossary.html", "ai.html"] + ["module-%s.html" % a for a in module_addrs()]
+
+
+def module_addrs():
+    with open(os.path.join(REPO, "catalogue", "modules.yaml")) as f:
+        return [str(m["addr"]).upper() for m in yaml.safe_load(f)]
+
+
+def test_modules_page_links_every_module_page(site):
+    text = page(site, "modules.html")
+    for addr in module_addrs():
+        assert '<a href="module-%s.html"><code>%s</code></a>' % (addr, addr) in text
+        own = page(site, "module-%s.html" % addr)
+        assert 'href="modules.html" aria-current="page"' in own
+        assert "/module-%s.md)" % addr in page(site, "llms.txt")
+
+
+def test_module_page_lists_its_signals_hazards_and_dids(site):
+    sigs = decode.load(os.path.join(REPO, "catalogue", "signals.yaml"))
+    with open(os.path.join(REPO, "docs", "did-map.csv")) as f:
+        answered = {(r["module"], r["did"]): r["length_bytes"] for r in csv.DictReader(f) if r["status"] == "ok"}
+    risky = hazards.load(os.path.join(REPO, "catalogue", "hazards.yaml"))
+    for addr in module_addrs():
+        text = page(site, "module-%s.html" % addr)
+        for s in sigs:
+            mine = addr in [a.strip().upper() for a in s["module"].split(",")]
+            assert ('<code class="mut">%s</code>' % s["id"] in text) == mine, (addr, s["id"])
+            if mine:
+                row = re.search(r'<tr><td data-label="DID"><code>%s</code></td><td data-label="Signal">[^\n]*<code class="mut">%s</code>[^\n]*</tr>'
+                                % (str(s["did"]).upper(), s["id"]), text).group(0)
+                assert site_build.badge(s["confidence"]) in row and site_build.t(site_build.Site.signal_name(s)) in row, s["id"]
+        for h in risky:
+            item = '<li><code>%04X:%04X</code> <span class="badge %s">%s</span>: %s</li>' % (
+                h.module, h.did, h.action, {"block": "Never read", "caution": "Caution"}[h.action], site_build.t(h.why))
+            assert (item in text) == ("%04X" % h.module == addr), (addr, h.did)
+        table = text.split("<h2>Data items that answered</h2>")[1]
+        got = re.findall(r'<td data-label="DID"><code>([0-9A-F]{4})</code>', table)
+        assert got == ([] if addr == "1011" else sorted(d for a, d in answered if a == addr)), addr
+        cells = re.findall(r'<code>([0-9A-F]{4})</code></td>\n<td data-label="Bytes">(\d+)</td>\n<td data-label="Decoded as">(.*?)</td></tr>', table)
+        assert len(cells) == len(got)
+        for did, length, cell in cells:
+            assert length == answered[addr, did], (addr, did)
+            here = [s for s in sigs if addr in [a.strip().upper() for a in s["module"].split(",")]
+                    and str(s["did"]).upper() == did and not s.get("other_car")]
+            for s in here:
+                assert "%s %s" % (site_build.t(site_build.Site.signal_name(s)), site_build.badge(s["confidence"])) in cell, (addr, did)
+            marks = [h.action for h in risky if ("%04X" % h.module, "%04X" % h.did) == (addr, did)]
+            assert re.findall(r'<span class="badge (block|caution)">(.*?)</span>', cell) == [
+                (a, {"block": "Never read", "caution": "Caution"}[a]) for a in marks], (addr, did)
+            assert len(re.findall(r'class="badge [cp]"', cell)) == len(here), (addr, did)
+            assert ("not decoded" in cell) == (not here and not marks), (addr, did)
+
+
+def test_module_page_counts_match_the_modules_page(site):
+    rows = re.findall(r'<code>([0-9A-F]{4})</code></a></td>.*?Answering">(\d+)<.*?Confirmed">(\d+)<.*?Provisional">(\d+)<', page(site, "modules.html"))
+    assert len(rows) == len(module_addrs())
+    for addr, *want in rows:
+        text = page(site, "module-%s.html" % addr)
+        assert re.findall(r"<div><b>(\d+)</b>(data items answering|Confirmed signals|Provisional signals)</div>", text) == list(
+            zip(want, ("data items answering", "Confirmed signals", "Provisional signals"))), addr
+
+
+def test_module_page_says_how_it_was_identified(site):
+    with open(os.path.join(REPO, "catalogue", "modules.yaml")) as f:
+        for m in yaml.safe_load(f):
+            assert not set(m) - {"addr", "label", "role", "status", "note"}, m["addr"]  # an unquoted comma splits a role
+            text = page(site, "module-%s.html" % str(m["addr"]).upper())
+            start = {"confirmed": "Yes, on this car", "unverified": "Not confirmed on this car", "unknown": "Not yet."}[m["status"]]
+            assert "<b>Identified:</b> " + start in text, m["addr"]
+            if m.get("role") not in (None, "", "?"):
+                assert "<b>Role:</b> " + site_build.t(m["role"]) in text, m["addr"]
+
+
+def test_did_list_that_disagrees_with_the_counts_fails_the_build(tmp_path):
+    root = _tree(tmp_path)
+    path = root / "docs" / "did-map.csv"
+    path.write_text("".join(x for x in path.read_text().splitlines(True) if not x.startswith("1656,")))
+    with pytest.raises(ValueError, match="1656: .*lists 0"):
+        site_build.build(Inputs(str(root), frozenset(INPUTS)), str(tmp_path / "out"))
+
+
+@pytest.mark.parametrize("heading, msg", [
+    ("1a01 Central electronics", "in capitals"), ("Module 1601: brakes", "in capitals"), ("1316 / 1317 Pair", "in capitals"),
+    ("1001 Again", "two sections"), ("1234 Nothing", "not in catalogue"), ("2027 plans", None)])
+def test_findings_heading_forms(tmp_path, heading, msg):
+    if msg is None:
+        assert "## 2027 plans" in findings_tree(tmp_path, "\n## %s\n\n- x\n" % heading)
+        return
+    with pytest.raises(ValueError, match=msg):
+        findings_tree(tmp_path, "\n## %s\n\n- x\n" % heading)
+
+
+@pytest.mark.parametrize("marks", ["#", "###"])
+def test_a_module_section_at_the_wrong_level_fails_the_build(tmp_path, marks):
+    with pytest.raises(ValueError, match="module 1691 must start"):
+        findings_tree(tmp_path, "\n### 2026 drives\n\n- y\n\n%s 1691 Copy\n\n- x\n" % marks)
+
+
+def test_telematics_page_lists_no_data_items(site):
+    assert "Not listed for this module" in page(site, "module-1011.html")
+
+
+def test_module_page_carries_its_findings_section(site):
+    text = page(site, "module-1001.html")
+    assert "<title>1001 Gateway" in text and 'href="findings.html#1001-gateway"' in text
+    assert 'class="lead"' in text and "SIM and modem identifiers" not in text  # 1011's section stays on 1011's page
+    findings = page(site, "findings.html")
+    ids = set(re.findall(r'id="([^"]+)"', findings))
+    own = 0
+    for part in re.split(r"(?=<h2)", findings.split("</main>")[0]):
+        m = re.match(r'<h2 id="[^"]+">([0-9A-F]{4}) [^\n]*</h2>\n<p class="copy-row">[^\n]*</p>', part)
+        if m:
+            own += 1
+            shown = page(site, "module-%s.html" % m.group(1)).split("<h2>What has been learned</h2>")[1].split('<p class="mut"><a href="findings.html">')[0]
+            assert shown.split("</p>\n", 1)[1].strip() == part[m.end():].strip(), m.group(1)
+    assert own == len(re.findall(r"^## 1[0-9A-F]{3} ", open(os.path.join(REPO, "docs", "findings.md")).read(), re.M))
+    for addr in module_addrs():
+        assert set(re.findall(r'href="findings\.html#([^"]+)"', page(site, "module-%s.html" % addr))) <= ids
+
+
+@pytest.mark.parametrize("csv_text, msg", [
+    ("module,did,status,length_bytes,nrc,value\n1001,6049,ok,1,,AB\n", "columns"),
+    ("module,did,status,length_bytes,nrc\n1001,6049,ok,41 42,\n", "bad row"),
+    ("module,did,status,length_bytes,nrc\n1001,6049,ok,1,\n1001,6049,ok,1,\n", "twice"),
+])
+def test_bad_did_map_fails_the_build(tmp_path, csv_text, msg):
+    root = _tree(tmp_path)
+    (root / "docs" / "did-map.csv").write_text(csv_text)
+    with pytest.raises(ValueError, match=msg):
+        site_build.build(Inputs(str(root), frozenset(INPUTS)), str(tmp_path / "out"))
 
 
 def test_reads_only_the_named_inputs(site):
@@ -301,7 +430,7 @@ def test_module_signal_counts_match_the_catalogue(site):
         addr = str(m["addr"]).upper()
         want = {k: sum(1 for s in sigs if s["confidence"] == k and not s.get("other_car") and addr in [a.strip().upper() for a in s["module"].split(",")])
                 for k in "CP"}
-        row = re.search(r'<tr><td data-label="Module"><code>%s</code>.*?</tr>' % addr, text, re.S).group(0)
+        row = re.search(r'<tr><td data-label="Module"><a [^>]*><code>%s</code>.*?</tr>' % addr, text, re.S).group(0)
         assert re.search(r'data-label="Confirmed">%d<' % want["C"], row), addr
         assert re.search(r'data-label="Provisional">%d<' % want["P"], row), addr
 
@@ -313,6 +442,9 @@ def _tree(tmp_path, coverage=None):
         shutil.copy(os.path.join(REPO, rel), root / rel)
     if coverage is not None:
         (root / "docs" / "coverage.csv").write_text(coverage)
+        rows = [r.split(",") for r in coverage.splitlines()[1:]]  # a DID list to match: the build compares the two
+        (root / "docs" / "did-map.csv").write_text("module,did,status,length_bytes,nrc\n" + "".join(
+            "%s,%04X,ok,1,\n" % (r[0], n) for r in rows if r[2].isdigit() for n in range(int(r[2]))))
     return root
 
 

@@ -4,6 +4,7 @@ Every page links to the file it was built from on GitHub. Free text from the rep
 `gate.clean` before it is placed in a page; the finished output is scanned by `gate.scan_dir`.
 """
 import csv
+import html
 import io
 import itertools
 import os
@@ -63,6 +64,11 @@ RAW_DATA = (("catalogue/signals.yaml", "every signal with its encoding, scaling 
             ("docs/did-map.csv", "every DID that answered, per module, with its length (no values)"))
 
 COVERAGE_COLUMNS = ["module", "dids_tried", "dids_answering", "refused"]  # counts only; see `p4 didmap`
+DID_MAP_COLUMNS = ["module", "did", "status", "length_bytes", "nrc"]  # never a value; see `p4 didmap`
+NO_DID_TABLE = {"1011"}  # telematics (SIM, modem, position): its page gives the count only (docs/site-design.md)
+STATUS = {"confirmed": "Yes, on this car, by its behaviour or its part numbers.",
+          "unverified": "Not confirmed on this car: the name or role is the usual one for this address on related cars.",
+          "unknown": "Not yet."}
 LABEL = {"C": "Confirmed", "P": "Provisional"}
 LIST_INDENT = 2  # docs/findings.md nests by two spaces; the package's default of 4 would flatten leads in among the facts
 
@@ -149,6 +155,10 @@ def md_name(page: str) -> str:
     return page.removesuffix(".html") + ".md"
 
 
+def module_page_name(addr: str) -> str:
+    return "module-%s.html" % addr
+
+
 def badge(conf: str) -> str:
     return '<span class="badge %s">%s</span>' % (conf.lower(), LABEL[conf])
 
@@ -175,6 +185,9 @@ class Site:
         self.pages: list[str] = []
         self.modules = self._modules()
         self.coverage = self._coverage()
+        self.did_map = self._did_map()
+        self.module_findings: dict[str, tuple[str, str, str]] = {}  # address: heading, anchor, HTML; set by findings_page
+        self.module_titles: dict[str, str] = {}  # page name: title; set by module_pages
         self.signals = decode.load(inputs.input_path("catalogue/signals.yaml"))
         hazards.clear_cache()
         self.hazards = hazards.load(inputs.input_path("catalogue/hazards.yaml"))
@@ -226,6 +239,26 @@ class Site:
             cov[addr] = {"tried": tried, "answering": answering, "refused": refused}
         return cov
 
+    def _did_map(self) -> dict[str, list[tuple[str, int]]]:
+        """docs/did-map.csv: (DID, length) of every DID that answered, per catalogued module. Any other shape fails the build."""
+        reader = csv.reader(io.StringIO(self.inputs.read_input("docs/did-map.csv")))
+        header = next(reader, None)
+        if header != DID_MAP_COLUMNS:
+            raise ValueError("docs/did-map.csv: columns must be exactly %s, found %s" % (DID_MAP_COLUMNS, header))
+        found: dict[str, dict[str, int]] = {}
+        for n, row in enumerate(reader, 2):
+            if (len(row) != len(DID_MAP_COLUMNS) or not re.fullmatch(r"[0-9A-F]{4}", row[0])
+                    or not re.fullmatch(r"[0-9A-F]{4}", row[1]) or row[2] not in ("ok", "nrc")
+                    or (row[2] == "ok" and not re.fullmatch(r"[0-9]{1,5}", row[3]))):
+                raise ValueError("docs/did-map.csv: bad row on line %d" % n)
+            addr, did, status, length = row[:4]
+            if status != "ok" or addr not in self.modules:
+                continue
+            if did in found.setdefault(addr, {}):
+                raise ValueError("docs/did-map.csv: %s:%s appears twice" % (addr, did))
+            found[addr][did] = int(length)
+        return {addr: sorted(dids.items()) for addr, dids in found.items()}
+
     def coverage_totals(self) -> dict[str, int]:
         tried = sum(c["tried"] for c in self.coverage.values())
         return {"tried": tried, "space": DID_SPACE * len(self.modules),
@@ -266,7 +299,7 @@ class Site:
             return RAW_URL + href[len(SOURCE_URL):]
         if href.startswith(("https://", "http://")):
             return href
-        pages = dict(NAV)
+        pages = set(dict(NAV)) | {module_page_name(a) for a in self.modules}
         if href.partition("#")[0] not in pages and href != "llms.txt":
             raise ValueError("no full address for the link %r" % href)
         return SITE_URL + (md_name(href) if href in pages else href)
@@ -280,8 +313,9 @@ class Site:
         with open(os.path.join(self.out, md_name(name)), "w", encoding="utf-8") as f:
             f.write("# %s\n\n%s\n\n%s\nSources: %s\n" % (title, self.ai_top(name), text, src))
 
-    def write(self, name: str, title: str, body: str, sources: list[str]) -> None:
-        nav = "".join('<a href="%s"%s>%s</a>' % (href, ' aria-current="page"' if href == name else "", label)
+    def write(self, name: str, title: str, body: str, sources: list[str], menu: str = "") -> None:
+        """menu: the menu entry to highlight, for a page that is not in the menu itself."""
+        nav = "".join('<a href="%s"%s>%s</a>' % (href, ' aria-current="page"' if href == (menu or name) else "", label)
                       for href, label in NAV)
         src = ", ".join(source_link(p) for p in sources)
         built = " Built from commit <code>%s</code>." % self.commit[:7] if self.commit else ""
@@ -369,7 +403,7 @@ different software and answer differently.</p>
         self.write("index.html", "Start here", body,
                    ["README.md", "catalogue/signals.yaml", "catalogue/modules.yaml", "docs/coverage.csv"])
 
-    def modules_page(self) -> None:
+    def _signal_counts(self) -> dict[str, dict[str, int]]:
         per_conf: dict[str, dict[str, int]] = {a: {"C": 0, "P": 0} for a in self.modules}
         for sig in self.signals:
             if sig.get("other_car"):
@@ -377,20 +411,24 @@ different software and answer differently.</p>
             for addr in {a.strip().upper() for a in sig["module"].split(",")}:
                 if sig["confidence"] in per_conf[addr]:
                     per_conf[addr][sig["confidence"]] += 1
+        return per_conf
+
+    def modules_page(self) -> None:
+        per_conf = self._signal_counts()
         rows = []
         for addr, m in self.modules.items():
             cov = self.coverage.get(addr, {"tried": 0, "answering": 0, "refused": 0})
             rows.append(
-                '<tr><td data-label="Module"><code>%s</code></td><td data-label="Name">%s</td>'
+                '<tr><td data-label="Module"><a href="%s"><code>%s</code></a></td><td data-label="Name">%s</td>'
                 '<td data-label="Role">%s</td>'
                 '<td data-label="Answering">%d</td><td data-label="Confirmed">%d</td>'
                 '<td data-label="Provisional">%d</td></tr>' % (
-                    e(addr), t(m.get("label", "")), t(m.get("role", "")),
+                    module_page_name(addr), e(addr), t(m.get("label", "")), t(m.get("role", "")),
                     cov["answering"], per_conf[addr]["C"], per_conf[addr]["P"]))
         tot = self.coverage_totals()
         c = self.counts()
         body = """
-<p>Every catalogued module on this car. %s That says nothing about how much we <b>understand</b>: most data items
+<p>Every catalogued module on this car. Select an address for that module's own page. %s That says nothing about how much we <b>understand</b>: most data items
 are empty, and an answer still has to be decoded before it becomes a signal.</p>
 <div class="card"><b>Whole car:</b> <span class="mut">%d of %d data items tried; %d answered.
 %d signals are %s and %d are %s.</span></div>
@@ -400,15 +438,95 @@ are empty, and an answer still has to be decoded before it becomes a signal.</p>
 <li>%s and %s: decoded signals in the catalogue (see <a href="signals.html">Signals</a>),
 counted under every module they use.</li>
 </ul>
-<div class="table"><table class="cards"><thead><tr><th>Module</th><th>Name</th><th>Usual role</th>
+<div class="table"><table class="cards"><thead><tr><th>Module</th><th>Name</th><th>Role</th>
 <th>Answering</th><th>Confirmed</th><th>Provisional</th></tr></thead><tbody>
 %s
 </tbody></table></div>
-<p class="mut">Names and roles are the usual ones for that address on related cars, not read from this car.
+<p class="mut">Each module's page says whether it has been identified on this car or only carries the usual name for that address on related cars.
 The numbers are counts only; they are regenerated from the project's scan records on every release.</p>
 """ % (self.scan_state(), tot["tried"], tot["space"], tot["answering"],
        c["confirmed"], badge("C"), c["provisional"], badge("P"), badge("C"), badge("P"), "\n".join(rows))
         self.write("modules.html", "Modules", body, ["catalogue/modules.yaml", "catalogue/signals.yaml", "docs/coverage.csv"])
+
+    def module_pages(self) -> None:
+        """One page per module: findings, signals, hazards and the DIDs that answered (code and length, never a value)."""
+        per_conf = self._signal_counts()
+        for addr, m in self.modules.items():
+            name = module_page_name(addr)
+            heading, anchor, learned = self.module_findings.get(addr, ("", "", ""))
+            label = "" if m.get("label") in (None, "", "?") else str(m["label"])
+            title = heading or gate.clean(("%s %s" % (addr, label)).strip())
+            self.module_titles[name] = title
+            parts = ['<p><a href="modules.html">All modules</a></p>']
+            role = "" if m.get("role") in (None, "", "?") else t(m["role"])
+            facts = [("Name", t(label)), ("Role", role), ("Identified", STATUS[m["status"]]), ("Note", t(m.get("note") or ""))]
+            parts.append('<div class="card">%s</div>' % "".join("<p><b>%s:</b> %s</p>" % f for f in facts if f[1]))
+
+            cov = self.coverage.get(addr, {"tried": 0, "answering": 0, "refused": 0})
+            dids = self.did_map.get(addr, [])
+            if len(dids) != cov["answering"]:
+                raise ValueError("module %s: docs/coverage.csv counts %d answering DIDs but docs/did-map.csv lists %d; "
+                                 "regenerate both with ./p4 didmap" % (addr, cov["answering"], len(dids)))
+            parts.append('<div class="stats">\n<div><b>%d</b>data items answering</div>\n<div><b>%d</b>Confirmed signals</div>\n'
+                         '<div><b>%d</b>Provisional signals</div>\n</div>' % (cov["answering"], per_conf[addr]["C"], per_conf[addr]["P"]))
+
+            hazard = {"%04X" % h.did: h for h in self.hazards if "%04X" % h.module == addr}
+            if hazard:
+                parts.append('<div class="warn"><h2>Reads to avoid on this module</h2><ul>%s</ul>'
+                             '<p><a href="hazards.html">All hazards, and what to do if a module stops answering</a>.</p></div>' % "".join(
+                                 '<li><code>%s:%s</code> <span class="badge %s">%s</span>: %s</li>' % (
+                                     addr, did, h.action, "Never read" if h.action == "block" else "Caution", t(h.why))
+                                 for did, h in sorted(hazard.items())))
+
+            sigs = sorted((s for s in self.signals if addr in {a.strip().upper() for a in s["module"].split(",")}),
+                          key=lambda s: (str(s["did"]).upper(), s["id"]))
+            parts.append("<h2>Signals</h2>")
+            if sigs:
+                if any(s.get("other_car") for s in sigs):
+                    parts.append('<p class="mut">Signals read only on another car are listed but not counted above.</p>')
+                parts.append('<div class="table"><table class="cards"><thead><tr><th>DID</th><th>Signal</th><th>Unit</th><th>How sure</th>'
+                             '</tr></thead><tbody>\n%s\n</tbody></table></div>' % "\n".join(
+                                 '<tr><td data-label="DID"><code>%s</code></td><td data-label="Signal">%s<br><code class="mut">%s</code></td>'
+                                 '<td data-label="Unit">%s</td><td data-label="How sure">%s</td></tr>' % (
+                                     e(str(s["did"]).upper()), t(self.signal_name(s)), e(s["id"]), t(str(s.get("unit", "")).strip()),
+                                     badge(s["confidence"])) for s in sigs))
+            else:
+                parts.append("<p>None decoded yet.</p>")
+
+            parts.append("<h2>What has been learned</h2>")
+            if learned:
+                parts.append('<p class="mut">Items marked %s are leads: seen once or only plausible. Same text as on '
+                             '<a href="findings.html#%s">Findings</a>.</p>\n%s' % (unconfirmed(), e(anchor), learned))
+            else:
+                parts.append('<p>This module has no section of its own on <a href="findings.html">Findings</a> yet.</p>')
+            parts.append('<p class="mut"><a href="findings.html">Findings</a> also has sections that cover several modules, such as '
+                         'fault codes; those are not repeated here.</p>')
+
+            parts.append("<h2>Data items that answered</h2>")
+            if addr in NO_DID_TABLE:
+                parts.append("<p>Not listed for this module: it holds SIM, modem and position data.</p>")
+            elif not dids:
+                parts.append("<p>None recorded.</p>")
+            else:
+                by_did: dict[str, list[str]] = {}
+                for s in sigs:
+                    if not s.get("other_car"):
+                        by_did.setdefault(str(s["did"]).upper(), []).append("%s %s" % (t(self.signal_name(s)), badge(s["confidence"])))
+                rows = []
+                for did, length in dids:
+                    h = hazard.get(did)
+                    known = by_did.get(did, [])
+                    if h:
+                        known = ['<span class="badge %s">%s</span>' % (h.action, "Never read" if h.action == "block" else "Caution")] + known
+                    # One cell per line: the output scan's joined-text view would read adjacent numbers as one.
+                    rows.append('<tr><td data-label="DID"><code>%s</code></td>\n<td data-label="Bytes">%d</td>\n'
+                                '<td data-label="Decoded as">%s</td></tr>' % (did, length, ";<br>".join(known) or '<span class="mut">not decoded</span>'))
+                parts.append('<p>Each data item\'s code and the length of its reply. Values are never shown here.</p>\n'
+                             '<details class="card"><summary>Show all %d</summary><div class="table"><table class="cards"><thead><tr>'
+                             '<th>DID</th><th>Bytes</th><th>Decoded as</th></tr></thead><tbody>\n%s\n</tbody></table></div></details>'
+                             % (len(dids), "\n".join(rows)))
+            self.write(name, title, "\n".join(parts), ["catalogue/modules.yaml", "catalogue/signals.yaml", "catalogue/hazards.yaml",
+                                                       "docs/findings.md", "docs/coverage.csv", "docs/did-map.csv"], menu="modules.html")
 
     @staticmethod
     def _recorded_in(h: hazards.Hazard) -> str:
@@ -546,12 +664,38 @@ r.hidden=!ok;if(ok)n++;});out.textContent=n+" of "+rows.length+" signals shown";
         leads = html_text.count('<li class="lead">')
         if not leads:  # the page promises leads are marked; a format change must not drop the badges silently
             raise ValueError("docs/findings.md: no '**Leads**' list items found to mark as Unconfirmed")
+        self._keep_module_findings(html_text)
         html_text = self._module_buttons(html_text)
         body = ('<p>What has been learned, module by module, in the project\'s own words. Paragraphs marked %s are '
                 'leads: seen once or only plausible. Signal names in <code>code</code> are catalogue ids '
                 '(<a href="signals.html">Signals</a>). Session dates are shown as month and year.</p>'
                 '<details class="card"><summary>Contents</summary>%s</details>\n%s') % (unconfirmed(), getattr(md, "toc", ""), html_text)  # set by the toc extension
         self.write("findings.html", "Findings", body, ["docs/findings.md"])
+
+    def _keep_module_findings(self, html_text: str) -> None:
+        """Each module's rendered section, for its own page. Links within Findings become links to that page.
+
+        A heading that names a module in any other form than "1A01 Name" fails the build: its page would say it has none."""
+        for low in re.findall(r"<h[13-6][^>]*>\s*(?:<[^>]+>\s*)*([0-9A-F]{4})\b", html_text):
+            if low in self.modules:  # its text would land on the page of the module above it
+                raise ValueError("docs/findings.md: the section for module %s must start with '## '" % low)
+        for part in re.split(r"(?=<h2)", html_text):
+            m = re.match(r'<h2 id="([^"]+)">(.*?)</h2>', part, re.S)
+            if not m:
+                continue
+            heading = html.unescape(gate.TAG.sub("", m.group(2)))
+            addr = re.match(r"(?!(?:19|20)\d\d\b)[0-9A-F]{4}\b", heading)  # a year is not an address
+            named = [a for a in re.findall(r"\b[0-9A-F]{4}\b", heading.upper()) if a in self.modules]
+            if named != ([addr.group()] if addr and addr.group() in self.modules else []):
+                raise ValueError("docs/findings.md: heading %r must start with its one module address, in capitals" % heading)
+            if not addr:
+                continue
+            if addr.group() not in self.modules:
+                raise ValueError("docs/findings.md: section %s is not in catalogue/modules.yaml" % addr.group())
+            if addr.group() in self.module_findings:
+                raise ValueError("docs/findings.md: module %s has two sections" % addr.group())
+            self.module_findings[addr.group()] = (heading, m.group(1),
+                                                  part[m.end():].replace('href="#', 'href="findings.html#').strip())
 
     @staticmethod
     def _module_buttons(html_text: str) -> str:
@@ -935,7 +1079,8 @@ wrong about your car: check what it says against the page it names.</p>
 
     def llms_txt(self) -> None:
         titles = dict(NAV)
-        missing = [n for n in self.pages if n not in PAGE_NOTES or n not in titles]
+        main = [n for n in self.pages if n not in self.module_titles]
+        missing = [n for n in main if n not in PAGE_NOTES or n not in titles]
         if missing:
             raise ValueError("no PAGE_NOTES description or menu entry for %s" % ", ".join(missing))
         lines = ["# Polestar 4 DoIP", "",
@@ -944,7 +1089,10 @@ wrong about your car: check what it says against the page it names.</p>
                  "Never read %s, directly, by broadcast or in a range; other reads need care, see %shazards.md. Facts are "
                  "marked Confirmed, Provisional or Unconfirmed (a lead only). Do not paste VINs, serial numbers or locations "
                  "into an AI chat." % (self.blocked_reads(), SITE_URL), "", "## Pages", ""]
-        lines += ["- [%s](%s%s): %s" % (titles[n], SITE_URL, md_name(n), PAGE_NOTES[n]) for n in self.pages]
+        lines += ["- [%s](%s%s): %s" % (titles[n], SITE_URL, md_name(n), PAGE_NOTES[n]) for n in main]
+        lines += ["", "## Modules", ""]
+        lines += ["- [%s](%s%s): what is known about it, its signals and reads to avoid" % (title, SITE_URL, md_name(n))
+                  for n, title in self.module_titles.items()]
         lines += ["", "## Raw data", ""]
         lines += ["- [%s](%s%s): %s" % (p, RAW_URL, p, note) for p, note in RAW_DATA]
         with open(os.path.join(self.out, "llms.txt"), "w", encoding="utf-8") as f:
@@ -960,6 +1108,7 @@ wrong about your car: check what it says against the page it names.</p>
         self.contribute_page()
         self.glossary_page()
         self.ai_page()
+        self.module_pages()  # after findings_page, which keeps each module's section
         self.llms_txt()
         with open(os.path.join(self.out, ".nojekyll"), "w") as f:
             f.write("")
