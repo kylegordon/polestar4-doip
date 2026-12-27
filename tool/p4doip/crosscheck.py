@@ -140,6 +140,8 @@ def load_checks(path: str | None = None, signal_ids: set[str] | None = None) -> 
         if "slope" in bar and not (isinstance(bar["slope"], list) and len(bar["slope"]) == 2
                                    and all(_is_num(x) for x in bar["slope"]) and bar["slope"][0] <= bar["slope"][1]):
             raise ValueError("check %s: bar.slope must be [low, high]" % cid)
+        if outside and c["b"]["unit"] == "on/off" and bar.get("max_mismatch") != 0:
+            raise ValueError("check %s: a check against an on/off series is kind equal with bar.max_mismatch: 0" % cid)
         # Month only: checks.yaml is tracked and published, and session dates go out as month and year (AGENTS.md).
         if not (isinstance(c["opened"], str) and re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", c["opened"])):
             raise ValueError("check %s: opened must be a month (YYYY-MM)" % cid)

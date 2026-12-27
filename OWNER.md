@@ -102,7 +102,10 @@ When they do apply, they replace the contributor rules. The shared rules in `AGE
   After every marked step, count each candidate DID's marked changes in each direction. A step where the DID was already
   at the target is not a change. Before the owner finishes or pauses, ask for the exact step that any candidate still
   lacks (2026-12-20: `1A11:D961` was already left at the round 2 "all left" mark, so it stayed P and needed another trip to the car).
-- New runs (a drive, a parked test, a pull from the in-car laptop): without being asked, (1) run
+- New runs (a drive, a parked test, a pull from the in-car laptop): without being asked, first save the app's and
+  charger's values through the Home Assistant connector (two `ha_get_history` calls, then `./p4 outside`: the steps are at
+  the top of `scripts/outside-export.py`; no token, nothing for the owner to do), since Home Assistant keeps 7 days (do the
+  same in any analysis session when the newest `outside.jsonl` is over 5 days old); then (1) run
   `./p4 crosscheck --date <day> --write` (it evaluates the checks queued in `catalogue/checks.yaml`, the home of
   pairwise open questions, and writes `runs/<day>/crosscheck.md`); (2) compare every DID they touch with all earlier
   `runs/` that read it (the report's per-DID section; go further by hand where it stops: `./p4 timein` gives the seconds a value

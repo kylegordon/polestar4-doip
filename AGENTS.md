@@ -45,7 +45,10 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   written down with the time; one pass is P. The change need not come from someone's hands at the car: a marked step
   made from the app or at the charger counts. An independent outside measure also counts (owner 2026-12-22): the car's screen, the app, the charger's
   display or a gauge, compared at two or more separate rises and two or more separate falls (a counter: it moves when it should and holds
-  when it should not). Agreement with another DID in the logs alone stays P. Names from third-party tools, catalogues or other modules are
+  when it should not). The app's state changes (locked, climate on, plugged in, charging) count as dated steps (owner
+  2026-12-27): a DID that is that state may be C from them, matched as an outside measure at two or more changes each way
+  with no mismatch; for any other DID they count towards P only, for a change from 30 s before to 5 s after the app's time,
+  and never twice with a mark. Agreement with another DID in the logs alone stays P. Names from third-party tools, catalogues or other modules are
   leads only: test them on this car before any name is published, and catalogue the test result (C or
   P) with its own evidence, named in our own words for only what the test showed, never the borrowed label.
   Other owners' cars: a grade from one car stands for the shared catalogue; matching bytes on another car are not a test,
@@ -65,7 +68,8 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   source this install has: watch logs, snapshots, scans, marked steps (`marks.jsonl` and `local/session-log.md`), and outside measures (app,
   charger, gauge). `./p4 crosscheck` counts marked steps for the P signals its watch logs hold and lists those it could not test; outside measures,
   snapshots and scans are compared only for signals with an entry in `catalogue/checks.yaml`, so add one where a source could show the signal. Read its
-  Sources section, and fetch or name any source it lists as absent. An entry that covers several modules is graded per module: split out the ones whose evidence is complete. Say in the signal's comment why it is still P.
+  Sources section, and fetch or name any source it lists as absent (outside measures: the top of
+  `scripts/outside-export.py`). An entry that covers several modules is graded per module: split out the ones whose evidence is complete. Say in the signal's comment why it is still P.
 - A grade change touches every record of the signal (owner 2026-12-21): when a lead enters the catalogue or a signal's grade
   changes, move or reword it in the same commit everywhere it is written: its `docs/findings.md` bullet leaves the module's
   `**Leads**` list for a `**Signals (<date>)**` line (the site marks every Leads item Unconfirmed and lists it on Help

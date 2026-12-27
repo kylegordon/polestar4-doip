@@ -13,6 +13,13 @@ if [ "${1:-}" = "test" ]; then
   exec docker run --rm --init -v "$ROOT":/w:ro --entrypoint python "$IMG" -m pytest -p no:cacheprovider /w/tool/tests "$@"
 fi
 
+# App and charger values from saved Home Assistant history (scripts/outside-export.py); files inside this folder.
+if [ "${1:-}" = "outside" ]; then
+  shift
+  exec docker run --rm --init --network none --user "$(id -u):$(id -g)" -v /etc/localtime:/etc/localtime:ro \
+    -v "$ROOT":/w -w /w --entrypoint python "$IMG" scripts/outside-export.py --history "$@"
+fi
+
 # Find the subcommand (first argument that is not a global option or its value).
 SUB=""
 skip=0

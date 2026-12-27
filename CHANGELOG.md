@@ -3,6 +3,12 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-27 - App and charger values without a token, and on/off states
+
+- `./p4 outside FILE...` (`scripts/outside-export.py --history`): saves app and charger values from the history results a session's Home Assistant connector returned, so no access token is needed.
+- `scripts/outside-export.py`: also saves on/off series (for example locked, climate on, plugged in, charging) from a `{entity_id, on, off}` line in `local/outside.yaml`, as 1 and 0 with the unit `on/off`. Before, they were saved as gaps. Of several states in one second the last now counts. Its last message now says "no usable history".
+- `AGENTS.md`: the app's state changes count as dated steps (owner 2026-12-27). `./p4 crosscheck` refuses a check against an on/off series that allows a mismatch.
+
 ## 2026-12-27 - Grade changes from marked steps and the app
 
 - `catalogue/signals.yaml`: P to C: `odometer` (all 38 modules), `displayed_soc_fine`, `cell_max_v`, `cell_min_v`, `cell_v_mean`, `pilot_level` and `pilot_frequency` (`1650` and `1656`), `climate_rise_4a31` and `climate_rise_4a33` (for following climate; the degree scale stays P). `supply_v_dd02_1001` and `supply_v_dd02_1a01` split out of the shared `DD02` entries as C. `ac_supply_voltage` stays P, with the reason.

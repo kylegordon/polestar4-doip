@@ -162,6 +162,26 @@ def test_load_checks_rejects_bad_linear_bars(tmp_path, change, match):
         crosscheck.load_checks(str(p))
 
 
+@pytest.mark.parametrize("extra,ok", [("", False), (", max_mismatch: 0.1", False), (", max_mismatch: 0", True)])
+def test_a_check_against_an_on_off_series_allows_no_mismatch(tmp_path, extra, ok):
+    """The app's state changes make a C only with no mismatch (owner 2026-12-27); the default allows 10 %."""
+    p = tmp_path / "checks.yaml"
+    p.write_text("""- id: x
+  signal: lead:1001:0001
+  hypothesis: h
+  kind: equal
+  a: {did: "1001:0001"}
+  b: {outside: "app.locked", unit: "on/off"}
+  bar: {min_pairs: 6, tolerance: 0, min_rises: 2, min_falls: 2, min_levels: 2%s}
+  opened: 2025-03
+""" % extra)
+    if ok:
+        assert crosscheck.load_checks(str(p))
+    else:
+        with pytest.raises(ValueError, match="max_mismatch: 0"):
+            crosscheck.load_checks(str(p))
+
+
 def test_load_checks_rejects_a_duplicate_id(tmp_path):
     p = tmp_path / "checks.yaml"
     p.write_text(GOOD + GOOD)

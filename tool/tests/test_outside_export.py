@@ -110,10 +110,10 @@ def test_a_redirect_never_gets_the_token(ha, capsys):
 
 def test_no_answer_and_no_history(ha, monkeypatch, capsys):
     ha.body = []
-    assert "no numeric history for app.odometer" in run(capsys)[2]
+    assert "no usable history for app.odometer" in run(capsys)[2]
     ha.body = [[{"state": "unknown", "last_changed": "2025-03-15T09:00:00+00:00"}]]
     code, _, err = run(capsys)
-    assert code == 1 and "no numeric history for app.odometer" in err
+    assert code == 1 and "no usable history for app.odometer" in err
     monkeypatch.setenv("HA_URL", "http://127.0.0.1:1")
     code, _, err = run(capsys)
     assert code == 1 and "request failed for app.odometer (URLError)" in err
@@ -200,5 +200,169 @@ def test_days_with_only_gaps_have_no_number(ha, capsys):
     code, out, _ = run(capsys)
     dates = [d.astimezone().date().isoformat() for d in day]
     assert code == 0 and "app.odometer: no data on %s (Home" % dates[7] in out
-    assert "app.odometer: no number on %s\n" % ", ".join(dates[k] for k in (6, 5, 2, 1)) in out
+    assert "app.odometer: no value on %s\n" % ", ".join(dates[k] for k in (6, 5, 2, 1)) in out
     assert "app.odometer: no new value on %s\n" % dates[3] in out
+
+
+LOCK = "lock.car_abc123"
+LOCK_STATES = [[{"state": word, "last_changed": "2025-03-15T%02d:00:00+00:00" % hour} for hour, word in
+                enumerate(["locked", "unlocked", "unlocking", "unavailable", "locked"], 9)]]
+
+
+def test_a_state_series_is_saved_as_1_0_and_gaps_that_crosscheck_reads(ha, tmp_path, capsys):
+    (tmp_path / "local" / "outside.yaml").write_text(
+        'app.locked: {entity_id: %s, on: "locked", off: "unlocked"}  # a lock entity\n'
+        "app.charging: {entity_id: binary_sensor.car_abc123, on: on, off: off}\n" % LOCK)
+    ha.bodies = [LOCK_STATES, [[{"state": "off", "last_changed": "2025-03-15T09:00:00+00:00"},
+                               {"state": "on", "last_changed": "2025-03-15T09:30:00+00:00"}]]]
+    code, out, err = run(capsys)
+    assert code == 0 and err == "" and "assumed" not in out
+    assert "app.locked: 2 state(s) without a value, saved as gaps" in out
+    assert "app.locked: states that are neither of its two words: unlocking\n" in out
+    got = sources.load_outside(str(tmp_path), "2025-03-15")
+    assert got.units == {"app.charging": "on/off", "app.locked": "on/off"} and got.bad == 0
+    assert [v for _, v in got.values["app.locked"]] == [1, 0, None, None, 1]
+    assert [v for _, v in got.values["app.charging"]] == [0, 1]
+
+
+def test_states_that_never_match_are_reported(ha, tmp_path, capsys):
+    (tmp_path / "local" / "outside.yaml").write_text("app.locked: {entity_id: %s, on: on, off: off}\n" % LOCK)
+    ha.body = LOCK_STATES
+    code, out, err = run(capsys)
+    assert code == 1 and "no usable history for app.locked" in err and "locked, unlocked, unlocking" in out
+
+
+@pytest.mark.parametrize("words", ["on: locked, off: locked", "on: locked, off: unknown", "on: locked",
+                                   "unit: km, on: locked, off: unlocked"])
+def test_a_state_series_needs_two_different_states(ha, tmp_path, capsys, words):
+    (tmp_path / "local" / "outside.yaml").write_text("app.locked: {entity_id: %s, %s}\n" % (LOCK, words))
+    code, _, err = run(capsys)
+    assert code == 1 and "local/outside.yaml line 1" in err and not ha.seen
+
+
+def test_capitalised_words_work_and_a_state_that_is_not_a_word_is_never_printed(ha, tmp_path, capsys):
+    (tmp_path / "local" / "outside.yaml").write_text(
+        'app.charging: {entity_id: %s, on: "Charging", off: "not charging"}\n' % LOCK)
+    odd = ["FAKEVIN0000000001", "51.5,-0.1", "a" * 21]
+    ha.body = [[{"state": w, "last_changed": "2025-03-15T%02d:00:00+00:00" % h}
+                for h, w in enumerate(["Charging", "not charging", "Fully Charged", *odd], 9)]]
+    code, out, err = run(capsys)
+    saved = (tmp_path / "runs" / "2025-03-15" / "outside.jsonl").read_text()
+    assert code == 0 and "two words: (not a word), Fully Charged\n" in out and not any(x in out + err + saved for x in odd)
+    assert [v for _, v in sources.load_outside(str(tmp_path), "2025-03-15").values["app.charging"]] == [1, 0, None, None, None, None]
+
+
+def test_of_several_states_in_one_second_the_last_counts(ha, tmp_path, capsys):
+    (tmp_path / "local" / "outside.yaml").write_text("app.locked: {entity_id: %s, on: locked, off: unlocked}\n" % LOCK)
+    ha.body = [[{"state": w, "last_changed": "2025-03-15T09:00:00.%d+00:00" % i}
+                for i, w in enumerate(["locked", "unlocking", "locked"], 1)]]
+    assert run(capsys)[0] == 0 and run(capsys)[1].endswith("0 new of 3\n")
+    assert [v for _, v in sources.load_outside(str(tmp_path), "2025-03-15").values["app.locked"]] == [1]
+
+
+def saved(tmp_path, name, order, hours, has_more=False, offset=0, entity=ENTITY, age=0, days=9, states=None):
+    """A file as a connector client saves an ha_get_history result, fetched `age` minutes ago for `days` days."""
+    end = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=age)
+    window = {"start": (end - datetime.timedelta(days=days)).isoformat(), "end": end.isoformat()}
+    if states is None:
+        states = [{"state": str(100 + h), "last_changed": "2025-03-15T%02d:00:00+00:00" % h} for h in hours]
+    entities = entity if isinstance(entity, dict) else {entity: (states, has_more)}
+    path = tmp_path / name
+    path.write_text(json.dumps({"data": {"success": True, "query_params": {"order": order}, "period": window, "entities": [
+        {"entity_id": e, "states": rows, "count": len(rows), "offset": offset, "has_more": more}
+        for e, (rows, more) in entities.items()]}}))
+    return str(path)
+
+
+def history(monkeypatch, capsys, *files):
+    monkeypatch.setattr("sys.argv", ["outside-export.py", "--history", *files])
+    return run(capsys)
+
+
+def odometer(tmp_path):
+    return [v for _, v in sources.load_outside(str(tmp_path), "2025-03-15").values["app.odometer"]]
+
+
+def test_connector_results_are_joined_and_saved_once(ha, tmp_path, monkeypatch, capsys):
+    monkeypatch.delenv("HA_TOKEN")
+    asc = saved(tmp_path, "asc.json", "asc", [1, 2, 3], has_more=True)
+    desc = saved(tmp_path, "desc.json", "desc", [5, 4, 3], has_more=True)
+    code, out, err = history(monkeypatch, capsys, asc, desc)
+    assert code == 0 and err == "" and "5 new of 5" in out and "history up to " in out and not ha.seen
+    assert odometer(tmp_path) == [101, 102, 103, 104, 105]
+    assert "0 new of 5" in history(monkeypatch, capsys, desc, asc)[1]
+    one = saved(tmp_path, "one.json", "asc", [6])  # a result that is not cut short needs no second one
+    assert "1 new of 1" in history(monkeypatch, capsys, one)[1]
+
+
+def test_further_pages_of_one_order_fill_the_rows_between(ha, tmp_path, monkeypatch, capsys):
+    first = saved(tmp_path, "a.json", "asc", [1, 2], has_more=True)
+    newest = saved(tmp_path, "d.json", "desc", [6, 5], has_more=True)
+    more = saved(tmp_path, "m.json", "asc", [3, 4], has_more=True, offset=2)
+    assert "rows are missing" in history(monkeypatch, capsys, first, newest, more)[2]
+    end = saved(tmp_path, "e.json", "asc", [5, 6], offset=4)
+    assert history(monkeypatch, capsys, first, more, end)[0] == 0 and odometer(tmp_path) == [101, 102, 103, 104, 105, 106]
+
+
+@pytest.mark.parametrize("files,match", [
+    ([dict(order="asc", hours=[1, 2], has_more=True), dict(order="desc", hours=[5, 4], has_more=True)], "rows are missing"),
+    ([dict(order="asc", hours=[1, 2], has_more=True)], "rows are missing"),
+    ([dict(order="desc", hours=[5, 4], has_more=True)], "rows are missing"),
+    ([dict(order="asc", hours=[3, 4], offset=2)], "rows are missing"),
+    # a file left from an earlier fetch, or asked for another window, must not stand in for this one
+    ([dict(order="asc", hours=[1, 2, 3], age=4000), dict(order="desc", hours=[9, 8], has_more=True)], "not from one fetch"),
+    ([dict(order="asc", hours=[1, 2, 3], has_more=True, age=4000), dict(order="desc", hours=[9, 3])], "not from one fetch"),
+    ([dict(order="asc", hours=[1, 2, 3], has_more=True), dict(order="desc", hours=[9, 8], days=2)], "not from one fetch"),
+    # the same start and only the ends apart
+    ([dict(order="asc", hours=[1, 2, 3], age=4000, days=9 - 4000 / 1440), dict(order="desc", hours=[9, 8], has_more=True)],
+     "not from one fetch"),
+])
+def test_connector_results_with_rows_missing_write_nothing(ha, tmp_path, monkeypatch, capsys, files, match):
+    paths = [saved(tmp_path, "%d.json" % i, **f) for i, f in enumerate(files)]
+    code, out, err = history(monkeypatch, capsys, *paths)
+    assert code == 1 and match in err and not (tmp_path / "runs").exists()
+
+
+def test_old_results_are_saved_but_do_not_pass_as_an_export(ha, tmp_path, monkeypatch, capsys):
+    code, out, err = history(monkeypatch, capsys, saved(tmp_path, "a.json", "asc", [1], age=90))
+    assert code == 1 and "over an hour old" in err and odometer(tmp_path) == [101]
+
+
+def test_one_name_cut_short_writes_nothing_for_any(ha, tmp_path, monkeypatch, capsys):
+    with open(tmp_path / "local" / "outside.yaml", "a") as f:
+        f.write("app.locked: {entity_id: %s, on: locked, off: unlocked}\n" % LOCK)
+
+    def lock(*hours):
+        return [{"state": "locked", "last_changed": "2025-03-15T%02d:00:00+00:00" % h} for h in hours]
+
+    odo = [{"state": "1", "last_changed": "2025-03-15T01:00:00+00:00"}]
+    asc = saved(tmp_path, "a.json", "asc", [], entity={ENTITY: (odo, False), LOCK: (lock(9, 10), True)})
+    desc = saved(tmp_path, "d.json", "desc", [], entity={ENTITY: (odo, False), LOCK: (lock(14, 13), True)})
+    code, _, err = history(monkeypatch, capsys, asc, desc)
+    assert code == 1 and "app.locked: rows are missing" in err and not (tmp_path / "runs").exists()
+
+
+def test_the_last_state_of_a_second_counts_in_a_newest_first_result_and_a_correction_is_saved(ha, tmp_path, monkeypatch, capsys):
+    (tmp_path / "local" / "outside.yaml").write_text("app.locked: {entity_id: %s, on: locked, off: unlocked}\n" % LOCK)
+
+    def got(*words):
+        states = [{"state": w, "last_changed": "2025-03-15T09:00:00.%d+00:00" % i} for w, i in words]
+        out = history(monkeypatch, capsys, saved(tmp_path, "d.json", "desc", [], entity=LOCK, states=states))[1]
+        return out, [v for _, v in sources.load_outside(str(tmp_path), "2025-03-15").values["app.locked"]]
+
+    out, values = got(("locked", 3), ("unlocked", 1))
+    assert "1 new of 2" in out and values == [1]
+    out, values = got(("unlocked", 1))
+    assert "1 new of 1" in out and values == [0]
+    out, values = got(("locked", 3), ("unlocked", 1))
+    assert "1 new of 2" in out and values == [1]
+
+
+def test_connector_results_without_the_name_or_not_history_write_nothing(ha, tmp_path, monkeypatch, capsys):
+    other = saved(tmp_path, "other.json", "asc", [1], entity="sensor.other")
+    assert "no history for app.odometer in these files" in history(monkeypatch, capsys, other)[2]
+    (tmp_path / "bad.json").write_text('{"data": %s' % ENTITY)
+    for path in (str(tmp_path / "bad.json"), str(tmp_path / "absent.json")):
+        code, _, err = history(monkeypatch, capsys, other, path)
+        assert code == 1 and "file 2 is missing or is not a saved ha_get_history result" in err
+    assert not (tmp_path / "runs").exists()
