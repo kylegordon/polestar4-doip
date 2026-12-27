@@ -12,7 +12,7 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 
 ## Unreleased - Every seat belt, every seat, the doors, the bonnet, the tailgate and the key in range
 
-27 signals Confirmed, 3 Provisional, 15 leads. No other airbag module reading followed the belts or seats, and its fault codes did not change.
+27 signals Confirmed, 3 Provisional, 16 leads. No other airbag module reading followed the belts or seats, and its fault codes did not change.
 
 **Now Confirmed**
 
@@ -187,6 +187,9 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
   - Follows acceleration at a correlation of 0.975 and 0.933 on two drives. Positive with the battery discharging 602 of 603 times, negative with it charging 553 of 559.
 - `1601:E38F`: possible copy of the discharge power limit, in whole kW
   - Equal to it rounded down in 30 of 31 snapshots on 10 days, 172 to 429 kW; the other read 423 against 422.3.
+- `1601:2B38` and `1701:2B37`: perhaps brake temperature, 2B37 in °C and 2B38 in °C plus 50
+  - After a drive 2B37 read 61 and fell to 45 in 20 minutes parked, one step at a time. 2B38 stood exactly 50 higher in 22 of 22 readings.
+  - On colder brakes the gap was 43 to 54, so the two are not plain copies.
 
 #### 1635 HV battery (BECM)
 - `1635:49DE`: possible copy of the discharge power limit, in whole kW
