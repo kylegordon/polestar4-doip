@@ -303,12 +303,30 @@ def now_signals(keys, now):
     return out
 
 
+HEARTBEAT_KEYS = ("t", "job", "job_ends", "recording", "recorder", "car_awake", "last_pull", "battery", "mains", "disk_gb",
+                  "bluetooth", "radio", "sent", "not_sent", "test")
+
+
+def laptop_status(now):
+    """The in-car laptop's own heartbeat (local/sup/heartbeat.json) with its age, or None where nothing writes one."""
+    try:
+        with open(W + "/local/sup/heartbeat.json") as f:
+            j = json.load(f)
+    except FileNotFoundError:
+        return None
+    if not isinstance(j, dict) or not isinstance(j.get("t"), (int, float)) or not 0 < j["t"] < 1e11:  # NaN and Infinity too
+        raise ValueError("no usable time in it")
+    out = {k: j.get(k) for k in HEARTBEAT_KEYS}
+    out["age"] = now - j["t"]
+    return out
+
+
 def now_status():
     """Everything the glance page shows. Each part fails on its own and says why in errors."""
     now = time.time()
     out = {"now": now, "state": "unknown", "label": "No scanner status yet", "current": "", "since_age": None,
            "scans_done": None, "scans_total": None, "log": [], "log_age": None,
-           "watch": None, "watch_age": None, "signals": [], "disk_free_gb": None, "errors": []}
+           "watch": None, "watch_age": None, "signals": [], "disk_free_gb": None, "laptop": None, "errors": []}
     p, pm = newest_run_file("unattended.progress.json")
     if p:
         try:
@@ -341,6 +359,10 @@ def now_status():
             m = mtime(f)
             out.update(watch="%s/%s" % (f.split("/")[-2], os.path.basename(f)), watch_age=now - m if m else None)
         out["signals"] = now_signals(state["keys"], now)
+    try:
+        out["laptop"] = laptop_status(now)
+    except Exception as ex:  # noqa: BLE001 - shown on the page
+        out["errors"].append("laptop heartbeat unreadable: %s" % ex)
     try:
         st = os.statvfs(W + "/runs")
         out["disk_free_gb"] = round(st.f_bavail * st.f_frsize / 1e9, 1)

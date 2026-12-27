@@ -172,6 +172,8 @@ docker run --rm --name p4-web -p 127.0.0.1:8088:8088 \
 
 **It shows raw car data unfiltered, including the GPS position, records that contain the VIN, and the TPMS sensor IDs. Run it only on a trusted private network; never publish it or forward its port to the internet.** It regenerates every 20 s from `runs/` (`sweep.progress.json`, `sweep.log`, scans, watches, marks) and serves the live DID view from the newest watch log. Inside the container it binds `0.0.0.0` so Docker can publish it; publish it on `127.0.0.1` only unless you intend the LAN to see the pages. The generator and server take `P4_WEB_W`, `P4_WEB_OUT`, `P4_WEB_SCANLOG`, `P4_WEB_HOST` and `P4_WEB_PORT` if you run them directly.
 
+The Now page (`/now.html`) shows what the unattended recorder is doing. Where `local/sup/heartbeat.json` exists it also shows the in-car laptop's own state with its age: job and expected end, recording or not, car awake, last pull, laptop battery and mains, disk, Bluetooth and radio receiver. The file is a small JSON object with `t` (epoch seconds) and those fields; a missing file hides that part, and a field it leaves out shows as `?`.
+
 ## Development
 
 ```sh

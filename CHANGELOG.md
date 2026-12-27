@@ -3,6 +3,10 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-27 - The Now page shows the in-car laptop's state
+
+- `web/server.py`, `web/now.html`: `/now.json` has a `laptop` part, read from `local/sup/heartbeat.json`, and the page a row of tiles for it: job and expected end, recording or not, car awake, last pull, laptop battery and mains, disk, Bluetooth, radio receiver, and whether its reports reach Home Assistant. Older than 10 minutes is marked. Without the file the page is as before; a damaged file is named on the page. The program that writes the file is not part of this repository.
+
 ## 2026-12-27 - Ledger of marked tests
 
 - New `./p4 ledger [WORD|MODULE:DID ...]` (offline): every marked test with its marks, the DIDs polled, each one's changes per direction at the steps, and the step a candidate still lacks. `--now` does this for the test under way.

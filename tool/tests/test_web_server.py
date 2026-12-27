@@ -224,3 +224,31 @@ def test_now_status_reports_an_undecodable_watch_log(tmp_path, monkeypatch):
     monkeypatch.setattr(server, "update", lambda: (_ for _ in ()).throw(UnicodeDecodeError("utf-8", b"", 0, 1, "bad")))
     j = server.now_status()
     assert any(e.startswith("watch log unreadable") for e in j["errors"])
+
+
+def test_now_status_shows_the_laptops_heartbeat(tmp_path, monkeypatch):
+    monkeypatch.setattr(server, "W", str(tmp_path))
+    server.state.update(file=None, pos=0, keys={}, events=[])
+    (tmp_path / "runs").mkdir()
+    j = server.now_status()
+    assert j["laptop"] is None and j["errors"] == []  # an install with no in-car laptop
+    sup = tmp_path / "local" / "sup"
+    sup.mkdir(parents=True)
+    beat = {"t": server.time.time() - 30, "job": "Recorder: watch", "recording": "watch", "battery": 81, "mains": False, "rec": [[1, 2]],
+            "event": {"id": "x"}}
+    (sup / "heartbeat.json").write_text(server.json.dumps(beat))
+    lap = server.now_status()["laptop"]
+    assert lap["job"] == "Recorder: watch" and lap["battery"] == 81 and lap["mains"] is False and 29 < lap["age"] < 60
+    assert lap["radio"] is None and "rec" not in lap and "event" not in lap  # absent is unknown; only what the page shows is sent
+
+
+def test_now_status_reports_a_damaged_heartbeat(tmp_path, monkeypatch):
+    monkeypatch.setattr(server, "W", str(tmp_path))
+    server.state.update(file=None, pos=0, keys={}, events=[])
+    (tmp_path / "runs").mkdir()
+    sup = tmp_path / "local" / "sup"
+    sup.mkdir(parents=True)
+    for text in ("{", "[]", '{"job": "x"}', '{"t": "soon"}', '{"t": NaN}', '{"t": 1e999}'):
+        (sup / "heartbeat.json").write_text(text)
+        j = server.now_status()
+        assert j["laptop"] is None and [e for e in j["errors"] if e.startswith("laptop heartbeat unreadable")]
