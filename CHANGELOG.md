@@ -3,6 +3,10 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-28 - Survey of the fault code requests not used so far
+
+- `./p4 dtc --survey` (`tool/p4doip/survey.py`), parked only: asks a module for counts, narrower lists, first and latest codes, counters, freeze frames and extended data (service `19`). It compares the fault codes before and after, and skips a module that gives no list to compare. Three requests in a row without an answer end that module; a silent module, a dropped connection (the request is not repeated), a gear other than P, or lists that are gone or changed by more than a new cycle ends the run. `--frames` leaves out a freeze frame whose request dropped the connection. Not yet run on the car.
+
 ## 2026-12-27 - The Now page shows the in-car laptop's state
 
 - `web/server.py`, `web/now.html`: `/now.json` has a `laptop` part, read from `local/sup/heartbeat.json`, and the page a row of tiles for it: job and expected end, recording or not, car awake, last pull, laptop battery and mains, disk, Bluetooth, radio receiver, and whether its reports reach Home Assistant. Older than 10 minutes is marked. Without the file the page is as before; a damaged file is named on the page. The program that writes the file is not part of this repository.

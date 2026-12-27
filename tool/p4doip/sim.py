@@ -6,7 +6,7 @@ Behaviour copied from what the car did on 2026-11-10:
 - unknown DID -> NRC 0x31; any non-read service -> NRC 0x11 (and is recorded)
 - only one tester connection at a time: a second one is dropped
 
-Knobs (pending, stale, delay, ignore, silent, knockout, knockout_drop, nack_dids, script, drop_after, activation_code,
+Knobs (pending, stale, delay, ignore, silent, knockout, knockout_drop, drop_on, nack_dids, script, drop_after, activation_code,
 nack_code, alive_check_next, stored_silent, no_dtc_reply) let tests reproduce awkward timing a real gateway can show.
 """
 import socket
@@ -43,6 +43,7 @@ class SimGateway:
         self.session: dict[int, int] = {}            # module -> active diagnostic session (default 1)
         self.extended: dict[int, dict[int, bytes]] = {}  # DIDs a module answers only in session 03
         self.session_nrc: dict[int, int] = {}        # module refuses 10 03 with this NRC
+        self.drop_on: set[bytes] = set()             # requests that close the tester's connection instead of being answered
         self.session_drops: dict[int, int] = {}      # module falls back to session 01 after this many more reads, once
         self.frames: list[int] = []                  # every DoIP payload type received
         self.alive_check_next = False
@@ -115,6 +116,9 @@ class SimGateway:
                         self.seen.append((key[0], payload[4:]))
                         self.silent.add(key[0])
                         return
+                if ptype == 0x8001 and payload[4:] in self.drop_on:
+                    self.seen.append((struct.unpack(">H", payload[2:4])[0], payload[4:]))
+                    return
                 if ptype == 0x8001 and self.drop_after is not None:
                     if self.drop_after == 0:
                         self.drop_after = None

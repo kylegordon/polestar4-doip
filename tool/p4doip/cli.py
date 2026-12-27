@@ -4,6 +4,7 @@ import collections
 import contextlib
 import csv
 import datetime
+import functools
 import glob
 import itertools
 import json
@@ -18,7 +19,7 @@ from typing import Callable, NoReturn
 
 import yaml
 
-from . import __version__, analysis, decode, faults, hazards, identity, sessions, store
+from . import __version__, analysis, decode, faults, hazards, identity, sessions, store, survey
 from .client import (NACK_UNKNOWN_TARGET, ActivationRefused, BlockedRead, CautionedRead, ConnectionLost, DoIP, FunctionalTarget,
                      Result, blocked_reason, caution_reason, is_functional, is_transient, nrc_name)
 from .privacy import MASKED_DIDS  # noqa: F401 - re-exported (see below)
@@ -1245,8 +1246,8 @@ def cmd_dtc(args):
     """Stored (19 02 FF) and supported (19 0A) DTCs; or one code's freeze frame (19 04) or extended data records (19 06); names from
     catalogue/dtc.yaml. What a module monitors hints at what it is."""
     names = decode.load_dtcs() if getattr(args, "names", False) else {}
-    if sum(bool(x) for x in (args.freeze, args.extended, args.frames)) > 1:
-        raise SystemExit("--freeze, --extended and --frames are separate reads: give one of them")
+    if sum(bool(x) for x in (args.freeze, args.extended, args.frames, args.survey)) > 1:
+        raise SystemExit("--freeze, --extended, --frames and --survey are separate reads: give one of them")
     if args.record is not None and not args.extended:
         raise SystemExit("--record goes with --extended")
     record = 0xFF if args.record is None else args.record
@@ -1255,6 +1256,8 @@ def cmd_dtc(args):
     single = [("freeze", b"\x19\x04" + c + b"\xff", None) for c in dtc_codes(args.freeze, "--freeze")] if args.freeze else []
     single += [("extended", b"\x19\x06" + c + bytes([record]), None) for c in dtc_codes(args.extended, "--extended")] if args.extended else []
     tgts = targets(args)
+    if args.survey:
+        return dtc_survey(args, tgts)
     earlier = faults.load(store.root(), {"%04X" % t for t in tgts}) if args.frames else None
     link = Link(args)
     out = []
@@ -1310,6 +1313,22 @@ def cmd_dtc(args):
     link.close()
     if getattr(args, "json", False):
         print(json.dumps(out, indent=1, sort_keys=True))
+
+
+def dtc_survey(args, tgts: list[int]) -> None:
+    """The other fault code requests (survey.py), module by module; exit 1 when the run had to stop."""
+    if args.json:
+        raise SystemExit("--survey has no --json: its answers are saved in runs/<date>/dtc-<module>.jsonl")
+    link = Link(args)
+    try:
+        for tgt in tgts:
+            path = os.path.join(store.run_dir(), "dtc-%04X.jsonl" % tgt)
+            try:
+                survey.Survey(link, tgt, link.c.gateway or GATEWAY, functools.partial(store.append_jsonl, path), print).run()
+            except survey.Stop as e:
+                raise SystemExit("%04X: STOPPED: %s" % (tgt, e)) from None
+    finally:
+        link.close()
 
 
 def cmd_snapshot(args):
@@ -3350,6 +3369,9 @@ def main(argv=None):
     s.add_argument("--record", type=hexint, metavar="NN", help="with --extended: one record number, hex (default FF, every record)")
     s.add_argument("--frames", action="store_true",
                    help="after the lists, read the freeze frame of each code that failed and has no saved one since its status changed, or is failing in this cycle")
+    s.add_argument("--survey", action="store_true",
+                   help="more fault code requests, parked: counts, narrower lists, first and latest codes, counters, freeze frames, extended data of every "
+                        "stored code; the lists before and after are compared. Stops at a silent module, a dropped connection or a change")
     s.add_argument("--json", action="store_true", help="machine-readable output")
     s.set_defaults(fn=cmd_dtc)
 

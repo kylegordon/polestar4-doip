@@ -60,7 +60,7 @@ class Read(NamedTuple):
 class Frame(NamedTuple):
     t: float               # when it was read
     code: str              # "" in records from before 2026-12-28 that got no answer: the code was not saved
-    status: str            # ok, nrc, timeout or nack
+    status: str            # ok, nrc, timeout, nack or lost
     data: bytes            # the whole 59 04 reply
     bits: int | None       # the code's status when the frame was asked for (None: not saved, and the reply does not say)
     refused: bool = False  # the module said no; a timeout, a NACK or a busy reply is not that
@@ -217,6 +217,8 @@ def frames_due(codes: dict[str, int], frames: list[Frame], reads: list[Read], no
             continue
         changed = max((t for t, s in past.get(code, []) if s & FAILED != status & FAILED), default=0.0)  # the same status again may be a new failure
         same = [f for f in frames if f.code == code and f.t > changed and f.bits is not None and f.bits & FAILED == status & FAILED]
+        if any(f.status == "lost" for f in same):  # the connection dropped at that very request (--survey): not by itself again
+            continue
         got = any(f.status == "ok" for f in same)
         if got and not status & NOW:  # failing or failed this cycle: it may have failed again since, so the caller's own pace decides
             continue
