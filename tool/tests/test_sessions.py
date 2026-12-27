@@ -740,9 +740,9 @@ def test_xscan_records_the_read_in_flight_when_stopped_and_the_gateway_is_gone(p
     monkeypatch.setattr(cli, "connect", connect)
     with pytest.raises(KeyboardInterrupt):
         p4("xscan", "1212", "--ranges", "D900-D905", "--timeout", "0.05")
-    assert [(r["did"], r["status"]) for r in ext_records(root) if "did" in r] == [("D902", "suspect")]
+    assert [(r["did"], r["status"]) for r in ext_records(root) if "did" in r] == [("D901", "suspect"), ("D902", "suspect")]
     err = capsys.readouterr().err
-    assert "1212:D902 was in flight" in err and "not confirmed back in the default session" in err
+    assert "stopped at DID D902 with the connection or the gateway gone" in err and "not confirmed back in the default session" in err
 
 
 def test_a_stopped_link_tries_to_reconnect_only_once(monkeypatch):
@@ -761,3 +761,129 @@ def test_a_stopped_link_tries_to_reconnect_only_once(monkeypatch):
     with pytest.raises(SystemExit, match="cannot connect"):
         link.do("read_did", 0x1212, 0xF186)
     assert len(tries) == 1 and not waits
+
+
+def test_a_module_already_asked_in_still_needs_the_list_to_be_asked_in_again(sim, c, root):
+    c.session(0x1212, True)
+    write_sessions(root, "[]")
+    with pytest.raises(SessionRefused, match="not listed"):
+        c.session(0x1212, True)
+    assert c.session(0x1212, False).status == "ok"
+
+
+@pytest.mark.parametrize("answered", [True, False])
+def test_xscan_records_the_read_before_the_one_that_noticed_the_drop(p4, root, sim, monkeypatch, answered):
+    real = DoIP.read_did
+    if not answered:
+        sim.ignore.add((0x1212, 0xD901))
+
+    def dropped(self, target, did, timeout=1.0):
+        if did == 0xD902:
+            self._lost("test")
+        return real(self, target, did, timeout)
+    monkeypatch.setattr(DoIP, "read_did", dropped)
+    monkeypatch.setattr("p4doip.cli.Link.do", lambda self, *a, **kw: (_ for _ in ()).throw(SystemExit("cannot connect"))
+                        if self.c.sock is None else getattr(self.c, a[0])(*a[1:], **kw))
+    with pytest.raises(SystemExit):
+        p4("xscan", "1212", "--ranges", "D900-D905", "--timeout", "0.05")
+    want = ["D901", "D902"] if answered else ["D900", "D901", "D902"]
+    assert [r["did"] for r in ext_records(root) if r.get("status") == "suspect"] == want
+
+
+@pytest.mark.parametrize("park_every", [1e9, 0.0])
+def test_xscan_stops_when_the_connection_drops_at_a_check_inside_a_block(p4, root, sim, monkeypatch, park_every):
+    """At the check after five unanswered reads, and at the timed Park check."""
+    monkeypatch.setattr("p4doip.cli.XSCAN_PARK_S", park_every)
+    for did in range(0xD902, 0xD907):
+        sim.ignore.add((0x1212, did))
+    real_tp, real_read, state = DoIP.tester_present, DoIP.read_did, {"in": False, "dropped": False}
+
+    def drop_once(self):
+        if state["in"] and not state["dropped"]:
+            state["dropped"] = True
+            self._lost("test")
+
+    def tester_present(self, target, *a, **kw):
+        if park_every:
+            drop_once(self)
+        return real_tp(self, target, *a, **kw)
+
+    def read_did(self, target, did, timeout=1.0):
+        if target == 0x1601 and not park_every:
+            drop_once(self)
+        state["in"] = state["in"] or did == 0xD902
+        return real_read(self, target, did, timeout)
+    monkeypatch.setattr(DoIP, "tester_present", tester_present)
+    monkeypatch.setattr(DoIP, "read_did", read_did)
+    with pytest.raises(SystemExit, match="dropped the connection"):
+        p4("xscan", "1212", "--ranges", "D900-D90F", "--timeout", "0.05")
+    assert "D902" in [r["did"] for r in ext_records(root) if r.get("status") == "suspect"]
+    assert not [r for r in ext_records(root) if r.get("status") == "timeout"]
+
+
+def test_xscan_marks_suspects_when_park_is_lost_and_the_module_is_silent(p4, root, sim, monkeypatch, capsys):
+    monkeypatch.setattr("p4doip.cli.XSCAN_PARK_S", 0.0)
+    real = sim._uds
+
+    def silenced(addr, uds):
+        out = real(addr, uds)
+        if addr == 0x1212 and uds == bytes.fromhex("22d902"):
+            sim.silent.add(0x1212)
+            sim.set(0x1601, 0xE4A9, "03")
+        return out
+    monkeypatch.setattr(sim, "_uds", silenced)
+    with pytest.raises(SystemExit, match="does not read Park"):
+        p4("xscan", "1212", "--ranges", "D900-D905", "--timeout", "0.05")
+    assert [r["did"] for r in ext_records(root) if r.get("status") == "suspect"] == ["D902"]
+    assert "1 reads of this block are recorded as suspect" in capsys.readouterr().err
+    sim.silent.clear()
+    sim.session[0x1212] = 1
+
+
+def test_xscan_records_the_read_when_it_drops_the_connection_as_the_scan_is_stopped(p4, root, sim, monkeypatch):
+    """The gateway is back at once, so a reconnect would have hidden the drop."""
+    real = DoIP.read_did
+
+    def stopped(self, target, did, timeout=1.0):
+        if did == 0xD902:
+            self.close()
+            raise KeyboardInterrupt
+        return real(self, target, did, timeout)
+    monkeypatch.setattr(DoIP, "read_did", stopped)
+    with pytest.raises(KeyboardInterrupt):
+        p4("xscan", "1212", "--ranges", "D900-D905", "--timeout", "0.05")
+    assert [r["did"] for r in ext_records(root) if r.get("status") == "suspect"] == ["D901", "D902"]
+    assert session_requests(sim) == [(0x1212, "1003"), (0x1212, "1001")]
+
+
+def test_xscan_does_not_keep_reconnecting_once_stopped(p4, root, sim, monkeypatch):
+    from p4doip import cli
+    real, real_connect, waits, state = DoIP.read_did, DoIP.connect, [], {"gone": False}
+
+    def stopped(self, target, did, timeout=1.0):
+        if did == 0xD902:
+            state["gone"] = True
+            self.close()
+            os.kill(os.getpid(), signal.SIGTERM)
+        return real(self, target, did, timeout)
+
+    def connect(self):
+        if state["gone"]:
+            raise client.ConnectionLost("test")
+        return real_connect(self)
+    monkeypatch.setattr(DoIP, "read_did", stopped)
+    monkeypatch.setattr(DoIP, "connect", connect)
+    monkeypatch.setattr(cli.time, "sleep", waits.append)
+    with pytest.raises(KeyboardInterrupt):
+        p4("xscan", "1212", "--ranges", "D900-D905", "--timeout", "0.05")
+    assert waits == []
+
+
+def test_xscan_does_not_keep_a_busy_reply_as_an_answer(p4, root, sim, monkeypatch):
+    real = DoIP.read_did
+
+    def busy(self, target, did, timeout=1.0):
+        return client.Result("nrc", code=0x21) if did == 0xD902 else real(self, target, did, timeout)
+    monkeypatch.setattr(DoIP, "read_did", busy)
+    assert "1 reads stayed busy" in p4("xscan", "1212", "--ranges", "D900-D905", "--timeout", "0.05")
+    assert "D902" not in [r["did"] for r in ext_records(root) if "did" in r]

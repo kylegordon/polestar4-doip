@@ -627,11 +627,32 @@ def cmd_xscan(args):
             event("not-extended", session=now)
             raise SystemExit("%04X accepted 10 03 but %04X reads %s, not 03" % (target, SESSION_DID, now))
 
-    def alive(addr: int) -> bool:
+    def alive(addr: int, direct: bool = False) -> bool:
+        """Three tries. `direct`: a dropped connection is raised, not hidden by a reconnect."""
         try:
-            return any(link.do("tester_present", addr).status in ("ok", "nrc") for _ in range(3))
+            return any((link.c.tester_present(addr) if direct else link.do("tester_present", addr)).status in ("ok", "nrc")
+                       for _ in range(3))
         except SystemExit:  # Link.do gave up reconnecting
             return False
+
+    def suspect(recs: list[dict]) -> None:
+        for q in recs:
+            store.append_jsonl(path, {"t": q["t"], "tgt": q["tgt"], "did": q["did"], "status": "suspect"})
+
+    def latest(recs: list[dict]) -> list[dict]:
+        """What may have caused a drop noticed now: the last answered read and every unanswered one after it."""
+        n = len(recs)
+        while n and recs[n - 1]["status"] == "timeout":
+            n -= 1
+        return recs[max(n - 1, 0):]
+
+    def settle(recs: list[dict]) -> int:
+        """blame(), and say so, where the message that ends the scan is about something else."""
+        n = blame(recs)
+        if n > 0:
+            print("%04X stopped answering: %d reads of this block are recorded as suspect and xscan will not read them again"
+                  % (target, n), file=sys.stderr, flush=True)
+        return n
 
     def blame(recs: list[dict], extra: dict | None = None) -> int:
         """Record as suspect, never to be read again: the block's unanswered reads, every read answered just before one
@@ -642,8 +663,7 @@ def cmd_xscan(args):
             return -1
         suspects = [q for n, q in enumerate(recs) if q["status"] == "timeout" or n + 1 == len(recs)
                     or recs[n + 1]["status"] == "timeout"] + ([extra] if extra else [])
-        for q in suspects:
-            store.append_jsonl(path, {"t": q["t"], "tgt": q["tgt"], "did": q["did"], "status": "suspect"})
+        suspect(suspects)
         return len(suspects)
 
     def gone_silent(recs: list[dict], did: int, extra: dict | None = None, what: str = "stopped answering") -> NoReturn:
@@ -672,7 +692,7 @@ def cmd_xscan(args):
                             need_park(direct=True)
                         except SystemExit:
                             if recs and not alive(target):
-                                blame(recs)
+                                settle(recs)
                             raise
                     rec: dict = {"t": store.stamp(), "tgt": "%04X" % target, "did": "%04X" % did, "status": "timeout"}
                     cur = rec
@@ -680,7 +700,8 @@ def cmd_xscan(args):
                         r = link.c.read_did(target, did, args.timeout)  # sent once: never repeated after a dropped connection
                     except ConnectionLost as e:
                         # Recorded whatever the gateway does next: a read that drops the connection is never sent again.
-                        store.append_jsonl(path, {**rec, "status": "suspect"})
+                        # The drop may only be noticed one read later, so the read before it is recorded too.
+                        suspect(latest(recs) + [rec])
                         cur = None
                         gone_silent(recs, did, None, "dropped the connection (%s; that read is recorded as suspect)" % e)
                     rec["status"] = r.status
@@ -699,7 +720,7 @@ def cmd_xscan(args):
                     cur = None
                     silent = silent + 1 if r.status == "timeout" else 0
                     if silent >= XSCAN_SILENT:
-                        if not alive(target):
+                        if not alive(target, direct=True):
                             gone_silent(recs, did)
                         silent = 0
                 now = session_byte(direct=True)
@@ -708,19 +729,21 @@ def cmd_xscan(args):
                     gone_silent(recs, block[-1])
             except ConnectionLost as e:  # during a check between reads: the last read may be the cause
                 ignore_stops()
-                if recs:  # recorded before anything else, whatever the gateway does next
-                    store.append_jsonl(path, {**{k: recs[-1][k] for k in ("t", "tgt", "did")}, "status": "suspect"})
+                suspect(latest(recs))  # recorded before anything else, whatever the gateway does next
                 gone_silent(recs, int(recs[-1]["did"], 16) if recs else block[0], None, "dropped the connection (%s)" % e)
             except KeyboardInterrupt:
                 # Stopped before the block was settled: if the module has gone silent, its reads must not be sent again.
                 ignore_stops()
                 if cur is not None:
                     recs.append({**cur, "status": "timeout"})  # cut short: it had no time to answer
-                if recs and not alive(target) and blame(recs) < 0 and cur is not None:
-                    # The gateway is gone too, so the car may only be asleep; but this read may have dropped the connection.
-                    store.append_jsonl(path, {**cur, "status": "suspect"})
-                    print("%04X:%s was in flight when the scan was stopped and the gateway no longer answers: recorded as "
-                          "suspect" % (target, cur["did"]), file=sys.stderr, flush=True)
+                try:
+                    unsettled = bool(recs) and not alive(target, direct=True) and settle(recs) < 0 and cur is not None
+                except ConnectionLost:  # the read in flight, or one just before it, may have dropped the connection
+                    unsettled = True
+                if unsettled:  # also when the gateway is gone, though the car may only be asleep
+                    suspect(latest(recs))
+                    print("%04X: stopped at DID %s with the connection or the gateway gone; the last reads are recorded as "
+                          "suspect and xscan will not read them again" % (target, recs[-1]["did"]), file=sys.stderr, flush=True)
                 raise
             if now == "03":
                 for q in recs:

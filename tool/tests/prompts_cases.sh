@@ -120,6 +120,9 @@ c_x_gapbefore() { steps 'move. | wait 1' 'A in. | pause 0.3 | hold 3 | settle 0.
 c_x_gappass() { steps 'move. | wait 1' 'A in. | pause 0.3 | hold 1 | settle 0.1 | expect 1C01:5B2D=02'; run 1 w & until_log 'prompt step 1'; printf '%s\n' '2026-12-26T12:00:00+00:00 ERROR connection lost' "$(date -d '-5 sec' +%FT%T%:z) connected: 2 reads per pass" >>$W; sleep 2.2; line '5B2D CHANGE 01 -> 02'; wait
   ok "a change made in the gap, logged in the pass after it, does not count" "$(marks)" "$P 2: A in: now
 $P 2: A in: no change seen"; }
+c_x_gaporder() { steps 'move. | wait 1' 'A in. | pause 0.3 | hold 1 | settle 0.1 | expect 1C01:5B2D=02'; run 1 w & until_log 'prompt step 1'; printf '%s\n' '2026-12-26T12:00:00+00:00 ERROR connection lost' "$(date -d '-4 sec' +%FT%T%:z) connected: 2 reads per pass" >>$W; until_log 'waiting for the first readings'; o repeat; until_log 'order: repeat'; line '5B2D CHANGE 01 -> 02'; wait
+  ok "an order during the wait after a gap does not end the wait" "$(marks)" "$P 2: A in: now
+$P 2: A in: no change seen"; }
 c_x_revive() { steps 'A in. | pause 0.3 | hold 1 | settle 0.1 | expect 1C01:5B2D=02'; run 1 w & until_log 'step 1: A in: now'; touch -d '-5 min' $W; until_log PAUSED; line '5B2E CHANGE 0a0b -> 0a0c'; o resume
   for _ in {1..150}; do (($(marks | grep -c ': now') == 2)) && break; sleep 0.05; done; line '5B2D CHANGE 01 -> 02'; wait
   ok "a quiet watch that writes again: resume works" "$(marks)" "$P 1: A in: now

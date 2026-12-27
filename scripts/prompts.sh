@@ -202,8 +202,9 @@ step() {  # 0 done, 1 cut by an order, 2 not heard
   # A gap that ended before this step does not spoil it, but what changed in the gap is logged in the first pass after
   # it: let that pass go by (10 s), and drop what it says.
   while ((HOLE)); do
+    (($(now_ms) < BACK * 1000)) && note "waiting for the first readings after the gap"
+    until_ms $((BACK * 1000)) || return 1   # cut by an order: the gap still counts for the next step
     HOLE=0
-    until_ms $((BACK * 1000)) || return 1
     changes "${EXPECT[$i]}" "before the step" && note "not counted (before the step): $SEEN"
     ((LOST)) && { note "the watch has lost the car"; return 2; }
   done
