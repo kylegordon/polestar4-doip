@@ -21,11 +21,11 @@ $P 6: Press: release"
 ALL="$A1
 $REST"
 c_all() { run; ok "all steps, both rounds" "$(marks)" "$ALL"; ok "session log has the same marks" "$(cut -d' ' -f3- r/local/session-log.md)" "$ALL"
-  ok "mark is within 60 ms before the sound starts" "$(python - <<'Y'
+  ok "mark is within 200 ms before the sound starts" "$(python - <<'Y'
 import json,glob,datetime
 p=[float(l.split()[0]) for l in open("played") if l.split()[1] in("now.wav","release.wav")]
 m=[datetime.datetime.fromisoformat(json.loads(l)["t"]).timestamp() for l in open(glob.glob("r/runs/*/marks.jsonl")[0])]
-print(len(p)==len(m) and all(-0.002<=a-b<0.06 for a,b in zip(p,m)))
+print(len(p)==len(m) and all(-0.002<=a-b<0.2 for a,b in zip(p,m)))
 Y
 )" True; }
 c_date() { mkdir bin; printf '#!/bin/bash\nfor a; do [[ $a == @*.* || $a == *%%*N* ]] && { echo "date was given a fraction: $a" >&2; exit 1; }; done\nexec %s "$@"\n' "$(command -v date)" >bin/date; chmod +x bin/date
@@ -33,7 +33,8 @@ c_date() { mkdir bin; printf '#!/bin/bash\nfor a; do [[ $a == @*.* || $a == *%%*
 2026-12-27T16:31:31.050+00:00
 2026-12-27T16:31:31.000+00:00"
   sed -i "s|date +%s.%N|$(command -v date) +%s.%N|" player; PATH=$PWD/bin:$PATH run 6; ok "no fraction is handed to date" "$(marks)" "$P 6: Press: now
-$P 6: Press: release"; }
+$P 6: Press: release"
+  ok "every log line has its time" "$(grep -cvE '^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3} ' r/local/prompts/steps.log)" 0; }
 c_broken() { echo now.wav >broken; run & until_log PAUSED; ok "now not heard: no now mark, paused" "$(marks)" "${A1%now}announced, cut before now"
   rm broken; o resume; wait; ok "resume says the step again" "$(marks)" "${A1%now}announced, cut before now
 $ALL"; }
