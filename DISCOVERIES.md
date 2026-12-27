@@ -76,6 +76,13 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 - `220A` on all three: perhaps the 12 V supply (0.1 V steps)
   - Within 0.2 V of the Confirmed supply reading in all 118 readings, from 50 snapshots.
 
+**Not found**
+
+- The speed limit shown in the car
+  - 1,752 readings logged over 24.6 h of driving: none behaves as a limit.
+  - 779 of them were compared under a 40 mph limit and at a 70 mph cruise.
+  - Of the 132 readings on the driver assistance computer (Mobileye), four were read while moving; none is the limit.
+
 ## 2026.12.27 - Every seat belt, every seat, the doors, the bonnet, the tailgate and the key in range
 
 27 signals Confirmed, 3 Provisional, 16 leads. No other airbag module reading followed the belts or seats, and its fault codes did not change.
