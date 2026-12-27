@@ -25,9 +25,9 @@
 #                              optional min_each (pairs needed in both-zero and in both-non-zero, default 1)
 #               equal:         min_pairs, tolerance, min_rises, min_levels (different values matched in each direction),
 #                              and min_falls, or min_holds for a counter that only rises (levels at which both stood
-#                              still for 30 minutes); optional max_mismatch (default 0.1). A rise or fall counts when it
-#                              is larger than twice the tolerance. Rises are separate when a fall lies between them; a
-#                              counter's when 30 minutes do.
+#                              still for 30 minutes: polled throughout, or two readings that far apart); optional
+#                              max_mismatch (default 0.1). A rise or fall counts when it is larger than twice the tolerance.
+#                              Rises are separate when a fall lies between them; a counter's when 30 minutes do.
 #               A check against an outside measure is judged on all days together. For the others:
 #               The bar is met when at least one day meets it, no day with enough pairs fails, and the overall does.
 #               There is no minimum number of days: one test session can answer a check.

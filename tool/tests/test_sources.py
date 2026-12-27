@@ -2,6 +2,7 @@
 import datetime
 import json
 import re
+import time
 
 import pytest
 
@@ -75,8 +76,8 @@ def test_a_change_at_two_marks_each_way_is_proposed_per_module_at_the_signals_by
     [(t, "unattended: start watch charge") for t, _ in PRESSES],
     [(t, "xscan: 1A01 block") for t, _ in PRESSES],
     [(t, "charge guard: stop at 80 %") for t, _ in PRESSES],
-    [(t, "rclim: watch running") for t, _ in PRESSES],
-    [(t, "drive: session start") for t, _ in PRESSES],
+    [(t, "session start") for t, _ in PRESSES],
+    [(t, "prompt step 1: Open the bonnet: no change seen") for t, _ in PRESSES],
     [(t - 70, text) for t, text in PRESSES],                     # more than 60 s before the change
     [(t + 10, text) for t, text in PRESSES],                     # after the change
 ])
@@ -106,7 +107,7 @@ def test_the_same_mark_in_both_files_and_a_copy_counts_once(root):
 
 
 def test_a_change_as_frequent_without_marks_and_jitter_are_not_proposed(root):
-    flips = [(0, "ff00")] + [(20 * i + 3, "ff01" if i % 2 else "ff00") for i in range(1, 400)]
+    flips = [(0, "ff00")] + [(100 * i + 3, "ff01" if i % 2 else "ff00") for i in range(1, 90)]
     watch(root, "1A01:4100", flips, 9000)
     marks(root, PRESSES)
     text = report(root, [STATE])
@@ -170,9 +171,9 @@ def test_a_number_that_happens_to_follow_two_steps_fails_the_chance_limit(root):
 def test_action_classes_and_repeated_marks():
     assert sources.action("HA climate ON 1 (charging)") == ("climate", "on")
     assert sources.action("walltest pass 1: wallbox STOP (HA button)") == ("charge", "off")
-    for text in ("owner voltmeter 14.2 V (climate on)", "about to press wallbox STOP 1", "climate ON, then climate OFF",
-                 "charge STOP 1 took effect", "HA Zaptec start/stop automations off", "phantom braking"):
+    for text in ("owner voltmeter 14.2 V (climate on)", "about to press wallbox STOP 1", "charge STOP 1 took effect", "HA Zaptec start/stop automations off", "phantom braking"):
         assert sources.action(text) is None, text
+    assert sources.action("climate ON, then climate OFF") == ("mixed", "")
     steps = sources.action_steps([(0, "climate ON"), (50, "HA climate ON again"), (100, "climate OFF"), (400, "climate OFF")])
     assert steps == [(0, "climate", "on"), (100, "climate", "off"), (400, "climate", "off")]
 
@@ -279,7 +280,7 @@ def test_nearest_reading_prefers_the_one_current_at_that_time():
 def test_an_outside_day_alone_is_not_a_run_day_but_its_values_count(root):
     watch(root, "1601:DD01", [(0, "000064")], 700)
     put(root, "outside.jsonl", outside([(10, 100)]), "2025-03-15")
-    put(root, "outside.jsonl", outside([(10, 100)]), "2025-03-17")
+    put(root, "outside.jsonl", outside([(10, 100)]), "2025-03-18")
     assert crosscheck.run_days(str(root)) == [DAY]
     assert sources.load_outside(str(root), DAY).days == {"2025-03-15": 1}  # not the later day's
 
@@ -370,6 +371,21 @@ def log(root, *lines, name="watch-a.log"):
     put(root, name, ["%s %s" % (at(t), x) for t, x in lines])
 
 
+def at_s(secs):
+    return datetime.datetime.fromisoformat(at(secs)).timestamp()
+
+
+def counted(c, mark=500):
+    """({change: {mark index: seconds after `mark`}}, {change: unmarked changes}) of one log."""
+    marked, alone = {}, {}
+    for t, a, b, i in c["events"]:
+        if i is None:
+            alone[(a, b)] = alone.get((a, b), 0) + 1
+        else:
+            marked.setdefault((a, b), {})[i] = round(t - at_s(mark))
+    return marked, alone
+
+
 def changes(root, sig=STATE, key="1A01:4100"):
     want = sources.Wanted({key: [sig]}, frozenset([key]), sources.load_marks(str(root), [DAY]).steps, [])
     return sources.read_watch(want, (DAY, str(root / "runs" / DAY / "watch-a.log")))
@@ -388,10 +404,10 @@ def test_a_change_first_read_after_a_restart_is_only_counted(root):
     log(root, (0, "connected: 1 reads per pass -> x"), (1, "1A01:4100 ff00"), (36000, "connected: 1 reads per pass -> x"),
         (36006, "1A01:4100 ff01"), (36100, "1A01:4100 CHANGE ff01 -> ff00"))
     c = changes(root)["changes"][("stub_switch", "1A01:4100")]
-    assert c["marked"] == {} and c["alone"] == {("01", "00"): 1} and c["unknown"] == 1
-    assert c["secs"] == (62, 38)  # of 36100 s, 100 were polled
+    assert counted(c) == ({}, {("01", "00"): 1}) and c["unknown"] == 1
+    assert c["near"] == [] and c["away"] == [(at_s(36062), at_s(36100))]  # of 36100 s
     text = report(root, [STATE])
-    assert "stub_switch on 1A01 (1 change(s) after a break in polling or a failed read, time not known)" in section(text, "Marked steps")
+    assert "stub_switch on 1A01 (1 change(s) counted for neither: polling gap or failed read)" in section(text, "Marked steps")
 
 
 def test_a_reconnect_after_an_error_leaves_an_unmarked_change_undated(root):
@@ -399,8 +415,8 @@ def test_a_reconnect_after_an_error_leaves_an_unmarked_change_undated(root):
     log(root, (0, "connected: 2 reads per pass -> x"), (0, "1612:ABCD 00"), (1, "1A01:4100 ff00"), (50, "ERROR connection lost: x"),
         (80, "connected: 2 reads per pass -> x"), (83, "1A01:4100 CHANGE ff00 -> ff01"), (503, "1A01:4100 CHANGE ff01 -> ff00"))
     c = changes(root)["changes"][("stub_switch", "1A01:4100")]
-    assert c["alone"] == {} and c["unknown"] == 1 and c["marked"] == {("01", "00"): {0: 3}}
-    assert "1 change(s) first seen after a break in polling or a failed read: time not known, counted for neither" in report(root, [STATE])
+    assert counted(c) == ({("01", "00"): {0: 3}}, {}) and c["unknown"] == 1
+    assert "1 change(s) counted for neither: first seen after a break in polling or a failed read" in report(root, [STATE])
 
 
 def test_a_number_is_not_compared_over_a_gap_in_polling():
@@ -409,7 +425,7 @@ def test_a_number_is_not_compared_over_a_gap_in_polling():
     seq = [(0.0, b"\x00\x01", ""), (1000.0, None, sources.RESTART), (1006.0, b"\x00\x09", "")]
     got = sources._moves(LEVEL, seq, sources.Runs([(0, 100), (1000, 1200)]), want)
     assert got["steps"] == {}
-    assert got["control"] == {60: [0, 0, 1 + 3], 180: [0, 0, 1]}  # 98 s and 188 s polled, not 1200
+    assert got["control"] == {60: {2: 0, 1012: 0, 1072: 0, 1132: 0}, 180: {1012: 0}}  # 98 s and 188 s polled, not 1200
 
 
 # -- bits ----------------------------------------------------------------------
@@ -515,7 +531,8 @@ def test_a_counter_needs_its_holds_and_must_never_drop(root):
     assert (passing["pass"], passing["rises"], passing["holds"]) == (True, 2, 2)
     no_holds = counter_verdict(root, app[:3], [(0, 100), (3, 110), (6, 120)])
     assert no_holds["pass"] is None and no_holds["rises"] == 2 and "levels held 0 of 2" in no_holds["why"]
-    dropped = counter_verdict(root, app[:3] + [(9, 50)], [(0, 100), (1, 100), (3, 110), (4, 110), (6, 120), (9, 50)])
+    dropped = counter_verdict(root, app[:3] + [(h, 50 + h) for h in range(9, 40)],
+                              [(0, 100), (1, 100), (3, 110), (4, 110), (6, 120)] + [(h, 50 + h) for h in range(9, 40)])
     assert (dropped["pass"], dropped["why"]) == (False, "FAILS (a counter that fell)")
 
 
@@ -590,11 +607,10 @@ def test_the_proposal_shows_what_the_marks_said(root):
 
 @pytest.mark.parametrize("reads,unknown", [(500, 1), (6, 0)])
 def test_a_wide_watch_needs_a_whole_pass_after_a_break(root, reads, unknown):
-    marks(root, [(1070, "seat on")])
     log(root, (0, "connected: %d reads per pass -> x" % reads), (1, "1A01:4100 ff00"), (1000, "ERROR connection lost: x"),
         (1100, "connected: %d reads per pass -> x" % reads), (1120, "1A01:4100 CHANGE ff00 -> ff01"), (1300, "1612:ABCD 00"))
     c = changes(root)["changes"][("stub_switch", "1A01:4100")]
-    assert c["unknown"] == unknown and bool(c["marked"]) is not bool(unknown)
+    assert c["unknown"] == unknown and len(c["events"]) == 1 - unknown
 
 
 def test_a_car_reading_from_before_the_previous_outside_value_does_not_pair():
@@ -611,7 +627,7 @@ def test_a_change_across_a_failed_read_is_counted_as_unknown(root, after, unknow
     log(root, (0, "1A01:4100 ff00"), (100, "1A01:4100 CHANGE ff00 -> no response"), (201, "1A01:4100 CHANGE no response -> " + after),
         (900, "1612:ABCD 00"))
     c = changes(root)["changes"][("stub_switch", "1A01:4100")]
-    assert c["unknown"] == unknown and c["marked"] == {} and not c["alone"]
+    assert c["unknown"] == unknown and not c["events"]
 
 
 def test_a_signal_with_no_usable_reading_is_not_called_watched(root):
@@ -626,7 +642,7 @@ def test_a_number_with_only_step_lines_still_shows_its_unknown_changes(root):
     log(root, (0, "connected: 6 reads per pass -> x"), (1, "1650:EE13 0001"), (1000, "ERROR connection lost: x"),
         (1100, "connected: 6 reads per pass -> x"), (1101, "1650:EE13 CHANGE 0001 -> 0002"), (9000, "1612:ABCD 00"))
     text = section(report(root, [LEVEL]), "Marked steps")
-    assert "charge, 60 s: on 0 of 3" in text and "1 change(s) first seen after a break in polling or a failed read" in text
+    assert "charge, 60 s: on 0 of 3" in text and "1 change(s) counted for neither: first seen after a break in polling or a failed read" in text
 
 
 def test_failure_texts_in_a_snapshot_are_not_values(root):
@@ -634,3 +650,259 @@ def test_failure_texts_in_a_snapshot_are_not_values(root):
     put(root, "snap-a.json", [json.dumps({"t": at(0), "values": {"1612:ABCD": "00", "1612:ABCE": "no response"}})])
     put(root, "snap-b.json", [json.dumps({"t": at(0), "values": {"1612:ABCE": "no response"}})])
     assert "| Snapshots | 1 | 1 values in 2 file(s) | 1 | 1 file(s) with no values |" in section(report(root, []), "Sources")
+
+
+# -- final review: which changes count for a mark --------------------------------
+def test_a_mark_the_watch_was_not_polling_at_counts_for_nothing(root):
+    marks(root, [(1000 * i, "door step %d" % i) for i in range(4)])
+    for i in range(4):
+        old, new = ("ff00", "ff01") if i % 2 == 0 else ("ff01", "ff00")
+        t = 1000 * i + 20
+        log(root, (t, "connected: 2 reads per pass -> x"), (t, "1A01:4100 " + old), (t, "1612:ABCD 00"),
+            (t + 20, "1A01:4100 CHANGE %s -> %s" % (old, new)), (t + 900, "1612:ABCD CHANGE 00 -> 01"), name="watch-%d.log" % i)
+    text = report(root, [STATE])
+    assert "stub_switch on 1A01 (4 change(s) counted for neither: polling gap or failed read)" in text
+    assert "stub_switch" not in section(text, "Proposed changes")
+
+
+def test_a_watch_started_at_the_step_still_counts_and_a_did_read_later_does_not(root):
+    marks(root, [(10, "seat on")])
+    log(root, (11, "connected: 2 reads per pass -> x"), (12, "1A01:4100 ff00"), (20, "1A01:4100 CHANGE ff00 -> ff01"), (90, "1612:ABCD 00"))
+    assert counted(changes(root)["changes"][("stub_switch", "1A01:4100")], 10) == ({("00", "01"): {0: 10}}, {})
+    log(root, (0, "connected: 2 reads per pass -> x"), (13, "1A01:4100 ff00"), (20, "1A01:4100 CHANGE ff00 -> ff01"), (90, "1612:ABCD 00"))
+    assert changes(root)["changes"][("stub_switch", "1A01:4100")]["unknown"] == 1
+
+
+def test_too_little_time_without_marks_cannot_be_judged(root):
+    marks(root, PRESSES)
+    watch(root, "1A01:4100", SWITCHED, 420)
+    text = report(root, [STATE])
+    assert "Only 212 s without marks: cannot be judged." in text  # 420 s, less 4 x 60 s after marks and 2 s before the first
+    assert "stub_switch" not in section(text, "Proposed changes")
+    # a value that flips by itself while the marks never stop
+    marks(root, [(37 * i, "window step %d" % i) for i in range(30)])
+    watch(root, "1A01:4100", [(0, "ff00")] + [(23 * i, "ff01" if i % 2 else "ff00") for i in range(1, 47)], 1100)
+    text = report(root, [STATE])
+    assert "s without marks: cannot be judged." in text and "stub_switch" not in section(text, "Proposed changes")
+
+
+def test_a_change_goes_to_the_mark_before_it_and_never_to_a_later_one(root):
+    marks(root, [(100, "climate ON"), (103, "note"), (300, "late")])
+    watch(root, "1A01:4100", [(0, "ff00"), (101, "ff01"), (299, "ff00")], 1000)
+    c = changes(root)["changes"][("stub_switch", "1A01:4100")]
+    assert counted(c, 100) == ({("00", "01"): {0: 1}}, {}) and c["unknown"] == 1  # 1 s before a mark: neither
+
+
+def test_one_step_marked_twice_or_seen_by_two_logs_counts_once(root):
+    marks(root, [(100, "window down"), (104, "window down (again)"), (700, "window up"), (704, "window up (again)")])
+    first = [(0, "ff00"), (101, "ff01"), (701, "ff00")]
+    watch(root, "1A01:4100", first, 1500)
+    watch(root, "1A01:4100", [(0, "ff00"), (109, "ff01"), (709, "ff00")], 1500, "watch-b.log")
+    watch(root, "1A01:4100", first, 1500, "watch-copy.log")
+    text = report(root, [STATE])
+    assert "- 00 -> 01: 1 mark(s), 0 time(s)" in text and "stub_switch" not in section(text, "Proposed changes")
+    # two marks 4 s apart with a flicker between them are one step too
+    watch(root, "1A01:4100", [(0, "ff00"), (101, "ff01"), (102, "ff00"), (105, "ff01")], 1500)
+    (root / "runs" / DAY / "watch-b.log").unlink()
+    (root / "runs" / DAY / "watch-copy.log").unlink()
+    assert "- 00 -> 01: 1 mark(s)" in report(root, [STATE])
+
+
+def test_a_copied_log_does_not_change_what_is_proposed(root):
+    marks(root, PRESSES)
+    extra = [(700, "ff01"), (900, "ff00")]
+    watch(root, "1A01:4100", SWITCHED + extra, 3000)
+    row = section(report(root, [STATE]), "Proposed changes")
+    assert "after 2 marks (1 with no mark near)" in row
+    watch(root, "1A01:4100", SWITCHED + extra, 3000, "watch-copy.log")
+    both = section(report(root, [STATE]), "Proposed changes")
+    assert both.replace(", %s/watch-copy.log" % DAY, "") == row
+
+
+def test_a_state_that_goes_back_within_the_same_mark_is_jitter_and_is_not_quoted(root):
+    marks(root, [*PRESSES, (600, "bump")])
+    watch(root, "1A01:4100", [*SWITCHED, (603, "ff01"), (609, "ff00")], 1500)
+    text = report(root, [STATE])
+    row = section(text, "Proposed changes")
+    assert "00 -> 01 after 2 marks" in row and "back after 2" in row and "bump" not in row
+    assert "1 also followed by the reverse: jitter." in text
+    watch(root, "1A01:4100", [(0, "ff00")] + [(100 * i + k, "ff01" if k == 3 else "ff00") for i in range(1, 5) for k in (3, 9)], 1500)
+    assert "stub_switch" not in section(report(root, [STATE]), "Proposed changes")
+
+
+def test_a_large_expected_count_does_not_overflow():
+    assert sources.at_least(400, 1e6) == 1 and sources.at_least(1, 0) == 0 and sources.at_least(0, 0) == 1
+    assert 0 <= sources.at_least(400, 5) < 1e-9 and abs(sources.at_least(1, 1) - (1 - 1 / 2.718281828)) < 1e-6
+
+
+def test_private_dids_never_appear_in_marked_steps(root):
+    marks(root, PRESSES)
+    sigs = [dict(STATE, id="hidden_a", module="1A01", did="281F"), dict(STATE, id="hidden_b", module="1011", did="FD50")]
+    watch(root, "1A01:281F", [(t, v.replace("ff", "ab")) for t, v in SWITCHED], 1000)
+    watch(root, "1011:FD50", [(t, v.replace("ff", "ab")) for t, v in SWITCHED], 1000, "watch-b.log")
+    text = report(root, sigs)
+    steps = section(text, "Marked steps")
+    assert "Private, never read by crosscheck: 2." in steps and "hidden_" not in steps and " -> " not in steps
+    assert "ab00" not in text and "ab01" not in text
+
+
+# -- final review: on/off steps --------------------------------------------------
+@pytest.mark.parametrize("text,want", [
+    ("bat1: charge STOP 2 and heat ON (HA; 28 C, seats + wheel level3)", ("mixed", "")),
+    ("watch C: heat OFF and HA resume, charge START 1", ("mixed", "")),
+    ("charge STOP 1 (HA stop button); climate off", ("charge", "off")),
+    ("climate OFF 1 (HA); charging stays on", ("climate", "off")),
+    ("HA resume pressed; the car did not start", None),
+    ("wallbox RESUME charging, but it didn't start", None),
+    ("the wallbox did not stop charging", None),
+    ("wallbox stop failed", None),
+    ("HA climate ON (pass 2) failed", None),
+    ("wallbox STOP had no effect", None),
+    ("will press wallbox STOP next", None),
+    ("later: wallbox STOP", None),
+    ("Climate ON - will check at 60s", ("climate", "on")),
+    ("HA climate ON again 00:26 (snapshot 2 had failed: name in use)", ("climate", "on")),
+])
+def test_what_counts_as_an_on_or_off_step(text, want):
+    assert sources.action(text) == want
+
+
+def test_a_window_with_another_step_in_it_counts_for_neither(root):
+    def want(steps):
+        return sources.Wanted({}, frozenset(), [], steps)
+
+    seq = [(0.0, b"\x00\x01", ""), (110.0, b"\x00\x09", "")]
+    run = sources.Runs([(0, 1000)])
+    alone = sources._moves(LEVEL, seq, run, want([(100.0, "charge", "on")]))["steps"]
+    assert alone == {("charge", "on", 60): {100.0: 8.0}, ("charge", "on", 180): {100.0: 8.0}}
+    for other in (("climate", "on"), ("mixed", "")):
+        got = sources._moves(LEVEL, seq, run, want([(100.0, "charge", "on"), (130.0, *other)]))["steps"]
+        assert ("charge", "on", 60) not in got and ("charge", "on", 180) not in got and not any(k[0] == "mixed" for k in got)
+    steps = sources.action_steps([(0, "charge STOP and heat ON"), (50, "charge STOP and heat ON")])
+    assert steps == [(0, "mixed", ""), (50, "mixed", "")]
+
+
+@pytest.mark.parametrize("text,auto", [
+    ("interior lights: watch start, lights ON (roof switch)", False), ("plugged in, charging session start", False),
+    ("passing truck (after matrix watch ended)", False), ("prompt step 2 round 1: Open the bonnet: now", False),
+    ("prompt step 2: Hold the button: release", False), ("session start", True), ("start watch fast", True),
+    ("unattended: end scan 1", True), ("prompt step 2: Open the bonnet: cut short", True),
+    ("prompt step 2: Open the bonnet: changed before now", True),
+])
+def test_only_the_tools_own_marks_are_automatic(text, auto):
+    assert sources.automatic(text) is auto
+
+
+# -- final review: session log times ---------------------------------------------
+def session_log(root, text, days=(DAY,)):
+    (root / "local").mkdir(exist_ok=True)
+    (root / "local" / "session-log.md").write_text(text)
+    ms = sources.load_marks(str(root), list(days))
+    return [(sources._stamp(t), x) for t, x in ms.steps], ms.log
+
+
+def test_times_past_midnight_under_a_heading_and_written_offsets(root):
+    got, st = session_log(root, "## 2025-03-15 evening\n- 23:59:00 one\n- 23:58:00 a late note\n- 00:05:00 two\n- 00:10:00+01:00 three\n"
+                                "- 2025-03-15T10:00:00+0100 four\n- 2025-02-30 10:00:00 no such day\n", ["2025-03-15", DAY])
+    assert got == [("2025-03-15, 09:00:00", "four"), ("2025-03-15, 23:10:00", "three"), ("2025-03-15, 23:58:00", "a late note"),
+                   ("2025-03-15, 23:59:00", "one"), ("2025-03-16, 00:05:00", "two")]
+    assert st["undated"] == 1
+
+
+@pytest.mark.parametrize("heading", ["", "## 2025-03-30\n"])
+def test_a_local_time_on_the_day_the_clocks_change(root, heading):
+    day = "2025-03-30"
+    put(root, "marks.jsonl", [{"t": day + "T00:50:00+00:00", "mark": "m1"}, {"t": day + "T03:00:00+01:00", "mark": "m2"}], day)
+    lines = "- 02:30:00 by hand\n" if heading else "- 00:50:00 m1\n- 02:30:00 by hand\n- 03:00:00 m2\n"
+    got, _ = session_log(root, heading + lines, [day])
+    assert (day + ", 01:30:00", "by hand") in got and len(got) == 3
+
+
+def test_a_clock_time_that_comes_twice_when_the_clocks_go_back(root):
+    day = "2025-10-26"
+    put(root, "marks.jsonl", [{"t": day + "T%s" % t, "mark": x} for t, x in (
+        ("01:50:00+01:00", "m1"), ("01:10:00+00:00", "m2"), ("01:50:00+00:00", "m1"))], day)
+    got, st = session_log(root, "- 01:50:00 m1\n- 01:10:00 m2\n- 01:20:00 by hand\n- 01:50:00 m1\n", [day])
+    assert [x[-8:] for x, _ in got] == ["00:50:00", "01:10:00", "01:20:00", "01:50:00"] and st["added"] == 1
+
+
+# -- final review: outside measures ------------------------------------------------
+@pytest.mark.parametrize("spans,holds", [
+    ([(2000, 2000)], 0),                  # one reading says nothing about 30 minutes
+    ([(1000, 1000), (2000, 2000)], 0),    # 1000 s apart
+    ([(100, 100), (1950, 1950)], 1),
+    ([(0, 1900)], 1),                     # polled throughout
+    ([(0, 1000)], 0),
+])
+def test_a_level_is_held_only_over_readings_that_cover_it(spans, holds):
+    car = [sources.Span(a, b, "%06x" % 100) for a, b in spans]
+    assert sources.match_outside(dict(CHECK, max_age=3600), car, [(0, 100), (4000, 105)])[1] == holds
+
+
+def test_one_value_out_of_line_is_a_mismatch_and_a_lasting_drop_fails(root):
+    hours = [(h, 100 + h) for h in range(24)]
+    for odd in (50, 900):  # in the app and the car, so the pair itself agrees
+        got = counter_verdict(root, hours[:9] + [(9, odd)] + hours[10:], hours[:9] + [(9, odd)] + hours[10:])
+        assert "fell" not in got["why"] and got["falls"] == 0 and round(got["mismatch"] * 24) == 1
+        got = counter_verdict(root, hours[:9] + [(9, odd)] + hours[10:], hours)
+        assert "fell" not in got["why"] and round(got["mismatch"] * 24) == 1
+    low = hours[:12] + [(h, 40 + h) for h in range(12, 24)]
+    assert counter_verdict(root, low, low)["why"] == "FAILS (a counter that fell)"
+
+
+def night(root):
+    """A drive from 14 h after 10:00 on DAY past midnight UTC: the next day's folder holds only the app's values."""
+    km = [(3600 * h, 100 + 10 * (h - 9)) for h in range(9, 18)]
+    watch(root, "1601:DD01", [(t, "%06x" % v) for t, v in km], 3600 * 18)
+    for day in (DAY, "2025-03-17"):
+        put(root, "outside.jsonl", outside([(t + 60, v) for t, v in km if at(t).startswith(day)]), day)
+    return dict(CHECK, max_age=60, bar=dict(CHECK["bar"], min_pairs=8, min_rises=8, min_holds=8, min_levels=8))
+
+
+def test_a_drive_over_midnight_reaches_a_proposal_and_a_later_export_does_too(root):
+    check = night(root)
+    assert crosscheck.run_days(str(root)) == [DAY]
+    row = section(report(root, [ODO], [check]), "Proposed changes")
+    assert "meets bar: ready for owner review for C [odo]" in row and "on 2 day(s)" in row
+    marks(root, [(0, "x")], day="2025-03-18")
+    row = section(report(root, [ODO], [check], "2025-03-18"), "Proposed changes")
+    assert "meets bar: ready for owner review for C, on earlier days only [odo]" in row
+    assert "[odo]" not in section(report(root, [dict(ODO, confidence="C")], [check], "2025-03-18"), "Proposed changes")
+
+
+def test_folders_without_a_run_are_not_run_days(root):
+    for i, names in enumerate((["outside.jsonl", "crosscheck.md"], ["outside.jsonl", ".outside-abc"], ["crosscheck.md"], ["marks.jsonl"])):
+        for name in names:
+            put(root, name, [], "2025-03-0%d" % (i + 1))
+    assert crosscheck.run_days(str(root)) == ["2025-03-04"]
+
+
+def test_days_are_local_days(monkeypatch):
+    monkeypatch.setenv("TZ", "XXX-3")
+    time.tzset()
+    try:
+        assert sources.day_of(at_s(50000)) == "2025-03-17"  # 23:53 UTC is 02:53 there
+    finally:
+        monkeypatch.undo()
+        time.tzset()
+
+
+def test_a_check_with_no_pair_on_a_new_day_that_has_other_values_is_a_gap(root):
+    watch(root, "1601:DD01", [(0, "000064")], 700, day="2025-03-15")
+    put(root, "outside.jsonl", outside([(10 - 86400, 100)]), "2025-03-15")
+    marks(root, [(0, "x")])
+    text = "- odo: no pair with app.odometer on the new day(s), which have other outside values"
+    assert text not in report(root, [ODO], [CHECK])
+    put(root, "outside.jsonl", outside([(10, 50)], "app.battery_level", "%"))
+    assert text in section(report(root, [ODO], [CHECK]), "Gaps")
+
+
+def test_the_bar_of_an_equal_check_at_its_limits():
+    check = {"kind": "equal", "bar": {"min_pairs": 1, "tolerance": 1, "min_rises": 2, "min_falls": 2, "min_levels": 4}}
+    st = {"n": 100, "mismatch": 0.1, "rises": 2, "falls": 2, "holds": 0, "up_levels": 4, "down_levels": 4}
+    assert crosscheck.passes(check, st) == (True, "meets")
+    assert crosscheck.passes(check, dict(st, mismatch=0.11)) == (False, "FAILS (mismatch above 10%)")
+    wide = dict(check, bar=dict(check["bar"], max_mismatch=0.2))
+    assert crosscheck.passes(wide, dict(st, mismatch=0.2))[0] is True and crosscheck.passes(wide, dict(st, mismatch=0.21))[0] is False
+    assert crosscheck.passes(check, dict(st, up_levels=3)) == (None, "too little movement (levels matched rising 3 of 4)")
+    assert crosscheck.passes(check, dict(st, down_levels=3)) == (None, "too little movement (levels matched falling 3 of 4)")

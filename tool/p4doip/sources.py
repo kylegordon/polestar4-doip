@@ -3,17 +3,23 @@ outside measures (runs/<date>/outside.jsonl) and DIDs read together in a snapsho
 
 All times here are UTC, in seconds since 1970. A bare HH:MM:SS stamp counts as UTC, as in `p4 events`.
 
-Marked steps. A change counts for a mark when it was logged from 2 s before to 60 s after it, no later mark is nearer,
-and the DID was being read at the time of the mark. Time in which the watch was not polling counts for nothing: a new
-watch appended to a log ends the earlier one at its last line, and a change first seen after a break (within one
-pass of its end) or after a failed read is only counted as such. Automatic marks (the unattended runner, watch and session bookkeeping) are left out.
+Marked steps. A change counts for the latest mark at or before it, up to AFTER (60) seconds after that mark and only if
+the DID was being polled at the mark (or first read within BEFORE, 2 s, of it: a watch started at the step). Time in
+which the watch was not polling counts for nothing: a new watch appended to a log ends the earlier one at its last line.
+A change is counted for neither, and only listed as such, when it was first seen after a break (within one pass of its
+end) or after a failed read, when its mark was not covered by polling, or in the 2 s before a mark that no earlier mark
+explains. Marks the tools write themselves (AUTOMATIC) are left out.
+- One step counts once: the same change in overlapping logs (within SAME_CHANGE, 30 s, about the widest pass) is one
+  change, dated by the log that saw it first, and marks at most SAME_MARK (5 s) apart are one step.
 - A value with at most FEW distinct words: each old -> new change, by how many different marks it followed and how
   often it came with no mark near. Proposed when a change and its reverse each followed at least two marks, unless
   the pair is as frequent without marks: from the rate of each change away from marks, in the logs in which the
-  signal changed at all, the chance that so many marks
-  are followed by it is worked out (Poisson), and the two chances multiplied must be below CHANCE_MAX squared (0.0001).
-  In a number, a mark followed by both the change and its reverse is jitter and counts for neither. Both reasons are
-  printed, so nothing is dropped unseen.
+  signal changed at all, the chance that so many marks are followed by it is worked out (Poisson), and the two chances
+  multiplied must be below CHANCE_MAX squared (0.0001). That rate needs at least MIN_AWAY (300 s) of polling away from
+  marks: a value that flips by itself once a minute shows about five changes in it, and none with a chance below 1 %
+  (e^-5). With less, no change seen there says nothing, so the pair is listed as "cannot be judged".
+  A mark followed by both the change and its reverse is jitter and counts for neither. All reasons are printed, so
+  nothing is dropped unseen.
 - A number with more words than that drifts by itself, so only the on/off actions in ACTIONS are used: the change from
   just before the step to 60 and 180 s after, against control windows of the same length at least 10 minutes from any
   mark. Proposed when at least two on steps all moved one way, at least two off steps all moved the other way, and
@@ -37,7 +43,10 @@ from typing import Any, Callable, Iterable, Literal, NamedTuple
 from . import analysis, crosscheck, decode
 from .privacy import mask, private_key
 
-BEFORE, AFTER = 2, 60        # seconds before and after a mark in which a change counts for it
+BEFORE, AFTER = 2, 60        # a change counts for a mark up to AFTER s after it; BEFORE is the slack of the two clocks
+SAME_CHANGE = 30
+SAME_MARK = 5
+MIN_AWAY = 300
 FEW = 10
 WINDOWS = (60, 180)
 CONTROL_AWAY = 600
@@ -56,17 +65,25 @@ POOL_FROM = 32               # fewer files than this are read in this process
 # Letters only after the dot, so an entity id or a serial cannot be used as a name.
 OUTSIDE_NAME = re.compile(r"(?:app|screen|charger|gauge)\.[a-z]+(?:_[a-z]+)*")
 
-RUNNER = re.compile(r"^(?:unattended|xscan|charge guard):", re.I)
-BOOKKEEPING = re.compile(
-    r"\bsession (?:start|end)|\b(?:start|end) watch\b|\bwatch (?:running|start|stopp|ended|process)"
-    r"|\b(?:run\.sh|p4-run) (?:re)?(?:start|stopp)|^prompt\b.*\b(?:ready|finished)|: (?:DONE|ready)\b|^cleared hazard", re.I)
+# Marks the tools write themselves: the unattended runner, xscan, the charge guard, and a prompt's lines other than the
+# step itself ("now", "release"). Anchored: a hand mark can mention a watch or a session.
+AUTOMATIC = re.compile(r"(?:unattended|xscan|charge guard):|(?:start|end) (?:watch|scan) |session (?:start|end)$|cleared hazard\b"
+                       r"|prompt (?!.*: (?:now|release)$)", re.I)
 # (family, direction, pattern). ON and OFF in capitals are actions in the marks; "climate on" describes a state.
 ACTIONS = [("climate", "on", re.compile(r"\b[Cc]limate ON\b")),
            ("climate", "off", re.compile(r"\b[Cc]limate OFF\b")),
            ("charge", "on", re.compile(r"\b(?:wallbox|zaptec) (?:resume|start(?!/| automation)|authori[sz]e)\b|\bHA resume\b|\bresume charging\b|\bcharge (?-i:START)\b", re.I)),
            ("charge", "off", re.compile(r"\b(?:wallbox|zaptec) (?:stop(?! automation)|deauthori[sz]e)\b|\bHA stop\b(?! automation| at)|\bstop charging\b|\bcharge (?-i:STOP)\b", re.I))]
-NOT_AN_ACTION = re.compile(r"about to|took effect|by itself|requesting|\bafter (?:climate|wallbox|zaptec)|\bwill\b|\blater\b"
-                           r"|\bnot (?:pressed|sent)|rejected|\bverified \d|HA confirmed", re.I)
+_WORDS = r"climate|charg(?:e|ing)|wallbox|zaptec|resume|start|stop|authori[sz]e|deauthori[sz]e"
+NOT_AN_ACTION = re.compile(
+    r"about to|took effect|by itself|requesting|\bafter (?:climate|wallbox|zaptec)|\bnot (?:pressed|sent)|rejected|\bverified \d|HA confirmed"
+    # announced for later; "climate ON - will check at 60 s" is a step
+    r"|\b(?:will|later)\b:?(?: [\w']+){0,3} (?:" + _WORDS + r")\b|\b(?:ON|OFF|start|stop|resume) (?:will|later)\b"
+    # it did not work
+    r"|\b(?:did|does|could|would|was)(?: not|n't)(?: \w+){0,2} (?:start|stop|resume|turn|switch|respond|react|work|take|accept|press)"
+    r"|\b(?:on|off|command|request|press|" + _WORDS + r")\b(?: \d+)?(?: \([^()]*\))?(?: \w+){0,2} failed\b|\bfailed to\b|\bno effect\b", re.I)
+# Heating switched together with the charging: the two effects cannot be told apart.
+HEAT = re.compile(r"\b(?:[Hh]eat|[Cc]limate) (?:ON|OFF)\b")
 # "within the last 10 s": the mark was written after the step, so its time is moved back by that much.
 LATE = re.compile(r"\bwithin the last (\d{1,2}) s\b")
 
@@ -76,20 +93,24 @@ def epoch(t: datetime.datetime) -> float:
 
 
 def day_of(t: float) -> str:
-    return _stamp(t)[:10]
+    """The local date, as in the names of the runs/<date> folders and in scripts/outside-export.py."""
+    return datetime.datetime.fromtimestamp(t).date().isoformat()
 
 
 # -- marks -------------------------------------------------------------------
 def action(text: str) -> tuple[str, str] | None:
-    """(family, "on" or "off") when a mark says one on/off step was taken, else None (both directions in one mark too)."""
+    """(family, "on" or "off") when a mark says one on/off step was taken; ("mixed", "") when it says that charging and
+    heating, or both directions, were switched together; else None."""
     if NOT_AN_ACTION.search(text):
         return None
     hits = {(family, way) for family, way, rx in ACTIONS if rx.search(text)}
-    return hits.pop() if len(hits) == 1 else None
+    if len(hits) > 1 or any(family == "charge" for family, _ in hits) and HEAT.search(text):
+        return "mixed", ""
+    return hits.pop() if hits else None
 
 
 def automatic(text: str) -> bool:
-    return bool(RUNNER.search(text)) or (bool(BOOKKEEPING.search(text)) and action(text) is None)
+    return bool(AUTOMATIC.match(text))
 
 
 def read_objects(path: str) -> tuple[list[dict], int]:
@@ -116,15 +137,16 @@ class Marks(NamedTuple):
     log: dict | None                # session log: days, records, added, undated, untimed; None when there is no file
 
 
-LOG_LINE = re.compile(r"^(?:- )?(?:(\d{4}-\d\d-\d\d)[ T])?(\d\d:\d\d:\d\d)(?:\.\d+)?(?:Z|[+-]\d\d:?\d\d)? (.+)$")
+LOG_LINE = re.compile(r"^(?:- )?(?:(\d{4}-\d\d-\d\d)[ T])?(\d\d:\d\d:\d\d)(?:\.\d+)?(Z|[+-]\d\d:?\d\d)? (.+)$")
 UNTIMED = re.compile(r"^- (?:\d{4}-\d\d-\d\d )?\d\d:\d\d\b")  # a line with a time but no seconds
 LOG_HEADING = re.compile(r"^#+ .*?(\d{4}-\d\d-\d\d)")
 
 
 def load_marks(root: str, days: list[str]) -> Marks:
     """Marks of the given run days, from both places `p4 mark` writes, each once. Session log lines carry only a
-    clock time. A line gets its date from itself, from the heading above it, or from the nearest lines before and after
-    it that are also in marks.jsonl, when only one date fits between them; any other line is counted, not used."""
+    clock time. A line gets its date from itself, from the heading above it (the next day once the clock has passed
+    midnight), or from the nearest lines before and after it that are also in marks.jsonl, when only one date and UTC
+    offset fit between them; any other line is counted, not used."""
     found: dict[tuple[int, str], None] = {}
     stamps: dict[tuple[str, str], set[datetime.datetime]] = {}  # (clock, text) -> times, to date the session log
     files: dict = {"days": collections.Counter(), "records": 0, "bad": 0}
@@ -151,39 +173,62 @@ def load_marks(root: str, days: list[str]) -> Marks:
     return Marks(sorted((float(t - (int(m[1]) if (m := LATE.search(x)) else 0)), x) for t, x in found if not automatic(x)), files, log)
 
 
-def _dates_between(before: tuple[str, str], after: tuple[str, str], clock: str) -> list[str]:
-    """The dates a line can have between two dated lines, each (date, clock), of a log written in time order."""
-    if before[0] == after[0]:
-        return [before[0]]
-    first, last = datetime.date.fromisoformat(before[0]), datetime.date.fromisoformat(after[0])
-    days = [(first + datetime.timedelta(days=k)).isoformat() for k in range((last - first).days + 1)]
-    return [d for d in days if (d, clock) >= before and (d, clock) <= after]
+def _zone(offset: str) -> datetime.tzinfo:
+    """A written offset (Z, +01:00 or +0100)."""
+    if offset == "Z":
+        return datetime.timezone.utc
+    size = datetime.timedelta(hours=int(offset[1:3]), minutes=int(offset[-2:]))
+    return datetime.timezone(size if offset[0] == "+" else -size)
 
 
 def _session_log(path: str, stamps: dict, found: dict, last_day: str) -> dict | None:
     if not os.path.exists(path):
         return None
     st: dict = {"days": collections.Counter(), "records": 0, "added": 0, "undated": 0, "untimed": 0}
-    utc = datetime.timezone.utc
-    zone: datetime.tzinfo = utc
-    known: tuple[str, str] | None = None  # (date, clock) the lines being read follow; no clock after a heading
-    waiting: list[tuple[str, str]] = []   # lines after a dated mark, until the next one confirms the date
+    dated = sorted({at for same in stamps.values() for at in same})
+    zone: datetime.tzinfo = datetime.timezone.utc
+    heading: datetime.date | None = None         # date of the heading the lines being read stand under
+    previous = ""                                # clock of the line before, under that heading
+    before: datetime.datetime | None = None      # the last line that is also in marks.jsonl
+    waiting: list[tuple[str, str, str]] = []     # (clock, offset, text) after it, until the next one confirms the date
 
-    def add(day: str, clock: str, text: str) -> None:
-        try:
-            at = datetime.datetime.fromisoformat("%sT%s" % (day, clock)).replace(tzinfo=zone)
-        except ValueError:
-            st["undated"] += 1
-            return
-        if day <= last_day:
-            st["days"][day] += 1
+    def add(at: datetime.datetime | None, text: str) -> None:
+        if at is None:
+            st["undated"] += not automatic(text)
+        elif at.date().isoformat() <= last_day:
+            st["days"][at.date().isoformat()] += 1
             t = int(at.timestamp())
             if not any((t + k, text) in found for k in (-1, 0, 1)):
                 found[(t, text)] = None
                 st["added"] += 1
 
+    def one(day: datetime.date, clock: str, offset: str) -> datetime.datetime | None:
+        """A line's time on a known day, at the offset the marks around it have (two on the day the clocks change)."""
+        naive = datetime.datetime.combine(day, datetime.time.fromisoformat(clock))
+        if offset:
+            return naive.replace(tzinfo=_zone(offset))
+        zones = {at.utcoffset(): at.tzinfo for at in dated if at.date() == day}
+        if len(zones) < 2:
+            return naive.replace(tzinfo=next(iter(zones.values()), zone))
+        fits = []
+        for size, tz in zones.items():
+            at = naive.replace(tzinfo=tz)
+            i = bisect.bisect_right(dated, at)
+            if any(m.utcoffset() == size for m in dated[max(i - 1, 0):i + 1]):
+                fits.append(at)
+        return fits[0] if len(fits) == 1 else None
+
+    def between(first: datetime.datetime, last: datetime.datetime, clock: str, offset: str) -> datetime.datetime | None:
+        """A line's time between two marks of a log written in time order, when only one fits."""
+        zones = [_zone(offset)] if offset else list({at.utcoffset(): at.tzinfo or zone for at in (first, last)}.values())
+        days = [first.date() + datetime.timedelta(days=k) for k in range((last.date() - first.date()).days + 1)]
+        times = [datetime.datetime.combine(d, datetime.time.fromisoformat(clock), tzinfo=z) for d in days for z in zones]
+        if len(times) > 1:
+            times = [x for x in times if first.replace(microsecond=0) <= x <= last]
+        return times[0] if len(times) == 1 else None
+
     def drop() -> None:
-        st["undated"] += sum(not automatic(text) for _, text in waiting)
+        st["undated"] += sum(not automatic(text) for _, _, text in waiting)
         waiting.clear()
 
     with open(path, encoding="utf-8", errors="replace") as f:
@@ -191,47 +236,51 @@ def _session_log(path: str, stamps: dict, found: dict, last_day: str) -> dict | 
             head = LOG_HEADING.match(line)
             if head:
                 drop()
-                known = (head[1], "")
+                try:
+                    heading, previous, before = datetime.date.fromisoformat(head[1]), "", None
+                except ValueError:
+                    heading = before = None
                 continue
             m = LOG_LINE.match(line.rstrip("\n"))
             if not m:
                 st["untimed"] += bool(UNTIMED.match(line))
                 continue
-            day, clock, text = m[1], m[2], m[3].strip()
+            day, clock, offset, text = m[1], m[2], m[3] or "", m[4].strip()
             st["records"] += 1
-            if day:
-                add(day, clock, text)
-                continue
-            # `p4 mark` reads the clock twice, so the two copies can be a second apart.
             try:
+                # `p4 mark` reads the clock twice, so the two copies can be a second apart.
                 later = (datetime.datetime.strptime(clock, "%H:%M:%S") + datetime.timedelta(seconds=1)).strftime("%H:%M:%S")
+                if day:
+                    add(datetime.datetime.combine(datetime.date.fromisoformat(day), datetime.time.fromisoformat(clock),
+                                                  tzinfo=_zone(offset) if offset else zone), text)
+                    continue
             except ValueError:
                 st["undated"] += 1
                 continue
             same = stamps.get((clock, text)) or stamps.get((later, text))
             if same:
-                dates = {at.date().isoformat() for at in same}
-                if len(dates) == 1:
-                    date = dates.pop()
-                    for c, x in waiting:
-                        fits = _dates_between(known, (date, clock), c) if known else []
-                        if len(fits) == 1:
-                            add(fits[0], c, x)
-                        elif not automatic(x):
-                            st["undated"] += 1
+                if len({at.date() for at in same}) == 1:
+                    # twice on the day the clocks go back: the first one not before the line above
+                    at = min((x for x in same if before is None or x >= before), default=min(same))
+                    for c, o, x in waiting:
+                        add(between(before, at, c, o) if before else None, x)
                     waiting.clear()
-                    known, zone = (date, clock), next(iter(same)).tzinfo or utc
-                    st["days"][date] += 1
-            elif known and not known[1]:
-                add(known[0], clock, text)
+                    heading, before, zone = None, at, at.tzinfo or zone
+                    st["days"][at.date().isoformat()] += 1
+            elif heading:
+                if previous and int(previous[:2]) - int(clock[:2]) > 12:  # past midnight; a smaller step back is a late note
+                    heading += datetime.timedelta(days=1)
+                previous = clock
+                add(one(heading, clock, offset), text)
             else:
-                waiting.append((clock, text))
+                waiting.append((clock, offset, text))
     drop()
     return st
 
 
 def action_steps(marks: list[tuple[float, str]]) -> list[tuple[float, str, str]]:
-    """(time, family, direction) of the on/off steps; an action marked again within SAME_STEP seconds counts once."""
+    """(time, family, direction) of the on/off steps; an action marked again within SAME_STEP seconds counts once.
+    A "mixed" one is no step of either family, but it spoils the windows it falls in."""
     out: list[tuple[float, str, str]] = []
     last: dict[str, tuple[float, str]] = {}
     for t, text in marks:
@@ -240,7 +289,7 @@ def action_steps(marks: list[tuple[float, str]]) -> list[tuple[float, str, str]]
             continue
         prev = last.get(a[0])
         last[a[0]] = (t, a[1])
-        if prev is None or prev[1] != a[1] or t - prev[0] > SAME_STEP:
+        if a[0] == "mixed" or prev is None or prev[1] != a[1] or t - prev[0] > SAME_STEP:
             out.append((t, *a))
     return out
 
@@ -356,36 +405,92 @@ def read_watch(want: Wanted, item: tuple[str, str]) -> dict:
                     till = runs.runs[k][1] if k is not None else t
                     spans.append(Span(t, max(t, min(till, seq[i + 1][0]) if i + 1 < len(seq) else till), text))
             out["spans"][key] = spans
+        live = _live(seq, runs) if key in want.signals else []
         for sig in want.signals.get(key, ()):
-            out["changes"][(sig["id"], key)] = _changes(sig, seq, runs, want.marks) | {"secs": near_and_away(seq[0][0], runs, want.marks)}
+            out["changes"][(sig["id"], key)] = _changes(sig, seq, runs, live, want.marks)
             if _is_number(sig):
                 out["moves"][(sig["id"], key)] = _moves(sig, seq, runs, want)
     return out
 
 
-def near_and_away(first: float, runs: Runs, marks: list[tuple[float, str]]) -> tuple[float, float]:
-    """Seconds of polling since `first` in which a change counts for a mark, and the rest."""
-    near = total = 0.0
-    for start, end in runs.runs:
-        reached = start = max(start, first)
-        if end <= start:
-            continue
-        total += end - start
-        for t, _ in marks[bisect.bisect_left(marks, (start - AFTER, "")):bisect.bisect_right(marks, (end + BEFORE, "\U0010ffff"))]:
-            a, b = max(t - BEFORE, reached), min(t + AFTER, end)
-            if b > a:
-                near += b - a
-                reached = b
-    return near, total - near
+Spans = list[tuple[float, float]]  # sorted, apart from each other
 
 
-def _changes(sig: dict, seq: list, runs: Runs, marks: list[tuple[float, str]]) -> dict:
-    """{"words", "marked": {(old, new): {mark index: seconds}}, "alone": {(old, new): n}, "unknown": n}; the changes are
-    left out once the value has more than FEW words. unknown: changes first seen after a break in polling or a failed
-    read, so when they happened is not known (unless the old value was still being read at the mark)."""
+def _live(seq: list, runs: Runs) -> Spans:
+    """When this DID was polled: the watch's runs, from the DID's first reading in each watch in the file."""
+    first: list[tuple[float, float]] = []  # (start of a watch, the DID's first reading in it)
+    start: float | None = -math.inf
+    for t, _, text in seq:
+        if text == RESTART:
+            start = t
+        elif start is not None:
+            first.append((start, t))
+            start = None
+    ends = [t for t, _, text in seq if text == RESTART] + [math.inf]
+    out = []
+    for _, t in first:
+        end = ends[bisect.bisect_right(ends, t)]
+        out += [(max(a, t), b) for a, b in runs.runs if b >= t and a < end]
+    return out
+
+
+def _within(spans: Spans, t: float, slack: float = 0) -> bool:
+    i = bisect.bisect_right(spans, (t + slack, math.inf)) - 1
+    return i >= 0 and t <= spans[i][1]
+
+
+def _joined(spans: Iterable[tuple[float, float]]) -> Spans:
+    out: Spans = []
+    for a, b in sorted(spans):
+        if out and a <= out[-1][1]:
+            out[-1] = (out[-1][0], max(out[-1][1], b))
+        else:
+            out.append((a, b))
+    return out
+
+
+def _overlap(x: Spans, y: Spans) -> Spans:
+    out, i, j = [], 0, 0
+    while i < len(x) and j < len(y):
+        a, b = max(x[i][0], y[j][0]), min(x[i][1], y[j][1])
+        if b > a:
+            out.append((a, b))
+        if x[i][1] < y[j][1]:
+            i += 1
+        else:
+            j += 1
+    return out
+
+
+def _seconds(spans: Iterable[tuple[float, float]]) -> float:
+    return sum(b - a for a, b in _joined(spans))
+
+
+def _near_and_away(live: Spans, marks: list[tuple[float, str]]) -> tuple[Spans, Spans]:
+    """The polled time in which a change counts for a mark, and that in which it counts as unmarked. Time in which it would
+    count for neither (see _changes) is in no list."""
+    near: Spans = []
+    neither: Spans = []
+    last = -math.inf
+    for i in range(bisect.bisect_left(marks, (live[0][0] - AFTER, "")), bisect.bisect_right(marks, (live[-1][1] + BEFORE, "\U0010ffff"))):
+        t = marks[i][0]
+        end = min(t + AFTER, marks[i + 1][0] if i + 1 < len(marks) else math.inf)
+        (near if _within(live, t, BEFORE) else neither).append((t, end))
+        if t - BEFORE > last:
+            neither.append((t - BEFORE, t))
+        last = end
+    taken = _joined(near + neither)
+    free = list(zip([-math.inf] + [b for _, b in taken], [a for a, _ in taken] + [math.inf]))
+    return _overlap(_joined(near), live), _overlap(free, live)
+
+
+def _changes(sig: dict, seq: list, runs: Runs, live: Spans, marks: list[tuple[float, str]]) -> dict:
+    """{"words", "events": [(time, old, new, mark index or None)], "unknown": n, "near", "away"}; the changes are left out
+    once the value has more than FEW words. unknown: changes that count neither for a mark nor as unmarked (module
+    docstring). near and away are given for a log with events only: one in which the value never changed (a parked
+    night) says nothing about how often it does."""
     words: set[str] = set()
-    marked: dict[tuple[str, str], dict[int, int]] = {}
-    alone: collections.Counter[tuple[str, str]] = collections.Counter()
+    events: list[tuple[float, str, str, int | None]] = []
     unknown = 0
     last: tuple[str, int | None] | None = None  # value and the run it was logged in
     lost: str | None = None                     # the value a restart or a failed read ended
@@ -402,30 +507,33 @@ def _changes(sig: dict, seq: list, runs: Runs, marks: list[tuple[float, str]]) -
         lost = None
         words.add(new)
         if len(words) > FEW:
-            return {"words": words, "marked": {}, "alone": collections.Counter(), "unknown": 0}
+            return {"words": words, "events": [], "unknown": 0, "near": [], "away": []}
         if old is None or old[0] == new:
             continue
-        i = bisect.bisect_right(marks, (t + BEFORE, "\U0010ffff")) - 1
+        i = bisect.bisect_right(marks, (t, "\U0010ffff")) - 1
         since = marks[i][0] if i >= 0 and t - marks[i][0] <= AFTER else None
-        if run is None or old[1] != run and runs.fresh(run, t):
-            seen_in = runs.at(since) if since is not None else None
-            if seen_in is None or seen_in == run or runs.fresh(seen_in, since or 0.0):
-                unknown += 1
-                continue
         if since is None:
-            alone[(old[0], new)] += 1
+            unclear = i + 1 < len(marks) and marks[i + 1][0] - t <= BEFORE
         else:
-            marked.setdefault((old[0], new), {}).setdefault(i, round(t - since))
-    return {"words": words, "marked": marked, "alone": alone, "unknown": unknown}
+            unclear = not _within(live, since, BEFORE)
+        if not unclear and (run is None or old[1] != run and runs.fresh(run, t)):
+            seen_in = runs.at(since) if since is not None else None
+            unclear = seen_in is None or seen_in == run or runs.fresh(seen_in, since or 0.0)
+        if unclear:
+            unknown += 1
+        else:
+            events.append((t, old[0], new, i if since is not None else None))
+    near, away = _near_and_away(live, marks) if events else ([], [])
+    return {"words": words, "events": events, "unknown": unknown, "near": near, "away": away}
 
 
 def _moves(sig: dict, seq: list, runs: Runs, want: Wanted) -> dict:
-    """{"steps": {(family, way, window): {step time: change}}, "control": {window: [up, down, same]}}. A control window lies
+    """{"steps": {(family, way, window): {step time: change}}, "control": {window: {start: 1 up, -1 down, 0 same}}}. A control window lies
     within one run of polling; a step may span a break, since the values at both of its ends were read."""
     ts = [t for t, _, _ in seq]
     vals = [_number(sig, p) if p is not None else None for _, p, _ in seq]
     steps: dict[tuple[str, str, int], dict[float, float]] = {}
-    control = {w: [0, 0, 0] for w in WINDOWS}
+    control: dict[int, dict[float, int]] = {w: {} for w in WINDOWS}
 
     def change(t: float, w: int) -> float | None:
         a, b = t - BEFORE, t + w
@@ -436,8 +544,8 @@ def _moves(sig: dict, seq: list, runs: Runs, want: Wanted) -> dict:
 
     for w in WINDOWS:
         for i, (t, family, way) in enumerate(want.steps):
-            if any(t < u <= t + w for u, _, _ in want.steps[i + 1:i + 3]):
-                continue  # another step inside the window
+            if family == "mixed" or any(t < u <= t + w for u, _, _ in want.steps[i + 1:i + 3]):
+                continue  # or another step inside the window
             c = change(t, w)
             if c is not None:
                 steps.setdefault((family, way, w), {})[t] = c
@@ -450,7 +558,7 @@ def _moves(sig: dict, seq: list, runs: Runs, want: Wanted) -> dict:
                     continue
                 c = change(t, w)
                 if c is not None:
-                    control[w][0 if c > 0 else 1 if c < 0 else 2] += 1
+                    control[w][t] = (c > 0) - (c < 0)
                 t += w
     return {"steps": steps, "control": control}
 
@@ -537,15 +645,16 @@ class Outside(NamedTuple):
 
 
 def load_outside(root: str, last_day: str) -> Outside:
-    """Every runs/<date>/outside.jsonl up to last_day: {"t": ISO time with offset, "name", "value": number, "unit"}. A null
+    """Every runs/<date>/outside.jsonl up to the day after last_day (a run can pass midnight): {"t": ISO time with offset, "name", "value": number, "unit"}. A null
     value says that the source had none from that time on."""
     rows: dict[str, dict[float, float | None]] = {}
     units: dict[str, set[str]] = {}
     days: collections.Counter[str] = collections.Counter()
     gaps = bad = 0
+    limit = (datetime.date.fromisoformat(last_day) + datetime.timedelta(days=1)).isoformat()
     for path in sorted(glob.glob(os.path.join(root, "runs", "*", "outside.jsonl"))):
         day = os.path.basename(os.path.dirname(path))
-        if day > last_day:
+        if day > limit:
             continue
         recs, n = read_objects(path)
         bad += n
@@ -597,8 +706,9 @@ class Nearest:
 
 def match_outside(check: dict, spans: list[Span], values: list[tuple[float, float | None]]) -> tuple[list[Match], int]:
     """Each outside value with the car's nearest reading within max_age, taken after the outside value before it had come
-    and before this one was replaced or ended, and at how many different levels both held: the outside value stood for at least HOLD seconds, a reading that long
-    after it was still the matched one, and none in between differed. A value stands until the next row, for STANDS seconds
+    and before this one was replaced or ended, and at how many different levels both held: the outside value stood for at
+    least HOLD seconds, and the car's value was read for that long, by one watch that polled throughout or by two readings
+    at least that far apart, with no other value in between. A value stands until the next row, for STANDS seconds
     at most; the last row says nothing about later times."""
     number = crosscheck.transform(check["a"])
     near, age = Nearest(spans), float(check.get("max_age", crosscheck.OUTSIDE_MAX_AGE))
@@ -617,12 +727,37 @@ def match_outside(check: dict, spans: list[Span], values: list[tuple[float, floa
         till = min(t if following is None else following, t + STANDS)
         if not m.ok or t + HOLD > till:
             continue
-        k = bisect.bisect_right(near.starts, t + HOLD)
-        again = near(t + HOLD, 0) or (near.spans[k] if k < len(near.spans) else None)
+        goal = max(t, s.start) + HOLD
+        k = bisect.bisect_left(near.starts, goal)
+        again = near(goal, 0) or (near.spans[k] if k < len(near.spans) else None)
         between = near.spans[bisect.bisect_right(near.starts, t):k]
-        if again and again.start <= till and all(number(bytes.fromhex(x.value)) == m.a for x in [again, *between]):
+        if goal <= till and again and again.start <= till and all(number(bytes.fromhex(x.value)) == m.a for x in [again, *between]):
             held.add(b)
     return out, len(held)
+
+
+def drop_outliers(matches: list[Match], tol: float) -> list[Match]:
+    """A counter's matches with each single value that stands out (the ones around it go on without it) no longer ok, so
+    that it counts as a mismatch. A fall that lasts stays."""
+    good = [i for i, m in enumerate(matches) if m.ok]
+    out = list(matches)
+    k = 0
+    while k + 1 < len(good):
+        x, y = matches[good[k]].b, matches[good[k + 1]].b
+        if y >= x - 2 * tol:
+            k += 1
+            continue
+        if k + 2 >= len(good) or matches[good[k + 2]].b >= x - 2 * tol:
+            odd = k + 1                                              # one low value
+        elif not k or y >= matches[good[k - 1]].b - 2 * tol:
+            odd = k                                                  # one high value
+        else:
+            k += 1
+            continue
+        out[good[odd]] = out[good[odd]]._replace(ok=False)
+        del good[odd]
+        k = max(k - 1, 0)
+    return out
 
 
 def separate_moves(matches: list[Match], tol: float, counter: bool) -> dict:
@@ -666,6 +801,7 @@ def separate_moves(matches: list[Match], tol: float, counter: bool) -> dict:
 
 # -- everything the report needs ---------------------------------------------
 class Evidence(NamedTuple):
+    days: list[str]  # run days, up to the newest new one
     marks: Marks
     outside: Outside
     watch: list[dict]
@@ -683,7 +819,7 @@ def gather(root: str, days: list[str], checks: list[dict], sigs_by_key: dict[str
     keys = frozenset(c[side]["did"] for c in checks for side in ("a", "b") if "did" in c[side])
     want = Wanted(provisional, keys, marks.steps, action_steps(marks.steps))
     watch = [(d, p) for d in days for p in crosscheck.watch_log_paths(root, d)]
-    return Evidence(marks, load_outside(root, days[-1]), _each(read_watch, want, watch),
+    return Evidence(days, marks, load_outside(root, days[-1]), _each(read_watch, want, watch),
                     _each(read_scan, want, _files(root, days, "scan-*.jsonl")),
                     _each(read_snapshot, want, _files(root, days, "snap-*.json")), _unused(root, days, {p for _, p in watch}))
 
@@ -739,49 +875,68 @@ def _hex(word: str) -> str:
 
 def at_least(k: int, expected: float) -> float:
     """Chance of k or more events when `expected` are expected (Poisson)."""
-    return 1 - sum(math.exp(-expected) * expected ** i / math.factorial(i) for i in range(k))
+    if not expected:
+        return float(k <= 0)
+    return max(0.0, 1 - sum(math.exp(i * math.log(expected) - expected - math.lgamma(i + 1)) for i in range(k)))
 
 
 def seen_words(sid: str, key: str, watch: list[dict]) -> tuple[set[str], int]:
-    """A signal's different values over all logs, and its changes whose time is not known."""
+    """A signal's different values over all logs, and its changes that count neither way."""
     got = [f["changes"][(sid, key)] for f in watch if (sid, key) in f["changes"]]
     return set().union(*(c["words"] for c in got)), sum(c["unknown"] for c in got)
+
+
+def single_changes(logs: list[tuple[str, dict]]) -> list[tuple[tuple[str, str], int | None, float, set[str]]]:
+    """(change, mark index or None, time, logs) of each change, one that several logs saw taken once."""
+    out: list[tuple[tuple[str, str], int | None, float, set[str]]] = []
+    last: dict[tuple[str, str], int] = {}
+    for t, name, old, new, mark in sorted(((t, n, a, b, i) for n, c in logs for t, a, b, i in c["events"]), key=lambda x: x[:2]):
+        at = last.get((old, new))
+        if at is not None and t - out[at][2] <= SAME_CHANGE and name not in out[at][3]:
+            out[at][3].add(name)
+            continue
+        last[(old, new)] = len(out)
+        out.append(((old, new), mark, t, {name}))
+    return out
 
 
 def few_state_result(sig: dict, key: str, watch: list[dict], marks: list[tuple[float, str]]) -> tuple[list[str], str, list[str]]:
     """(report lines, evidence when a change and its reverse each followed two marks, logs) of one signal."""
     sid = sig["id"]
-    near = away = 0.0
-    words, _ = seen_words(sid, key, watch)
+    used = [(f["name"], c) for f in watch if (c := f["changes"].get((sid, key))) and c["events"]]
     marked: dict[tuple[str, str], dict[int, int]] = {}
     alone: collections.Counter[tuple[str, str]] = collections.Counter()
-    logs: dict[tuple[str, str], list[str]] = {}
-    for f in watch:
-        c = f["changes"].get((sid, key))
-        if c:
-            alone.update(c["alone"])
-            if c["marked"] or c["alone"]:  # a log in which it never changed (a parked night) says nothing about how often it does
-                near, away = near + c["secs"][0], away + c["secs"][1]
-            for tr, by in c["marked"].items():
-                for i, secs in by.items():
-                    marked.setdefault(tr, {}).setdefault(i, secs)
-                logs.setdefault(tr, []).append(f["name"])
-    if len(words) > FEW or not marked:
+    logs: dict[tuple[str, str], set[str]] = {}
+    for tr, i, t, names in single_changes(used):
+        if i is None:
+            alone[tr] += 1
+            continue
+        logs.setdefault(tr, set()).update(names)
+        by = marked.setdefault(tr, {})
+        if not any(abs(marks[i][0] - marks[j][0]) <= SAME_MARK for j in by):
+            by[i] = round(t - marks[i][0])
+    if len(seen_words(sid, key, watch)[0]) > FEW or not marked:
         return [], "", []
-    count: dict[tuple[str, str], int] = {}  # marks that count towards a proposal
+    near = _seconds(x for _, c in used for x in c["near"])
+    away = _seconds(x for _, c in used for x in c["near"] + c["away"]) - near
+    counted: dict[tuple[str, str], list[int]] = {}  # marks that count towards a proposal
     why: dict[tuple[str, str], str] = {}
     for tr, by in marked.items():
-        both_ways = set(by) & set(marked.get(tr[::-1], ())) if _is_number(sig) else set()
-        count[tr] = len(by) - len(both_ways)
+        both_ways = set(by) & set(marked.get(tr[::-1], ()))
+        counted[tr] = sorted(set(by) - both_ways)
         if both_ways:
             why[tr] = " %d also followed by the reverse: jitter." % len(both_ways)
-    both = [tr for tr in marked if tr[0] < tr[1] and count[tr] >= 2 and count.get(tr[::-1], 0) >= 2]
+    both = [tr for tr in marked if tr[0] < tr[1] and len(counted[tr]) >= 2 and len(counted.get(tr[::-1], ())) >= 2]
     for tr in list(both):
-        odds = [at_least(count[x], alone[x] / away * near) if away else 0.0 for x in (tr, tr[::-1])]
-        if odds[0] * odds[1] >= CHANCE_MAX ** 2:
+        reason = ""
+        if away < MIN_AWAY:
+            reason = " Only %d s without marks: cannot be judged." % away
+        elif math.prod(at_least(len(counted[x]), alone[x] / away * near) for x in (tr, tr[::-1])) >= CHANCE_MAX ** 2:
+            reason = " As frequent without marks: not proposed."
+        if reason:
             both.remove(tr)
             for x in (tr, tr[::-1]):
-                why[x] = why.get(x, "") + " As frequent without marks: not proposed."
+                why[x] = why.get(x, "") + reason
     lines = []
     ranked = sorted(marked, key=lambda tr: (-len(marked[tr]), tr))
     for tr in ranked[:8]:
@@ -794,12 +949,13 @@ def few_state_result(sig: dict, key: str, watch: list[dict], marks: list[tuple[f
     both.sort(key=ranked.index)
 
     def texts(tr: tuple[str, str]) -> str:
-        named = list(dict.fromkeys(_quote(marks[i][1], 40) for i in sorted(marked[tr])))
+        named = list(dict.fromkeys(_quote(marks[i][1], 40) for i in counted[tr]))
         return ", ".join('"%s"' % x for x in named[:3]) + (", ..." if len(named) > 3 else "")
 
     evidence = "; ".join("%s -> %s after %d marks (%d with no mark near): %s; back after %d (%d): %s" % (
-        _hex(x), _hex(y), count[(x, y)], alone[(x, y)], texts((x, y)), count[(y, x)], alone[(y, x)], texts((y, x))) for x, y in both)
-    return lines, evidence, sorted({n for x, y in both for n in logs[(x, y)] + logs[(y, x)]})
+        _hex(x), _hex(y), len(counted[(x, y)]), alone[(x, y)], texts((x, y)),
+        len(counted[(y, x)]), alone[(y, x)], texts((y, x))) for x, y in both)
+    return lines, evidence, sorted(set().union(*(logs[tr] | logs[tr[::-1]] for tr in both)))
 
 
 def chance(on: int, off: int, with_on: int, with_off: int, n: int) -> float:
@@ -810,7 +966,7 @@ def chance(on: int, off: int, with_on: int, with_off: int, n: int) -> float:
 def quantity_result(sid: str, key: str, watch: list[dict]) -> tuple[list[str], str, list[str]]:
     """As few_state_result, for a number's moves after on/off steps against its control windows."""
     steps: dict[tuple[str, str, int], dict[float, float]] = {}
-    control = {w: [0, 0, 0] for w in WINDOWS}
+    control: dict[int, dict[float, int]] = {w: {} for w in WINDOWS}  # by start, so a copied log adds nothing
     logs: dict[str, set[str]] = {}
     for f in watch:
         m = f["moves"].get((sid, key))
@@ -820,7 +976,7 @@ def quantity_result(sid: str, key: str, watch: list[dict]) -> tuple[list[str], s
                     steps.setdefault((family, way, w), {}).setdefault(t, c)
                 logs.setdefault(family, set()).add(f["name"])
             for w in WINDOWS:
-                control[w] = [x + y for x, y in zip(control[w], m["control"][w])]
+                control[w].update(m["control"][w])
     lines: list[str] = []
     evidence = ""
     used: set[str] = set()
@@ -830,7 +986,7 @@ def quantity_result(sid: str, key: str, watch: list[dict]) -> tuple[list[str], s
             on, off = list(steps.get((family, "on", w), {}).values()), list(steps.get((family, "off", w), {}).values())
             if len(on) < 2 or len(off) < 2:
                 continue
-            up, down, same = control[w]
+            up, down, same = (sum(c == way for c in control[w].values()) for way in (1, -1, 0))
             n = up + down + same
             sign = 1 if sum(c > 0 for c in on) >= sum(c < 0 for c in on) else -1
             hit_on, hit_off = sum(c * sign > 0 for c in on), sum(c * sign < 0 for c in off)
@@ -889,10 +1045,10 @@ def marked_steps(ev: Evidence, sigs_by_key: dict[str, list[dict]]) -> tuple[list
             lines = state[0] + number[0]
             if not lines:
                 left.setdefault("Watched, but no change after a mark", []).append(
-                    name + (" (%d change(s) after a break in polling or a failed read, time not known)" % unknown if unknown else ""))
+                    name + (" (%d change(s) counted for neither: polling gap or failed read)" % unknown if unknown else ""))
                 continue
             if unknown and not many:
-                lines.append("  - %d change(s) first seen after a break in polling or a failed read: time not known, counted for neither" % unknown)
+                lines.append("  - %d change(s) counted for neither: first seen after a break in polling or a failed read, mark not covered by polling, or just before a mark" % unknown)
             out += ["- %s on %s:" % (sid, key)] + lines
             for (_, evidence, logs), what in ((state, "changed at 2+ marks in both directions"),
                                               (number, "moved one way at every on step and back at every off step (2+ each)")):

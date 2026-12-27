@@ -63,8 +63,9 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
 - Compare with every source (owner 2026-12-27: the odometer stayed P for weeks because nothing had compared it with the app, and the charge pilot
   voltage because nobody had counted its marked starts and stops). Before a signal is graded or left at P, and after every new run, check it against each
   source this install has: watch logs, snapshots, scans, marked steps (`marks.jsonl` and `local/session-log.md`), and outside measures (app,
-  charger, gauge). `./p4 crosscheck` does this for every P signal: read its Sources section, and fetch or name any source it lists as absent. An entry
-  that covers several modules is graded per module: split out the ones whose evidence is complete. Say in the signal's comment why it is still P.
+  charger, gauge). `./p4 crosscheck` counts marked steps for the P signals its watch logs hold and lists those it could not test; outside measures,
+  snapshots and scans are compared only for signals with an entry in `catalogue/checks.yaml`, so add one where a source could show the signal. Read its
+  Sources section, and fetch or name any source it lists as absent. An entry that covers several modules is graded per module: split out the ones whose evidence is complete. Say in the signal's comment why it is still P.
 - A grade change touches every record of the signal (owner 2026-12-21): when a lead enters the catalogue or a signal's grade
   changes, move or reword it in the same commit everywhere it is written: its `docs/findings.md` bullet leaves the module's
   `**Leads**` list for a `**Signals (<date>)**` line (the site marks every Leads item Unconfirmed and lists it on Help

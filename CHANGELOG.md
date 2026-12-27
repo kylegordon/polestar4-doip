@@ -14,7 +14,7 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 
 ## 2026-12-27 - Crosscheck uses every source
 
-- `./p4 crosscheck`: new Marked steps section. It counts each Provisional signal's changes after marked actions over all run days and proposes those that followed two or more marks in both directions, and names those it could not test; time in which a watch was not polling counts for nothing; numbers that drift are judged against windows away from any mark.
+- `./p4 crosscheck`: new Marked steps section. It counts each Provisional signal's changes after marked actions over all run days and proposes those that followed two or more marks in both directions, and names those it could not test; a change counts only when the DID was being polled at the mark, once however many logs saw it, and a signal watched for less than 300 s without marks is listed as not judged; numbers that drift are judged against windows away from any mark.
 - `./p4 crosscheck`: a check can compare a DID with an outside measure (`b: {outside: "app.odometer", unit: "km"}`, kinds `linear` and the new `equal`), read from `runs/<date>/outside.jsonl`. Pairs from snapshots and scans are listed apart from the watch pairs. A value in another unit is listed under Gaps, not compared. A Sources section shows what was used, what could not be read, what is absent on the new days and which files are not used.
 - `scripts/outside-export.py`: saves the app's and charger's values from Home Assistant into `outside.jsonl`, with a gap where it had none. Run it at least weekly.
 - `catalogue/checks.yaml`: new checks of the odometer, displayed state of charge and outside temperature against the app.

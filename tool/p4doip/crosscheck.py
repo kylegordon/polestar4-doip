@@ -42,6 +42,8 @@ BAR_KEYS = {
 }
 DEFAULT_MAX_AGE = 3.0
 OUTSIDE_MAX_AGE = 3600.0  # against an outside measure: a parked car's value stands until it is read again
+MEETS = "meets bar: ready for owner review for C"
+MEETS_LEAD = "new lead: meets bar, owner review for a P entry"
 EQUAL_MISMATCH = 0.1      # share of pairs an `equal` check may have outside its tolerance (the app can lag the car)
 ENUM_MAX = 16       # a DID with at most this many distinct earlier values is treated as a state, not a quantity
 SHOW_BYTES = 8      # longer payloads are counted, not printed
@@ -192,7 +194,9 @@ def run_days(root: str) -> list[str]:
             datetime.date.fromisoformat(os.path.basename(d))
         except ValueError:
             continue
-        if os.listdir(d) != ["outside.jsonl"]:  # a day with only exported app values is no run (sources.py reads it)
+        names = os.listdir(d)
+        # a day with only exported app values (sources.py reads them), a report or an unfinished export is no run
+        if not names or any(n not in ("outside.jsonl", "crosscheck.md") and not n.startswith(".outside-") for n in names):
             days.append(os.path.basename(d))
     return days
 
@@ -451,13 +455,17 @@ def evaluate_outside(check: dict, ev, new_days: set[str]) -> dict:
     if check["kind"] == "linear":
         st = linear_stats([Pair(datetime.datetime.fromtimestamp(m.t), m.a, m.b, 0.0) for m in matches])
     else:
+        if "min_holds" in check["bar"]:
+            matches = sources.drop_outliers(matches, check["bar"]["tolerance"])
         n = len(matches)
         st = {"n": n, "mismatch": sum(not m.ok for m in matches) / n if n else None, "holds": holds,
               **sources.separate_moves(matches, check["bar"]["tolerance"], "min_holds" in check["bar"])}
     st["pass"], st["why"] = passes(check, st)
     days = {d: sum(sources.day_of(m.t) == d for m in matches) for d in sorted({sources.day_of(m.t) for m in matches})}
-    new = [d for d in days if d in new_days]
-    return {"overall": st, "days": days, "met": st["pass"] is True, "new_good": new if st["pass"] else [],
+    # the hours after midnight belong to the run of the day before, unless that day has runs of its own
+    new = [d for d in days if d in new_days or d not in ev.days and
+           (datetime.date.fromisoformat(d) - datetime.timedelta(days=1)).isoformat() in new_days]
+    return {"overall": st, "days": days, "met": st["pass"] is True, "new_days_paired": new, "new_good": new if st["pass"] else [],
             "new_bad": new if st["pass"] is False else [], "logs": [], "values": sum(v is not None for _, v in values),
             "worst": sorted((m for m in matches if not m.ok), key=lambda m: -abs(m.a - m.b))[:3]}
 
@@ -624,7 +632,10 @@ def proposals(checks: list[dict], results: dict[str, dict], sigs: dict[str, dict
         if res["new_bad"]:
             what = "contradicts C: review" if conf == "C" else "fails the bar on a new day: review"
         elif res["met"] and res["new_good"]:  # a new day too thin to judge is not new evidence
-            what = {"C": "", "P": "meets bar: ready for owner review for C", None: "new lead: meets bar, owner review for a P entry"}[conf]
+            what = {"C": "", "P": MEETS, None: MEETS_LEAD}[conf]
+        elif res["met"] and "outside" in c["b"]:  # an export can fill in earlier days later
+            what = {"C": "", "P": MEETS, None: MEETS_LEAD}[conf]
+            what = what and what + ", on earlier days only"
         else:
             continue
         if what:
@@ -792,6 +803,8 @@ def report(root: str, new_days: list[str], checks: list[dict], sig_list: list[di
                 gaps.append("- %s: %s has values, but %s was never read near them" % (c["id"], name, c["a"]["did"]))
             elif res["overall"]["pass"] is None:
                 gaps.append("- %s: paired but no verdict (%s)" % (c["id"], res["overall"]["why"]))
+            if res["overall"]["n"] and not res["new_days_paired"] and any(ev.outside.days[d] for d in new_days):
+                gaps.append("- %s: no pair with %s on the new day(s), which have other outside values" % (c["id"], name))
             continue
         missing = [k for k, seen in res["read_new"].items() if not seen]
         if missing:
