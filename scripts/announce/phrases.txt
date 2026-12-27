@@ -19,3 +19,30 @@ Key card watch running.
 Key watch running.
 Tyre snapshot started.
 Tyre snapshot finished.
+# Watch groups by name: local/unattended/powerbutton.sh and run.sh say these when a group starts.
+Recording started. Key, doors, gear and cooling group.
+Power limit group. Battery power and motor speed.
+Pulls finished. Key, doors, gear and cooling group.
+Power group. Pedal, current and motor speed.
+Battery and body group.
+Wide drive group. Battery, steering and radar.
+Fast group. Wheels, brakes and steering.
+Check group. Battery, brakes and wipers.
+Surround group. Parking sensors and radar.
+Leads group. Temperatures and motors.
+Driver monitor group.
+Brake group. Pedal, pressure and temperature.
+Twin group. Speed from two modules.
+Wheel speed group.
+Pressure group. Brake pressure and pedal.
+Motion group. Turning and acceleration.
+Rain group. Wipers and rain sensor.
+Cooling group. Loops and battery temperature.
+Axle group A. Acceleration.
+Axle group B. Steering and turning.
+Rear motor group.
+Front motor group.
+Charge group. Battery and charger.
+Arrival group. Key, doors and lights.
+Key card group. Locks and card reader.
+Body group. Doors and seats.
