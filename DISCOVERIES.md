@@ -114,10 +114,16 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 #### 1601 Vehicle dynamics / parking brake (VDDM)
 - `1601:E3A6` last byte: a flag that is on for about 6 s after One Pedal Drive or the speed limit warnings are changed from the steering wheel
   - 2 of 2 and 3 of 3 presses.
+- `1601:D288` byte 6, `1601:E34E`, `1601:E34F`: possible copies of the cooling loop valve reading
+  - The first changed with it 4 of 4 times; the other two agree with it 99.6 % of the time.
+- `1601:D28C`: possible copy of the coolant pump reading
+  - Changed with it 46 of 47 times.
 
 #### 1A13 Passenger door (PDM)
 - `1A13:4054` value `03`: a second locked state
   - 2 of 6 locks, 13 s after the first locked value; seen on all four doors once before. What sets it apart is not known.
+- `1A13:D90C` value `04`: another locked reading of the door handle
+  - Two snapshots 15 minutes apart, both with the door locked.
 
 **Not found**
 

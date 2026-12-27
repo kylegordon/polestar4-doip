@@ -249,7 +249,7 @@
 # Follows every lock and unlock, but the codes differ by door: 1A13 read 02 after the 2026-12-05 remote unlocks and 01 after the locks;
 # ff after locking on several doors (1A12, 1A21, 1A22); 03 only on 1A12 on 2026-11-11.
 - {id: door_handle, module: "1A12,1A13,1A21,1A22", did: "D90C", name: "Door handle (follows lock and unlock; codes differ by door)", len: 1,
-   values: {"01": "deployed (but 1A13 read 01 after locks on 2026-12-05)", "00": retracted, "02": "unlocked (1A13 on two days; trigger not known)", "03": "unknown (1A12, 2026-11-11)", "ff": "locked (second locked reading; seen only with the door locked)"}, confidence: P,
+   values: {"01": "deployed (but 1A13 read 01 after locks on 2026-12-05)", "00": retracted, "02": "unlocked (1A13 on two days; trigger not known)", "03": "unknown (1A12, 2026-11-11)", "04": "locked (1A13, two snapshots 15 minutes apart on 2026-12-26)", "ff": "locked (second locked reading; seen only with the door locked)"}, confidence: P,
    examples: [{raw: "010000", value: "deployed (but 1A13 read 01 after locks on 2026-12-05)"}]}
 - {id: front_window_stops, module: "1A12,1A13", did: "42C5", name: "Front window counter (increments at fully closed; no increment at fully open on driver door)", type: u, confidence: C,
    examples: [{raw: "0aee", value: 2798}]}
