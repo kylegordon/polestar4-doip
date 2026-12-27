@@ -12,7 +12,7 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 
 ## Unreleased - Every seat belt, every seat, the doors, the bonnet, the tailgate and the key in range
 
-26 signals Confirmed, 2 Provisional, 9 leads. No other airbag module reading followed the belts or seats, and its fault codes did not change.
+27 signals Confirmed, 2 Provisional, 9 leads. No other airbag module reading followed the belts or seats, and its fault codes did not change.
 
 **Now Confirmed**
 
@@ -24,11 +24,15 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 **New Confirmed**
 
 #### 1023 Key system control module (BNCM)
+- `1023:D960` byte 1: car locked, key system copy
+  - Locked 3 of 3 and unlocked 2 of 2 from the app: `b0` and `90` within 1 s of the front door lock. Six of each in earlier logs fit.
+  - Rest of the reply: not decoded
 - `1023:D965`: key in range of the car
   - Walked away with the key 3 of 3: `fc00` 17 to 43 s after locking. Walked back 3 of 3: `2000` 3 to 30 s before the unlock.
   - 11 of 11 arrivals and 11 of 11 departures with the second copy, over all logs.
   - 38 of 38 snapshots fit: 18 in use, 20 left parked.
   - `2000` and `2400` both mean in range. `2400` to `2000` within 2 s of the gear leaving P (4 of 4), back to `2400` within 1 s of the first door opening after the drive (4 of 4); that split is Provisional.
+  - Key left inside, car locked from the app: still in range 3 of 3, once for 5 min 45 s. `2400` for 8 or 9 s, 31 s after each lock.
 - `1023:D976`: key in range of the car, second copy
   - `2080`... with the key, zeros without; changed with the first copy every time.
 
@@ -81,11 +85,6 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
   - 2 of 2 each way, with the first copy.
 
 **New Provisional**
-
-#### 1023 Key system control module (BNCM)
-- `1023:D960` byte 1: car locked, key system copy
-  - `b0` locked, `90` unlocked: 6 of 6 each way, within 1 s of the door lock.
-  - Rest of the reply: not decoded
 
 #### 1A01 Central electronics (CEM)
 - `1A01:42F9` byte 4: driver's seat empty, second copy
