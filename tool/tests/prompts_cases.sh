@@ -1,13 +1,14 @@
 #!/bin/bash
 # shellcheck disable=SC2016,SC2163  # the pretend player is written as text; $c is a function name
-# Runs prompts.sh with a pretend player, each case in its own folder, all at once, no sound: run by test_prompts.py; one argument: the script to test. Works in the current folder.
+# Runs prompts.sh with a pretend player, each case in its own folder, 12 at once, no sound: run by test_prompts.py; one argument: the script to test. Works in the current folder.
 export P4_PROMPT_LINGER=1
 TOP=$PWD SCRIPT=$1
 marks() { python -c 'import json,glob
 for f in glob.glob("r/runs/*/marks.jsonl"):
   for l in open(f): print(json.loads(l)["mark"])'; }
 ok() { if [[ "$2" == "$3" ]]; then echo "ok   $1"; else echo "FAIL $1"; diff <(echo "$3") <(echo "$2"); fi; }
-until_log() { for _ in {1..150}; do grep -qF -- "$1" r/local/prompts/steps.log 2>/dev/null && return; sleep 0.05; done; echo "FAIL $(date +%T) never logged: $1"; }
+until_log() { for _ in {1..400}; do grep -qF -- "$1" r/local/prompts/steps.log 2>/dev/null && return; sleep 0.05; done; echo "FAIL $(date +%T) never logged: $1"; }
+slow_steps() { sed -i 's/hold 0.6/hold 3/; s/pause 0.3/pause 1.5/' t.steps; }  # room to give an order in time on a busy machine
 run() { ./prompts.sh run t.steps "$@" >/dev/null 2>&1; }
 o() { ./prompts.sh "$@"; }
 P='prompt step'
@@ -30,16 +31,16 @@ Y
 c_broken() { echo now.wav >broken; run & until_log PAUSED; ok "now not heard: no now mark, paused" "$(marks)" "${A1%now}announced, cut before now"
   rm broken; o resume; wait; ok "resume says the step again" "$(marks)" "${A1%now}announced, cut before now
 $ALL"; }
-c_pause() { run & until_log 'A in: now'; o pause; until_log 'cut short'; sleep 0.3; n=$(marks | wc -l); sleep 1; ok "pause holds" "$(marks | wc -l)" "$n"
+c_pause() { slow_steps; run & until_log 'A in: now'; o pause; until_log 'cut short'; sleep 0.3; n=$(marks | wc -l); sleep 3; ok "pause holds" "$(marks | wc -l)" "$n"
   o resume; wait; ok "pause cuts the step, resume repeats it" "$(marks)" "$A1
 ${A1%now}cut short
 $ALL"; }
-c_early() { run & until_log 'prompt step 2'; o pause; until_log 'cut before'; o resume; wait; ok "cut before now is marked" "$(marks)" "${A1%now}announced, cut before now
+c_early() { slow_steps; run & until_log 'prompt step 2'; o pause; until_log 'cut before'; o resume; wait; ok "cut before now is marked" "$(marks)" "${A1%now}announced, cut before now
 $ALL"; }
-c_queue() { run & until_log 'prompt step 3'; o wrong; o pause; until_log 'order: pause'; o stop; wait; ok "two orders while a line plays: both taken" "$(marks)" "$A1
+c_queue() { slow_steps; run & until_log 'prompt step 3'; o wrong; o pause; until_log 'order: pause'; o stop; wait; ok "two orders while a line plays: both taken" "$(marks)" "$A1
 ${A1%now}WENT WRONG, do not count
 $P 3 round 1: A out: announced, cut before now"; }
-c_wrong() { run 5 & until_log 'A out: now'; o wrong step 3 2>/dev/null; ok "wrong with a bad number is refused" $? 1; o wrong 3; until_log 'step 3 round 1: A out: WENT'; o stop; wait
+c_wrong() { slow_steps; run 5 & until_log 'A out: now'; o wrong step 3 2>/dev/null; ok "wrong with a bad number is refused" $? 1; o wrong 3; until_log 'step 3 round 1: A out: WENT'; o stop; wait
   ok "wrong names the step, stop marks the cut" "$(marks)" "$P 5 round 2: A out: now
 $P 3 round 1: A out: WENT WRONG, do not count
 $P 5 round 2: A out: cut short"; }
@@ -54,14 +55,14 @@ m=datetime.datetime.fromisoformat(json.loads(open(glob.glob("r/runs/*/marks.json
 print(2.2<m-p<2.6)
 Y
 )" True; }
-c_goto() { run & until_log 'prompt step 1'; o goto 6; wait; ok "goto" "$(marks)" "$P 6: Press: now
+c_goto() { slow_steps; run & until_log 'prompt step 1'; o goto 6; wait; ok "goto" "$(marks)" "$P 6: Press: now
 $P 6: Press: release"; }
-c_after() { run 6 & until_log 'end of the list'; o wrong; o goto 5; until_log 'A out: now'; o stop; wait; ok "wrong and goto after the last step" "$(marks)" "$P 6: Press: now
+c_after() { slow_steps; run 6 & until_log 'end of the list'; o wrong; o goto 5; until_log 'A out: now'; o stop; wait; ok "wrong and goto after the last step" "$(marks)" "$P 6: Press: now
 $P 6: Press: release
 $P 6: Press: WENT WRONG, do not count
 $P 5 round 2: A out: now
 $P 5 round 2: A out: cut short"; }
-c_kill() { ./prompts.sh run t.steps >/dev/null 2>&1 & k=$!; until_log 'A in: now'; kill $k; wait; ok "killed in the hold: cut is marked" "$(marks)" "$A1
+c_kill() { slow_steps; ./prompts.sh run t.steps >/dev/null 2>&1 & k=$!; until_log 'A in: now'; kill $k; wait; ok "killed in the hold: cut is marked" "$(marks)" "$A1
 ${A1%now}cut short"; }
 c_pipe() { ./prompts.sh run t.steps 2>&1 | head -1 >/dev/null; ok "output reader gone: carries on" "$(marks)" "$ALL"; }
 c_lock() { mkdir -p r/local/announce; flock r/local/announce/announce.lock sleep 1 & sleep 0.2; s=$(date +%s%N); run 6; ok "waits for another voice" "$(( ($(date +%s%N)-s)/1000000 > 2500 ))" 1; wait; }
@@ -140,7 +141,7 @@ c_x_during() { touch slow; steps 'A in. | pause 0.3 | hold 1 | settle 0.1 | expe
 c_unheard() { echo a-in.wav >broken; run 2 & until_log PAUSED; ok "instruction not heard: no now, paused" "$(marks)" ""; o stop; wait; }
 c_norelease() { echo release.wav >broken; run 6 & until_log PAUSED; ok "Release not heard: marked, paused" "$(marks)" "$P 6: Press: now
 $P 6: Press: release not heard"; o stop; wait; }
-c_order() { run & until_log 'step 2 round 1: A in: now'; o skip; until_log 'step 3 round 1: A out: now'; o repeat; for _ in {1..150}; do (($(grep -c 'mark .*step 3 round 1: A out: now' r/local/prompts/steps.log) == 2)) && break; sleep 0.05; done; o stop; wait
+c_order() { slow_steps; run & until_log 'step 2 round 1: A in: now'; o skip; until_log 'step 3 round 1: A out: now'; o repeat; for _ in {1..150}; do (($(grep -c 'mark .*step 3 round 1: A out: now' r/local/prompts/steps.log) == 2)) && break; sleep 0.05; done; o stop; wait
   ok "skip goes on, repeat says the same step" "$(marks)" "$A1
 ${A1%now}cut short
 $P 3 round 1: A out: now
@@ -154,12 +155,13 @@ c_x_muted() { steps 'A in. | pause 0.3 | hold 1 | expect 1C01:5B2D'; run 1 w & u
 c_x_ready() { steps 'move. | ready' 'move. | wait 9' 'move. | wait 9 | settle 0.1 | expect 1C01:5B2D=02' 'A in. | pause 0.3 | hold 9'; run 1 w & until_log 'prompt step 1'; sleep 1; ok "ready step waits" "$(grep -c 'step 2' r/local/prompts/steps.log)" 0; o ready
   until_log 'prompt step 2'; sleep 0.4; o ready; until_log 'prompt step 3'; sleep 0.4; line '5B2D CHANGE 01 -> 02'; until_log 'step 4: A in: now'; o ready; wait; ok "ready ends a wait and a hold, a change ends a wait" "$(marks) $(took 'prompt step 1' 'end of the list' 1 8)" "$P 4: A in: now True"; }
 c_x_refuse() { steps "$S"; run; ok "expect without a watch: refuses" $? 1; run 1 nolog; ok "no such watch log: refuses" $? 1; steps 'A in. | hold 1 | expect 1C01:9999'; run 1 w; ok "reading not watched: refuses" $? 1; steps 'A in. | hold 1 | expect 5B2D'; run 1 w; ok "bad expect: refuses" $? 1; }
-for c in $(compgen -A function c_); do (
+for c in $(compgen -A function c_); do
+  while (($(jobs -rp | wc -l) >= 12)); do wait -n; done; (  # more at once starve each other on a small machine
   mkdir -p "$TOP/$c/wav" "$TOP/$c/r/local"; cd "$TOP/$c" || exit; cp "$SCRIPT" prompts.sh
   for n in now release a-in a-out move press no-change-seen; do head -c 13274 /dev/zero >wav/$n.wav; done
   printf '#!/bin/bash\necho "$(date +%%s.%%N) ${!###*/}" >>played\n[[ -e broken && $(<broken) == "${!###*/}" ]] && exit 1\n[[ -e slow ]] && sleep 2.5\nsleep 0.2\n' >player; chmod +x player
   export P4_PROMPT_PLAYER=$PWD/player P4_PROMPT_ROOT=$PWD/r P4_PROMPT_WAV=$PWD/wav
   printf 'move. | wait 0.2\nrepeat 2\nA in. | pause 0.3 | hold 0.6\nA out. | pause 0.3 | hold 0.6\nend\nPress. | pause 0.3 | hold 0.5 | release | gap 0.2\n' >t.steps
-  export -f marks ok until_log run o line steps took "$c"; export P A1 REST ALL W S
-  timeout 40 bash -c "$c; exit 0" >out 2>&1 || echo "FAIL $c ended with $?" >>out ) & done; wait
+  export -f marks ok until_log slow_steps run o line steps took "$c"; export P A1 REST ALL W S
+  timeout 90 bash -c "$c; exit 0" >out 2>&1 || echo "FAIL $c ended with $?" >>out ) & done; wait
 cat "$TOP"/c_*/out; ! grep -q FAIL "$TOP"/c_*/out

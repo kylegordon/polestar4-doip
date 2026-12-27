@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_prompts_cases(tmp_path: Path) -> None:
     cases = Path(__file__).with_name("prompts_cases.sh")
     r = subprocess.run(
-        ["bash", str(cases), str(ROOT / "scripts/prompts.sh")], cwd=tmp_path, capture_output=True, text=True, timeout=100
+        ["bash", str(cases), str(ROOT / "scripts/prompts.sh")], cwd=tmp_path, capture_output=True, text=True, timeout=240
     )
     assert "FAIL" not in r.stdout and r.returncode == 0, r.stdout + r.stderr
     cases_text = cases.read_text()

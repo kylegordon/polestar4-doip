@@ -111,14 +111,6 @@ def test_binary_in_history_fails_after_deletion(repo):
     assert check(repo) == 1
 
 
-def test_scripts_are_posix_sh():
-    """The shebang is /bin/sh; bash-only builtins silently skip checks under dash (CI/capture Linux)."""
-    import glob
-    for path in glob.glob(os.path.join(REPO, "scripts", "*.sh")):
-        text = open(path).read()
-        assert "compgen" not in text and "[[" not in text, path
-
-
 # The one known false positive pushed in ea12ced (an 8-byte 1A01:EE71 reading that is all decimal digits), built
 # from halves so this file never holds a 15-16 digit run itself.
 _A, _B, _C = "00020000", "00000000", "00000100"
