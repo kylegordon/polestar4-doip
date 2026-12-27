@@ -60,3 +60,5 @@ Mark saved.
 Mark failed.
 Driver assistance group. Slow reads.
 Driver assistance reads finished.
+Battery is low. Parked scans are off until the car charges.
+Job stopped for the driver.
