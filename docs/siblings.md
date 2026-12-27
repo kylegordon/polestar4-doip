@@ -57,6 +57,17 @@ CE, RCM and FCC marks but no FCC ID, and the unit has a wire antenna. The disman
 tailgate control unit; that may only be where it was fitted, since this car's tailgate controller is `1A15`
 with different parts. What it does is still open.
 
+### `1344`: the Bosch front radar
+
+A dismantler sells a radar sensor from a 2025 Polestar 4 ([partan.eu](https://www.partan.eu/en/catalogue/polestar-80013787-6608116989-4-2025-radarsensor_261400/)). The label in the listing photo
+carries the core and delivery part numbers of `1344` (6608116989, 6608116992), its `F18A` value (512013), "FLR" and
+the model number F5CP12: the Bosch radar in the filing below and the only radar the manual certifies.
+
+The same radar model is also in Mercedes-Benz's radio approval lists for its [cars](https://moba.i.mercedes-benz.com/baix/cars/regulatory_radio_identification/assets/pdf/specific_notes/regulatory%20radio%20identifications_V10_en_US.pdf)
+and [vans](https://moba.i.mercedes-benz.com/baix/vans/regulatory_radio_identification/assets/pdf/specific_notes/VAN_regulatory_radio_identifications_V10_en_GB.pdf);
+the lists cover the whole range and do not say which models carry it. No other car was found with this module's part
+numbers.
+
 ## Radio filings
 
 The FCC and ISED filings named in the Polestar 4 manual, with what each filing adds. None of the diagnostic

@@ -17,7 +17,7 @@ All 45 modules that answer on this car, with the answering DIDs listed in `did-m
 | `1301` | Mobileye SuperVision ECU | firmware string names `P417_EU` and `GAS52`; 7 camera entries (`D921`–`D927`) with 4 type codes |
 | `1314` | Dash camera | guess |
 | `1316` / `1317` | Unknown left/right pair | same hardware and delivery parts, different software parts, serials 7 apart, same DID set, very few live values (`D237` is a heartbeat log); corner sensors? (the manual certifies only one radar, so probably not radars). A used part with the same part numbers is a Polestar-branded box with a wire antenna ([siblings](siblings.md)) |
-| `1344` | Front radar | label guess; the manual certifies one radar, the F5CP12 front-centre unit (FCC grantee NF3 = Bosch) |
+| `1344` | Front radar (Bosch F5CP12) | part numbers: a used unit's label carries this module's core and delivery part numbers and F5CP12, the one radar the manual certifies ([siblings](siblings.md)) |
 | `1601` | Vehicle dynamics / parking brake | EPB signals |
 | `1614` | Suspension | suspension feel `D90F` (C), yaw rate `D92D` (C) |
 | `1615` | Steering column lock | guess |

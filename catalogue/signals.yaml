@@ -1560,3 +1560,7 @@
 # D960 byte 1 follows the locks: b0 at six locks and 90 at six unlocks, each within 1 s of 1A13 4054 (watch-buttons-walkback.log, 2026-12-26). From the log only: P. Byte 0 reads aa, and 6a with the driver's door open once.
 - {id: lock_state_d960, module: "1023", did: "D960", offset: 1, len: 1, name: "Car locked, key system copy", values: {"b0": locked, "90": unlocked}, confidence: P,
    examples: [{raw: "aab00000", value: locked}, {raw: "aa900000", value: unlocked}]}
+# FD05 is 0000 in every parked snapshot (33 of 33 answered) and moves only on drives. Summed over time between odometer steps it gives 0.0141 km/h per count
+# (79 km in 41 surround logs, 2026-11-15 to 2026-12-24; 95 % range 0.0140-0.0142), the scale of 1631:D003. From the logs only, never read beside a C speed: P.
+- {id: vehicle_speed_1344, module: "1344", did: "FD05", name: "Vehicle speed, front radar copy", type: u, scale: 0.0140625, unit: " km/h", confidence: P,
+   examples: [{raw: "1110", value: 61.425}, {raw: "0000", value: 0}]}

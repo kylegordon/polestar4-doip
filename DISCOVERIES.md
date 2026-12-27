@@ -92,6 +92,11 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
   - 2 of 2 each way with the first copy; the two agree in 119 of 119 snapshots.
   - Rest of the reply: not decoded
 
+#### 1344 Front radar (FLR4)
+- `1344:FD05`: vehicle speed, front radar copy
+  - 0.0141 km/h per count against the odometer over 79 km in 41 logs, the scale of the Confirmed vehicle speed.
+  - 0 in 33 of 33 parked snapshots.
+
 **Stronger, still Provisional**
 
 #### 1601 Vehicle dynamics / parking brake (VDDM)
@@ -110,6 +115,10 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 
 #### 1023 Key system control module (BNCM)
 - Module role: Confirmed (was unverified): two of its readings follow the key.
+
+#### 1344 Front radar (FLR4)
+- Module role: Confirmed (was a guess from its label): the Bosch F5CP12.
+  - The label on a used Polestar 4 radar ([partan.eu](https://www.partan.eu/en/catalogue/polestar-80013787-6608116989-4-2025-radarsensor_261400/)) carries this module's core and delivery part numbers and the model number F5CP12, the one radar the manual certifies.
 
 #### 1C01 Airbags (SRS)
 - Module role: Confirmed (was a guess from its label).

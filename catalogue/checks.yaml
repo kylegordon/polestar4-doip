@@ -159,3 +159,14 @@
   bar: {min_pairs: 30, r_min: 0.98, slope: [0.95, 1.1]}
   opened: 2026-12
   note: read three times while moving (62, 28 and 45, close to the speed read within 8 s) and 0 in every parked snapshot. The dash shows about 5 % more than D003, so the slope says which speed this is. Both come from the car, so a met bar is not enough for C.
+
+- id: fd05-1344-road-speed
+  signal: vehicle_speed_1344
+  hypothesis: 1344:FD05 is the vehicle speed at the scale of 1631:D003.
+  kind: linear
+  a: {did: "1344:FD05", scale: 0.0140625}
+  b: {did: "1631:D003", scale: 0.0140625}
+  active_above: 5
+  bar: {min_pairs: 30, r_min: 0.98, slope: [0.95, 1.05]}
+  opened: 2026-12
+  note: the scale comes from the odometer over 79 km; the two have never been read in the same watch. Both come from the car, so a met bar is not enough for C.
