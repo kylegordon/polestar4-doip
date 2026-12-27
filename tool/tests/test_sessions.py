@@ -84,8 +84,7 @@ def test_missing_file_allows_no_module(root):
 
 
 @pytest.mark.parametrize("text, error", [
-    ('- {module: "1701", approved: x, why: y}', "can never be listed"),
-    ('- {module: "1C01", approved: x, why: y}', "can never be listed"),
+    ('- {module: "1301", approved: x, why: y}', "can never be listed"),
     ('- {module: "1212", approved: x, why: y}\n- {module: "1212", approved: x, why: y}', "duplicates"),
     ('- {module: "1212", why: y}', "approved is required"),
     ('- {module: "1212", approved: x}', "why is required"),
@@ -109,9 +108,15 @@ def test_never_list_wins_even_without_a_file_entry(root):
 
 # -- the guard --------------------------------------------------------------
 def test_the_never_list_is_exactly_this():
-    """Spelled out, so taking a module off it cannot pass unnoticed."""
-    assert set(sessions.BUILTIN_NEVER) == {0x1001, 0x1301, 0x1601, 0x1615, 0x1631, 0x1633, 0x1635, 0x1637, 0x1670, 0x1672,
-                                           0x1675, 0x1676, 0x1691, 0x1701, 0x1C01}
+    """Spelled out, so a change to it cannot pass unnoticed. Only modules with evidence against them (owner 2026-12-27)."""
+    assert set(sessions.BUILTIN_NEVER) == {0x1301}
+
+
+@pytest.mark.parametrize("module", [0x1001, 0x1601, 0x1615, 0x1631, 0x1633, 0x1635, 0x1637, 0x1670, 0x1672, 0x1675, 0x1676,
+                                    0x1691, 0x1701, 0x1C01])
+def test_modules_that_matter_most_are_refused_until_the_owner_approves_them(root, module):
+    """No longer on the never-list, and none is approved. Take one out of here only with its approval in sessions.yaml."""
+    assert "not listed" in sessions.refusal(module)
 
 
 @pytest.mark.parametrize("target", ["1FFF", "E400", "E000"])
@@ -197,7 +202,7 @@ def test_xscan_resumes_without_reading_again(p4, root, sim):
     assert sim.seen == []
 
 
-@pytest.mark.parametrize("target, why", [("1A01", "not listed"), ("1701", "can never"), ("1601", "can never"), ("1FFF", "broadcast")])
+@pytest.mark.parametrize("target, why", [("1A01", "not listed"), ("1701", "not listed"), ("1601", "not listed"), ("1301", "can never"), ("1FFF", "broadcast")])
 def test_xscan_refuses_other_modules_before_connecting(p4, sim, target, why):
     with pytest.raises(SystemExit, match=why):
         p4("xscan", target, "--ranges", "D900-D905")
@@ -887,3 +892,19 @@ def test_xscan_does_not_keep_a_busy_reply_as_an_answer(p4, root, sim, monkeypatc
     monkeypatch.setattr(DoIP, "read_did", busy)
     assert "1 reads stayed busy" in p4("xscan", "1212", "--ranges", "D900-D905", "--timeout", "0.05")
     assert "D902" not in [r["did"] for r in ext_records(root) if "did" in r]
+
+
+def test_xscan_marks_suspects_when_the_silenced_module_is_the_gateway_itself(p4, root, sim, monkeypatch):
+    sim.knockout.add((0x1212, 0xD902))
+    real = DoIP.connect
+
+    def connect(self):
+        real(self)
+        self.gateway = 0x1212
+        return self
+    monkeypatch.setattr(DoIP, "connect", connect)
+    with pytest.raises(SystemExit, match="recorded as suspect"):
+        p4("xscan", "1212", "--ranges", "D900-D90F", "--timeout", "0.05")
+    assert "D902" in [r["did"] for r in ext_records(root) if r.get("status") == "suspect"]
+    sim.silent.clear()
+    sim.session[0x1212] = 1

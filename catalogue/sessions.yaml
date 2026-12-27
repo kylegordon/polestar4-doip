@@ -2,9 +2,9 @@
 # can send a session request, and no module outside this list can be sent one.
 #
 # The request is not a read: the module stays in that session until the tester goes quiet for a few seconds
-# or sends 10 01. Each entry needs who approved it and why. Brakes, steering, airbags, the high-voltage
-# battery, the motors, the driver assistance computer and the gateway can never be listed
-# (BUILTIN_NEVER in tool/p4doip/sessions.py). Add a module only after an earlier one has shown no ill effect,
+# or sends 10 01. Each entry needs who approved it and why. The driver assistance computer (1301)
+# can never be listed: plain reads have knocked it off the network (BUILTIN_NEVER in tool/p4doip/sessions.py).
+# Every other module needs the owner's approval by name. Add a module only after an earlier one has shown no ill effect,
 # and write the result of each first try next to its entry.
 
 - {module: "1212", approved: "owner 2026-12-26",

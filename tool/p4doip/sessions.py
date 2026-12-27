@@ -4,30 +4,18 @@ Asking a module for the extended session (UDS 10 03) is not a read: it changes t
 tester goes quiet or sends 10 01. It is refused everywhere except `./p4 xscan`, and there only for modules
 listed in `catalogue/sessions.yaml`, each with who approved it and why.
 
-Modules in BUILTIN_NEVER cannot be listed: brakes, steering, airbags, the high-voltage battery, the motors,
-the driver assistance computer and the gateway. The file is validated strictly, as hazards.yaml is: a bad
-entry stops the tool instead of quietly widening or losing the rule. A missing file allows no module.
+Modules in BUILTIN_NEVER cannot be listed. A module goes there only when it has proved dangerous or unreliable on
+this car (owner 2026-12-27), so far only the driver assistance computer. Every other module, brakes and airbags
+included, is held back by not being listed: it takes the owner's approval by name. The file is validated strictly,
+as hazards.yaml is: a bad entry stops the tool instead of quietly widening or losing the rule. A missing file allows
+no module.
 """
 import os
 
 import yaml
 
 BUILTIN_NEVER = {
-    0x1001: "the gateway routes every request",
     0x1301: "the driver assistance computer has been knocked off the network by plain reads",
-    0x1601: "vehicle dynamics and parking brake",
-    0x1691: "second address of the vehicle dynamics module",
-    0x1615: "steering column lock",
-    0x1631: "front drive motor controller",
-    0x1633: "gear stalk, one unit with the steering angle sensor",
-    0x1635: "high-voltage battery",
-    0x1637: "rear inverter",
-    0x1670: "power steering",
-    0x1672: "steering angle sensor",
-    0x1675: "reports wheel speeds and brake pressures",
-    0x1676: "power steering",
-    0x1701: "brake system",
-    0x1C01: "airbags",
 }
 
 _CACHE: dict[tuple[str, float | None], dict[int, str]] = {}

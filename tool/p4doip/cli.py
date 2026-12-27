@@ -659,7 +659,8 @@ def cmd_xscan(args):
         of them (a knockout can land a moment after the answer), the last read of the block, and `extra`. Only if the
         gateway still answers: otherwise the car went to sleep and no read is to blame. Other answers in the block were
         never checked against the session, so a later run reads them again."""
-        if not alive(link.c.gateway or GATEWAY):
+        gateway = link.c.gateway or GATEWAY
+        if not alive(PARK_GEAR[0] if target == gateway else gateway):  # scanning the gateway itself: ask another module
             return -1
         suspects = [q for n, q in enumerate(recs) if q["status"] == "timeout" or n + 1 == len(recs)
                     or recs[n + 1]["status"] == "timeout"] + ([extra] if extra else [])
