@@ -42,6 +42,7 @@ Axle group A. Acceleration.
 Axle group B. Steering and turning.
 Rear motor group.
 Front motor group.
+Door group. Speed and light level.
 Charge group. Battery and charger.
 Arrival group. Key, doors and lights.
 Key card group. Locks and card reader.
