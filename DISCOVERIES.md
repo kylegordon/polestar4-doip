@@ -148,6 +148,7 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 **Not found**
 
 - Steering wheel buttons, apart from Range/Performance. The unused button: nothing on 8 modules.
+  - Outside the diagnostic port, next track, previous track and play/pause reach a laptop that is the car's Bluetooth audio source: 4 of 4 presses. Volume up and down: 0 of 2.
 
 #### 1212 Audio amplifier (AUD)
 - Extra readings in the extended diagnostic session: none.

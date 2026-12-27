@@ -46,3 +46,14 @@ Charge group. Battery and charger.
 Arrival group. Key, doors and lights.
 Key card group. Locks and card reader.
 Body group. Doors and seats.
+# Steering wheel media buttons: local/unattended/wheelkeys.py.
+Switching to the pull recorder.
+The pull recorder is already on.
+Switching to normal recording.
+Normal recording on.
+Normal recording is already on.
+Still switching.
+Switch failed.
+Another job is running. Nothing changed.
+Mark saved.
+Mark failed.
