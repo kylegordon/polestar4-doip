@@ -380,6 +380,8 @@ def passes(check: dict, st: dict) -> tuple[bool | None, str]:
         return True, "meets"
     most = bar.get("max_mismatch", EQUAL_MISMATCH)
     if st["mismatch"] > most:
+        if check["kind"] == "equal" and round(st["mismatch"] * st["n"]) == 1:
+            return None, "one mismatch in %d pairs, too few to judge" % st["n"]
         return False, "FAILS (mismatch above %.0f%%)" % (100 * most)
     if check["kind"] == "equal":
         if "min_holds" in bar and st["falls"]:

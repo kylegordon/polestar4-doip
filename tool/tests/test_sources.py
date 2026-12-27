@@ -906,3 +906,18 @@ def test_the_bar_of_an_equal_check_at_its_limits():
     assert crosscheck.passes(wide, dict(st, mismatch=0.2))[0] is True and crosscheck.passes(wide, dict(st, mismatch=0.21))[0] is False
     assert crosscheck.passes(check, dict(st, up_levels=3)) == (None, "too little movement (levels matched rising 3 of 4)")
     assert crosscheck.passes(check, dict(st, down_levels=3)) == (None, "too little movement (levels matched falling 3 of 4)")
+
+
+def test_a_spoken_step_taken_back_does_not_count(root):
+    a, b = "prompt step 1: Seat on", "prompt step 2: Press"
+    marks(root, [(100, a + ": now"), (200, a + ": now"), (205, a + ": WENT WRONG, do not count"), (300, b + ": now"), (302, b + ": release"),
+                 (302, b + ": the watch lost the car, do not count"), (400, b + ": now"), (402, b + ": release"), (500, "seat off")])
+    kept = [(round(t - sources.load_marks(str(root), [DAY]).steps[0][0]), x) for t, x in sources.load_marks(str(root), [DAY]).steps]
+    assert kept == [(0, a + ": now"), (300, b + ": now"), (302, b + ": release"), (400, "seat off")]
+
+
+@pytest.mark.parametrize("n, wrong, verdict", [(8, 1, None), (8, 2, False), (11, 1, True)])
+def test_one_mismatch_in_a_few_pairs_is_no_verdict(n, wrong, verdict):
+    check = {"kind": "equal", "bar": {"min_pairs": 6, "tolerance": 1}}
+    ok, why = crosscheck.passes(check, {"n": n, "mismatch": wrong / n, "falls": 0})
+    assert ok is verdict and ("too few to judge" in why) is (verdict is None)

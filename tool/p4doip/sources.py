@@ -142,6 +142,23 @@ UNTIMED = re.compile(r"^- (?:\d{4}-\d\d-\d\d )?\d\d:\d\d\b")  # a line with a ti
 LOG_HEADING = re.compile(r"^#+ .*?(\d{4}-\d\d-\d\d)")
 
 
+VOID = re.compile(r"(prompt .+): .*\bdo not count$")
+
+
+def without_void(marks: list[tuple[int, str]]) -> list[tuple[int, str]]:
+    """The marks (in time order) without the spoken steps a later "do not count" mark takes back: the step's last
+    `now` before it and any `release` since."""
+    drop: set[int] = set()
+    for i, (_, text) in enumerate(marks):
+        if m := VOID.match(text):
+            for k in range(i - 1, -1, -1):
+                if marks[k][1] in (m[1] + ": now", m[1] + ": release"):
+                    drop.add(k)
+                    if marks[k][1].endswith(": now"):
+                        break
+    return [x for i, x in enumerate(marks) if i not in drop]
+
+
 def load_marks(root: str, days: list[str]) -> Marks:
     """Marks of the given run days, from both places `p4 mark` writes, each once. Session log lines carry only a
     clock time. A line gets its date from itself, from the heading above it (the next day once the clock has passed
@@ -170,7 +187,8 @@ def load_marks(root: str, days: list[str]) -> Marks:
                 files["days"][day] += 1
                 stamps.setdefault((at.strftime("%H:%M:%S"), text.strip()), set()).add(at)
     log = _session_log(os.path.join(root, "local", "session-log.md"), stamps, found, days[-1]) if days else None
-    return Marks(sorted((float(t - (int(m[1]) if (m := LATE.search(x)) else 0)), x) for t, x in found if not automatic(x)), files, log)
+    return Marks(sorted((float(t - (int(m[1]) if (m := LATE.search(x)) else 0)), x) for t, x in without_void(sorted(found, key=lambda f: (f[0], bool(VOID.match(f[1])))))
+                         if not automatic(x)), files, log)
 
 
 def _zone(offset: str) -> datetime.tzinfo:
