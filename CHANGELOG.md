@@ -12,6 +12,14 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 - `tool/p4doip/site/build.py`: `module-<address>.html` for every catalogued module, linked from Modules: name and role, reads to avoid, signals, its Findings section and the DIDs that answered (code and length, never a value; `1011` gives the count only). Each has a Markdown copy and a line in `llms.txt`. The build now reads `docs/did-map.csv` and fails if its counts differ from `docs/coverage.csv`, or if a Findings heading names a module in any form but `1A01 Name`.
 - `catalogue/modules.yaml`: the roles of `1637` and `1A29` were cut short at a comma; now quoted.
 
+## 2026-12-27 - Crosscheck uses every source
+
+- `./p4 crosscheck`: new Marked steps section. It counts each Provisional signal's changes after marked actions over all run days and proposes those that followed two or more marks in both directions, and names those it could not test; time in which a watch was not polling counts for nothing; numbers that drift are judged against windows away from any mark.
+- `./p4 crosscheck`: a check can compare a DID with an outside measure (`b: {outside: "app.odometer", unit: "km"}`, kinds `linear` and the new `equal`), read from `runs/<date>/outside.jsonl`. Pairs from snapshots and scans are listed apart from the watch pairs. A value in another unit is listed under Gaps, not compared. A Sources section shows what was used, what could not be read, what is absent on the new days and which files are not used.
+- `scripts/outside-export.py`: saves the app's and charger's values from Home Assistant into `outside.jsonl`, with a gap where it had none. Run it at least weekly.
+- `catalogue/checks.yaml`: new checks of the odometer, displayed state of charge and outside temperature against the app.
+- `tool/p4doip/sources.py` holds the new readers; logs, scans and snapshots are read in up to 8 processes.
+
 ## 2026-12-27 - Drives, key and part numbers
 
 - `catalogue/signals.yaml`: `rear_door_lock_4019` removed (not the lock); `lock_state_d960` P to C; new P `vehicle_speed_doors`.

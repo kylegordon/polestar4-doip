@@ -1,4 +1,4 @@
-# Queued pairwise checks: open questions that new watch logs can answer. `./p4 crosscheck` evaluates every entry
+# Queued checks: open questions that new runs can answer. `./p4 crosscheck` evaluates every entry
 # against all runs (per day and overall) and reports whether its bar is met; it never changes a confidence.
 # C still needs the same change twice, both directions, with the action written down with the time (AGENTS.md).
 # Our own plain wording only: no borrowed names, here or in hypotheses.
@@ -9,8 +9,13 @@
 #   hypothesis  one sentence: what the check expects to see
 #   kind        linear         a = slope * b + intercept: reports r, slope, intercept and paired reads
 #               zero_together  crosstab of a at zero against b at zero (each within its dead band)
+#               equal          a stays within a tolerance of an outside measure, through separate rises and falls
 #   a, b        {did: "MOD:DID", scale?, add?, signed?}: value = whole payload as a big-endian integer
 #               (two's complement if signed) * scale + add. a is the DID under test, b the reference.
+#               b may instead be {outside: "app.odometer", unit: "km"} (linear and equal): a value from outside the
+#               diagnostic port, from runs/<date>/outside.jsonl. Names start app., screen., charger. or gauge., then
+#               letters only. Values in another unit are not compared (listed under Gaps).
+#               Each outside value is paired with the DID's nearest reading in any watch log, snapshot or scan.
 #   bar         thresholds; a day meets the bar only with at least min_pairs paired reads on that day
 #               linear:        min_pairs, r_min; optional slope: [low, high]
 #                              The intercept is reported, not tested: a constant offset between a and b (a wrong
@@ -18,6 +23,12 @@
 #               zero_together: min_pairs, max_mismatch (share of pairs where only one side is zero),
 #                              dead_band_a, dead_band_b (|value| at or below this counts as zero);
 #                              optional min_each (pairs needed in both-zero and in both-non-zero, default 1)
+#               equal:         min_pairs, tolerance, min_rises, min_levels (different values matched in each direction),
+#                              and min_falls, or min_holds for a counter that only rises (levels at which both stood
+#                              still for 30 minutes); optional max_mismatch (default 0.1). A rise or fall counts when it
+#                              is larger than twice the tolerance. Rises are separate when a fall lies between them; a
+#                              counter's when 30 minutes do.
+#               A check against an outside measure is judged on all days together. For the others:
 #               The bar is met when at least one day meets it, no day with enough pairs fails, and the overall does.
 #               There is no minimum number of days: one test session can answer a check.
 #               Every paired read (a polling pass where either DID logged a change) weighs the same, however long
@@ -25,7 +36,8 @@
 #   opened      month the question was queued (YYYY-MM; month only, as on the public site)
 # Optional keys:
 #   max_age      upper limit, seconds, for a's and b's lines to count as one polling pass (default 3; the gap
-#                between their first-pass lines plus 1 s is used when smaller)
+#                between their first-pass lines plus 1 s is used when smaller). Against an outside measure: how old the
+#                nearest reading may be (default 3600)
 #   active_above keep only pairs where |a| or |b| is above this (drops parked stretches from a linear fit)
 #   note         what else C needs beyond the numbers (an action, a switch)
 
@@ -170,3 +182,36 @@
   bar: {min_pairs: 30, r_min: 0.98, slope: [0.95, 1.05]}
   opened: 2026-12
   note: the scale comes from the odometer over 79 km. Bar met 2026-12-27 (49 same-pass pairs in five surround logs). Both come from the car, so a met bar is not enough for C.
+
+# Against values from outside the diagnostic port (scripts/outside-export.py).
+- id: dd01-1601-app-odometer
+  signal: odometer
+  hypothesis: 1601:DD01 shows the same distance as the app's odometer, rises with each drive and holds while parked.
+  kind: equal
+  a: {did: "1601:DD01"}
+  b: {outside: "app.odometer", unit: "km"}
+  max_age: 21600
+  bar: {min_pairs: 6, tolerance: 1, min_rises: 2, min_holds: 2, min_levels: 4}
+  opened: 2026-12
+  note: the app can update some minutes after a drive.
+
+- id: e37a-1601-app-battery
+  signal: displayed_soc_fine
+  hypothesis: 1601:E37A x 0.05155 is the battery percentage the app shows.
+  kind: equal
+  a: {did: "1601:E37A", scale: 0.05155}
+  b: {outside: "app.battery_level", unit: "%"}
+  bar: {min_pairs: 20, tolerance: 0.6, min_rises: 2, min_falls: 2, min_levels: 5}
+  opened: 2026-12
+  note: the app shows whole percent.
+
+- id: ee07-1635-app-outside-temp
+  signal: outside_temp_becm
+  hypothesis: 1635:EE07 x 0.01 - 50 is the outside temperature the app shows.
+  kind: equal
+  a: {did: "1635:EE07", scale: 0.01, add: -50}
+  b: {outside: "app.outside_temperature", unit: "°C"}
+  max_age: 900
+  bar: {min_pairs: 20, tolerance: 1.5, min_rises: 2, min_falls: 2, min_levels: 4}
+  opened: 2026-12
+  note: the app's value keeps changing while the car sleeps, so it may come from a weather service. A failed bar then says nothing about the DID.
