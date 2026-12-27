@@ -12,7 +12,7 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 
 ## Unreleased - Every seat belt, every seat, the doors, the bonnet, the tailgate and the key in range
 
-26 signals Confirmed, 2 Provisional, 7 leads. No other airbag module reading followed the belts or seats, and its fault codes did not change.
+26 signals Confirmed, 2 Provisional, 9 leads. No other airbag module reading followed the belts or seats, and its fault codes did not change.
 
 **Now Confirmed**
 
@@ -123,6 +123,12 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
   - The first changed with it 4 of 4 times; the other two agree with it 99.6 % of the time.
 - `1601:D28C`: possible copy of the coolant pump reading
   - Changed with it 46 of 47 times.
+- `1601:E38F`: possible copy of the discharge power limit, in whole kW
+  - Equal to it rounded down in 30 of 31 snapshots on 10 days, 172 to 429 kW; the other read 423 against 422.3.
+
+#### 1635 HV battery (BECM)
+- `1635:49DE`: possible copy of the discharge power limit, in whole kW
+  - Equal to it rounded down in 47 of 47 snapshots on 13 days, 139 to 429 kW.
 
 #### 1A13 Passenger door (PDM)
 - `1A13:4054` value `03`: a second locked state

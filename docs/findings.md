@@ -125,6 +125,7 @@ What has been learned about one car, module by module, including leads that are 
 - **Signals (2026-11-14)**: `drive_mode` (`E450`: `01` Range, `04` Performance; C, switched twice each way in P; mirrored in `E425` byte 0, and `E42D` sets a byte in Performance). Setting ESC to Sport also selects Performance, and `1631:E307` (front drive unit active) then reads `02` even when stationary.
 - **Creep in Park (C)**: switching creep on and back off gave `02` to `01` and back on `E3B5` and `D3A0` byte 4, and `53` to `c2` and back on `E428` byte 2, in the 2026-11-14 snapshots and the 2026-12-16 parked watch. In Drive the reading changes without a setting change (see below).
 - **Leads**:
+  - `E38F` (2 bytes) equals the battery's discharge power limit (`1635:489E`) rounded down to whole kW in 30 of 31 snapshots on 10 days (172 to 429 kW); the other read 423 against 422.3: a possible copy (2026-12-27 review).
   - `E314`, `E316`, `E31D`, `E3C1`, `E3CE` and `E3F7` have one value in P and in N and another in D and R (snapshots with the gear read; N only once, in tow mode). `E3CE` follows the gear most closely in the drive logs; the others also change before D is selected (2026-12-22 sweep).
   - `E420` byte 0 and `EF07` byte 2 carry the gear in their upper four bits: `E420` 4 in P and N, 5 in D, 6 in R; `EF07` 0 or 1 in P, 1 in N, 9 in D (8 also seen on drives), 5 in R. R rests on one reversing session (2026-12-22 sweep).
   - The parked pedal pass (off / light / hard, 2026-11-12) is confounded with time: it ran in one order over about 2 minutes. `E4AF` "rising" was a free-running 10 Hz counter, and `E391`/`E392` (published as falling with pedal force) also drift by themselves near wake-up and ramp while driving, so they are withdrawn. `E39D`, `E362`, `D925`, `EE2B`/`EE2C`, `D922`/`D939`, `E340`, `E455`/`E457` are unproven for the same reason.
@@ -226,6 +227,7 @@ What has been learned about one car, module by module, including leads that are 
   - `49EC` reads 37 to 64 while charging from AC and 0 otherwise (all 44 snapshots); its meaning is not known.
 - **Leads (2026-12-23)**: `4975` and `497B` read the same as the confirmed `4974` and `497A` in all 41 snapshots.
 - **Leads**:
+  - `49DE` (2 bytes) equals the discharge power limit `489E` rounded down to whole kW in 47 of 47 snapshots on 13 days (139 to 429 kW): a possible copy. `489E` is itself Provisional (2026-12-27 review).
   - `EE06`: ambient temperature, same encoding as the pack temperatures (0.01 °C with -50).
   - Displayed SoC sits below `4801`: 59 % shown at 61.3 % raw; 65 % at 66.6 %; the dash ticked 68 -> 67 % at 68.9 % raw. Issue #2's formula `(raw - 9.5) / (97.1 - 9.5) x 100` fits the 66.6 % point. On 2026-11-14 the dash showed 86 % at 87.2 % raw, where that formula gives 88.7 %: it does not hold near full; the gap shrinks as the pack fills (2.3, 1.6, about 1.4, 1.2 points).
   - Capacity (2026-11-15 DC charge, 26.8 -> 81.0 %): 241.4 Ah per 100 % of `4801`, against 242.73 Ah rated (`DA06`). This is the BMS's own view of capacity (its SoC may be counted against the same figure), not an independent health test.
