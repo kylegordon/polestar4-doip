@@ -384,7 +384,10 @@
 - {id: power_mode, module: "1001,1011,1012,1015,1023,1201,1212,1213,1301,1314,1316,1317,1344,1601,1614,1615,1631,1633,1635,1637,1650,1670,1672,1675,1676,1691,1701,1A01,1A11,1A12,1A13,1A15,1A21,1A22,1A27,1A28,1A29,1A30,1BB3,1BB4,1C01", did: "DD0A", name: Power mode (same DID on every module), values: {"01": "locked, or unlocked with nobody in the car (charging and remote climate stay 01)", "02": "not switched on; seen with someone in the car and after a passive-entry unlock", "0b": "tow mode active", "0d": "on (P, R, N, D or moving; not specific to driving)"}, confidence: P,
    examples: [{raw: "0d", value: "on (P, R, N, D or moving; not specific to driving)"}, {raw: "01", value: "locked, or unlocked with nobody in the car (charging and remote climate stay 01)"}, {raw: "02", value: "not switched on; seen with someone in the car and after a passive-entry unlock"}]}
 # DD01 is not the odometer on 1213 (reads 000000), 1615 (ffffff) or 1635 (a different counter that rises while parked); 1691 answers it (2026-12-07 audit).
-- {id: odometer, module: "1001,1011,1012,1015,1023,1201,1212,1301,1314,1316,1317,1344,1601,1614,1631,1633,1637,1650,1670,1672,1675,1676,1691,1701,1A01,1A11,1A12,1A13,1A15,1A21,1A22,1A27,1A28,1A29,1A30,1BB3,1BB4,1C01", did: "DD01", name: Odometer (same DID on every module), type: u, unit: " km", confidence: P,
+# C (2026-12-27) on all 38 modules: equal to the app's odometer (Home Assistant history, 2026-12-14 to 2026-12-27) in every parked read, watches and
+# snapshots: 19 distances, four to 13 on each module, no mismatch; holds while parked (1650: eight levels for over 30 min). While driving it
+# runs up to 2 km ahead of the app, which updates about once a minute.
+- {id: odometer, module: "1001,1011,1012,1015,1023,1201,1212,1301,1314,1316,1317,1344,1601,1614,1631,1633,1637,1650,1670,1672,1675,1676,1691,1701,1A01,1A11,1A12,1A13,1A15,1A21,1A22,1A27,1A28,1A29,1A30,1BB3,1BB4,1C01", did: "DD01", name: Odometer (same DID on every module), type: u, unit: " km", confidence: C,
    examples: [{raw: "004254", value: 16980}]}
 - {id: pack_current, module: "1635", did: "4802", name: HV pack current (+ = discharge), type: u, scale: 0.1, add: -1638.4, unit: " A", confidence: C,
    examples: [{raw: "4000", value: 0}]}
@@ -473,17 +476,21 @@
    examples: [{raw: "024d", value: 589}]}
 - {id: climate_level_ee18, module: "1601", did: "EE18", name: "250 with climate off, lower with it on (meaning unknown)", type: u, confidence: C,
    examples: [{raw: "60", value: 96}]}
-- {id: cell_v_mean, module: "1635", did: "DA1D", name: Mean cell voltage, type: u, scale: 0.000001, unit: " V", confidence: P,
+# DA1D, 4907 and 4908 voltages C (2026-12-27), wallbox starts and stops noted on 2026-12-05, 2026-12-11 and 2026-12-12: 4907 rose 9 to 15 mV and 4908 9 to 13 mV within
+# a minute of 5 of 5 starts; at 6 of 6 stops both fell 5 to 10 mV in the first read after the current stopped (2 to 6 s). DA1D: up about 10 mV
+# within a minute of 2 of 2 starts, down 5 to 6 mV in the first read after 3 of 3 stops.
+- {id: cell_v_mean, module: "1635", did: "DA1D", name: Mean cell voltage, type: u, scale: 0.000001, unit: " V", confidence: C,
    examples: [{raw: "003bb140", value: 3.912}]}
 # 4907/4908, EE02, 489C/489E: decodes from a US owner (issue 2), checked against this car's 2026-11-11 snapshots
-# (4907/4908 mV equal the max/min of the DA31 cell list; EE02 within 40 mV of 4947). P until seen to change as expected.
+# (4907/4908 mV equal the max/min of the DA31 cell list; EE02 within 40 mV of 4947). The voltages are C (see above);
+# the two cell index bytes stay P: no marked step moves them the same way each time.
 - {id: cell_max_index, module: "1635", did: "4907", offset: 0, len: 1, name: Highest cell (0-based index), type: u, confidence: P,
    examples: [{raw: "460f4d", value: 70}]}
-- {id: cell_max_v, module: "1635", did: "4907", offset: 1, len: 2, name: Highest cell voltage, type: u, scale: 0.001, unit: " V", confidence: P,
+- {id: cell_max_v, module: "1635", did: "4907", offset: 1, len: 2, name: Highest cell voltage, type: u, scale: 0.001, unit: " V", confidence: C,
    examples: [{raw: "460f4d", value: 3.917}]}
 - {id: cell_min_index, module: "1635", did: "4908", offset: 0, len: 1, name: Lowest cell (0-based index), type: u, confidence: P,
    examples: [{raw: "070f47", value: 7}]}
-- {id: cell_min_v, module: "1635", did: "4908", offset: 1, len: 2, name: Lowest cell voltage, type: u, scale: 0.001, unit: " V", confidence: P,
+- {id: cell_min_v, module: "1635", did: "4908", offset: 1, len: 2, name: Lowest cell voltage, type: u, scale: 0.001, unit: " V", confidence: C,
    examples: [{raw: "070f47", value: 3.911}]}
 # 12 V step test 2026-12-18 (remote climate, car unplugged; watch-twelvev.log and watch-twelvev2.log): the DC-DC output (1650 EE06) started at
 # two marked climate-on requests and stopped twice about 5 min after the marked climate-off; each time this reading went between about 11.9-12.7 V
@@ -1028,12 +1035,18 @@
 # (6.2 to 77.9 %, 1,212 same-pass pairs) the fit is 0.05155 x raw - 0.003, the same in every 10 % band; the old decode read 0.43 high
 # near empty falling to 0.12 high at 70-80 %. Above 78 % only whole-percent readings exist.
 # 2026-12-10 snapshot: 00d9 = 11.19 with the app at 11 % and E4A1 at 11.0.
-- {id: displayed_soc_fine, module: "1601", did: "E37A", name: Displayed state of charge (fine steps), type: u, scale: 0.05155, unit: "%", confidence: P,
+# C (2026-12-27) against the app's battery level in tenths: within 0.16 in 222 reads taken up to 90 s after an app update on 2026-12-20,
+# 2026-12-21, 2026-12-26 and 2026-12-27, nearly all while charging (64.4 to 79.9 % and 23.2 to 25.6 %). After falls on drives: 76.09 against 76.0 and 23.20 against 23.2;
+# during drives, where the app shows whole percent, up to 0.52 above it just after a step down (2026-12-20, 2026-12-22 twice, 2026-12-24 twice).
+- {id: displayed_soc_fine, module: "1601", did: "E37A", name: Displayed state of charge (fine steps), type: u, scale: 0.05155, unit: "%", confidence: C,
    examples: [{raw: "0427", value: 54.79765}, {raw: "00d9", value: 11.18635}]}
 # AC supply voltage while charging (2026-11-21/2026-11-22 overnight AC charge): 232-237 vs the app's charging voltage 225-233 (r 0.74, ~6 V
 # higher); ffff with no cable (2026-11-14); 1527-1539 through the 2026-11-15 DC charge (not a voltage then).
 # 2026-12-20 V2L: 356-368 (short spikes aside) the whole time the V2L adaptor was in (running or stopped) while EE18 read 230 V; ffff with the adaptor out;
 # 1-2 s spikes (381-19724) at each V2L start and stop, the unplug and the re-plug, and at other times. Not the line voltage: renamed (id kept), unit dropped.
+# Still P (2026-12-27): it stayed within 2 counts at five noted wallbox starts and six stops. Climate while charging: up 1 to 3 at two starts and
+# down 2 to 3 at two stops on 2026-12-11, as small as its own jitter; with the seat and wheel heaters on as well (2026-12-12), up 6 to 8 at
+# one start and down 7 at two stops. One more start under that load is needed, and what it measures is not known.
 - {id: ac_supply_voltage, module: "1650", did: "EE12", len: 2, name: "Inlet reading that depends on what is plugged in (about 232 AC charging, 1530 DC, 362 V2L adaptor; ffff with nothing plugged in; unit not known)", type: u, unavailable: ["ffff"], confidence: P,
    examples: [{raw: "00e8", value: 232}, {raw: "016b", value: 363}, {raw: "ffff", value: "not available"}]}
 # Climate on/off via the app (2026-11-22 10:43-10:53, two on and two off, nobody in the car; later starts in the setpoint and seat tests agree): 9804 byte 3 and 980E byte 3 go
@@ -1061,9 +1074,12 @@
    examples: [{raw: "343b03e7", value: 52}, {raw: "093b03e7", value: 9}]}
 - {id: pilot_duty_1656, module: "1656", did: "EE13", offset: 0, len: 1, name: "Charge pilot duty cycle (%; about the charger's current limit / 0.6; 100 with the charger stopped)", type: u, unit: " %", confidence: C,
    examples: [{raw: "353c03ee00", value: 53}, {raw: "645a000000", value: 100}]}
-- {id: pilot_level, module: "1650,1656", did: "EE13", offset: 1, len: 1, name: "Charge pilot level (about 9 V plugged in idle, 6 V charging, near 0 with no cable)", type: u, scale: 0.1, unit: " V", confidence: P,
+# Level and frequency C (2026-12-27), wallbox starts and stops noted on 2026-12-05, 2026-12-11, 2026-12-12 and 2026-12-16. 1656: 5 of 5 starts (9.0 to 6.0 V, 0 to 1006)
+# and 7 of 7 stops (back to 9.0 V and 0). 1650: 3 of 3 starts (9.0 to 5.9-6.0 V, 0 to 999) and 5 of 5 stops, from 3 s before to 7 s after the noted time, which was
+# written just after the press. ./p4 crosscheck counts only one of the 1650 stops because it drops changes read before the mark. Cable in 01 to 5a and out 5a to 01, twice each on 1650.
+- {id: pilot_level, module: "1650,1656", did: "EE13", offset: 1, len: 1, name: "Charge pilot level (about 9 V plugged in idle, 6 V charging, near 0 with no cable)", type: u, scale: 0.1, unit: " V", confidence: C,
    examples: [{raw: "343b03e7", value: 5.9}, {raw: "005a0000", value: 9.0}]}
-- {id: pilot_frequency, module: "1650,1656", did: "EE13", offset: 2, len: 2, name: "Charge pilot frequency? (about 1000 while the pilot oscillates, 0 otherwise)", type: u, unit: " Hz", confidence: P,
+- {id: pilot_frequency, module: "1650,1656", did: "EE13", offset: 2, len: 2, name: "Charge pilot frequency (about 1000 while the charger offers current, 0 otherwise)", type: u, unit: " Hz", confidence: C,
    examples: [{raw: "343b03e7", value: 999}, {raw: "353c03ee00", value: 1006}, {raw: "005a0000", value: 0}]}
 # 2026-12-05 current steps (32/12/6/20 A, then 6/12/32/20 A): EE17 read 29.8-31.1 / 10.8-11.6 / 6.1-6.3 / 19.1-19.7 at 32 / 12 / 6 / 20 A in both
 # rounds; EE19 (two words, usually within 1-3 counts; the first is decoded) read 0.4-0.9 A above the charge current into the pack (1635:4802).
@@ -1221,11 +1237,16 @@
 # watched to their stop, 10 counts in a fourth).
 # At the stops: already falling before all three in watch-thermal.log and went on falling; 2026-11-22 first stop falling, faster
 # in the 9 s read spanning it; 2026-11-22 second stop rising, turned down in the read spanning it; this watch's stop flat, turned down
-# 3 s after. No set level after the stop. Still P.
+# 3 s after. No set level after the stop.
 # 2026-12-19 third parked watch (watch-thermal3.log, one climate start, marked): falling from 664 at the first read (a short wake run
 # had stopped at 16:47:36) to 517 by 17:18; 517 -> 741 by 17:20:59, within 2 min of the 17:19:17 start, down to 685 by 17:26:19,
 # then 690-699 until the owner came to the car at 17:43:41 with climate still on (no stop watched).
-- {id: climate_rise_4a33, module: "1601", did: "4A33", name: "Heat pump temperature, hot side (first of two)", type: u, scale: 0.1, add: -40, unit: " C", confidence: P,
+# C for following climate (2026-12-27), with two more passes from 2026-12-22 (watch-nighttest.log). Starts noted with a reading before them: 8 of 8 rose, 42 to 254 counts within
+# 3 minutes. Stops: 8 of 8 lower 60 s later (9 to 25 counts). Four of those were already falling; in the other four it had held level for the
+# 30 s before (within 2 counts, watch-climate-TA, watch-thermal2 and both 2026-12-22 passes) and turned down within 20 s of climate going off. With climate running it does the same by
+# itself after a peak (43 of 499 overlapping one-minute windows that began level), so one stop alone proves nothing; four of four does. At the 2026-12-19 17:43:52 off command it rose, but climate kept
+# running (1A11 9804 byte 3 stayed 01). No step at the stop: the heat drains away over minutes. The degree scale stays P.
+- {id: climate_rise_4a33, module: "1601", did: "4A33", name: "Heat pump temperature, hot side (first of two; follows climate, C; degree scale provisional)", type: u, scale: 0.1, add: -40, unit: " C", confidence: C,
    examples: [{raw: "00000247", value: 18.3}, {raw: "000002c7", value: 31.1}]}
 # 1601 4A31 (2026-11-22 watch-climate-TA.log, read about every 9 s, two marked app starts and stops; 2026-12-19, three parked watches,
 # climate from Home Assistant, marked). At the six starts with the car already awake it rose by 27 to 83 counts. 2026-11-22: 455 -> 504
@@ -1243,10 +1264,13 @@
 # 13:38:22 in watch-thermal2.log) the fall began 11-14 s after the stop and reached 32, 18, 20 and 15 counts below the value at the stop
 # within 30 s (440, 452, 467, 470); 2026-11-22 (flag off 10:46:26, 10:53:01) 485 -> 444 and 480 -> 450 within about 30 s. It then
 # partly recovered (watch-thermal2.log ends a second after its 13:46:24 stop). The 2026-12-19 falls come at the climate stop, minutes before the
-# 12 V output current stops, so the stop side follows climate. P: dips of that size also come mid-run (504 -> 477 at 10:42:36-10:42:55,
+# 12 V output current stops, so the stop side follows climate. P until 2026-12-27: dips of that size also come mid-run (504 -> 477 at 10:42:36-10:42:55,
 # three dips of 15 or more in the first watch's climate runs), only the timing marks the stop, and it returns to no set level; the wake
 # starts do not show the quick rise.
-- {id: climate_rise_4a31, module: "1601", did: "4A31", name: "Heat pump temperature (near outside when settled, rises at climate starts)", type: u, scale: 0.1, add: -40, unit: " C", confidence: P,
+# C for following climate (2026-12-27), with two more passes from 2026-12-22 (watch-nighttest.log: +46 and +27 at the starts, -38 and -32 at the stops): 8 of 8 noted starts with a reading
+# before them rose (25 to 83 counts) and 8 of 8 stops fell (13 to 41 counts), all within 60 s of climate going on or off. With climate running a fall of 12 or
+# more followed 21 of 778 overlapping one-minute windows that began level, in two of six logs. It still returns to no set level. The degree scale stays P.
+- {id: climate_rise_4a31, module: "1601", did: "4A31", name: "Heat pump temperature (near outside when settled; follows climate, C; degree scale provisional)", type: u, scale: 0.1, add: -40, unit: " C", confidence: C,
    examples: [{raw: "000001fb", value: 10.7}, {raw: "0000024d", value: 18.9}]}
 # Thermal loops (2026-12-24, analysis of all runs; no marked step yet, all P).
 # 1601 4A28/4A30/4A32/4A34, x 0.1 - 40: with climate off 4A30, 4A32 (and 4A31) sit within 5 C of the outside reading in 11 snapshots on 6 days.
@@ -1316,13 +1340,19 @@
 # DD02 is a 12 V supply reading on most modules, as on 1212 (supply_v_1212): 3c (15.0 V at 0.25 V) on these modules in the 2026-11-14 wide_rear36
 # snapshot (1701:F442 15.1 V), 30-39 in the 2026-11-22 post-update snapshot (12.8 V); 1301 reads 38 and 1691 30/38. 1213 reads 00 and 1615 ff
 # (not a supply there).
-# 2026-12-18 step test: 1001 followed twice each way (12.25-12.75 V and 14.0-14.25 V); the other modules were not watched, so the entry stays P.
-- {id: supply_v_dd02, module: "1001,1012,1015,1201,1301,1314,1316,1317,1344,1601,1614,1631,1633,1635,1637,1650,1670,1672,1675,1676,1691,1701,1A12,1A13,1A15,1A21,1A22,1A27,1A28,1A29,1A30,1BB3,1BB4,1C01", did: "DD02", name: 12 V supply (0.25 V steps), type: u, scale: 0.25, unit: " V", confidence: P,
+# 2026-12-18 step test: 1001 followed twice each way (12.0-12.75 V and 14.0-14.25 V); C there, split out
+# on 2026-12-27 (supply_v_dd02_1001). The other modules were not watched in that test, so their entry stays P.
+- {id: supply_v_dd02_1001, module: "1001", did: "DD02", name: 12 V supply (0.25 V steps), type: u, scale: 0.25, unit: " V", confidence: C,
+   examples: [{raw: "39", value: 14.25}, {raw: "32", value: 12.5}]}
+- {id: supply_v_dd02, module: "1012,1015,1201,1301,1314,1316,1317,1344,1601,1614,1631,1633,1635,1637,1650,1670,1672,1675,1676,1691,1701,1A12,1A13,1A15,1A21,1A22,1A27,1A28,1A29,1A30,1BB3,1BB4,1C01", did: "DD02", name: 12 V supply (0.25 V steps), type: u, scale: 0.25, unit: " V", confidence: P,
    examples: [{raw: "3c", value: 15.0}]}
 # On 1011, 1023, 1A01 and 1A11 the same DID is in 0.1 V steps: 96 (15.0 V) in the same 2026-11-14 snapshot. After the update the agreement is
 # loose: 1A01/1A11 read 7d (12.5 V) and 1011/1023 8e (14.2 V) while F442 read 12.8 V and the 0.25 V group spread over 12.0-14.25 V.
-# 2026-12-18 step test: 1A01 followed twice each way (12.0-12.7 V and 14.1-14.2 V); 1011, 1023 and 1A11 were not watched, so the entry stays P.
-- {id: supply_v_dd02_tenths, module: "1011,1023,1A01,1A11", did: "DD02", name: 12 V supply (0.1 V steps), type: u, scale: 0.1, unit: " V", confidence: P,
+# 2026-12-18 step test: 1A01 followed twice each way (12.0-12.7 V and 14.1-14.2 V); C there, split out on 2026-12-27
+# (supply_v_dd02_1a01). 1011, 1023 and 1A11 were not watched in that test, so their entry stays P.
+- {id: supply_v_dd02_1a01, module: "1A01", did: "DD02", name: 12 V supply (0.1 V steps), type: u, scale: 0.1, unit: " V", confidence: C,
+   examples: [{raw: "8e", value: 14.2}, {raw: "7f", value: 12.7}]}
+- {id: supply_v_dd02_tenths, module: "1011,1023,1A11", did: "DD02", name: 12 V supply (0.1 V steps), type: u, scale: 0.1, unit: " V", confidence: P,
    examples: [{raw: "96", value: 15.0}]}
 # 402A: within one 0.1 V step of 1A01 DD02 in every pass of the 2026-12-18 step test (two steps each way, 12.0-12.7 V and 14.1-14.2 V, within one
 # polling pass of the DC-DC converter starting and stopping; falls took about 15-20 s). In 22 of 23 earlier snapshots it read -0.01 to +0.26 V against 1635 4947; the

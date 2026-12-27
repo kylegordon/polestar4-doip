@@ -48,10 +48,14 @@ def test_module_addresses_are_unique_quoted_hex():
     assert {m["status"] for m in MODULES} <= {"confirmed", "unverified", "unknown"}
 
 
+# The odometer reads the same on every module that carries it, so it says nothing about which module it is.
+CAR_WIDE = {"odometer"}
+
+
 def test_modules_with_confirmed_signals_are_marked_confirmed():
     status = {m["addr"]: m["status"] for m in MODULES}
     for s in SIGNALS:
-        if s["confidence"] == "C":
+        if s["confidence"] == "C" and s["id"] not in CAR_WIDE:
             for mod in s["module"].split(","):
                 assert status[mod] == "confirmed", "%s has a confirmed signal (%s)" % (mod, s["id"])
 

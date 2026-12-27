@@ -3,6 +3,12 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-27 - Grade changes from marked steps and the app
+
+- `catalogue/signals.yaml`: P to C: `odometer` (all 38 modules), `displayed_soc_fine`, `cell_max_v`, `cell_min_v`, `cell_v_mean`, `pilot_level` and `pilot_frequency` (`1650` and `1656`), `climate_rise_4a31` and `climate_rise_4a33` (for following climate; the degree scale stays P). `supply_v_dd02_1001` and `supply_v_dd02_1a01` split out of the shared `DD02` entries as C. `ac_supply_voltage` stays P, with the reason.
+- `docs/findings.md`: the same, and the four `1637` leads of release 2026.12.27 (`E358`, `EE9C`, `EE9D`, `EE9E`), which were missing. New leads from the reference sweep: `1A01:4123` and `220A` on the three seat modules.
+- `tool/tests/test_catalogue.py`: a Confirmed odometer no longer requires its module to be marked confirmed: it reads the same on all 38 modules and does not identify any.
+
 ## 2026-12-27 - Mark times on Ubuntu 26.04
 
 - `scripts/prompts.sh`: marks made in the first tenth of a second were written up to 0.9 s late where `date` is the version shipped with Ubuntu 26.04. Systems with GNU `date` were not affected.

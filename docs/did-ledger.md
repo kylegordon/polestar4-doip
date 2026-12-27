@@ -391,7 +391,7 @@ Family: battery/charger-range. Verdict: **ruled-out (data)**.
 Result (2026-12-07, Session D §3): 12 paired snapshots: `1635:EE13` counted `00d46a43` -> `00e56c3d`;
 `1650:EE13` read `00010000` / `005a0000` / `343c03e7` / `203b03e7`. `1650:EE13` is the AC charge pilot (byte 0
 duty follows the wallbox current limit, byte 1 the pilot level; `pilot_duty` C, `pilot_level`/`pilot_frequency`
-P, 2026-12-07), not a counter.
+P then, C since 2026-12-27), not a counter.
 Evidence: decode `signals.yaml id discharge_counter`; answers, 4 B, holds the u32 (`did-map.csv 1650,EE13`); `1650` read 2026-11-12
 (charge) and 2026-11-13 (sweep).
 Procedure: Session D §3 — paired `1650:EE13` vs `1635:EE13` across the recorded days in `runs/`; pass =

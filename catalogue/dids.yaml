@@ -43,7 +43,7 @@
 - {did: "F1AE", name: manufacturer-specific record (coupled to F12E), family: identity, note: F1AE = F12E + 1 + (F12E-8)/7 on every module}
 - {did: "DD00", name: "clock, 0.1 s, shared by all modules", family: common}
 - {did: "DD01", name: odometer, family: common, note: km, every answering module}
-- {did: "DD02", name: supply voltage, family: common, note: "1 byte; on 1212 a 12 V supply reading (supply_v_1212, P); on most other modules a supply voltage (supply_v_dd02, P)"}
+- {did: "DD02", name: supply voltage, family: common, note: "1 byte; on 1212 a 12 V supply reading (supply_v_1212, P); on most other modules a supply voltage (supply_v_dd02 and supply_v_dd02_tenths, P; C on 1001 and 1A01)"}
 - {did: "DD0A", name: power mode, family: common, note: recorded with scan runs so car states stay comparable}
 - {did: "D134", name: unknown flag, family: common, note: 1 byte, undecoded}
 - {did: "E103", name: traceability string, family: identity, note: 31 bytes; production date and P417 model code}

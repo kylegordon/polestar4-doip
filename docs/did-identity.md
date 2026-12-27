@@ -54,7 +54,7 @@ ISO 14229-1:2020 allocates `F100`-`F17F` and `F1A0`-`F1EF` to "vehicle manufactu
 | `F1AE` | 45 | 9-105 | Varies per module and is arithmetically tied to `F12E`: F1AE = F12E + 1 + (F12E-8)/7 on every module - one structure, not two independent values |
 | `DD00` | 41 | 4 | Project-established: clock in 0.1 s steps shared by all modules (`findings.md`) |
 | `DD01` | 41 | 3 | Project-established: odometer in km (`findings.md`; not on `1213`, `1615`, `1635`) |
-| `DD02` | 41 | 1 | On `1212` a 12 V supply (`supply_v_1212`, P); on most other modules a supply voltage too (`supply_v_dd02`, `supply_v_dd02_tenths`, P) |
+| `DD02` | 41 | 1 | On `1212` a 12 V supply (`supply_v_1212`, P); on most other modules a supply voltage too (`supply_v_dd02`, `supply_v_dd02_tenths`, P; C on `1001` and `1A01`) |
 | `DD0A` | 41 | 1 | Project-established: power mode (`findings.md`) |
 | `D134` | 41 | 1 | Unknown |
 

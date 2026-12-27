@@ -10,6 +10,72 @@ New Provisional, Stronger, still Provisional, Corrections, Leads, Not found). Wi
 heading per module from catalogue/modules.yaml (a short group name when one heading covers several modules), in address order. Each signal is one bullet, "`MODULE:DID` plain name", in DID order,
 with the evidence as plain sub-bullets that name other signals in words, not codes. -->
 
+## Unreleased - Odometer, battery level, cell voltages and charge pilot confirmed
+
+11 readings Confirmed from data already recorded: the app's own figures, and noted charging and climate starts and stops.
+
+**Now Confirmed**
+
+#### 38 modules Odometer
+- `DD01` on every module that carries the odometer: odometer, km
+  - Equal to the app at every parked reading: 19 different distances, four to 13 on each module, no mismatch.
+  - Holds while parked. On drives up to 2 km ahead of the app, which updates about once a minute.
+
+#### 1001 Gateway (VGM)
+- `1001:DD02`: 12 V supply (0.25 V steps)
+  - 12.0 to 12.75 V with the 12 V converter off, 14.0 to 14.25 V with it on: up at 2 of 2 starts, down at 2 of 2 stops.
+
+#### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:4A31`: heat pump temperature, near the outside temperature when settled; follows climate
+  - Rose at 8 of 8 climate starts, by 2.5 to 8.3 °C, and fell at 8 of 8 stops, by 1.3 to 4.1 °C, all within a minute.
+  - The degree scale stays Provisional.
+- `1601:4A33`: heat pump temperature, hot side, first of two; follows climate
+  - Rose at 8 of 8 climate starts, by 4 to 25 °C within 3 minutes. Lower a minute after 8 of 8 stops, by 0.9 to 2.5 °C.
+  - Level before four of the stops and falling within 20 s of them; already falling before the other four. It cools over minutes, with no step.
+  - The degree scale stays Provisional.
+- `1601:E37A`: displayed state of charge, fine steps
+  - Within 0.16 % of the app in 222 readings on four days, 64 to 80 % and 23 to 26 %, nearly all while charging.
+  - After drives: 76.09 against 76.0 % in the app, and 23.20 against 23.2 %.
+  - During drives, where the app shows whole percent, up to 0.52 % above it.
+
+#### 1635 HV battery (BECM)
+- `1635:4907` bytes 1-2: highest cell voltage
+  - Up 9 to 15 mV within a minute of 5 of 5 charge starts, down 5 to 10 mV within 6 s of 6 of 6 stops.
+  - Rest of the reply: number of the highest cell (Provisional)
+- `1635:4908` bytes 1-2: lowest cell voltage
+  - Up 9 to 13 mV within a minute of 5 of 5 charge starts, down 5 to 10 mV within 6 s of 6 of 6 stops.
+  - Rest of the reply: number of the lowest cell (Provisional)
+- `1635:DA1D`: mean cell voltage
+  - Up about 10 mV within a minute of 2 of 2 charge starts, down 5 to 6 mV at 3 of 3 stops.
+
+#### 1650, 1656 Charging (CDD, ?)
+- `1650:EE13` byte 1, `1656:EE13` byte 1: charge pilot level
+  - 9.0 V plugged in and idle, 5.9 to 6.0 V charging, near 0 with no cable.
+  - 3 of 3 charge starts and 5 of 5 stops on the first, 5 of 5 and 7 of 7 on the second.
+  - Rest of `1650:EE13`: byte 0 the pilot duty cycle and bytes 2-3 the pilot frequency (both Confirmed)
+  - Rest of `1656:EE13`: the same, and byte 4 not decoded
+- `1650:EE13` bytes 2-3, `1656:EE13` bytes 2-3: charge pilot frequency
+  - 999 and 1006 while the charger offers current, 0 when it does not.
+  - The same starts and stops as the pilot level.
+  - Rest of `1650:EE13`: byte 0 the pilot duty cycle and byte 1 the pilot level (both Confirmed)
+  - Rest of `1656:EE13`: the same, and byte 4 not decoded
+
+#### 1A01 Central electronics (CEM)
+- `1A01:DD02`: 12 V supply (0.1 V steps)
+  - 12.0 to 12.7 V with the 12 V converter off, 14.1 to 14.2 V with it on: up at the same 2 starts, down at the same 2 stops.
+
+**Leads**
+
+#### 1A01 Central electronics (CEM)
+- `1A01:4123` bytes 22-23: perhaps the odometer when the car was last parked
+  - Equal to the odometer in 116 of 116 parked snapshots, at 13 distances.
+  - In three snapshots taken on drives it read the distance at the start of that drive, 3, 6 and 7 km behind.
+  - Rest of the reply: not decoded
+
+#### 1A27, 1A28, 1A29 Seats (SMD, SMP, SMB)
+- `220A` on all three: perhaps the 12 V supply (0.1 V steps)
+  - Within 0.2 V of the Confirmed supply reading in all 118 readings, from 50 snapshots.
+
 ## 2026.12.27 - Every seat belt, every seat, the doors, the bonnet, the tailgate and the key in range
 
 27 signals Confirmed, 3 Provisional, 16 leads. No other airbag module reading followed the belts or seats, and its fault codes did not change.

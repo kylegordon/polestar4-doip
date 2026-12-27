@@ -193,7 +193,7 @@
   max_age: 21600
   bar: {min_pairs: 6, tolerance: 1, min_rises: 2, min_holds: 2, min_levels: 4}
   opened: 2026-12
-  note: the app can update some minutes after a drive.
+  note: the app can update some minutes after a drive. Graded 2026-12-27 from the app's history read by hand; this check repeats it on new exports.
 
 - id: e37a-1601-app-battery
   signal: displayed_soc_fine
@@ -203,7 +203,7 @@
   b: {outside: "app.battery_level", unit: "%"}
   bar: {min_pairs: 20, tolerance: 0.6, min_rises: 2, min_falls: 2, min_levels: 5}
   opened: 2026-12
-  note: the app shows whole percent.
+  note: the app shows tenths while charging and whole percent on drives. Graded 2026-12-27 from the app's history read by hand; this check repeats it on new exports.
 
 - id: ee07-1635-app-outside-temp
   signal: outside_temp_becm
