@@ -15,21 +15,21 @@ All 45 modules that answer on this car, with the answering DIDs listed in `did-m
 | `1213` | Rear-seat entertainment | guess |
 | `1251` | Head-up display | guess; answers physical addressing only, not `1FFF` |
 | `1301` | Mobileye SuperVision ECU | firmware string names `P417_EU` and `GAS52`; 7 camera entries (`D921`–`D927`) with 4 type codes |
-| `1314` | Dash camera | guess |
-| `1316` / `1317` | Unknown left/right pair | same hardware and delivery parts, different software parts, serials 7 apart, same DID set, very few live values (`D237` is a heartbeat log); corner sensors? (the manual certifies only one radar, so probably not radars). A used part with the same part numbers is a Polestar-branded box with a wire antenna ([siblings](siblings.md)) |
+| `1314` | Dash camera | guess; same supplier code as the part labelled DVR CAMERA ([siblings](siblings.md)) |
+| `1316` / `1317` | Unknown left/right pair | same hardware and delivery parts, different software parts, serials 7 apart, same DID set, very few live values (`D237` is a heartbeat log); perhaps in-cabin radars: a used part with the same part numbers shares its housing with one ([siblings](siblings.md)) |
 | `1344` | Front radar (Bosch F5CP12) | part numbers: a used unit's label carries this module's core and delivery part numbers and F5CP12, the one radar the manual certifies ([siblings](siblings.md)) |
 | `1601` | Vehicle dynamics / parking brake | EPB signals |
 | `1614` | Suspension | suspension feel `D90F` (C), yaw rate `D92D` (C) |
-| `1615` | Steering column lock | guess |
+| `1615` | Steering column lock | part number: a used lock box ([siblings](siblings.md)) |
 | `1631` | Front drive motor controller | `E303` = `0x4000` + motor speed in bursts while driving (scale of `1601:E3E8`; matches `1637:E303` when both motors turn, 0 when the front motor is off); speed `D003`; brake/parking-brake DIDs refuse; a US owner reads F80A `DMC2` (drive motor controller 2) |
 | `1633` | Gear stalk | stalk movement only |
 | `1635` | HV battery | SOC, pack V/I, cells |
 | `1637` | Rear inverter / e-machine | drive engaged `E307`, torque direction `E319`; `EEC4` follows power state |
 | `1650` | Charger / inlet | charge signals |
-| `1656` | Unknown, charging-related (the bulletins put the DC-DC converter in the CDD, see `1650`) | since 4.3.0 `F80A` reads `BCC1-B+ChargerCtrl1`; `EE13` reads the AC charge pilot (duty follows the charger's current limit); `4947` reads the 12 V rail in mV (as on `1635`); hardware `HX1100` |
+| `1656` | Charging controller (the bulletins put the DC-DC converter in the CDD, see `1650`) | since 4.3.0 `F80A` reads `BCC1-B+ChargerCtrl1`; `EE13` reads the AC charge pilot (duty follows the charger's current limit); `4947` reads the 12 V rail in mV (as on `1635`); hardware `HX1100` |
 | `1670` | Power steering, first channel | steering angle `3019` (= `0x3853` - 0.5614 x `1672:3019`: 0.1 °/count, right positive?); `D901` load rises at right lock, falls at left lock (C) |
 | `1672` | Steering angle | `3019` (also answers on `1670`/`1676`); a US owner reads F80A `CHCM` (chassis controller): unverified here; one unit with the gear stalk `1633` (same core part and serial) |
-| `1675` | Unknown (brake-family DIDs) | 45 of its 58 DIDs are also on `1701`; its `D901` part number is sold used as a sensor from a Polestar 4 and a Zeekr 001 (lead, [siblings](siblings.md)); config string `GE60_P03_M10_…`; OBD speed `F40D` tracks `D003`; `D941`-`D944` four wheel speeds; `FE08` follows `1701:FE08` channel 1 (brake pressure), so it looks like a received signal |
+| `1675` | Second hydraulic brake unit | part number: a used unit with its own pump and valve block ([siblings](siblings.md)); 45 of its 58 DIDs are also on `1701`; config string `GE60_P03_M10_…`; OBD speed `F40D` tracks `D003`; `D941`-`D944` four wheel speeds; `FE08` follows `1701:FE08` channel 1 (brake pressure), so it looks like a received signal |
 | `1676` | Power steering, second channel | same 50 DIDs as `1670`, sibling (not identical) part numbers; `3019`/`D900` read the same angle as `1670` within 0-2 counts (up to 4 while turning); `D901` load rises at right lock and falls at left lock on both |
 | `1691` | Second address for `1601` | answers 701 of `1601`'s 702 DIDs (`F13F` refuses here, response too long), same parts and software; first seen after the 4.3.0 update |
 | `1701` | Brake system (BSCM) | `F80A` reads `BSCM-BrakeSystem` (2026-11-12); config `BRP417EA`; brake pressure `FE08` (two pairs of words), pedal sensors `D905`/`D906` and pedal switch `2B00` (all C) |

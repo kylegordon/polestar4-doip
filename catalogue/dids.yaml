@@ -33,7 +33,7 @@
 - {did: "F121", name: manufacturer-specific identification, family: identity, note: uniform 7 bytes; same coverage as F125/F1A1/F1A5}
 - {did: "F125", name: manufacturer-specific identification, family: identity, note: uniform 7 bytes}
 - {did: "F12A", name: manufacturer-specific identification, family: identity, note: uniform 7 bytes}
-- {did: "F12B", name: manufacturer-specific identification, family: identity, note: uniform 7 bytes}
+- {did: "F12B", name: "service part number (8 digits, printed on unit labels and used by parts sellers)", family: identity, note: uniform 7 bytes}
 - {did: "F12E", name: manufacturer-specific record (count + 7-byte entries), family: identity, note: coupled to F1AE; lengths are 8+7k}
 - {did: "F1A0", name: manufacturer-specific identification, family: identity, note: uniform 8 bytes}
 - {did: "F1A1", name: manufacturer-specific identification, family: identity, note: uniform 8 bytes}

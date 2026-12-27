@@ -35,6 +35,9 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
   - Key left inside, car locked from the app: still in range 3 of 3, once for 5 min 45 s. `2400` for 8 or 9 s, 31 s after each lock.
 - `1023:D976`: key in range of the car, second copy
   - `2080`... with the key, zeros without; changed with the first copy every time.
+- Key card (read with a phone, no DID): an NXP MIFARE DESFire EV3 chip, 2 kB.
+  - One application, `FB0202`. Its name ends in the text `CCCDKAv1`, which a public code sample uses for the Car Connectivity Consortium's Digital Key, the phone key standard.
+  - Its key settings and files need authentication; none could be read.
 
 #### 1A01 Central electronics (CEM)
 - `1A01:4105`: which door, the bonnet or the tailgate is open, one byte each (0 right front, 1 left front, 2 left rear, 3 right rear, 4 bonnet, 5 tailgate)
@@ -121,22 +124,54 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 
 **Corrections**
 
+#### 1011 Telematics (TEM)
+- Module role: Confirmed (was a guess from its label).
+  - A used Neusoft unit labelled Telematics Module carries its supplier code and the next part number.
+
 #### 1023 Key system control module (BNCM)
 - Module role: Confirmed (was unverified): two of its readings follow the key.
+
+#### 1212 Audio amplifier (AUD)
+- Module role: Confirmed (was a guess from its label).
+  - A used Harman Kardon amplifier is sold under its part number.
+
+#### 1316, 1317 Unknown pair (?)
+- No wire antenna, as published before: the wire in the photo of the used part is the dismantler's tag.
 
 #### 1344 Front radar (FLR4)
 - Module role: Confirmed (was a guess from its label): the Bosch F5CP12.
   - The label on a used Polestar 4 radar ([partan.eu](https://www.partan.eu/en/catalogue/polestar-80013787-6608116989-4-2025-radarsensor_261400/)) carries this module's core and delivery part numbers and the model number F5CP12, the one radar the manual certifies.
+
+#### 1615 Steering column lock (SCL)
+- Module role: Confirmed (was a guess from its label).
+  - A used lock box with a locking bolt is sold under its part number.
+
+#### 1656 Charging controller (?)
+- Module role: a charging controller (was "charging-related").
+  - Its Confirmed charge pilot reading and its own name for itself fit, and two dismantlers sell the part as a charging communication controller.
+
+#### 1675 Second brake unit (?)
+- Module role: a second hydraulic brake unit (was unknown).
+  - A used unit with its part number has its own pump motor, valve block and electronics.
+  - The main brake unit is a separate part: master cylinder, motor and electronics in one.
 
 #### 1A21, 1A22 Rear doors (RLDM, RRDM)
 - `4019` on both is not the door lock, as published before (Confirmed, withdrawn).
   - `07` and `22` on two drives with the doors locked; `00` in seven snapshots with them unlocked.
   - The other three lock readings hold. `D90D` byte 1 can also read `ff` when locked (8 of 36).
 
+#### 1A30 Interior lighting (ILCM)
+- Module role: Confirmed (was a guess from its label).
+  - The label on a used unit carries its part number and the name ILCM.
+
 #### 1C01 Airbags (SRS)
 - Module role: Confirmed (was a guess from its label).
 
 **Leads**
+
+#### 1316, 1317 Unknown pair (?)
+- Perhaps in-cabin radars.
+  - The used part with their numbers has the same housing as another Polestar unit that its maker sells as a 60 GHz in-cabin radar. The part numbers and supplier codes differ.
 
 #### 1601 Vehicle dynamics / parking brake (VDDM)
 - `1601:E3A6` last byte: a flag that is on for about 6 s after One Pedal Drive or the speed limit warnings are changed from the steering wheel
@@ -173,6 +208,9 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 - `1A13:D90C` value `04`: another locked reading of the door handle
   - Two snapshots 15 minutes apart, both with the door locked.
 
+#### 1B61 Unknown (?)
+- `1B61:D904` holds the number A2C7705430700, in the form Continental uses, so perhaps a Continental unit.
+
 **Not found**
 
 - Steering wheel buttons, apart from Range/Performance. The unused button: nothing on 8 modules.
@@ -183,10 +221,37 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
   - All of 0000-FFFF read there: the same 20 DIDs answer as in the default session.
   - No stored fault codes, and its 60 supported codes at status 00, before and after.
 
+#### 1213 Rear seat entertainment (RSEM)
+- Extra readings in the extended diagnostic session: none.
+  - All of 0000-FFFF read there: the same 28 DIDs answer as in the default session.
+  - Fault code list identical before and after.
+
+#### 1314 Dash camera recorder (DVR 12V)
+- Extra readings in the extended diagnostic session: none.
+  - All of 0000-FFFF read there: the same 51 DIDs answer as in the default session.
+  - Fault code list identical before and after.
+
+#### 1A12 Driver door (DDM)
+- Extra readings in the extended diagnostic session: none.
+  - All of 0000-FFFF read there: 202 DIDs answer, all of them also in the default session.
+  - Stored fault codes 94 before, 38 after: the 56 that went all read status 40. None new.
+
+#### 1A27, 1A28, 1A29 Seats (SMD, SMP, SMB)
+- Extra readings in the extended diagnostic session: none.
+  - All of 0000-FFFF read there on each: the same 79, 79 and 64 DIDs answer as in the default session.
+  - The DIDs refused in the default session are refused there too: three on each front seat, two on the rear seats.
+  - Fault code lists identical before and after.
+
 #### 1A30 Interior lighting (ILCM)
 - Extra readings in the extended diagnostic session: none in the default ranges (8,191 DIDs).
   - The same 29 DIDs answer as in the default session.
   - 27 of its 28 supported fault codes read status 40 before, 00 on leaving the session and 40 again 6 seconds later, with one read unanswered in between. In 81 reads over 24 minutes later the same day, with no session change, they stayed at 40. After three drives that evening, again with no session change, all 28 read 00. No code failed or confirmed. The module is no longer on the list for that session.
+
+#### 1BB3 Left headlamp (HCML)
+- Extra readings in the extended diagnostic session: none.
+  - All of 0000-FFFF read there: the same 62 DIDs answer as in the default session.
+  - Its stored fault code list read 77 codes before and 97 two seconds after leaving the session; 20 of those read status 00 one second later. No code failed, pending or confirmed.
+  - At the next wake, with no session request, the left headlamp listed 77 stored codes and the right headlamp, which has never been sent one, 51; both listed 31 sixteen seconds later, the count in every read from 2026-12-22 to 2026-12-26. The codes at status 40 come and go by themselves as the lamps wake.
 
 ## 2026.12.26 - Battery level, charging, climate, 12 V load and high voltage confirmed from three remote tests; first full fault-code read
 

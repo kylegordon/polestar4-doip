@@ -35,6 +35,9 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   `tool/p4doip/sessions.py`.
 - Hazards: never read `1301:EE13` or `1301:EE14` (blocked); `1251` (head-up display) `D110`, `D904`, `D905`, `D992`, `D993`, `D995`-`D998` are caution (needs `--allow-caution` or
   `--paced`). Add new hazards to `catalogue/hazards.yaml` with the evidence, not to code.
+  A hazard covers the DID and the read rate that showed the problem, nothing wider (owner 2026-12-24): do not treat the rest of
+  the module, or slower reads of the same DID, as off limits without evidence. Before calling a module or DID unsafe, check
+  the log for what was read and how fast, and check the module's name in `catalogue/modules.yaml`.
 - The gateway takes one tester. Car-facing commands share the `p4-live` container name; `docker stop p4-live`
   frees it (and ends any running watch).
 - Evidence: `docs/did-map.csv` and `docs/coverage.csv` are generated with `./p4 didmap`. Do not
@@ -79,6 +82,8 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   with a `Rest of the reply:` sub-bullet giving the other bytes' signals with their grades at that release, or "not
   decoded" (a bullet covering several DIDs writes `Rest of <code>:` for each); leave it out when the bullet already
   covers every byte. No signal codes inside paragraphs; sub-bullets name other signals in words. Every confirmed or changed signal in the release gets its own bullet.
+  Evidence sub-bullets give data only (owner 2026-12-26): counts, values and what changed with what, not how the test was run
+  or prompted.
 - Before every push: `scripts/prepublish-check.sh` (run it after `git add` and the commit: it checks the index and
   history, not the working tree), the tests (`./p4 test`, or `pytest tool/tests` on a
   host) and, after code changes, `ruff check tool/p4doip web scripts`, `mypy tool/p4doip`,

@@ -6,8 +6,8 @@ help name or check modules on this car, and our findings may help their owners i
 sibling cars and every shared part found so far, with how strong each link is.
 
 **Same part** means a matching part number. **Hint** means a weaker link, such as a matching part family or a
-supplier filing for another brand; it is a lead to check, not a finding. Nothing here changes a module's
-status in [`catalogue/modules.yaml`](../catalogue/modules.yaml) on its own.
+supplier filing for another brand; it is a lead to check, not a finding. Hints change no module's
+status in [`catalogue/modules.yaml`](../catalogue/modules.yaml); a matching part number on a photographed unit can.
 
 ## Sibling cars
 
@@ -32,30 +32,47 @@ so treat those labels as unchecked.
 | NFC reader, Marquardt GR3 | Lotus | hint | filed with the FCC as "Lotus NFC Reader" ([IYZGR3](https://fccid.io/IYZGR3)) |
 | UWB anchors, Marquardt GU1 | Geely | hint | filed as "Geely UWB module" ([IYZGU1](https://fccid.io/IYZGU1)) |
 
-### `1675`: a Bosch sensor part
+### Part numbers matched to used parts
 
-The part number in `1675:D901` is sold used as a Bosch sensor: the label in the listing photos reads Bosch
-`0 265 011 171`, with a two-hole mount, an orientation arrow and a four-pin plug. Dismantlers call it an
-acceleration sensor or a speed sensor. Bosch's `0 265 0…` numbers cover chassis sensors such as yaw-rate
-and acceleration sensors; this exact number was not found in a Bosch catalogue. That made `1675` look like an inertial sensor
-(inference), but it is weaker now (2026-12-18): this part is not the unit's own core or delivery part, 45 of
-`1675`'s 58 DIDs are also on the brake system module `1701`, and none of its DIDs looked like an inertial
-reading in about 30 reads at a standstill (weak evidence: most drives watched only six of its DIDs).
-The listing stays a lead.
+Checked 2026-12-27 against dismantlers' photos and listings. `F12B` is the 8-digit service number printed on most unit
+labels and used by sellers; `F1AB` is the 10-digit number beside it.
 
-That does not fit the readings decoded so far: `1675:FE08` follows the brake pressure on `1701` (r 0.988 on a
-drive), not the car's deceleration (r -0.26 against `1601:2B11`), and stays high while the car is held on
-the brake. So `FE08` and `D941` look like signals `1675` receives from other modules, not its own
-measurements, and their "not available" values (`7fff`, `ffff`) would then mean the input is missing
-(inference). See [`findings.md`](findings.md#1675-unknown-brake-family-dids).
+| Module | `F1AB` / `F12B` | The used part | Settles |
+|---|---|---|---|
+| `1011` | 6608226966 / 80029407 | [label](https://www.partan.eu/en/catalogue/polestar-6608226967-80029406-111003-240701-4-2025-interface-box-control-unit-bluetooth_279971/) 6608226967 / 80029406, supplier 111003, Neusoft, "Telematics Module" | telematics (next number, same supplier code) |
+| `1012` | 6608030450 / 80009201 | [finned box](https://www.partan.eu/en/catalogue/polestar-6608030450-4-2025-control-unit_262724/) with one camera socket | not enough to confirm driver monitoring |
+| `1212` | 6608194830 / 80020453 | [amplifier](https://www.partan.eu/en/catalogue/polestar-p6608194830-4-2025-audio-amplifier_280085/) by Harman, marked harman/kardon | audio amplifier |
+| `1251` | 6608130135 / 80016877 | [head-up display](https://www.partan.eu/en/catalogue/polestar-80011345-2305050050-p66080900936-4-2025-control-unit-for-front-windshield-projection-heads-up-display_260370/) with another number (left-hand drive), same supplier code 512035 | not confirmed |
+| `1314` | 6608153219 / 80016634 | [control box](https://www.partan.eu/en/catalogue/polestar-6608153219-80016634-4-2025-control-unit_280095/), supplier 210518, the code on the [camera](https://www.partan.eu/en/catalogue/polestar-8889021213-4-2025-camera_262350/) labelled DVR CAMERA | supports the dash camera recorder |
+| `1615` | 8893949919 / 80003588 | [lock box](https://www.partan.eu/en/catalogue/polestar-p8893949919-80003588-4-2025-steering-lock_262750/) with a locking bolt | steering column lock |
+| `1656` | 6608177203 / 80019641 | [control box](https://www.partan.eu/en/catalogue/polestar-6608177203-80019641-4-2025-control-unit_280102/), supplier 755027; sold as an EVCC by two dismantlers ([one](https://finndel.no/delinfo.aspx?f=760&dnr=357373), [two](https://finndel.no/delinfo.aspx?f=750&dnr=77371)) | charging controller, with its own readings |
+| `1675` | 6608138048 / 80016109 | [hydraulic unit](https://www.partan.eu/en/catalogue/polestar-6608138048-80016109-4-2025-control-unit-abs-hydraulic_280124/) with pump motor, valve block and electronics | second brake unit |
+| `1701` | 6608201462 / 80020942 | [master cylinder](https://www.partan.eu/en/catalogue/polestar-80020942-p6608201462-4-2025-brake-master-cylinder_280541/) with motor and electronics, label ending IBC | main brake unit |
+| `1A30` | 6608160771 / 80018947 | [label](https://www.partan.eu/en/catalogue/polestar-80018947-p6608160771-4-2025-control-unit_280270/) reads ILCM | interior lighting |
 
-### `1316`/`1317`: a Polestar-branded radio unit
+No listing was found for `1213`, `1301` or `1B61`.
 
-A Norwegian dismantler sells a part from a Polestar 4 whose label carries the same hardware and delivery
-part numbers as `1316`/`1317` (6608445312, 6608445525). The label says Polestar (not a supplier), with
-CE, RCM and FCC marks but no FCC ID, and the unit has a wire antenna. The dismantler lists it as an electric
-tailgate control unit; that may only be where it was fitted, since this car's tailgate controller is `1A15`
-with different parts. What it does is still open.
+### `1675`: a second brake unit, and a Bosch sensor part
+
+The unit itself is the hydraulic brake unit in the table above. The part number in `1675:D901` is another part: a
+Bosch sensor, label `0 265 011 171`, with a two-hole mount, an orientation arrow and a four-pin plug. Dismantlers call
+it an acceleration sensor or a speed sensor. This exact number was not found in a Bosch catalogue.
+
+`1675:FE08` follows the brake pressure on `1701` (r 0.988 on a drive), not the car's deceleration (r -0.26 against
+`1601:2B11`), and stays high while the car is held on the brake. See [`findings.md`](findings.md#1675-second-brake-unit).
+
+### `1316`/`1317`: a Polestar-branded unit, perhaps an in-cabin radar
+
+A Norwegian dismantler sells [a part](https://finndel.no/delinfo.aspx?f=805&dnr=637808) from a Polestar 4 whose label carries the same hardware and delivery
+part numbers as `1316`/`1317` (6608445312, 6608445525) and their service number 80048582. The label says Polestar, supplier
+571142, with CE, RCM and FCC marks but no FCC ID. It is listed as an electric tailgate control unit, but this car's
+tailgate controller is `1A15` with different parts.
+
+Its housing (size, plug, mounting tab and clips) looks the same as [another Polestar unit](https://www.partan.eu/en/catalogue/polestar-80017593-4-2025-control-unit_280349/), 80017593, made by WHST,
+model STA60-4. WHST sells that model as a [60 GHz in-cabin radar](https://en.whst.com/products_details/1330098408903036928.html) that detects people left in the car. The part numbers
+and supplier codes differ, so this is a hint, not an identification.
+
+**Correction (2026-12-27)**: this page said the unit has a wire antenna. The wire in the photo is the dismantler's tag.
 
 ### `1344`: the Bosch front radar
 

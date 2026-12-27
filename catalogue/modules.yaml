@@ -5,35 +5,35 @@
 # role: usual meaning of that label.
 # status: confirmed = behaviour checked on this car; unverified = label only; unknown = no label anywhere.
 - {addr: "1001", label: VGM, role: "gateway (the DoIP entity: answers routing activation and routes every request); its own FD03 build string starts GEA2VGMP, and Polestar TJ 37280 calls the Polestar 4 gateway VGM, Vehicle Gateway Module", status: confirmed}
-- {addr: "1011", label: TEM, role: telematics, status: unverified}
+- {addr: "1011", label: TEM, role: "telematics: a used Neusoft unit labelled Telematics Module carries this module's supplier code (F18A 111003) and the part numbers one below its own", status: confirmed}
 - {addr: "1012", label: DMM, role: driver monitoring, status: unverified}
 - {addr: "1015", label: WAM, role: "park assist (parking sensor distances B112-B121; B113 and B117 C, the rest P; software PAS_V2.8.2) and, from its own strings, the surround-view cameras (camera view not tested); WAM = Wide Angle vision Module per a Volvo technical bulletin", status: confirmed}
 - {addr: "1023", label: BNCM, role: "key system control module by Marquardt (model GE1, FCC ID IYZGE1); reports F197 BNCM and F18A MARQUARDT, which match the manual's key system certification", status: confirmed}
 - {addr: "1201", label: IHU, role: infotainment (park D938), status: confirmed}
 - {addr: "1202", label: TVM, role: camera/vision, status: unverified, note: "same physical unit as 1201 (same core part and serial)"}
-- {addr: "1212", label: AUD, role: audio amplifier, status: unverified}
+- {addr: "1212", label: AUD, role: "audio amplifier: a used Harman Kardon amplifier is sold under this module's delivery part number", status: confirmed}
 - {addr: "1213", label: RSEM, role: rear seat entertainment, status: unverified}
 - {addr: "1251", label: HUD, role: head-up display, status: unverified, note: answers a physical address scan but not the 1FFF broadcast}
 - {addr: "1301", label: ADCU3, role: Mobileye SuperVision driver assistance (never read EE13 or EE14), status: unverified}
 - {addr: "1314", label: DVR 12V, role: dash camera recorder, status: unverified}
-- {addr: "1316", label: "?", role: "?", status: unknown, note: "pair with 1317 (same HW 6608445312 and delivery part, different software parts, serials 7 apart); radar guess weakened: the manual certifies only one radar; D237 is a heartbeat log"}
-- {addr: "1317", label: "?", role: "?", status: unknown, note: "pair with 1316; the part is a Polestar-branded unit with a wire antenna (docs/siblings.md)"}
+- {addr: "1316", label: "?", role: "?", status: unknown, note: "pair with 1317 (same HW 6608445312 and delivery part, different software parts, serials 7 apart); lead: an in-cabin radar, since the part has the same housing as a Polestar unit whose maker sells it as one (docs/siblings.md); D237 is a heartbeat log"}
+- {addr: "1317", label: "?", role: "?", status: unknown, note: "pair with 1316; the part is a Polestar-branded unit with CE, RCM and FCC marks (docs/siblings.md)"}
 - {addr: "1344", label: FLR4, role: "front radar, Bosch F5CP12: the label on a used Polestar 4 unit carries this module's core and delivery part numbers and the model number F5CP12, the one radar the manual certifies (front centre)", status: confirmed}
 - {addr: "1601", label: VDDM, role: vehicle dynamics / parking brake, status: confirmed}
 - {addr: "1614", label: SUM, role: suspension (chassis mode D90F), status: confirmed}
-- {addr: "1615", label: SCL, role: steering column lock, status: unverified}
+- {addr: "1615", label: SCL, role: "steering column lock: a used lock box with a locking bolt is sold under this module's delivery part number", status: confirmed}
 - {addr: "1631", label: BCM, role: "front drive motor controller: E303 = 0x4000 + motor speed (about 83 counts per km/h, the scale of 1601:E3E8) in bursts while driving, matches the rear inverter's 1637:E303 (rear motor speed) at a ratio of about 1.0 when both motors turn, and reads 0 when the front motor is off; vehicle speed D003; brake and parking-brake DIDs refuse", status: confirmed, note: "the BCM label traces back to this project's first note and does not match the measured role; every one of 1637's 93 DIDs is also on 1631"}
 - {addr: "1633", label: EGSM, role: "gear stalk: reports each push towards R and towards N or D (D914, D915, D919, DA03), not the selected gear", status: confirmed}
 - {addr: "1635", label: BECM, role: HV battery, status: confirmed}
 - {addr: "1637", label: IEM, role: rear inverter / e-machine (drive engaged E307, torque direction E319, rear motor speed E303), status: confirmed}
 - {addr: "1650", label: CDD, role: "charger and charge inlet; per Polestar TJ 37772 the CDD (Charger and DCDC Module) also holds the DC-DC converter", status: confirmed}
-- {addr: "1656", label: "?", role: "charging-related: F80A reads BCC1-B+ChargerCtrl1 (since 4.3.0); EE13 carries the AC charge pilot (duty follows the charger's current limit); 4947 reads the 12 V rail in mV; D110 a second 12 V reading, about 0.1 V above 4947; hardware string HX1100", status: confirmed, note: "answers 52 DIDs on 4.3.0, 37 on 4.2.11 (the F4xx and F8xx DIDs refused before the update)"}
+- {addr: "1656", label: "?", role: "charging-related: F80A reads BCC1-B+ChargerCtrl1 (since 4.3.0); EE13 carries the AC charge pilot (duty follows the charger's current limit); 4947 reads the 12 V rail in mV; D110 a second 12 V reading, about 0.1 V above 4947; hardware string HX1100; two dismantlers sell the part as an EVCC, a charging communication controller (docs/siblings.md)", status: confirmed, note: "answers 52 DIDs on 4.3.0, 37 on 4.2.11 (the F4xx and F8xx DIDs refused before the update)"}
 - {addr: "1670", label: PSCM, role: "power steering, first channel (3019 = 0x3853 - 0.5614 x 1672:3019, opposite sign; D901 load rises at right lock and falls at left lock)", status: confirmed}
 - {addr: "1672", label: SAS, role: "steering angle (3019 also on 1670/1676; a US owner reads F80A CHCM, chassis controller)", status: confirmed, note: "same physical unit as 1633 (same core part and serial)"}
-- {addr: "1675", label: "?", role: "unknown; reports the four wheel speeds (D941-D944) and brake pressure words that track 1701 pair 1 (FE08); 45 of its 58 DIDs are also on 1701, including five rare ones, so it is brake-family software; what the unit is, is not known (the D901 part listing is a lead in docs/siblings.md)", status: confirmed}
+- {addr: "1675", label: "?", role: "second hydraulic brake unit; reports the four wheel speeds (D941-D944) and brake pressure words that track 1701 pair 1 (FE08); 45 of its 58 DIDs are also on 1701, including five rare ones, so it is brake-family software; a used unit with this module's delivery part number is a hydraulic brake unit with its own pump motor and valve block, separate from 1701 (docs/siblings.md)", status: confirmed}
 - {addr: "1676", label: "?", role: "power steering, second channel (same DID set as 1670; 3019/D900 read the same angle within 0-2 counts, up to 4 while turning; D901 load rises at right lock and falls at left lock, on both)", status: confirmed, note: "sibling part numbers to 1670 (F1AE 6608507905-07 vs 6608507908-10), same F1AB delivery part"}
 - {addr: "1691", label: "?", role: "a second address for 1601: answers the same DIDs (701 of its 702; F13F refuses here, response too long) with the same parts and software, the same serial in the ED20/EDA0 identity block, and the same slow-changing state in each of the eleven snapshots that read both (to 2026-12-18)", status: confirmed, note: "its charger voltage reading stepped with 1601's at all four marked high-voltage steps on 2026-12-22; first seen 2026-11-22 after the 4.3.0 install; does not answer the 1FFF broadcast, so it may have been there before"}
-- {addr: "1701", label: BSCM, role: "brake system (F80A reads BSCM-BrakeSystem, 2026-11-12)", status: confirmed}
+- {addr: "1701", label: BSCM, role: "brake system (F80A reads BSCM-BrakeSystem, 2026-11-12): the brake master cylinder, its motor and its electronics in one unit, from a used part with this module's delivery part number", status: confirmed}
 - {addr: "1A01", label: CEM, role: central electronics / body, status: confirmed}
 - {addr: "1A11", label: CCM, role: climate, status: confirmed}
 - {addr: "1A12", label: DDM, role: driver door (right front), status: confirmed}
@@ -44,8 +44,8 @@
 - {addr: "1A27", label: SMD, role: driver seat, status: confirmed}
 - {addr: "1A28", label: SMP, role: passenger seat, status: confirmed}
 - {addr: "1A29", label: SMB, role: rear seats (heating, recline), status: confirmed}
-- {addr: "1A30", label: ILCM, role: interior lighting, status: unverified}
-- {addr: "1B61", label: "?", role: "?", status: unknown, note: "first seen 2026-11-22 after the 4.3.0 install (does not answer the 1FFF broadcast, so it may have been there before); 29 DIDs, its own part numbers; F120 has the layout every other module uses for a part number (four bytes of digits, a space, AA): 31345452 AA (the four bytes read as text spell 14TR, as published before 2026-12-15)"}
+- {addr: "1A30", label: ILCM, role: "interior lighting: the label on a used unit carries this module's delivery part number and the name ILCM", status: confirmed}
+- {addr: "1B61", label: "?", role: "?", status: unknown, note: "first seen 2026-11-22 after the 4.3.0 install (does not answer the 1FFF broadcast, so it may have been there before); 29 DIDs, its own part numbers; F120 has the layout every other module uses for a part number (four bytes of digits, a space, AA): 31345452 AA (the four bytes read as text spell 14TR, as published before 2026-12-15); D904 holds a number in the A2C form Continental uses, A2C7705430700, so perhaps a Continental unit"}
 - {addr: "1BB3", label: HCML, role: left headlamp, status: confirmed}
 - {addr: "1BB4", label: HCMR, role: right headlamp, status: confirmed}
 - {addr: "1C01", label: SRS, role: airbags, status: confirmed}

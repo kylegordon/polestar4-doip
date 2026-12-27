@@ -54,6 +54,32 @@ When they do apply, they replace the contributor rules. The shared rules in `AGE
     push checks still run. Code changes and any edit to `catalogue/hazards.yaml` keep the full review.
   - Tests: the full `./p4 test` runs once before a car-facing command, a laptop sync or a push, not after each edit.
   - Batch shell work: combine searches and reads into one call rather than many single `grep`/`sed` calls.
+  - Session ends (owner 2026-12-27, after asking "can I clear?" seven times in four days and sessions of 1,375 and 739
+    turns): at every job boundary say, without being asked, whether the session can be cleared and name anything that
+    lives only in it (scheduled checks, monitors, background jobs). A job handed to a new session gets
+    `local/handover-<day>.md`, which names the memories and `NEXT.md` blocks to read first.
+- Whole job (owner 2026-12-23): do all of what was asked, including the obvious next step, and report after. Never end a
+  reply with an offer to do that step. Ask only for an owner decision or an action at the car.
+- Reminders (owner 2026-12-26): a reminder is the task in one line, with no preamble about permissions, times or context.
+  When one is created, say where it is stored. Raise every open "Remind:" memory at session start and after each drive
+  report, and delete the memory when the task is done.
+- Guards outlive sessions (owner 2026-12-27): a battery floor, hard stop or other limit the owner sets runs on the in-car
+  laptop (a unit like `p4-charge-guard`), never only as a check scheduled inside a session. Standing battery floor for
+  all unattended work on an unplugged car: 25 % (`1601:E4A1`, or the Home Assistant battery level with its age checked).
+  Check before every wake; no wake at 27 % or below; at 25 % stop all scans and watches and let the car sleep. The owner
+  can set another floor for one night.
+- This PC's network (owner 2026-12-26: turning Tailscale on cut all access): never change Tailscale, VPN, routes or exit
+  nodes on the owner's PC without asking, and read the saved settings before proposing a change.
+- Owner actions while away from the terminal (owner 2026-12-24): when the owner must do something (plug in, a step at the
+  car) and is not at the keyboard, send a Home Assistant phone notification and repeat it every 10 minutes, each replacing
+  the last, until a reading shows it done. "later" from the owner stops them. Optional steps get three at most. News
+  that needs no action is one ordinary notification.
+- Laptop suites (owner 2026-12-27, replaces the 2026-12-26 rule to wait for a yes): update the monitoring groups on the
+  in-car laptop as you see fit, without asking, and report the changes at the end of each analysis: what was added, moved
+  or dropped, why, and what it displaces. This covers which known DIDs are watched and when; the gated modules (`GATED` in
+  `run.sh`), hazards, `1301`, session changes and the battery floor keep their own rules.
+  Drive recordings start when the driver sits down or picks a gear (`1A01:20A8`, `1601:E4A9`; `wait_in` in
+  `powerlim.sh`), never at a clock time.
 - Commit straight to `main`, one coherent change at a time; stage the whole tree (`git add -A`) so a docs
   migration cannot leave replacements untracked.
 - Public site, here:
@@ -69,6 +95,10 @@ When they do apply, they replace the contributor rules. The shared rules in `AGE
   (owner 2026-12-21: four vent counters already had two clean marked rounds in the 2026-12-20 log, hidden by whole-log counts at 7 s reads). One simple step at a
   time; if the car cuts a test short (auto-P, sleep), offer to redo it at once. When a candidate is one or
   two passes from C, go straight into the extra passes. Never suggest ending the session.
+  Every test at the car runs by spoken steps (`scripts/prompts.sh`) without being asked (owner 2026-12-26): one action per
+  step, the next step as soon as the watched reading changes, timers only as a fallback, and never an unconfirmed press
+  logged. Tell the owner every few minutes what the readings have picked up so far. Name seats and doors by side as well
+  as role: the car is right-hand drive, so front right is the driver (`1A27`) and front left the passenger (`1A28`).
   After every marked step, count each candidate DID's marked changes in each direction. A step where the DID was already
   at the target is not a change. Before the owner finishes or pauses, ask for the exact step that any candidate still
   lacks (2026-12-20: `1A11:D961` was already left at the round 2 "all left" mark, so it stayed P and needed another trip to the car).
@@ -102,9 +132,12 @@ When they do apply, they replace the contributor rules. The shared rules in `AGE
   (3) remote climate on, then off once the gateway answers. Mark each step, and tell the owner which methods worked or
   failed. Do not ask the owner to open a door, unlock or press the key.
 - Load tests: to put a known load on the car (for example while charging), the agent may use Home Assistant's car
-  controls without asking: remote climate on, climate target temperature to its maximum, and the seat and
-  steering-wheel heaters to their highest level. Mark each change with `./p4 mark` (or in the session log), change one
+  controls without asking: remote climate on, climate target temperature to its maximum, and the seat
+  heaters to their highest level. Mark each change with `./p4 mark` (or in the session log), change one
   thing at a time when the step itself is the evidence, and restore every setting afterwards.
+  A load counts only once the car's own reading shows it running, whatever Home Assistant reports (owner 2026-12-22). Set
+  seat heater levels before climate starts. Do not use the steering wheel heater as a remote load: it has never
+  registered on `1A01:EE71` from Home Assistant.
 - Owner's time: hands-on tests are one stimulus per test (confirmation comes from later drive data); tests the agent
   can run remotely (wallbox stop/start or current steps from Home Assistant, parked reads) get both passes, the second
   in reverse order, in the same session, then settings restored and one report. Do not count on marks from the owner
@@ -118,7 +151,7 @@ When they do apply, they replace the contributor rules. The shared rules in `AGE
 - Spoken announcements (owner 2026-12-26): whenever a new watch suite, scan, test or mode is created, or one is renamed, give it a
   spoken line in the same piece of work, without being asked: add it to `scripts/announce/phrases.txt` (short, plain words, never
   a reading, place or identifier), run `scripts/announce-render.sh`, copy `phrases.txt` and `local/announce/wav/` to the in-car
-  laptop (`rsync -a --delete` for the recordings) and have the script call `scripts/announce.sh` with exactly that line. Remove
+  laptop (`rsync -a --delete` for the recordings) and have the script call `scripts/announce.sh` with exactly that line. A watch's line names its group and what it reads ("Brake group. Pedal, pressure and temperature."), not only that a watch started (owner 2026-12-27). Remove
   the line when the watch is retired. A line missing from the list is logged, not spoken: check `local/announce/announce.log`.
 - Before every unattended drive, pick the scan and watch candidates yourself: open checks and leads, P signals one
   or two passes from C, and every open module-identity guess (poll the candidate's known DIDs next to the module it

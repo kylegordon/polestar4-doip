@@ -13,6 +13,66 @@
 # session: the same 20 DIDs answer as in the default session, none only there. No stored fault codes and the 60
 # supported codes at status 00 before and after.
 #
+# Approved together by the owner on 2026-12-26, to be tried in this order, one at a time, parked, each only after the
+# one before came back clean (session left, fault codes unchanged, module still answering). Results go next to each.
+- {module: "1A29", approved: "owner 2026-12-26",
+   why: "rear seats: parked, after 1212 came back clean; has DIDs refused in the default session"}
+# 1A29, first try 2026-12-27: 10 03 accepted, back to session 01 on 10 01. All of 0000-FFFF read in the extended
+# session: the same 64 DIDs answer as in the default session, none only there. F1F3 and FD05 are refused there too (NRC 22);
+# D005 (415 bytes in the default session) went unanswered. Fault code list identical before
+# and after.
+- {module: "1A27", approved: "owner 2026-12-26",
+   why: "driver seat: parked, after 1212 came back clean; has DIDs refused in the default session"}
+# 1A27, first try 2026-12-27: 10 03 accepted, back to session 01 on 10 01. All of 0000-FFFF read in the extended
+# session: the same 79 DIDs answer as in the default session, none only there. F1F3, F1F6 and FD05 are refused there too
+# (NRC 22); D005 (415 bytes in the default session) went unanswered. Fault code list identical before
+# and after.
+- {module: "1A28", approved: "owner 2026-12-26",
+   why: "passenger seat: parked, after 1212 came back clean; has DIDs refused in the default session"}
+# 1A28, first try 2026-12-27: 10 03 accepted, back to session 01 on 10 01. All of 0000-FFFF read in the extended
+# session: the same 79 DIDs answer as in the default session, none only there. F1F3, F1F6 and FD05 are refused there too
+# (NRC 22); D005 (415 bytes in the default session) went unanswered. Fault code list identical before
+# and after.
+- {module: "1213", approved: "owner 2026-12-26",
+   why: "rear seat entertainment: parked, after 1212 came back clean"}
+# 1213, first try 2026-12-27: 10 03 accepted, back to session 01 on 10 01. All of 0000-FFFF read in the extended
+# session: the same 28 DIDs answer as in the default session, none only there. Four reads went unanswered (19F3, 9B3A,
+# 9B78, CA5B; none answers in the default session). Fault code list identical before
+# and after.
+- {module: "1314", approved: "owner 2026-12-26",
+   why: "dash camera recorder: parked, after 1212 came back clean"}
+# 1314, first try 2026-12-27: 10 03 accepted, back to session 01 on 10 01. All of 0000-FFFF read in the extended
+# session: the same 51 DIDs answer as in the default session, none only there. Four reads went unanswered (D005, D006,
+# D007, D98A; none answers in the default session). Fault code list identical before
+# and after.
+- {module: "1BB3", approved: "owner 2026-12-26",
+   why: "left headlamp: parked, after 1212 came back clean"}
+# 1BB3, first try 2026-12-27: 10 03 accepted, back to session 01 on 10 01. All of 0000-FFFF read in the extended
+# session: the same 62 DIDs answer as in the default session, none only there. No fault code failed, pending or
+# confirmed (statuses 00, 40 and 50 only), but the lists differed: 77 stored before, 97 two seconds after the leave,
+# and 20 of those read 00 one second later. The series stopped here by its own rule. A reads-only check at the next wake
+# (2026-12-27 09:18, no session request) showed the same on both headlamps: 77 stored on 1BB3 and 51 on 1BB4, which
+# has never been sent a session request, and 31 on each 16 seconds later, the count in every read from 2026-12-22
+# to 2026-12-26. So the status 40 codes come and go by themselves as the lamps wake. 1BB3 stays listed.
+# 1BB4 and the six after it were not reached and keep their approval.
+- {module: "1BB4", approved: "owner 2026-12-26",
+   why: "right headlamp: parked, after 1212 came back clean"}
+- {module: "1A11", approved: "owner 2026-12-26",
+   why: "climate: parked, after 1212 came back clean"}
+- {module: "1A15", approved: "owner 2026-12-26",
+   why: "tailgate: parked, after 1212 came back clean"}
+- {module: "1A12", approved: "owner 2026-12-26",
+   why: "driver door: parked, after 1212 came back clean"}
+# 1A12, first try 2026-12-27: 10 03 accepted, back to session 01 on 10 01. All of 0000-FFFF read in the extended
+# session: 202 DIDs answer, all of them also in the default session; D960 went unanswered. Stored fault codes 94
+# before and 38 after: the 56 that went all read status 40 (test not completed) before; none new, none changed.
+- {module: "1A13", approved: "owner 2026-12-26",
+   why: "passenger door: parked, after 1212 came back clean"}
+- {module: "1A21", approved: "owner 2026-12-26",
+   why: "left rear door: parked, after 1212 came back clean"}
+- {module: "1A22", approved: "owner 2026-12-26",
+   why: "right rear door: parked, after 1212 came back clean"}
+#
 # Taken off the list:
 # 1A30 (interior lighting), approved by the owner and tried 2026-12-26, default ranges only: 10 03 accepted, back
 # to session 01 on 10 01, the same 29 DIDs answer, none only there. 27 of its 28 supported fault codes read status 40

@@ -3,10 +3,19 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-27 - Drives, key and part numbers
+
+- `catalogue/signals.yaml`: `rear_door_lock_4019` removed (not the lock); `lock_state_d960` P to C; new P `vehicle_speed_doors`.
+- `catalogue/modules.yaml`, `catalogue/hardware.yaml`, `docs/siblings.md`: module roles and parts checked against used-part listings.
+
+## 2026-12-27 - Key card
+
+- `catalogue/hardware.yaml`, `docs/findings.md`: the key card's chip and application.
+
 ## 2026-12-26 - Extended diagnostic session scan
 
 - `./p4 xscan MODULE`: scans one module in the extended diagnostic session and lists the DIDs that answer only there. This is the tool's one request that is not a read (`10 03`, and `10 01` to return). Parked only; fault codes saved before and after; the session is checked after every 100 DIDs; results in `runs/<date>/ext-<module>.jsonl`, outside the DID map.
-- `catalogue/sessions.yaml`: the modules it may be used on (`1212`; `1A30` was tried and taken off, see the file). `tool/p4doip/sessions.py` holds the never-list, for modules that proved dangerous or unreliable: only the driver assistance computer (`1301`).
+- `catalogue/sessions.yaml`: the modules it may be used on (listed in the file with the result of each first try; `1A30` was tried and taken off). `tool/p4doip/sessions.py` holds the never-list, for modules that proved dangerous or unreliable: only the driver assistance computer (`1301`).
 - `tool/p4doip/client.py`: session requests have their own check and cannot pass the ordinary read path or reach a broadcast address.
 
 ## 2026-12-26 - Belts, seats and bonnet graded
