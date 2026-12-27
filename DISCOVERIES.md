@@ -79,7 +79,8 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
   - Rest of the reply: not decoded
 - `1023:D965`: key in range of the car
   - `fc00` no key, `2000` then `2400` within 2 to 3 s when it arrives.
-  - 5 of 5 approaches, 9 to 38 s before the unlock; 4 of 4 departures, 9 to 75 s after the last lock.
+  - 11 of 11 arrivals and 10 of 10 departures with the second copy. 8 arrivals were followed by an unlock, 3 to 38 s later; the last departure came 9 to 75 s after the lock.
+  - `2400` to `2000` within 2 s of the gear leaving P (4 of 4), back to `2400` within 1 s of the first door opening after the drive (4 of 4).
   - 38 of 38 snapshots fit: 18 in use, 20 left parked.
 - `1023:D976`: key in range of the car, second copy
   - `2080`... with the key, zeros without; changed with the first copy at every approach and departure.
@@ -91,9 +92,16 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 
 **Stronger, still Provisional**
 
+#### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:988D`: motor and battery cooling loops separate (100) or joined (0), probably a valve
+  - The change to 0 caught for the first time, 3 of 3: the battery cooling loop warmed by 5 to 8 °C within 30 s.
+  - Back to 100, 4 of 4: the battery cooling loop cooled by 2 to 4 °C within 30 s.
+
 #### 1635 HV battery (BECM)
 - `1635:489E`: discharge power limit
-  - Six full-throttle pulls: battery power peaked at 391 to 407 kW, with the limit at 409.5 to 413 kW. No sample above it (179 over 200 kW).
+  - 75 to 72 % charge: limit 409.5 to 413 kW, six pulls peaked at 391 to 407 kW.
+  - 49 to 45 % charge: limit 346 to 358 kW, six pulls peaked at 331 to 354 kW.
+  - No sample above the limit (381 over 200 kW).
   - 407 kW is the highest battery power logged so far.
 
 **Corrections**
@@ -123,7 +131,7 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 #### 1A30 Interior lighting (ILCM)
 - Extra readings in the extended diagnostic session: none in the default ranges (8,191 DIDs).
   - The same 29 DIDs answer as in the default session.
-  - 27 of its 28 supported fault codes read status 40 before, 00 on leaving the session and 40 again 6 seconds later, with one read unanswered in between. In 81 reads over 24 minutes later the same day, with no session change, they stayed at 40. No code failed or confirmed. The module is no longer on the list for that session.
+  - 27 of its 28 supported fault codes read status 40 before, 00 on leaving the session and 40 again 6 seconds later, with one read unanswered in between. In 81 reads over 24 minutes later the same day, with no session change, they stayed at 40. After three drives that evening, again with no session change, all 28 read 00. No code failed or confirmed. The module is no longer on the list for that session.
 
 ## 2026.12.26 - Battery level, charging, climate, 12 V load and high voltage confirmed from three remote tests; first full fault-code read
 

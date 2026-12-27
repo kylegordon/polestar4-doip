@@ -500,6 +500,8 @@
 # pack both apply, so the cause of the drop is not separated.
 # 489E against pack power (4802 x 497C): six full-throttle pulls on 2026-12-26, 16:25 to 16:33 (watch-powerlim.log, 179 samples over 200 kW): peaks of 391, 393, 401, 407,
 # 403 and 396 kW with 489E at 409.5 to 413.0 kW, 95.5 to 98.9 % of it; no sample above it. Power held within 5 % of the peak for 1 to 5 s, and the peaks did not follow the limit. P.
+# 2026-12-27, 00:25 to 00:31, charge 49 to 45 % in the app (75 to 72 % the day before), 202 samples over 200 kW: 489E 346 to 358 kW, and six pulls peaked at 335, 331, 341, 334, 354 and 343 kW,
+# 95.1 to 99.8 % of it; no sample above it. Highest current 956 A (1045 A the day before). The ceiling came down with the reading. From the logs only: P.
 - {id: discharge_power_limit_kw, module: "1635", did: "489E", name: Discharge power limit, type: u, scale: 0.000001, unit: " kW", confidence: P,
    examples: [{raw: "1755d0e0", value: 391.5}]}
 # 4947: C by the 2026-12-18 step test above, on both modules. 1635 read about 0.25 V below the meter at 14.2 V; 1656 about 0.1 V low.
@@ -1257,7 +1259,8 @@
 # above EE9A, up within seconds under load.
 # 1601 988D against 413A in steady stretches of drive watches: 100 with 413A at 390 (255 samples, 20 logs) and 0 with it at 700 (158, 14 logs), no
 # exception; it went 0 -> 100 within about 1 s of 413A leaving 700 at 4 of 4 changes (2026-11-15 twice, 2026-12-10 twice). 100 in all 47 parked snapshots,
-# also with 413A at 90. The change to 0 has not been caught, and 988D and 4804 were never in one log: P. 413A has several levels and surges, so it reads
+# also with 413A at 90. Three drives 2026-12-26 22:02 to 2026-12-27 00:37 (one log with 988D, 413A and 4804): 100 -> 0 three times, 2 to 3 s after 413A reached 700, and 4804 rose 5 to 8 C within 30 s;
+# 0 -> 100 four times in the same second as 413A leaving 700, and 4804 fell 2 to 4 C within 30 s. No marked step: P. 413A has several levels and surges, so it reads
 # more like a pump level and 988D like the two-position valve.
 # 1635 4804 - 50: within 2.5 C of the pack mean (491B) in parked snapshots, 4 to 27 C on drives while the pack mean moved 0.5 C in a 5 min watch.
 - {id: heat_pump_temp_4a28, module: "1601", did: "4A28", name: "Heat pump temperature, hot side (second of two)", type: u, scale: 0.1, add: -40, unit: " C", confidence: P,
@@ -1546,6 +1549,9 @@
 # a lock and unlock with the key near. One more departure the same day (watch-buttons-walkaway.log). 38 of 38 snapshots fit: 18 in use, 20 left parked. No marked positions: P.
 # D965 goes 2000 then 2400 within 2 to 3 s at each approach; 2000 is also what it reads with someone in the car. Fifth approach 2026-12-26 16:20:04, 38 s before the unlock
 # (watch-powerlim-light.log). There it left 2400 for 2000 within 2 s of the gear leaving P (twice) and came back with P (once), but 7 snapshots in P read 2000, so P is not what sets it.
+# Three drives 2026-12-26 22:02 to 2026-12-27 00:37 (watch-powerlim-light.log): six arrivals (three followed by an unlock, 3 to 30 s later) and six departures, D976 with it each time;
+# the car was left locked three times and the last departure came 17 to 43 s after the lock. 2400 -> 2000 within 2 s of the gear leaving P 4 of 4, 2000 -> 2400 within 1 s of the first door opening
+# at the end of the drive 4 of 4 (once with the car still in D). From the logs only: P.
 - {id: key_in_range_d965, module: "1023", did: "D965", name: "Key in range of the car", values: {"fc00": no key in range, "2000": key in range, "2400": key in range (second state)}, confidence: P,
    examples: [{raw: "2400", value: key in range (second state)}, {raw: "fc00", value: no key in range}]}
 - {id: key_in_range_d976, module: "1023", did: "D976", name: "Key in range of the car, second copy", values: {"20800000000000000000": key in range, "00000000000000000000": no key in range}, confidence: P,
