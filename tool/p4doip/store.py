@@ -255,3 +255,54 @@ def import_legacy(paths: list[str], date: str) -> dict[str, int]:
                 append_jsonl(scan_path(int(rec["tgt"], 16), date), rec)
                 counts[rec["tgt"]] = counts.get(rec["tgt"], 0) + 1
     return counts
+
+
+_LEGACY_HEADER = re.compile(r"^(\d\d:\d\d:\d\d) connected \((?:(\d+) reads per pass|(\S+) DIDs? (\S+)) every ")
+_LEGACY_READING = re.compile(r"^(\d\d:\d\d:\d\d) (?:(?:([0-9A-F]{4}):)?([0-9A-F]{4}) )?((?:CHANGE )?\S.*)$")
+
+
+def legacy_watch(lines) -> tuple[list[str], int]:
+    """A poll log of 2026-11-10 (made before the tool) as `p4 watch` writes one, and how many of its lines were not understood. Those logs name the
+    module and, with one DID, the DID in the header only. Lines of identifier DIDs are left out."""
+    out: list[str] = []
+    bad = 0
+    module = only = None
+    for line in lines:
+        line = line.rstrip()
+        if not line:
+            continue
+        if m := _LEGACY_HEADER.match(line):
+            modules = (m[3] or "").replace("0x", "").split(",")
+            dids = (m[4] or "").split(",")
+            module = modules[0] if len(modules) == 1 and modules[0] else None
+            only = dids[0] if len(dids) == 1 and dids[0] else None
+            out.append("%s connected: %d reads per pass" % (m[1], int(m[2]) if m[2] else len(modules) * len(dids)))
+            continue
+        if line.endswith("MUTED (changes on its own; still logged)"):  # a remark without a value; its changes follow as "noisy"
+            continue
+        if m := re.match(r"(\d\d:\d\d:\d\d) (ERROR .*)", line):
+            out.append("%s %s" % (m[1], m[2]))
+            continue
+        m = _LEGACY_READING.match(line)
+        mod, did = (m[2] or module, m[3] or only) if m else (None, None)
+        if m is None or not mod or not did:
+            bad += 1
+        elif int(did, 16) not in MASKED_DIDS and int(did, 16) not in EMBEDDED_ID_DIDS:
+            out.append("%s %s:%s %s" % (m[1], mod, did, m[4]))
+    return out, bad
+
+
+def import_legacy_logs(paths: list[str], date: str) -> dict[str, tuple[int, int]]:
+    """Convert poll logs into runs/<date>/watch-legacy-<name>.log, leaving any that is already there. Returns lines written and lines not
+    understood per new file."""
+    done: dict[str, tuple[int, int]] = {}
+    for path in paths:
+        target = os.path.join(run_dir(date), "watch-legacy-%s" % os.path.basename(path))
+        if os.path.exists(target):
+            continue
+        with open(path) as f:
+            lines, bad = legacy_watch(f)
+        with open(target, "w") as f:
+            f.writelines(x + "\n" for x in lines)
+        done[os.path.basename(target)] = (len(lines), bad)
+    return done

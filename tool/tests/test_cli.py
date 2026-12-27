@@ -741,6 +741,7 @@ def test_strings_reads_utf16_and_hexwrapped_and_identity_dids(root, capsys):
     (["whois", "1316"], True), (["sweep", "--plan", "plan.yaml"], True), (["read", "1601:E37B"], True),
     (["doctor"], True), (["hazards"], False), (["did", "E37B"], False), (["runs"], False), (["tree"], False),
     (["export"], False), (["report"], False), (["crosscheck"], False), (["crosscheck", "--write"], False),
+    (["ledger", "vent"], False),
     (["import-legacy"], False), (["didmap"], False), (["clear-hazard", "1301:EF02", "--why", "x"], False),
 ])
 def test_wrapper_lock(tmp_path, argv, locked):

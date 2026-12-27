@@ -197,11 +197,30 @@ def test_session_log_lines_are_dated_or_counted_never_guessed(root):
         "- 15:00:00 only the 15th fits", "- 11:00:00 either day fits", "- 12:00:00 three", "- 12:05:00 nothing after it",
         "## 2025-03-14 backfilled", "- 07:00:00 under a heading", "- 2025-03-13 06:00:00 its own date",
         "- 2025-03-17 06:00:00 after these runs", "a plain note"]) + "\n")
-    ms = sources.load_marks(str(root), ["2025-03-15", DAY])
+    ms = sources.load_marks(str(root), ["2025-03-14", "2025-03-15", DAY])
     assert [(sources._stamp(t)[:10], x) for t, x in ms.steps] == [
         ("2025-03-13", "its own date"), ("2025-03-14", "under a heading"), ("2025-03-15", "one"), ("2025-03-15", "same day"),
         ("2025-03-15", "two"), ("2025-03-15", "only the 15th fits"), (DAY, "three")]
     assert ms.log["undated"] == 3 and ms.log["added"] == 4
+
+
+def test_lines_before_the_first_known_one_and_lines_that_say_their_date(root):
+    """No line is older than the first run day, so an evening before the first mark can only be that day's."""
+    put(root, "marks.jsonl", [{"t": "2025-03-15T09:00:00+00:00", "mark": "one"}, {"t": "2025-03-18T09:00:00+00:00", "mark": "two"}], "2025-03-15")
+    text = "- 20:00:00 evening\n- 08:00:00 either\n- 09:00:00 one\n- 11:00:00 2025-03-17: said\n- 12:00:00 2025-03-19: too late\n- 09:00:00 two\n"
+    got, st = session_log(root, text, ["2025-03-14", "2025-03-15"])
+    assert got == [("2025-03-14, 20:00:00", "evening"), ("2025-03-15, 09:00:00", "one"), ("2025-03-18, 09:00:00", "two")]
+    assert st["undated"] == 2
+    got, st = session_log(root, text, ["2025-03-14", "2025-03-15", "2025-03-18"])
+    assert ("2025-03-17, 11:00:00", "2025-03-17: said") in got and st["undated"] == 2
+    got, st = session_log(root, "- 21:14:09 indicator\n- 09:00:00 one\n", ["2025-03-15"])
+    assert [x for _, x in got] == ["one", "two"] and st["undated"] == 1     # that evening is after the mark that follows the line
+    got, st = session_log(root, "- 09:00:00 one\n- 11:00:00 2025-03-16 logs copied, belt on\n- 09:00:00 two\n", ["2025-03-15"])
+    assert st["undated"] == 1                                        # a day it talks about, not the day it was written
+    got, st = session_log(root, "- 09:00:00 one\n- 23:30:00 x\n- 08:59:00 late\n- 23:00:00 three\n", ["2025-03-15"])
+    assert "x" not in [x for _, x in got]                            # after the mark that follows it
+    got, _ = session_log(root, "# 2025-02-30 no such day\n- 20:00:00 evening\n- 09:00:00 one\n", ["2025-03-14", "2025-03-15"])
+    assert [x for _, x in got] == ["one", "two"]                # after a heading, however wrong, nothing is taken from the first day
 
 
 def test_mark_text_is_masked_before_it_is_cut(root):

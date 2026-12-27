@@ -88,10 +88,11 @@ When they do apply, they replace the contributor rules. The shared rules in `AGE
   - every release updates the public site: after the push, confirm the Pages run for that commit succeeded
     and the live site (signals, findings, modules and Help wanted pages) shows the release's new and changed entries, and
     that no catalogued signal is still listed as a lead on findings or Help wanted, before calling the release done.
-- Hands-on car sessions: before proposing a test, check `local/session-log.md` and `runs/*/snap-*` and say
-  when it last ran and what it found; a test that found nothing is a retest, not new. Before any ask for a test at the car
-  (in a report, `NEXT.md` or the owner's notes), grep `local/session-log.md` for that part and recount the candidate inside
-  every marked window in `runs/`; a "needs a test" note from an earlier session is a lead to check, not a reason to ask
+- Hands-on car sessions: first, before any test is proposed or asked for (in a session, a report, `NEXT.md` or the owner's
+  notes), run `./p4 ledger WORD` for the control and `./p4 ledger MODULE:DID` for each candidate. It lists every marked test with the
+  DIDs polled, each one's changes per direction and what is still lacking. Say when it last ran and what it found, check
+  `runs/*/snap-*` too, and ask only for the steps it shows as lacking; a test that found nothing is a retest, not new. A
+  "needs a test" note from an earlier session is a lead to check, not a reason to ask
   (owner 2026-12-21: four vent counters already had two clean marked rounds in the 2026-12-20 log, hidden by whole-log counts at 7 s reads). One simple step at a
   time; if the car cuts a test short (auto-P, sleep), offer to redo it at once. When a candidate is one or
   two passes from C, go straight into the extra passes. Never suggest ending the session.
@@ -99,7 +100,8 @@ When they do apply, they replace the contributor rules. The shared rules in `AGE
   step, the next step as soon as the watched reading changes, timers only as a fallback, and never an unconfirmed press
   logged. Tell the owner every few minutes what the readings have picked up so far. Name seats and doors by side as well
   as role: the car is right-hand drive, so front right is the driver (`1A27`) and front left the passenger (`1A28`).
-  After every marked step, count each candidate DID's marked changes in each direction. A step where the DID was already
+  After every marked step, run `./p4 ledger --now` where the watch log is written: it counts each candidate's marked changes in
+  each direction and names the step it still lacks. A step where the DID was already
   at the target is not a change. Before the owner finishes or pauses, ask for the exact step that any candidate still
   lacks (2026-12-20: `1A11:D961` was already left at the round 2 "all left" mark, so it stayed P and needed another trip to the car).
 - New runs (a drive, a parked test, a pull from the in-car laptop): without being asked, first save the app's and

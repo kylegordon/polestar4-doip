@@ -135,6 +135,7 @@ class Marks(NamedTuple):
     steps: list[tuple[float, str]]  # marks made by hand, in time order
     files: dict                     # marks.jsonl: days, records, bad
     log: dict | None                # session log: days, records, added, undated, untimed; None when there is no file
+    void: tuple[tuple[float, str], ...] = ()  # spoken steps taken back later: not in `steps`
 
 
 LOG_LINE = re.compile(r"^(?:- )?(?:(\d{4}-\d\d-\d\d)[ T])?(\d\d:\d\d:\d\d)(?:\.\d+)?(Z|[+-]\d\d:?\d\d)? (.+)$")
@@ -142,11 +143,13 @@ UNTIMED = re.compile(r"^- (?:\d{4}-\d\d-\d\d )?\d\d:\d\d\b")  # a line with a ti
 LOG_HEADING = re.compile(r"^#+ .*?(\d{4}-\d\d-\d\d)")
 
 
+OPENS_WITH_DATE = re.compile(r"(\d{4}-\d\d-\d\d): ")
+
 VOID = re.compile(r"(prompt .+): .*\bdo not count$")
 
 
-def without_void(marks: list[tuple[int, str]]) -> list[tuple[int, str]]:
-    """The marks (in time order) without the spoken steps a later "do not count" mark takes back: the step's last
+def _taken_back(marks: list[tuple[int, str]]) -> set[int]:
+    """Which marks (in time order) are the spoken steps a later "do not count" mark takes back: the step's last
     `now` before it and any `release` since."""
     drop: set[int] = set()
     for i, (_, text) in enumerate(marks):
@@ -156,6 +159,12 @@ def without_void(marks: list[tuple[int, str]]) -> list[tuple[int, str]]:
                     drop.add(k)
                     if marks[k][1].endswith(": now"):
                         break
+    return drop
+
+
+def without_void(marks: list[tuple[int, str]]) -> list[tuple[int, str]]:
+    """The marks (in time order) without the taken-back ones."""
+    drop = _taken_back(marks)
     return [x for i, x in enumerate(marks) if i not in drop]
 
 
@@ -163,7 +172,9 @@ def load_marks(root: str, days: list[str]) -> Marks:
     """Marks of the given run days, from both places `p4 mark` writes, each once. Session log lines carry only a
     clock time. A line gets its date from itself, from the heading above it (the next day once the clock has passed
     midnight), or from the nearest lines before and after it that are also in marks.jsonl, when only one date and UTC
-    offset fit between them; any other line is counted, not used."""
+    offset fit between them. No line is older than the first run day (`p4 mark` makes the day's folder), so that day
+    stands in for the line before when there is none. When more than one date fits, a date the text opens with
+    ("2026-11-16: ...") decides if it is one of them; any other line is counted, not used."""
     found: dict[tuple[int, str], None] = {}
     stamps: dict[tuple[str, str], set[datetime.datetime]] = {}  # (clock, text) -> times, to date the session log
     files: dict = {"days": collections.Counter(), "records": 0, "bad": 0}
@@ -186,9 +197,10 @@ def load_marks(root: str, days: list[str]) -> Marks:
                 files["records"] += 1
                 files["days"][day] += 1
                 stamps.setdefault((at.strftime("%H:%M:%S"), text.strip()), set()).add(at)
-    log = _session_log(os.path.join(root, "local", "session-log.md"), stamps, found, days[-1]) if days else None
-    return Marks(sorted((float(t - (int(m[1]) if (m := LATE.search(x)) else 0)), x) for t, x in without_void(sorted(found, key=lambda f: (f[0], bool(VOID.match(f[1])))))
-                         if not automatic(x)), files, log)
+    log = _session_log(os.path.join(root, "local", "session-log.md"), stamps, found, days[0], days[-1]) if days else None
+    every = sorted(found, key=lambda f: (f[0], bool(VOID.match(f[1]))))
+    return Marks(sorted((float(t - (int(m[1]) if (m := LATE.search(x)) else 0)), x) for t, x in without_void(every) if not automatic(x)),
+                 files, log, tuple((float(every[i][0]), every[i][1]) for i in sorted(_taken_back(every))))
 
 
 def _zone(offset: str) -> datetime.tzinfo:
@@ -199,7 +211,7 @@ def _zone(offset: str) -> datetime.tzinfo:
     return datetime.timezone(size if offset[0] == "+" else -size)
 
 
-def _session_log(path: str, stamps: dict, found: dict, last_day: str) -> dict | None:
+def _session_log(path: str, stamps: dict, found: dict, first_day: str, last_day: str) -> dict | None:
     if not os.path.exists(path):
         return None
     st: dict = {"days": collections.Counter(), "records": 0, "added": 0, "undated": 0, "untimed": 0}
@@ -208,6 +220,7 @@ def _session_log(path: str, stamps: dict, found: dict, last_day: str) -> dict | 
     heading: datetime.date | None = None         # date of the heading the lines being read stand under
     previous = ""                                # clock of the line before, under that heading
     before: datetime.datetime | None = None      # the last line that is also in marks.jsonl
+    oldest = True                                # nothing but undated lines so far
     waiting: list[tuple[str, str, str]] = []     # (clock, offset, text) after it, until the next one confirms the date
 
     def add(at: datetime.datetime | None, text: str) -> None:
@@ -236,14 +249,17 @@ def _session_log(path: str, stamps: dict, found: dict, last_day: str) -> dict | 
                 fits.append(at)
         return fits[0] if len(fits) == 1 else None
 
-    def between(first: datetime.datetime, last: datetime.datetime, clock: str, offset: str) -> datetime.datetime | None:
-        """A line's time between two marks of a log written in time order, when only one fits."""
+    def between(first: datetime.datetime, last: datetime.datetime, clock: str, offset: str, text: str, late: bool = True) -> datetime.datetime | None:
+        """A line's time between two marks of a log written in time order, when only one fits or the text says which. `late`: between
+        marks of one day, a time before both is a note written late, not another day."""
         zones = [_zone(offset)] if offset else list({at.utcoffset(): at.tzinfo or zone for at in (first, last)}.values())
         days = [first.date() + datetime.timedelta(days=k) for k in range((last.date() - first.date()).days + 1)]
         times = [datetime.datetime.combine(d, datetime.time.fromisoformat(clock), tzinfo=z) for d in days for z in zones]
-        if len(times) > 1:
+        if len(times) > 1 or not late:
             times = [x for x in times if first.replace(microsecond=0) <= x <= last]
-        return times[0] if len(times) == 1 else None
+            if len(times) > 1 and (m := OPENS_WITH_DATE.match(text)):
+                times = [x for x in times if x.date().isoformat() == m[1]]
+        return times[0] if len(times) == 1 and times[0] <= last else None
 
     def drop() -> None:
         st["undated"] += sum(not automatic(text) for _, _, text in waiting)
@@ -254,6 +270,7 @@ def _session_log(path: str, stamps: dict, found: dict, last_day: str) -> dict | 
             head = LOG_HEADING.match(line)
             if head:
                 drop()
+                oldest = False
                 try:
                     heading, previous, before = datetime.date.fromisoformat(head[1]), "", None
                 except ValueError:
@@ -280,8 +297,12 @@ def _session_log(path: str, stamps: dict, found: dict, last_day: str) -> dict | 
                 if len({at.date() for at in same}) == 1:
                     # twice on the day the clocks go back: the first one not before the line above
                     at = min((x for x in same if before is None or x >= before), default=min(same))
+                    start = before
+                    if start is None and oldest:
+                        start = datetime.datetime.combine(datetime.date.fromisoformat(first_day), datetime.time(), tzinfo=at.tzinfo)
                     for c, o, x in waiting:
-                        add(between(before, at, c, o) if before else None, x)
+                        add(between(start, at, c, o, x, before is not None) if start else None, x)
+                    oldest = False
                     waiting.clear()
                     heading, before, zone = None, at, at.tzinfo or zone
                     st["days"][at.date().isoformat()] += 1

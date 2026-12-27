@@ -2076,10 +2076,17 @@ def cmd_read(args):
 
 
 def cmd_import_legacy(args):
+    reads = os.path.join(store.root(), "local", "reads")
+    logs = store.import_legacy_logs(sorted(glob.glob(os.path.join(reads, "*poll*.log")) + glob.glob(os.path.join(reads, "epb-status.log"))), args.date)
+    for name, (n, bad) in logs.items():
+        print("%s: %d lines%s" % (name, n, ", %d not understood" % bad if bad else ""))
     paths = sorted(glob.glob(os.path.join(store.root(), "local", "reads", "*sweep*.txt"))
                    + glob.glob(os.path.join(store.root(), "local", "reads", "unknown-*.txt"))
                    + glob.glob(os.path.join(store.root(), "local", "reads", "*-probe.txt")))
     existing = glob.glob(os.path.join(store.root(), "runs", args.date, "scan-*.jsonl"))
+    if existing and logs:
+        print("runs/%s already has scan files: left as they are" % args.date)
+        return
     if existing:
         raise SystemExit("runs/%s already has scan files; delete them to re-import" % args.date)
     for tgt, n in sorted(store.import_legacy(paths, args.date).items()):
@@ -3238,6 +3245,33 @@ def cmd_crosscheck(args):
         print(text, end="")
 
 
+def cmd_ledger(args):
+    """Marked tests: when, the marks, the DIDs polled and what each did at the steps, with what a test still lacks."""
+    from . import crosscheck, ledger
+    for option, v in (("--since", args.since), ("--until", args.until)):
+        if v is not None:
+            try:
+                if not re.fullmatch(r"\d{4}-\d\d-\d\d", v):
+                    raise ValueError(v)
+                datetime.date.fromisoformat(v)
+            except ValueError:
+                raise SystemExit("%s takes YYYY-MM-DD, got %r" % (option, v))
+    words, keys = ledger.split_args(args.what)
+    if args.now and words:
+        raise SystemExit("--now is the newest test: name DIDs with it, or leave --now out to search by word")
+    days = crosscheck.run_days(store.root())
+    if not days or args.until and args.until < days[0]:
+        raise SystemExit("no run days in runs/" + (" up to %s" % args.until if args.until else ""))
+    way = {"before": "after", "after": "before", None: None}[args.marks_written]  # a change comes after a mark written before the step
+    sigs = ledger.signals_by_key(decode.load())
+    led = ledger.gather(store.root(), days, keys, way, args.until or "9999", frozenset(sigs))
+    picked = ledger.newest(led) if args.now else ledger.pick_tests(led, words, keys, args.since or "")
+    if args.json:
+        print(ledger.as_json(led, sigs, picked, keys, args.now))
+    else:
+        print("\n".join(ledger.report(led, sigs, picked, words, keys, args.now, args.all)))
+
+
 def main(argv=None):
     # allow_abbrev=False: `--ho X` must not stand in for `--host X` (the ./p4 wrapper only knows the full names).
     p = argparse.ArgumentParser(prog="p4", description=__doc__, allow_abbrev=False)
@@ -3409,7 +3443,7 @@ def main(argv=None):
     add_json(s)
     s.set_defaults(fn=cmd_read)
 
-    s = sub.add_parser("import-legacy", help="convert local/reads/*sweep*.txt from 2026-11-10 into runs/")
+    s = sub.add_parser("import-legacy", help="convert the sweeps and poll logs of 2026-11-10 in local/reads/ into runs/")
     s.add_argument("--date", default="2026-11-10")
     s.set_defaults(fn=cmd_import_legacy)
 
@@ -3432,6 +3466,18 @@ def main(argv=None):
     g.add_argument("--since", metavar="YYYY-MM-DD", help="every run day from this one on is new")
     s.add_argument("--write", action="store_true", help="save the report as runs/<latest new day>/crosscheck.md")
     s.set_defaults(fn=cmd_crosscheck)
+
+    s = sub.add_parser("ledger", help="every marked test: when, its marks, the DIDs polled, their changes per direction and what they still lack (offline)")
+    s.add_argument("what", nargs="*", metavar="WORD|MOD:DID",
+                   help="only tests with all these words in one mark, or in which one of these DIDs was polled (default: one line per test)")
+    s.add_argument("--now", action="store_true", help="the newest test: what each candidate still lacks (while it runs, or after)")
+    s.add_argument("--since", metavar="YYYY-MM-DD", help="list tests from this day on")
+    s.add_argument("--until", metavar="YYYY-MM-DD", help="use nothing recorded after this day: what was known then")
+    s.add_argument("--all", action="store_true", help="also Confirmed signals and fields that flip about")
+    s.add_argument("--marks-written", choices=("before", "after"),
+                   help="whether the marks were written before or after each step (default: decided per test from the changes)")
+    add_json(s)
+    s.set_defaults(fn=cmd_ledger)
 
     s = sub.add_parser("similar", help="modules whose answered DIDs look most like a target's (offline)")
     s.add_argument("target", type=hexint, nargs="?", help="module to match (not needed with --families or --identity)")

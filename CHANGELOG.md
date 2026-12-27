@@ -3,6 +3,13 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-27 - Ledger of marked tests
+
+- New `./p4 ledger [WORD|MODULE:DID ...]` (offline): every marked test with its marks, the DIDs polled, each one's changes per direction at the steps, and the step a candidate still lacks. `--now` does this for the test under way.
+- `./p4 crosscheck` and the ledger: session log lines before the first mark that is in `marks.jsonl` get the first run day's date when only that fits, and a line whose text opens with a date between its neighbours' gets that date.
+- `./p4 import-legacy`: also converts the poll logs of 2026-11-10 into watch logs.
+- `OWNER.md`: the ledger is the first step before a hands-on test is proposed, and `--now` the count after each step.
+
 ## 2026-12-27 - Watch logs: millisecond stamps and a line per pass
 
 - `./p4 watch` and the watch after a sweep slot stamp every log line to the millisecond and write a line after each finished pass, in the log only: `pass 12: 0.412s, 10 answered, 0 failed` (number in that watch, seconds its reads took, reads that gave a value, reads refused or not answered). A pass cut short by a lost connection gets none. Which lines belong to one pass, and whether a DID was read at all at a given time, no longer have to be worked out from whole-second stamps. The screen output has the new stamps and no pass lines. Marks, scan and hazard records keep whole-second stamps.
