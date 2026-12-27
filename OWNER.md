@@ -149,7 +149,8 @@ When they do apply, they replace the contributor rules. The shared rules in `AGE
   (parked, charging, each speed band and place in the suite-choice code) and confirm every new suite appears where it is
   meant to run, before telling the owner it is ready: list drive suites in its `DRIVE_REQUIRED`, run `PLAN=1 bash
   local/unattended/run.sh` on the laptop (it prints the suites chosen at 40 and 90 km/h and fails if a required one is
-  missing; the script also refuses to start then) and quote that line to the owner. A syntax check is not enough (2026-12-12: a drive probe was added only to
+  missing; the script also refuses to start then) and quote that line to the owner. The choice itself is in `scripts/suite-choice.sh` (a run.sh that does not source it yet has its own copy: keep them the same). After an edit there, run
+  `./p4 test -k test_suite_choice` and `scripts/suite-replay.py` over `runs/` (README) and explain every decision that changed. A syntax check is not enough (2026-12-12: a drive probe was added only to
   the parked rotation and never ran on the drive).
 - Spoken announcements (owner 2026-12-26): whenever a new watch suite, scan, test or mode is created, or one is renamed, give it a
   spoken line in the same piece of work, without being asked: add it to `scripts/announce/phrases.txt` (short, plain words, never

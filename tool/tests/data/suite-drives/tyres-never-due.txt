@@ -1,0 +1,30 @@
+# One drive's gates as the runner read them, for tool/tests/test_suite_choice.py. Made by scripts/suite-replay.py --fixtures.
+# Not real: the clock, the parked gate when the fixture is a later part of a drive, every position (far = away from both zones, home and dest = inside one, home-200 = 200 s short of
+# its edge at that gate's speed), speeds over 110 km/h (shown as 110) and the seconds of a suite cut for a zone, with the time to the next gate. Lines with > are the
+# runner's own log for that gate, with those seconds replaced.
+set ROT_FAST probe rain leads brake twin sea1 drive wheels fast check
+set ROT_MID probe rain leads brake twin press fast wheels sea1 inert surround check
+set TYRE_MODS 1A01 1023 1201 1011
+set TYRE_AFTER 600
+start 1000000000
+moved 999992800
+tyres-parked-done 2001-09-09
+gate 1000000000 00 0000 4000 -
+gate 1000000060 01 0086 4047 home
+> suite choice: fast for 90s (speed 1 km/h)
+gate 1000000153 01 0ed7 40ef home
+> tyre snapshot: due in 600s
+> suite choice: fast for 90s (speed 53 km/h)
+gate 1000000246 01 0d76 3d1b far
+> suite choice: probe for 300s (speed 48 km/h)
+gate 1000000551 01 0aa7 3ea9 far
+> suite choice: rain for 300s (speed 38 km/h)
+> suite cut to 201s: tyre snapshot due
+gate 1000000755 01 0895 4059 far
+> suite choice: leads for 300s (speed 30 km/h)
+> suite cut to 60s: tyre snapshot due
+gate 1000000819 01 0345 405c far
+> suite choice: surround for 180s (speed 11 km/h)
+> suite cut to 60s: tyre snapshot due
+gate 1000000883 00 0000 400c far
+> tyre snapshot (drive): not complete so far, missing 1A01 1023 1201 1011 (first fast gate 12 min ago, 0 tries)

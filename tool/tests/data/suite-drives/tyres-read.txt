@@ -1,0 +1,33 @@
+# One drive's gates as the runner read them, for tool/tests/test_suite_choice.py. Made by scripts/suite-replay.py --fixtures.
+# Not real: the clock, the parked gate when the fixture is a later part of a drive, every position (far = away from both zones, home and dest = inside one, home-200 = 200 s short of
+# its edge at that gate's speed), speeds over 110 km/h (shown as 110) and the seconds of a suite cut for a zone, with the time to the next gate. Lines with > are the
+# runner's own log for that gate, with those seconds replaced.
+set ROT_FAST probe therm rain leads brake twin therm sea1 drive wheels fast check
+set ROT_MID probe therm rain leads brake twin therm press fast wheels sea1 inert surround check
+set TYRE_MODS 1A01 1023 1201 1011
+set TYRE_AFTER 180
+start 1000000000
+moved 999992800
+tyres-parked-done 2001-09-09
+gate 1000000000 00 0000 4000 far
+gate 1000000061 01 05bc 40df far
+> suite choice: surround for 180s (speed 20 km/h)
+gate 1000000244 01 0e27 42e5 far
+> tyre snapshot: due in 180s
+> suite choice: probe for 300s (speed 50 km/h)
+> suite cut to 180s: tyre snapshot due
+gate 1000000428 01 1e8f 402e far
+> tyres-drive 1A01 1023 1201 1011
+gate 1000000511 01 077f 4077 far
+> suite choice: therm for 300s (speed 26 km/h)
+gate 1000000814 01 1e8f 452f home-200
+> suite choice: rain for 200s (speed 110 km/h) (cut: nearing home)
+gate 1000001017 01 14b5 45d2 far
+> suite choice: leads for 300s (speed 74 km/h)
+gate 1000001321 01 12b1 40c0 far
+> suite choice: brake for 300s (speed 67 km/h)
+gate 1000001624 01 0000 401b far
+> suite choice: surround for 180s (speed 0 km/h)
+gate 1000001807 01 0973 40f0 far
+> suite choice: twin for 300s (speed 34 km/h)
+gate 1000002109 00 0000 4017 far

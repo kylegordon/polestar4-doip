@@ -1,0 +1,47 @@
+# One drive's gates as the runner read them, for tool/tests/test_suite_choice.py. Made by scripts/suite-replay.py --fixtures.
+# Not real: the clock, the parked gate when the fixture is a later part of a drive, every position (far = away from both zones, home and dest = inside one, home-200 = 200 s short of
+# its edge at that gate's speed), speeds over 110 km/h (shown as 110) and the seconds of a suite cut for a zone, with the time to the next gate. Lines with > are the
+# runner's own log for that gate, with those seconds replaced.
+set ROT_FAST probe axlea unitr therm axleb unitf rain leads brake twin therm sea1 drive wheels fast check
+set ROT_MID probe axlea unitr therm axleb unitf rain leads brake twin therm press fast wheels sea1 inert surround check
+set TYRE_MODS 1212 1213 1202 1656 1650 1A11 1A12 1A13 1015 1A15 1A21 1A22 1A27 1A28 1A29 1A30 1B61
+set TYRE_AFTER 180
+start 1000000000
+moved 999992800
+tyres-parked-done 2001-09-09
+flag mob on
+gate 1000000000 00 0000 4000 home
+gate 1000000061 01 0000 407a home
+> 1301 drive read
+> suite choice: fast for 90s (speed 0 km/h)
+gate 1000000154 01 0ea4 45a2 home
+> tyre snapshot: due in 180s
+> 1301 drive read
+> suite choice: fast for 90s (speed 52 km/h)
+gate 1000000248 01 0955 3b4c far
+> 1301 drive read
+> suite choice: probe for 300s (speed 33 km/h)
+> suite cut to 85s: tyre snapshot due
+gate 1000000337 01 0000 4051 far
+> 1301 drive read
+> suite choice: surround for 180s (speed 0 km/h)
+> suite cut to 60s: tyre snapshot due
+flag cem off
+gate 1000000401 01 0bfa 3f84 far
+> cem-scan
+gate 1000000456 01 1068 4169 far
+> tyres-drive 1212 1213 1202 1656 1650 1A11 1A12 1A13 1015 1A15 1A21 1A22 1A27 1A28 1A29 1A30 1B61
+gate 1000000545 01 0bd1 3d63 far
+> 1301 drive read
+> suite choice: axlea for 300s (speed 42 km/h)
+gate 1000000849 01 0667 41b1 far
+> 1301 drive read
+> suite choice: surround for 180s (speed 23 km/h)
+gate 1000001033 01 1d71 4531 far
+> 1301 drive read
+> suite choice: unitr for 300s (speed 105 km/h)
+gate 1000001337 01 08a3 3ce9 far
+> 1301 drive read
+> suite choice: therm for 300s (speed 31 km/h)
+gate 1000001641 00 0000 400a far
+> 1301 drive reads end

@@ -3,6 +3,13 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-27 - The unattended runner's suite choice is tested
+
+- `scripts/suite-choice.sh`: the runner's decisions at each gate (Park, charging, zones, speed bands, tyre snapshot and slow `1301` reads), taken out of the untracked runner with no change in what they decide, for it to source. No positions or watch lists in it. The runner in the car still has its own copy until the version that sources this is deployed.
+- `scripts/suite-replay.py`, `scripts/suite-replay.sh`: replay `runs/` through it. All 150 suite choices and 705 other decisions (scans, charge watches, tyre snapshots, slow `1301` reads and the length of each watch run) logged from 2026-12-14 19:24, when the present rules began, to the end of 2026-12-26 are reproduced, and so is every one on 2026-12-27 so far; 218 earlier choices followed older rules and are not compared. Which scan slot comes next is not replayed, only that a scan was due.
+- The drive plan check also fails when one of the two zone positions is missing or malformed.
+- `tool/tests/test_suite_choice.py`: eight past drives as fixtures, plus the limits of each rule. In the fixtures the positions, clock, zone cut lengths and speeds over 110 km/h are made up, and no drive touches both zones.
+
 ## 2026-12-27 - App and charger values without a token, and on/off states
 
 - `./p4 outside FILE...` (`scripts/outside-export.py --history`): saves app and charger values from the history results a session's Home Assistant connector returned, so no access token is needed.

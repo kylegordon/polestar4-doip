@@ -1,0 +1,23 @@
+# One drive's gates as the runner read them, for tool/tests/test_suite_choice.py. Made by scripts/suite-replay.py --fixtures.
+# Not real: the clock, the parked gate when the fixture is a later part of a drive, every position (far = away from both zones, home and dest = inside one, home-200 = 200 s short of
+# its edge at that gate's speed), speeds over 110 km/h (shown as 110) and the seconds of a suite cut for a zone, with the time to the next gate. Lines with > are the
+# runner's own log for that gate, with those seconds replaced.
+set ROT_FAST probe leads brake sea1 drive fast check
+set ROT_MID probe leads brake fast sea1 surround check
+start 1000000000
+moved 999992800
+tyres-parked-done 2001-09-09
+gate 1000000000 00 0000 4000 home
+gate 1000000062 01 0000 405e home
+> suite choice: fast for 90s (speed 0 km/h)
+gate 1000000155 01 0ca5 4015 home
+> suite choice: fast for 90s (speed 45 km/h)
+gate 1000000249 01 10c2 3e5f far
+> suite choice: probe for 300s (speed 60 km/h)
+gate 1000000552 01 0ab9 3fd7 far
+> suite choice: leads for 300s (speed 38 km/h)
+gate 1000000855 01 1cda 4014 far
+> suite choice: brake for 300s (speed 103 km/h)
+gate 1000001159 01 1306 402a far
+> suite choice: fast for 300s (speed 68 km/h)
+gate 1000001462 00 0000 4009 far
