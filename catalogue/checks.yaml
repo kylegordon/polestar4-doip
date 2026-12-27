@@ -169,4 +169,4 @@
   active_above: 5
   bar: {min_pairs: 30, r_min: 0.98, slope: [0.95, 1.05]}
   opened: 2026-12
-  note: the scale comes from the odometer over 79 km; the two have never been read in the same watch. Both come from the car, so a met bar is not enough for C.
+  note: the scale comes from the odometer over 79 km. Bar met 2026-12-27 (49 same-pass pairs in five surround logs). Both come from the car, so a met bar is not enough for C.

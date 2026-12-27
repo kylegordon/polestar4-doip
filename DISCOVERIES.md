@@ -12,7 +12,7 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 
 ## Unreleased - Every seat belt, every seat, the doors, the bonnet, the tailgate and the key in range
 
-27 signals Confirmed, 2 Provisional, 9 leads. No other airbag module reading followed the belts or seats, and its fault codes did not change.
+27 signals Confirmed, 3 Provisional, 15 leads. No other airbag module reading followed the belts or seats, and its fault codes did not change.
 
 **Now Confirmed**
 
@@ -94,7 +94,13 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 #### 1344 Front radar (FLR4)
 - `1344:FD05`: vehicle speed, front radar copy
   - 0.0141 km/h per count against the odometer over 79 km in 41 logs, the scale of the Confirmed vehicle speed.
+  - Within 0.63 km/h of the Confirmed vehicle speed in 49 of 49 pairs, up to 121 km/h.
   - 0 in 33 of 33 parked snapshots.
+
+#### 1A12, 1A13, 1A21, 1A22 Doors (DDM, PDM, RLDM, RRDM)
+- `480C` on all four: vehicle speed, whole km/h
+  - 19 to 61 and 102 to 108 in two drive snapshots, the second inside the 84 to 129 km/h the odometer allows. 33 at 33.7 km/h once before.
+  - 0 in 167 of 167 parked readings.
 
 **Stronger, still Provisional**
 
@@ -102,12 +108,15 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 - `1601:988D`: motor and battery cooling loops separate (100) or joined (0), probably a valve
   - The change to 0 caught for the first time, 3 of 3: the battery cooling loop warmed by 5 to 8 °C within 30 s.
   - Back to 100, 4 of 4: the battery cooling loop cooled by 2 to 4 °C within 30 s.
+  - Once more each way on a later drive, joined for 3 s: the battery cooling loop warmed by 2 °C.
 
 #### 1635 HV battery (BECM)
 - `1635:489E`: discharge power limit
   - 75 to 72 % charge: limit 409.5 to 413 kW, six pulls peaked at 391 to 407 kW.
   - 49 to 45 % charge: limit 346 to 358 kW, six pulls peaked at 331 to 354 kW.
-  - No sample above the limit (381 over 200 kW).
+  - 26 to 23 % charge: limit 303 to 317 kW, six pulls peaked at 287 to 298 kW.
+  - No sample above the limit on any of the three drives.
+  - The limit ended all three drives higher than it began, while the charge fell.
   - 407 kW is the highest battery power logged so far.
 
 **Corrections**
@@ -119,6 +128,11 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 - Module role: Confirmed (was a guess from its label): the Bosch F5CP12.
   - The label on a used Polestar 4 radar ([partan.eu](https://www.partan.eu/en/catalogue/polestar-80013787-6608116989-4-2025-radarsensor_261400/)) carries this module's core and delivery part numbers and the model number F5CP12, the one radar the manual certifies.
 
+#### 1A21, 1A22 Rear doors (RLDM, RRDM)
+- `4019` on both is not the door lock, as published before (Confirmed, withdrawn).
+  - `07` and `22` on two drives with the doors locked; `00` in seven snapshots with them unlocked.
+  - The other three lock readings hold. `D90D` byte 1 can also read `ff` when locked (8 of 36).
+
 #### 1C01 Airbags (SRS)
 - Module role: Confirmed (was a guess from its label).
 
@@ -127,16 +141,31 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 #### 1601 Vehicle dynamics / parking brake (VDDM)
 - `1601:E3A6` last byte: a flag that is on for about 6 s after One Pedal Drive or the speed limit warnings are changed from the steering wheel
   - 2 of 2 and 3 of 3 presses.
+- `1601:413A`: rises to 810 only with 751 to 981 A drawn from the battery, 3 of 3
+- `1601:D284` bytes 9 and 10: copies of a cooling level and of the cooling loop valve reading
+  - Equal in 50 of 50 snapshots. Byte 10 takes 2 s to follow a valve change, so perhaps the valve's position.
 - `1601:D288` byte 6, `1601:E34E`, `1601:E34F`: possible copies of the cooling loop valve reading
   - The first changed with it 4 of 4 times; the other two agree with it 99.6 % of the time.
 - `1601:D28C`: possible copy of the coolant pump reading
   - Changed with it 46 of 47 times.
+- `1601:E3C9`: perhaps signed drive and regeneration torque, unit unknown
+  - Follows acceleration at a correlation of 0.975 and 0.933 on two drives. Positive with the battery discharging 602 of 603 times, negative with it charging 553 of 559.
 - `1601:E38F`: possible copy of the discharge power limit, in whole kW
   - Equal to it rounded down in 30 of 31 snapshots on 10 days, 172 to 429 kW; the other read 423 against 422.3.
 
 #### 1635 HV battery (BECM)
 - `1635:49DE`: possible copy of the discharge power limit, in whole kW
   - Equal to it rounded down in 47 of 47 snapshots on 13 days, 139 to 429 kW.
+
+#### 1637 Rear inverter / e-machine (IEM)
+- `1637:E358`: perhaps the rear motor's rotor angle, 0 to 360.00 degrees
+  - Spread evenly over the range while driving, steady when parked.
+- `1637:EE9C`, `1637:EE9D`, `1637:EE9E`: perhaps the rear motor's three phase currents
+  - Swing both ways about one middle value. Their size follows two other readings of the module at a correlation of 0.993 on two drives.
+
+#### 1A12, 1A13, 1A21, 1A22 Doors (DDM, PDM, RLDM, RRDM)
+- `400E` on the front doors, `4019` on the rear: one level shared by all four, perhaps the brightness of the door switches
+  - The same on every door in every snapshot. `00` to `08` after dark; `07`, `13` or `22` by day.
 
 #### 1A13 Passenger door (PDM)
 - `1A13:4054` value `03`: a second locked state

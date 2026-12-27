@@ -502,6 +502,8 @@
 # 403 and 396 kW with 489E at 409.5 to 413.0 kW, 95.5 to 98.9 % of it; no sample above it. Power held within 5 % of the peak for 1 to 5 s, and the peaks did not follow the limit. P.
 # 2026-12-27, 00:25 to 00:31, charge 49 to 45 % in the app (75 to 72 % the day before), 202 samples over 200 kW: 489E 346 to 358 kW, and six pulls peaked at 335, 331, 341, 334, 354 and 343 kW,
 # 95.1 to 99.8 % of it; no sample above it. Highest current 956 A (1045 A the day before). The ceiling came down with the reading. From the logs only: P.
+# 2026-12-27, 14:06 to 14:11, charge 26 to 23 % in the app: 489E 303 to 317 kW, and six pulls peaked at 286.9, 293.5, 295.2, 289.5, 295.5 and 297.5 kW, 93.3 to 96.4 % of it; 313 samples over 150 kW, none above it.
+# The limit ended higher than it began on all three pull drives while the charge fell (409.5 to 413.7, 348.5 to 355.8, 307.1 to 313.7 kW). Pack sensors were not in those watches. P.
 - {id: discharge_power_limit_kw, module: "1635", did: "489E", name: Discharge power limit, type: u, scale: 0.000001, unit: " kW", confidence: P,
    examples: [{raw: "1755d0e0", value: 391.5}]}
 # 4947: C by the 2026-12-18 step test above, on both modules. 1635 read about 0.25 V below the meter at 14.2 V; 1656 about 0.1 V low.
@@ -1261,7 +1263,7 @@
 # exception; it went 0 -> 100 within about 1 s of 413A leaving 700 at 4 of 4 changes (2026-11-15 twice, 2026-12-10 twice). 100 in all 47 parked snapshots,
 # also with 413A at 90. Three drives 2026-12-26 22:02 to 2026-12-27 00:37 (one log with 988D, 413A and 4804): 100 -> 0 three times, 2 to 3 s after 413A reached 700, and 4804 rose 5 to 8 C within 30 s;
 # 0 -> 100 four times in the same second as 413A leaving 700, and 4804 fell 2 to 4 C within 30 s. No marked step: P. 413A has several levels and surges, so it reads
-# more like a pump level and 988D like the two-position valve.
+# more like a pump level and 988D like the two-position valve. 2026-12-27, 13:51: 100 -> 0 2 s after 413A reached 700 and back 3 s later, 1 s after it left; 4804 went from 14 to 16 C.
 # 1635 4804 - 50: within 2.5 C of the pack mean (491B) in parked snapshots, 4 to 27 C on drives while the pack mean moved 0.5 C in a 5 min watch.
 - {id: heat_pump_temp_4a28, module: "1601", did: "4A28", name: "Heat pump temperature, hot side (second of two)", type: u, scale: 0.1, add: -40, unit: " C", confidence: P,
    examples: [{raw: "00000373", value: 48.3}]}
@@ -1532,9 +1534,8 @@
 - {id: rear_seat_heater_sensor_raw_right, module: "1A29", did: "F1F2", offset: 2, len: 2, name: "Right rear seat heater temperature sensor, raw (falls as the seat warms)", type: u, confidence: P,
    examples: [{raw: "02480231", value: 561}]}
 # Rear door locks, more copies (watch-day_doors.log, 2026-12-25, marked): three remote unlocks and three locks, both doors at every one, about 1 s apart from each other. Doors shut.
-- {id: rear_door_lock_4019, module: "1A21,1A22", did: "4019", name: "Rear door unlocked", values: {"08": unlocked, "00": locked}, confidence: C,
-   examples: [{raw: "08", value: "unlocked"}, {raw: "00", value: "locked"}]}
-- {id: rear_door_lock_d90d, module: "1A21,1A22", did: "D90D", offset: 1, len: 1, name: "Rear door unlocked, second copy", values: {"01": unlocked, "00": locked}, confidence: C,
+# 4019 was taken off this list on 2026-12-27: it read 07 and 22 on drives with the doors locked, and 00 in seven snapshots with them unlocked. See docs/findings.md, 1A21.
+- {id: rear_door_lock_d90d, module: "1A21,1A22", did: "D90D", offset: 1, len: 1, name: "Rear door unlocked, second copy", values: {"01": unlocked, "00": locked, "ff": "locked (8 of 36 locked snapshot reads)"}, confidence: C,
    examples: [{raw: "0001", value: "unlocked"}, {raw: "0000", value: "locked"}]}
 - {id: rear_door_lock_d921, module: "1A21,1A22", did: "D921", name: "Rear door lock state", values: {"80": unlocked, "40": locked, "00": "lock moving (under 1 s)"}, confidence: C,
    examples: [{raw: "80", value: "unlocked"}, {raw: "40", value: "locked"}, {raw: "00", value: "lock moving (under 1 s)"}]}
@@ -1564,6 +1565,11 @@
 - {id: lock_state_d960, module: "1023", did: "D960", offset: 1, len: 1, name: "Car locked, key system copy", values: {"b0": locked, "90": unlocked}, confidence: C,
    examples: [{raw: "aab00000", value: locked}, {raw: "aa900000", value: unlocked}]}
 # FD05 is 0000 in every parked snapshot (33 of 33 answered) and moves only on drives. Summed over time between odometer steps it gives 0.0141 km/h per count
-# (79 km in 41 surround logs, 2026-11-15 to 2026-12-24; 95 % range 0.0140-0.0142), the scale of 1631:D003. From the logs only, never read beside a C speed: P.
+# (79 km in 41 surround logs, 2026-11-15 to 2026-12-24; 95 % range 0.0140-0.0142), the scale of 1631:D003. Beside 1631 D003 in five surround logs on 2026-12-27:
+# 49 same-pass pairs, 36 over 5 km/h, up to 121 km/h, median difference 0, largest 0.63 km/h; 13 rises and 12 falls of over 5 km/h, all followed. From the logs only: P.
+# 480C on the four door modules: 61, 55, 38, 19 in the drive snapshot at 10:30 on 2026-12-27 and 103, 102, 108, 106 at 13:41, where the odometer copies (DD01) bound the speed at 84 to 129 km/h; 33 at
+# 33.7 km/h on 2026-11-12; 0 in 167 of 167 parked reads. Not yet watched beside a C speed: P.
+- {id: vehicle_speed_doors, module: "1A12,1A13,1A21,1A22", did: "480C", name: "Vehicle speed, door module copy (whole km/h)", type: u, unit: " km/h", confidence: P,
+   examples: [{raw: "3d", value: 61}]}
 - {id: vehicle_speed_1344, module: "1344", did: "FD05", name: "Vehicle speed, front radar copy", type: u, scale: 0.0140625, unit: " km/h", confidence: P,
    examples: [{raw: "1110", value: 61.425}, {raw: "0000", value: 0}]}

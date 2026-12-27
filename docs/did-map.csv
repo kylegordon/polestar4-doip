@@ -3746,7 +3746,7 @@ module,did,status,length_bytes,nrc
 1A01,42EB,ok,3,
 1A01,42EC,ok,6,
 1A01,42ED,ok,2,
-1A01,42EE,nrc,,22
+1A01,42EE,ok,2,
 1A01,42EF,ok,3,
 1A01,42F0,ok,2,
 1A01,42F2,ok,1,
