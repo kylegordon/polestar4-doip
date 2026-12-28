@@ -20,6 +20,7 @@ What has been learned about one car, module by module, including leads that are 
 - **What it is**: the DoIP entity (logical address `1001`); tester `0E80`, functional address `1FFF`. 88 DIDs. Gateway firmware build string dated December 2025 on 4.2.11, July 2026 on 4.3.0.
 - **Leads**: `D0D0` holds the customer software release ("4.2.11", "4.3.0" since 2026-11-22), stored as ASCII hex digits written in ASCII, padded with spaces to 30 characters (P; changed once, with the update). Not catalogued yet: the `ascii-hex` decode keeps the padding. The same release appears as text in a telematics update record (`1011`).
 - **Not found**: no range or distance-to-empty value; values that happened to match the displayed range were configuration or hash bytes.
+- **DoIP status requests (2026-12-28, parked, awake)**: asked over UDP, one request each, the gateway answered DoIP's diagnostic power mode request with ready (`01`) and gave no answer to the entity status request within 1 s.
 - **Name (2026-11-22)**: Polestar's own bulletins call the Polestar 4 gateway VGM, Vehicle Gateway Module (TJ 37280, replaced for key-fob and NFC unlock faults), and on the Polestar 2/3 use VCM for a Vehicle Connectivity Module (TJ 36628). No bulletin gives the VGM's address. Links in [modules](modules.md#label-sources-manufacturer-bulletins). This address's own `FD03` build string starts `GEA2VGMP` (version 25.66 on 4.2.11, 25.67 on 4.3.0), so the label is now VGM (2026-12-07; was VCM).
 
 ## 1011 Telematics
@@ -68,6 +69,7 @@ What has been learned about one car, module by module, including leads that are 
 - **Signals** (2026-11-19): `supply_v_1212` (`DD02`, 12 V in 0.25 V steps; follows the 12 V rail `1635:4947` over 1,180 paired readings; P).
 - **Not found**: none of the 21 DIDs changed for audio on, volume up and down, play/pause or an EQ change (2026-11-19, parked, noted).
 - **Extended diagnostic session** (2026-12-26, parked): all of 0000-FFFF read there; the same 20 DIDs answer as in the default session, none only there. Fault codes unchanged.
+- **Scaling read (2026-12-28, parked)**: one service `24` request, for `DD02`, was refused with serviceNotSupported. Fault codes unchanged.
 
 ## 1213 Rear-seat entertainment
 

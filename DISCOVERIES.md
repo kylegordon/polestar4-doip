@@ -184,6 +184,16 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
   - 779 of them were compared under a 40 mph limit and at a 70 mph cruise.
   - Of the 132 readings on the driver assistance computer (Mobileye), four were read while moving; none is the limit.
 
+#### 1001 Gateway (VGM)
+- DoIP entity status: no answer
+  - One request over UDP, car parked and awake: no answer within 1 s.
+  - The DoIP power mode request, sent the same way four seconds earlier, was answered: ready (`01`).
+
+#### 1212 Audio amplifier (AUD)
+- How a reading is scaled (service `24`): not offered
+  - One request, for the 12 V supply reading: refused with serviceNotSupported.
+  - Fault code lists identical before and after.
+
 **Fault codes**
 
 - Ten more fault codes dated from the clock and odometer in their freeze frames, on eight modules, from 2026-11-23 to 2026-12-24.

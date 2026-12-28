@@ -3,6 +3,11 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-28 - First scaling and DoIP status requests: results written down
+
+- `AGENTS.md`, `README.md`: `./p4 powermode` and `./p4 scaling` have each been sent to a car once; the results replace "never yet sent". No runner, job or script calls either.
+- `docs/findings.md`, `DISCOVERIES.md`: the gateway's answers to the two DoIP status requests, and `1212`'s refusal of the scaling read.
+
 ## 2026-12-28 - Extended-session list: the other 30 modules
 
 - `catalogue/sessions.yaml`: 30 more modules may be asked for the extended diagnostic session by `./p4 xscan`, on the owner's word of 2026-12-27: `1A01`, `1201`, `1202` and the 13 others that remained, then the 14 safety-related ones by name (brakes, steering, airbags, the high-voltage battery, the motors, the gateway). `1A30` is listed again, this time for the full range. Only the driver assistance computer (`1301`) is not listed, and it never can be.
