@@ -27,7 +27,7 @@ GATE_DIDS = ("1201:D938", "1631:D003", "1635:4802", "1011:FD50")
 PLAN = re.compile(r"drive plan: 40 km/h: ([a-z0-9 ]+); 90 km/h: ([a-z0-9 ]+);")
 DECIDED = re.compile(r"suite choice: |suite cut to |car is charging: |scan \S+: start$|tyre snapshot \((?:drive|parked)\): start |"
                      r"CEM scan while moving: start|key card test: |tyre snapshot: due in |drive starts near |tyre snapshot \(drive\): not complete|"
-                     r"1301 drive read \d|1301 drive reads: ended|fault codes: (?:start|giving up)|watch (?!charge|keycard)\w+: start ")
+                     r"1301 drive read \d|1301 drive reads: ended|fault codes: (?:start|giving up)|watch (?!charge|keycard)\w+: start |queue: start ")
 CUT = re.compile(r"suite choice: (\w+) for (\d+)s (.*) \(cut: nearing (home|the destination)\)")
 HOME_M, ARRIVE_M = 1000, 1500  # the library's zone sizes
 RULES_SINCE = datetime(2026, 12, 14, 19, 24)  # the choice rules in the library; earlier drives followed older ones
@@ -41,6 +41,7 @@ class Gate:
     slot: str = ""
     missed: str = ""
     nofault: str = ""  # modules the fault code read missed, or "stop": it was stopped, which is not a try
+    queue: str = ""  # the job queue's unit at this gate: the runner did it and read the gate again
     moved: bool = False  # the runner made its last-moved file here, whatever drives came before
     then: str = ""  # wide 1301 pass at this gate: SPEED:POSITION of the last gate read inside it
     then_secs: int = 0  # and how long after this gate the suite was chosen
@@ -52,6 +53,7 @@ class Gate:
         gear, speed, cur, gps = (self.reads.get(d, "-") for d in GATE_DIDS)
         extra = (f" slot={self.slot}" if self.slot else "") + (f" missed={self.missed}" if self.missed else "")
         extra += f" nofault={self.nofault}" if self.nofault else ""
+        extra += f" queue={self.queue}" if self.queue else ""
         extra += (" then=parked" if self.no_suite else f" then={self.then}:{self.then_secs}" if self.then else "") + (" wide=ended" if self.wide_ended else "")
         return f"gate {t} {gear} {speed} {cur} {gps if pos is None else pos}{extra}"
 
@@ -101,6 +103,8 @@ def decision(text: str) -> str:
         return f"tyres-{m[1]} {m[2]}"
     if m := re.match(r"fault codes: start (\d+) modules", text):
         return f"faults {m[1]}"
+    if m := re.match(r"queue: start (?:\S*/)?([\w.-]+)", text):  # the unit without its job: a job's name holds the day it was added
+        return f"queue {m[1]}"
     if text.startswith("CEM scan"):
         return "cem-scan"
     if text.startswith("1301 drive reads: ended (drive over"):
@@ -192,6 +196,8 @@ def read_sessions(days: list[Path]) -> list[Session]:
             g.mob_off = g.mob_off or text.startswith("1301 drive reads: ended (") and what == "1301 drive read"
             if what.startswith("scan "):
                 g.slot = what.split()[1]
+            if what.startswith("queue "):
+                g.queue = what.split()[1]
             if m := re.match(r"tyre snapshot: due in (\d+)s", text):
                 s.tyre_after = m[1]
             if what.startswith("tyres-") and not s.tyre_mods:
@@ -427,7 +433,7 @@ def fixture(d: Drive, zone: dict[str, str], part: slice) -> str:
             out.append("flag cem off")
         kmh = int(raw, 16) * 140625 // 10000000 if re.fullmatch("[0-9a-f]{4}", raw := g.reads.get("1631:D003", "-")) else 0
         shown = {**g.reads, "1631:D003": f"{TOP_RAW:04x}"} if kmh > TOP_KMH else g.reads
-        out.append(Gate(g.t, shown, missed=g.missed).line(t, word))  # no scan slot: that is the scan list's business, not the drive's
+        out.append(Gate(g.t, shown, missed=g.missed, queue=g.queue).line(t, word))  # no scan slot: that is the scan list's business, not the drive's
         secs = int((gates[i + 1].t - g.t).total_seconds()) if i + 1 < len(gates) else 0
         for x in g.logged:
             if x.startswith(("scan ", "watch ", "faults ", "fault codes: ")):  # a fixture's runner reads no fault codes

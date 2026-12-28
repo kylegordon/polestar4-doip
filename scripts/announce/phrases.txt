@@ -19,6 +19,9 @@ Key card watch running.
 Key watch running.
 Tyre snapshot started.
 Tyre snapshot finished.
+Moving snapshot. One module, one pass.
+Refused readings. One pass.
+Snapshot set started.
 # Watch groups by name: local/unattended/powerbutton.sh and run.sh say these when a group starts.
 Recording started. Key, doors, gear and cooling group.
 Power limit group. Battery power, motor speed and brakes.

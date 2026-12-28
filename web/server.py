@@ -363,12 +363,54 @@ def laptop_status(now):
     return out
 
 
+QUEUE_JOB_KEYS = ("id", "lane", "type", "label", "who", "state", "waits", "needs", "priority", "tries", "done", "of", "aside", "next", "until")
+QUEUE_MAX = 40
+
+
+def _short(v):
+    """A value of the queue file as the page gets it: numbers and flags as they are, text cut, lists of short text, nothing else."""
+    if v is None or isinstance(v, bool):
+        return v
+    if isinstance(v, (int, float)):
+        return v if v == v and abs(v) < 1e11 else None
+    if isinstance(v, str):
+        return v[:300]
+    if isinstance(v, list):
+        return [str(x)[:60] for x in v[:12]]
+    return None
+
+
+def queue_status(now):
+    """The idle-car job queue as the in-car laptop last wrote it (local/sup/queue.json), with its age, or None where there is
+    none. Jobs running, waiting (and for what) and held, the recorder's own scan slots left, and the last jobs that ended."""
+    try:
+        with open(W + "/local/sup/queue.json") as f:
+            j = json.load(f)
+    except FileNotFoundError:
+        return None
+    if not isinstance(j, dict) or not isinstance(j.get("t"), (int, float)) or not 0 < j["t"] < 1e11:  # NaN and Infinity too
+        raise ValueError("no usable time in it")
+    jobs = j.get("jobs")
+    if not isinstance(jobs, list) or not all(isinstance(x, dict) for x in jobs):
+        raise ValueError("no list of jobs in it")
+    rec, ended, sup = j.get("recorder"), j.get("ended"), j.get("supervisor_t")
+    return {"age": now - j["t"], "floor": bool(j.get("floor")),
+            # how old the supervisor's own status was when this was written: old means it is not running, and its jobs' rows are stale
+            "supervisor_age": j["t"] - sup if isinstance(sup, (int, float)) and 0 < sup < 1e11 else None, "holder": _short(j.get("holder")) if isinstance(j.get("holder"), str) else None,
+            "more": max(0, len(jobs) - QUEUE_MAX),
+            "jobs": [{k: _short(x.get(k)) for k in QUEUE_JOB_KEYS} for x in jobs[:QUEUE_MAX]],
+            "recorder": {k: _short(rec.get(k)) for k in ("left", "total", "next")} if isinstance(rec, dict) else None,
+            "ended": [{"id": _short(e.get("id")), "how": _short(e.get("how")),
+                       "age": now - e["ended"] if isinstance(e.get("ended"), (int, float)) and 0 < e["ended"] < 1e11 else None}
+                      for e in (ended if isinstance(ended, list) else [])[:5] if isinstance(e, dict)]}
+
+
 def now_status():
     """Everything the glance page shows. Each part fails on its own and says why in errors."""
     now = time.time()
     out = {"now": now, "state": "unknown", "label": "No scanner status yet", "current": "", "since_age": None,
            "scans_done": None, "scans_total": None, "log": [], "log_age": None,
-           "watch": None, "watch_age": None, "signals": [], "disk_free_gb": None, "laptop": None, "errors": []}
+           "watch": None, "watch_age": None, "signals": [], "disk_free_gb": None, "laptop": None, "queue": None, "errors": []}
     p, pm = newest_run_file("unattended.progress.json")
     if p:
         try:
@@ -405,6 +447,10 @@ def now_status():
         out["laptop"] = laptop_status(now)
     except Exception as ex:  # noqa: BLE001 - shown on the page
         out["errors"].append("laptop heartbeat unreadable: %s" % ex)
+    try:
+        out["queue"] = queue_status(now)
+    except Exception as ex:  # noqa: BLE001 - shown on the page
+        out["errors"].append("job queue unreadable: %s" % ex)
     try:
         st = os.statvfs(W + "/runs")
         out["disk_free_gb"] = round(st.f_bavail * st.f_frsize / 1e9, 1)

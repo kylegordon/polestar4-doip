@@ -419,6 +419,57 @@ def test_replay_of_logged_fault_code_reads(tmp_path: Path) -> None:
     assert r.returncode == 0, r.stdout + r.stderr
 
 
+# --- job queue ---------------------------------------------------------------------------------------
+def at(got: list[tuple[int, str]], t: int) -> list[str]:
+    return [x for when, x in got if when == t]
+
+
+def test_a_queue_unit_comes_before_every_other_step_parked_and_moving() -> None:
+    got = run(TYRES, FAULTS, f"start {T0}", f"moved {T0 - 20000}", gate(0, more="queue=prep"), gate(5), gate(60, "80"),
+              gate(240, "80", more="queue=pass-1635"), gate(250, "80", more="queue=pass-1C01"), gate(260, "80"), gate(900), tyres=True)
+    assert at(got, 0) == ["queue prep"] and at(got, 5) == ["faults 2"]  # the fault code read waits one gate, no longer
+    assert at(got, 240) == ["queue pass-1635"] and at(got, 250) == ["queue pass-1C01"]  # the tyre snapshot was due at 240
+    assert at(got, 260) == ["tyres-drive 1012 1675"]
+    assert [x for _, x in got if x.startswith("queue")] == ["queue prep", "queue pass-1635", "queue pass-1C01"]
+
+
+def test_a_queue_unit_does_not_use_up_a_suite_or_a_scan_slot() -> None:
+    plain = run(gate(0), gate(60, "80"), gate(360, "80"), gate(660, "80"))
+    queued = run(gate(0), gate(60, "80"), gate(360, "80", more="queue=pass-1635"), gate(365, "80"), gate(665, "80"))
+    assert watches(queued) == watches(plain) == ["probe 300", "brake 300", "leads 300"]
+    got = run(gate(0, more="queue=prep slot=1656:X"), gate(5, more="slot=1656:X"))
+    assert at(got, 0) == ["queue prep"] and at(got, 5) == ["scan 1656:X"]
+
+
+def test_a_runner_without_a_queue_has_no_queue_step(tmp_path: Path) -> None:
+    files = f"TYRE_MODS=(); GATED=(); SCANS=(); MOVED_FILE={tmp_path}/moved; TYRE_PARKED_FILE={tmp_path}/done; KEYCARD_FLAG={tmp_path}/card; CEM_FLAG={tmp_path}/moved; "
+    r = bash(files + 'touch "$MOVED_FILE"; date +%F >"$TYRE_PARKED_FILE"; tyre_reset; next_step 1; echo "$STEP"; next_step 0; echo "$STEP"; '
+             'queue_due() { [[ $1 == "$WANT" ]]; }; WANT=1; next_step 1; echo "$STEP"; next_step 0; echo "$STEP"; WANT=0; next_step 0; echo "$STEP"')
+    assert r.stdout.split() == ["idle", "drive", "queue", "drive", "queue"], r.stdout + r.stderr
+
+
+def test_replay_of_logged_queue_units(tmp_path: Path) -> None:
+    gates = [("10:00:01", "00", "0000", "far"), ("10:00:06", "00", "0000", "far"), ("10:05:00", "01", "1639", "far"), ("10:05:06", "01", "1639", "far")]
+    log = """10:00:01 queue: start 20261220-095900-ladder-m/prep (before 1012 1675: fault code lists 1675, snapshot 1012; speed 0 km/h)
+10:00:05 queue: end 20261220-095900-ladder-m/prep (exit 0 0)
+10:05:00 queue: start 20261220-095900-ladder-m/pass-1012 (one snapshot pass of 1012 while moving; speed 80 km/h)
+10:05:04 queue: end 20261220-095900-ladder-m/pass-1012 (exit 0)
+10:05:06 suite choice: probe for 300s (speed 80 km/h)
+10:05:06 watch probe: start (300s, 1601:E450)"""
+    write_logs(tmp_path / "a", gates, log)
+    r = tool(tmp_path / "a")
+    assert r.returncode == 0 and "1 of 1 suite choices, 3 of 3 other decisions" in r.stdout, r.stdout + r.stderr
+    write_logs(tmp_path / "b", gates, "\n".join(ln for ln in log.splitlines() if "pass-1012" not in ln))
+    r = tool(tmp_path / "b")  # the runner chose a suite at 10:05:00 without logging it: the replay says so
+    assert r.returncode == 1 and "10:05:00" in r.stdout, r.stdout + r.stderr
+
+
+def test_a_queue_unit_is_replayed_without_the_name_of_its_job() -> None:
+    assert sr.decision("queue: start 20261220-095900-ladder-m/pass-1635 (one snapshot pass of 1635 while moving; speed 80 km/h)") == "queue pass-1635"
+    g = sr.Gate(sr.datetime(2026, 12, 20, 10, 0, 0), {"1201:D938": "00", "1631:D003": "0000"}, queue="prep")
+    assert g.line(5, "far").endswith(" far queue=prep")
+
+
 # --- 1301 ------------------------------------------------------------------------------------------
 def test_slow_1301_reads_need_their_flag_and_30_s_and_end_in_park() -> None:
     moving = [gate(t, "10") for t in (60, 89, 90, 120, 150, 180)]

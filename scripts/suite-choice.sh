@@ -4,7 +4,7 @@
 # tests the code that runs in the car. Nothing here talks to the car or holds a position.
 # The runner sets, before calling: HOME_LL and DEST_LL ("lat lon"), ROT_FAST, ROT_MID, DRIVE_REQUIRED, GATED, SCANS, TYRE_MODS
 # and the flag files MOVED_FILE, TYRE_PARKED_FILE, CEM_FLAG, KEYCARD_FLAG, MOB_OK, MOBW_OK; and a log function. A runner that reads
-# fault codes also sets FAULT_MODS and FAULTS_FILE.
+# fault codes also sets FAULT_MODS and FAULTS_FILE. A runner with a job queue defines queue_due.
 # shellcheck disable=SC2034  # the runner reads the variables set here
 
 ARRIVE_M=${ARRIVE_M:-1500}  # arrival zone radius round DEST_LL
@@ -202,6 +202,13 @@ mobw_missed() {  # mobw_missed "DID DID DID DID": 0 = ask these four again, 1 = 
 }
 mobw_answered() { MOBW_MISS=""; }  # a complete four, or the reads ended: the next miss is a first one again
 
+# --- job queue ---------------------------------------------------------------------------------------
+# A runner with a job queue defines queue_due PARKED: 0 when the queue has a unit of work for this gate (a snapshot pass while moving,
+# the fault code reads before and after it). The runner does the unit and reads the gate again. It comes before every other step:
+# the reads after a pass belong to the first gate in Park, and a pass while moving takes seconds. The queue bounds how often
+# it says yes; a runner without one has no such step.
+queue_step() { declare -F queue_due >/dev/null && queue_due "$1"; }
+
 # --- each gate -------------------------------------------------------------------------------------
 # gate_update PARKED: starts and ends of drives, before next_step.
 # DEPARTING = this drive began within ARRIVE_M of DEST_LL after a stop in P of 20 min or more (a short stop in P on the way in does not
@@ -231,12 +238,14 @@ gate_update() {
   LAST_PARKED_ROT=$parked
 }
 # next_step PARKED: sets STEP to what the runner does before it reads the gate again:
-#   faults, tyres-parked, charge, keycard, scan (SCAN_SLOT), idle; moving: cem-scan (once ever, by its flag), tyres-drive, or drive (1301 slow
-#   reads if on, then choose_suite). No scan while moving, cem-scan apart. While charging, the charge watch and one scan slot take turns.
+#   queue, faults, tyres-parked, charge, keycard, scan (SCAN_SLOT), idle; moving: queue, cem-scan (once ever, by its flag), tyres-drive, or
+#   drive (1301 slow reads if on, then choose_suite). No scan while moving, cem-scan apart. While charging, the charge watch and one scan
+#   slot take turns.
 next_step() {
   SCAN_SLOT=""
+  if queue_step "$1"; then STEP=queue; return; fi
   if (($1)); then
-    if faults_due; then STEP=faults; return; fi  # first: the driver may lock the car within a minute, and then it sleeps
+    if faults_due; then STEP=faults; return; fi  # early: the driver may lock the car within a minute, and then it sleeps
     if tyre_parked_due; then STEP=tyres-parked; return; fi
     if ((CHARGING && CHARGE_TURN == 0)); then STEP=charge; CHARGE_TURN=1; return; fi
     CHARGE_TURN=0

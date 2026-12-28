@@ -20,10 +20,14 @@ a{color:var(--acc)}nav{font-size:13px;margin-bottom:6px}nav a{margin-right:12px}
 #log{background:var(--card);border-radius:8px;padding:6px 10px;margin-top:10px;font:12px/1.45 ui-monospace,Menlo,monospace;white-space:pre;overflow:hidden}
 #laph{font-size:12px;color:var(--mut);margin:10px 0 4px}
 #lap{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}#lap .v{font-size:16px}#lap .bad .v{color:var(--warm)}#lap .tile:first-child{grid-column:span 2}
+#qh{font-size:12px;color:var(--mut);margin:10px 0 4px}
+#queue{background:var(--card);border-radius:8px;padding:6px 10px;font-size:13px;line-height:1.5}#queue:empty{display:none}
+#queue .s{display:inline-block;min-width:62px;font-weight:600}#queue .held .s{color:var(--bad)}#queue .running .s{color:var(--ok)}
+#queue .w{color:var(--mut)}#queue .old{opacity:.5}
 #foot{font-size:12px;color:var(--mut);margin-top:8px}
 .stale{color:var(--warm);font-weight:600}
 #err{color:var(--bad);font-size:13px;margin:4px 0 0 34px}
-body.down .grid,body.down #lap,body.down #log,body.down #foot{opacity:.35}
+body.down .grid,body.down #lap,body.down #queue,body.down #log,body.down #foot{opacity:.35}
 </style></head><body>
 <nav><a href="now.html">Now</a><a href="index.html">Overview</a><a href="live.html">Live</a><a href="charge.html">Charge</a><a href="matrix.html">Matrix</a></nav>
 <div id="head"><div id="dot"></div><div id="label">Connecting…</div><div id="clock"></div></div>
@@ -32,6 +36,8 @@ body.down .grid,body.down #lap,body.down #log,body.down #foot{opacity:.35}
 <div class="grid" id="tiles"></div>
 <div id="laph"></div>
 <div class="grid" id="lap"></div>
+<div id="qh"></div>
+<div id="queue"></div>
 <div id="log"></div>
 <div id="foot"></div>
 <script>
@@ -71,6 +77,34 @@ function laptop(h) {  // the in-car laptop's heartbeat: nothing drawn where ther
     x.title = v; t.append(el('div', 'l', l), x); box.append(t);
   }
 }
+function queue(q) {  // the idle-car job queue: nothing drawn where there is none
+  const box = $('queue'); box.replaceChildren(); $('qh').textContent = '';
+  if (!q) return;
+  const old = !(q.age >= -60 && q.age <= LAPTOP_OLD);
+  const down = typeof q.supervisor_age !== 'number' || q.supervisor_age < -60 || q.supervisor_age > 120;  // unknown: not running
+  $('qh').replaceChildren(el('span', old ? 'stale' : '', 'Job queue, ' + ago(q.age)),
+    el('span', down ? 'stale' : '', down ? ' · supervisor not running' : ''),
+    document.createTextNode(q.floor ? ' · charge floor: nothing runs' : ''));
+  const row = (cls, state, text, why) => {
+    const r = el('div', cls + (old ? ' old' : ''), '');
+    r.append(el('span', 's', state), document.createTextNode(text));
+    if (why) r.append(el('span', 'w', ' · ' + why));
+    box.append(r);
+  };
+  for (const j of q.jobs) {
+    let text = (j.type || '?') + ' ' + (j.label || j.id || '');
+    if (j.who) text += ' for ' + j.who;
+    if (j.of) text += ', ' + j.done + ' of ' + j.of + ' done' + (j.aside ? ', ' + j.aside + ' not read' : '') + (j.next ? ', next ' + j.next : '');
+    if (j.tries) text += ', try ' + (j.tries + 1);
+    if (j.state === 'running' && j.until) text += ', to ' + new Date(j.until * 1000).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'});
+    row(j.state === 'held' || j.state === 'running' ? j.state : '', j.state || '?', text, j.waits ? (j.state === 'held' || j.state === 'done' ? '' : 'waits: ') + j.waits : '');
+  }
+  if (q.more) row('', '', 'and ' + q.more + ' more', '');
+  if (!q.jobs.length) row('', 'empty', 'no job queued', '');
+  const r = q.recorder;
+  if (r && r.left != null) row('', 'recorder', r.left + ' of ' + (r.total == null ? '?' : r.total) + ' own scan slots left' + (r.next ? ', next ' + r.next : ''), '');
+  for (const e of q.ended) row('', 'ended', (e.id || '?') + ': ' + (e.how || '?'), ago(e.age));
+}
 let busy = false, lastOk = null;
 function colour(v) { return getComputedStyle(document.documentElement).getPropertyValue(v); }
 async function tick() {
@@ -99,6 +133,7 @@ async function tick() {
     }
     if (!j.signals.length) tiles.append(el('div', 'tile', 'No watch values yet'));
     laptop(j.laptop);
+    queue(j.queue);
     $('log').textContent = j.log.join('\n') || 'No scanner log yet';
     $('foot').textContent = [
       j.scans_total ? 'scans ' + j.scans_done + ' / ' + j.scans_total : null,

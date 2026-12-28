@@ -3,6 +3,14 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-28 - A job queue step for the runner, and the queue on the Now page
+
+- `scripts/suite-choice.sh`: `next_step` asks a runner's `queue_due` first at every gate, parked and moving, and answers `queue` when it says yes; a runner without that function chooses as before. The queue itself (which job, its conditions, its stop rule) is the runner's and not part of this repository.
+- `scripts/suite-replay.py`, `scripts/suite-replay.sh`: the replay follows the step (`queue: start` lines in `unattended.log`, a `queue=` field on a gate line).
+- `web/server.py`, `web/now.html`: `/now.json` has a `queue` part, read from `local/sup/queue.json`, and the page a list for it: jobs running, waiting and for what, held, the recorder's own scan slots left and the last jobs ended. Older than 10 minutes is marked; without the file the page is as before; a damaged file is named on the page.
+- `scripts/announce/phrases.txt`: three lines for queued jobs (a snapshot of one module while moving, one pass of refused readings, a snapshot set).
+- Not yet deployed to the car.
+
 ## 2026-12-28 - Drive and charge tables
 
 - New offline command `./p4 trips` (`tool/p4doip/trips.py`): a row per drive and per charge over all run days, and the capacity from current summed between two charge levels, fitted on some charges and checked on the others. Figures come from Confirmed signals only; the power limit and the pack temperatures have none and are marked.

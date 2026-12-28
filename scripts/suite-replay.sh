@@ -5,10 +5,11 @@
 #   start TIME                       the runner starts here (its memory is empty; the flag files stay)
 #   flag mob|mobw|cem|keycard on|off     moved TIME     tyres-parked-done YYYY-MM-DD
 #   faults MODULE...                 the runner reads fault codes, from these modules (without this line it does not)
-#   gate TIME GEAR SPEED CURRENT POSITION [slot=SCAN_SLOT] [missed=MODULE,...] [nofault=MODULE,...] [then=SPEED:POSITION:SECONDS|parked] [wide=ended]
+#   gate TIME GEAR SPEED CURRENT POSITION [slot=SCAN_SLOT] [missed=MODULE,...] [nofault=MODULE,...] [then=SPEED:POSITION:SECONDS|parked] [wide=ended] [queue=UNIT]
 #                                    replies as in the gate watch, - for none; slot: the scan slot still to do (none = all done);
 #                                    missed: modules the tyre snapshot at this gate did not read; nofault: the same for the fault codes (stop: that read was stopped); then: the gate last read inside a wide
-#                                    1301 pass, which is what the suite is chosen from, SECONDS later (parked: no suite; wide=ended: it ended the wide reads)
+#                                    1301 pass, which is what the suite is chosen from, SECONDS later (parked: no suite; wide=ended: it ended the wide reads);
+#                                    queue: the job queue had this unit for the gate (the runner does it and reads the gate again)
 # Output: one line per decision, "TIME text", in the order the runner logs them.
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -25,6 +26,8 @@ log() { echo "$NOW $*"; }
 HOME_LL="0 0"; DEST_LL="0 1"; ROT_FAST=(); ROT_MID=(); TYRE_MODS=(); GATED=(); SCANS=(); FAULT_MODS=(); FAULTS_FILE=""
 MOVED_FILE=$TMP/moved; TYRE_PARKED_FILE=$TMP/parked-done; CEM_FLAG=$TMP/cem; KEYCARD_FLAG=$TMP/keycard; MOB_OK=$TMP/mob; MOBW_OK=$TMP/mobw
 command touch "$CEM_FLAG"
+QUEUE_NOW=""
+queue_due() { [[ -n $QUEUE_NOW ]]; }  # the job queue's answer at this gate is part of the gate line
 
 runner_start() {
   unset PARKED_AT DRIVE_T0
@@ -35,7 +38,7 @@ runner_start() {
 }
 gate() {
   local r_gear=$1 speed=$2 cur=$3 pos=$4 kv missed="" nofault="" then="" late=0 ended=0 parked=0 out=$TMP/gate; shift 4
-  SCANS=()
+  SCANS=(); QUEUE_NOW=""
   for kv in "$@"; do
     case $kv in
       slot=*) SCANS=("${kv#slot=}") ;;
@@ -43,6 +46,7 @@ gate() {
       nofault=*) nofault=${kv#nofault=} ;;
       then=*) then=${kv#then=} ;;
       wide=ended) ended=1 ;;
+      queue=*) QUEUE_NOW=${kv#queue=} ;;
       *) echo "bad gate field: $kv" >&2; exit 2 ;;
     esac
   done
@@ -57,6 +61,7 @@ gate() {
   if mobw_over "$parked"; then rm -f "$MOBW_OK"; log "1301 slow reads end"; MOBW_N=0; fi
   next_step "$parked"
   case $STEP in
+    queue) log "queue $QUEUE_NOW" ;;
     faults)
       log "$STEP ${#FAULTS_LEFT[@]}"
       local none; IFS=, read -ra none <<<"$nofault"

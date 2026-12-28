@@ -252,3 +252,49 @@ def test_now_status_reports_a_damaged_heartbeat(tmp_path, monkeypatch):
         (sup / "heartbeat.json").write_text(text)
         j = server.now_status()
         assert j["laptop"] is None and [e for e in j["errors"] if e.startswith("laptop heartbeat unreadable")]
+
+
+def test_now_status_shows_the_job_queue(tmp_path, monkeypatch):
+    monkeypatch.setattr(server, "W", str(tmp_path))
+    server.state.update(file=None, pos=0, keys={}, events=[])
+    (tmp_path / "runs").mkdir()
+    assert server.now_status()["queue"] is None  # an install with no queue
+    sup = tmp_path / "local" / "sup"
+    sup.mkdir(parents=True)
+    t = server.time.time()
+    view = {"t": t - 20, "supervisor_t": t - 26, "holder": "recorder", "floor": False, "recorder": {"left": 3, "total": 40, "next": "1656:X", "current": "x"},
+            "jobs": [{"id": "20261228-0100-scan-1A15", "lane": "exclusive", "type": "scan", "label": "1A15 full", "who": "session a", "state": "queued",
+                      "needs": ["parked", "empty"], "waits": "somebody in the car (driver seated)", "tries": 1, "cmd": ["bash", "x"]},
+                     {"id": "20261228-0101-ladder-m", "lane": "in-line", "type": "moving", "label": "ladder-m", "state": "held", "waits": "w" * 900,
+                      "done": 4, "of": 20, "aside": 1, "next": "1635 1C01", "items": [{"key": "1012", "result": {"file": "runs/x"}}], "last": [1, "text"]}],
+            "ended": [{"id": "a", "name": "n", "how": "finished", "exit": 0, "ended": t - 600}, "junk", {"id": "b", "how": "gave way", "ended": "soon"}]}
+    (sup / "queue.json").write_text(server.json.dumps(view))
+    j = server.now_status()
+    q = j["queue"]
+    assert j["errors"] == [] and 19 < q["age"] < 60 and q["holder"] == "recorder" and q["floor"] is False and q["more"] == 0
+    assert q["recorder"] == {"left": 3, "total": 40, "next": "1656:X"} and 5.9 < q["supervisor_age"] < 6.1
+    one, two = q["jobs"]
+    assert one["waits"] == "somebody in the car (driver seated)" and one["needs"] == ["parked", "empty"] and one["tries"] == 1
+    assert "cmd" not in one and "items" not in two and "last" not in two  # only what the page shows is sent
+    assert two["state"] == "held" and len(two["waits"]) == 300 and (two["done"], two["of"], two["aside"], two["next"]) == (4, 20, 1, "1635 1C01")
+    assert [e["id"] for e in q["ended"]] == ["a", "b"] and 599 < q["ended"][0]["age"] < 640 and q["ended"][1]["age"] is None
+    view["jobs"] = [dict(view["jobs"][0], id="j%d" % i) for i in range(45)]
+    (sup / "queue.json").write_text(server.json.dumps(view))
+    q = server.now_status()["queue"]
+    assert len(q["jobs"]) == 40 and q["more"] == 5
+
+
+def test_now_status_reports_a_damaged_job_queue(tmp_path, monkeypatch):
+    monkeypatch.setattr(server, "W", str(tmp_path))
+    server.state.update(file=None, pos=0, keys={}, events=[])
+    (tmp_path / "runs").mkdir()
+    sup = tmp_path / "local" / "sup"
+    sup.mkdir(parents=True)
+    for text in ("{", "[]", '{"jobs": []}', '{"t": NaN, "jobs": []}', '{"t": 5}', '{"t": 5, "jobs": {"a": 1}}', '{"t": 5, "jobs": ["x"]}'):
+        (sup / "queue.json").write_text(text)
+        j = server.now_status()
+        assert j["queue"] is None and [e for e in j["errors"] if e.startswith("job queue unreadable")], text
+    (sup / "queue.json").write_text('{"t": 5, "jobs": [{"id": 7, "waits": {"a": 1}, "tries": 1e999}], "recorder": "x", "ended": 3}')
+    q = server.now_status()["queue"]  # odd values inside a job are dropped, not passed on
+    assert q["jobs"][0]["waits"] is None and q["jobs"][0]["tries"] is None and q["recorder"] is None and q["ended"] == []
+    assert q["supervisor_age"] is None  # the file does not say: the page shows the supervisor as not running
