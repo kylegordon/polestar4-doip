@@ -3,6 +3,13 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-28 - Several DIDs in one request: reply matching, a test command and a watch flag
+
+- `tool/p4doip/client.py`: a reply to a request for several DIDs is taken when it opens with any DID of the request. Only the first was accepted, so a module that left a refused first DID out of its reply (as ISO 14229-1 has it) looked like a timeout. A single read still takes only its own DID. New `split_reply` cuts such a reply by known value lengths and gives nothing unless it fits exactly.
+- New `./p4 multitest MODULE[:DID,DID]` (car-facing, parked, one module): requests of 2, 4, 8 and 16 DIDs, each with single reads of the same DIDs before and after it; reports DIDs per second against single reads and stops at the first refusal, missing answer, misfit, left-out DID, differing value or failed single read. Not yet run on the car.
+- `./p4 watch --multi N`: up to N DIDs of a module in one request, with a fall back to single reads for any reply that is refused, missing, does not fit or leaves a DID out, and for caution, identifier and private DIDs always. A request that got no answer or cost the connection, or that the module refused or answered unusably and then followed with any silence, is not sent to that module again in the watch. Off by default. Its pass lines end `, N requests` (`analysis.Pass.requests`), and every request that was not used is a `multi:` line in the log, which every reader leaves out (`analysis.NOTE`).
+- `tool/p4doip/sim.py`: requests for several DIDs follow scripted values, refusals and the session, and a module can be given a limit of DIDs per request (NRC 13) or of reply length (NRC 14), leave refused DIDs out, not answer such requests (for good, or for the next few requests), fall silent or drop the connection at one, answer late, refuse a DID or give it another value only next to others. A knockout or ignored DID acts anywhere in a request.
+
 ## 2026-12-28 - The repeated analyses as commands
 
 - New offline commands `./p4 pair`, `./p4 copies`, `./p4 findseries` and `./p4 refsweep` (`tool/p4doip/relate.py`), in place of scripts written anew for each analysis. They say how much of their input could not be judged or used.

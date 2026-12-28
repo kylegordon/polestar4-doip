@@ -21,7 +21,7 @@ import yaml
 
 from . import __version__, analysis, decode, faults, hazards, identity, relate, sessions, store, survey
 from .client import (NACK_UNKNOWN_TARGET, ActivationRefused, BlockedRead, CautionedRead, ConnectionLost, DoIP, FunctionalTarget,
-                     Result, blocked_reason, caution_reason, is_functional, is_transient, nrc_name)
+                     Result, blocked_reason, caution_reason, is_functional, is_transient, nrc_name, split_reply)
 from .privacy import MASKED_DIDS  # noqa: F401 - re-exported (see below)
 from .privacy import KEY_FILE, PRIVATE_KEYS, decodes_to_identifier, export_value, hides_text, identifier_key, mask, private_key, readable_runs, readable_text, stand_in_key, stored_value
 
@@ -1697,7 +1697,8 @@ def cmd_findvalue(args):
     print("%d hits" % len(hits))
 
 
-def parse_watch_specs(specs: list[str], allow_caution: bool = False) -> list[tuple[int, int]]:
+def parse_watch_specs(specs: list[str], allow_caution: bool = False,
+                      hint: str = "use --allow-caution to watch it") -> list[tuple[int, int]]:
     pairs: list[tuple[int, int]] = []
     for spec in specs:
         tgt_s, _, dids_s = spec.partition(":")
@@ -1717,8 +1718,7 @@ def parse_watch_specs(specs: list[str], allow_caution: bool = False) -> list[tup
                 print("skipping %s" % why, file=sys.stderr, flush=True)
                 dids.remove(d)
             elif caution_reason(tgt, d) and not allow_caution:
-                print("skipping %s (use --allow-caution to watch it)" % caution_reason(tgt, d),
-                      file=sys.stderr, flush=True)
+                print("skipping %s (%s)" % (caution_reason(tgt, d), hint), file=sys.stderr, flush=True)
                 dids.remove(d)
         pairs += [(tgt, d) for d in dids]
     if not pairs:
@@ -1746,14 +1746,223 @@ class WatchLog:
         if show:
             print(line, flush=True)
 
-    def done(self, number: int, seconds: float, answered: int, failed: int) -> None:
+    def done(self, number: int, seconds: float, answered: int, failed: int, requests: int | None = None) -> None:
         """One line per finished pass, in the log only (scripts read the screen lines, and a person could not): its
         number in this watch, how long its reads took, and how many gave a value and how many did not (refused or
         no response). A watch logs a value only when it changes, so this line is what shows that every DID of the
         `connected:` line was read again, and which lines belong to one pass: those since the pass line before it,
         or since a `connected:` line if one came later. A pass cut short by a lost connection gets no line, so the
-        lines before that `connected:` line are of no finished pass. analysis.PASS reads it."""
-        self("pass %d: %.3fs, %d answered, %d failed" % (number, seconds, answered, failed), show=False)
+        lines before that `connected:` line are of no finished pass. analysis.PASS reads it. A watch with --multi
+        adds the requests the pass took (`, 9 requests`): one per shared request, one per DID read alone and one
+        per read that was asked again. Why a module fell back to single reads is in the `multi:` notes."""
+        self("pass %d: %.3fs, %d answered, %d failed%s" % (number, seconds, answered, failed,
+                                                           "" if requests is None else ", %d requests" % requests), show=False)
+
+    def note(self, text: str) -> None:
+        """A change in how a watch with --multi reads a module: in the log only (analysis.NOTE; scripts read the
+        screen), and on stderr for whoever is watching."""
+        self("multi: " + text, show=False)
+        print("%s multi: %s" % (store.now(), text), file=sys.stderr, flush=True)
+
+
+MULTI_STRIKES = 2    # failed requests for several DIDs in a row, single reads answering, before a module gets no more
+MULTI_LATE_S = 10.0  # after such a request went unanswered, its answer may still come for this long (the client waits 5 s more per "pending")
+
+
+class MultiReads:
+    """The reads of a watch with --multi N: up to N DIDs of one module in one 0x22, where that has been seen to work.
+
+    Every DID still comes out as its own Result, so the watch logs what single reads would log. What a module does
+    with such a request is not assumed:
+    - A DID goes into a request with others only with the value length of its own last good single read, which is
+      what client.split_reply cuts the reply by. So the first pass reads every DID alone, and a DID that is refused or
+      not answered is read alone until it answers again.
+    - A reply that cannot be cut exactly is used for nothing: its DIDs are read one at a time in the same pass. So is
+      a request that is refused or not answered. A reply is used only when it holds every DID of the request at
+      its known length: one that fits but leaves DIDs out is not, because a value that got shorter can make a reply
+      fit with its neighbour swallowed. Then every DID of the request is read alone.
+    - A request that got no answer, or at which the connection was lost, is the last one its module gets in this
+      watch, whether single reads answer after it or not: if the request upset the module, it must not be sent again
+      when the module is back. The same goes for a request the module refused or answered with a reply that was not
+      used, when any single read after it got no answer or the connection was lost at them. Otherwise a module
+      that refuses gets smaller requests (NRC 13 or 14: half as many DIDs) or, after MULTI_STRIKES failures in a
+      row of the same request with single reads answering, none. A DID that replies left out twice though it
+      answers alone, or whose length changed, is read alone from then on.
+    - Late answers. The answer to a request that timed out may still come, and it opens like the answer to a single
+      read of its first DID, with the other DIDs' bytes behind the value. So on a module that has had a request for
+      several, a single read whose length is not the DID's last good one is asked again, and once more if that gives
+      a third length (then the last is logged). A late refusal names no DID: for MULTI_LATE_S after an unanswered
+      request, a refused single read is asked once more.
+    - Never in a request with others: caution DIDs (their hazard is about how they are read; they are also never
+      asked again within a pass) and DIDs that hold an identifier or are private (a wrong cut could put their bytes
+      in a neighbour's value, which is stored unmasked).
+    Blocked DIDs never reach this class (parse_watch_specs), and the client checks every DID of every request again.
+    Every request that was not used, and each change in how a module is read, goes to `note` (cmd_watch: a `multi:`
+    line in the watch log and on stderr), the request itself before the single reads that follow it, so the log
+    shows what was sent just before a module fell silent. The pass line counts the requests."""
+
+    def __init__(self, pairs: list[tuple[int, int]], size: int, note: Callable[[str], None]):
+        self.pairs = pairs
+        self.note = note
+        self.size = {tgt: size for tgt, _ in pairs}           # most DIDs in one request, per module; 1 = single reads only
+        self.length: dict[tuple[int, int], int] = {}          # value length at the DID's last single read, if that was good
+        self.known: dict[tuple[int, int], int] = {}           # ...and at its last good single read, however long ago
+        self.alone = {(tgt, did) for tgt, did in pairs
+                      if caution_reason(tgt, did) or hides_text(did) or private_key("%04X:%04X" % (tgt, did))}
+        self.once = {key for key in self.alone if caution_reason(*key)}
+        self.left_out: dict[tuple[int, int], int] = {}        # replies that left the DID out though it answered alone
+        self.strikes: dict[tuple, int] = {}                   # request (its DIDs) -> failures in a row with single reads answering
+        self.shared: set[int] = set()                         # modules that have been sent a request for several DIDs
+        self.late: dict[int, float] = {}                      # module -> until when a late answer to one may still come
+        self.requests = 0                                     # in the current pass; cmd_watch sets it to 0
+
+    def plan(self) -> list[list[tuple[int, int]]]:
+        """The pass as requests, each a list of DIDs of one module. A request stands where its first DID is in the
+        watch list and takes the module's later DIDs until it is full."""
+        units: list[list[tuple[int, int]]] = []
+        filling: dict[int, list[tuple[int, int]]] = {}
+        for key in self.pairs:
+            tgt = key[0]
+            if key in self.alone or key not in self.length or self.size[tgt] < 2:
+                units.append([key])
+                continue
+            unit = filling.get(tgt)
+            if unit is None or len(unit) >= self.size[tgt] or key in unit:
+                unit = filling[tgt] = []
+                units.append(unit)
+            unit.append(key)
+        return units
+
+    def ask(self, c: DoIP, key: tuple[int, int]) -> Result:
+        self.requests += 1
+        r = c.read_did(*key)
+        if r.status == "nrc" and time.monotonic() < self.late.get(key[0], 0.0):
+            self.note("%04X:%04X: %s within %gs of an unanswered request for several DIDs; asked again" % (*key, r.text(), MULTI_LATE_S))
+            self.requests += 1
+            r = c.read_did(*key)
+        return r
+
+    def single(self, c: DoIP, key: tuple[int, int]) -> Result:
+        if key in self.once:  # a caution DID is read once a pass, as without --multi: its hazard is about how often
+            self.requests += 1
+            return c.read_did(*key)
+        r = first = self.ask(c, key)
+        if r.status == "ok" and key[0] in self.shared and len(r.payload) != self.known.get(key, len(r.payload)):
+            self.note("%04X:%04X: an answer of %d bytes where %d was expected was not used; asked again" % (*key, len(r.payload), self.known[key]))
+            again = self.ask(c, key)
+            if again.status == "ok" and len(again.payload) not in (self.known[key], len(r.payload)):
+                # A third length. At most one of the three is a late answer, and it came first: the last is the DID's own.
+                r, again = again, self.ask(c, key)
+                if again.status == "ok":
+                    self.note("%04X:%04X: three reads gave %d, %d and %d bytes (%d before); the last is logged"
+                              % (*key, len(first.payload), len(r.payload), len(again.payload), self.known[key]))
+            r = again
+        if r.status == "ok":
+            self.length[key] = self.known[key] = len(r.payload)
+        else:
+            self.length.pop(key, None)
+        return r
+
+    def read(self, c: DoIP):
+        """One pass: (key, Result) for every DID of the watch list, in the order of plan()."""
+        for unit in self.plan():
+            tgt = unit[0][0]
+            # The second and third: earlier in this pass the module's limit fell, or a DID listed twice lost its length.
+            if len(unit) == 1 or len(unit) > self.size[tgt] or any(key not in self.length for key in unit):
+                for key in unit:
+                    yield key, self.single(c, key)
+                continue
+            dids = [did for _, did in unit]
+            was = {key: self.length[key] for key in unit}
+            sent = "%d DIDs (%s)" % (len(unit), ",".join("%04X" % d for d in dids))
+            self.requests += 1
+            self.shared.add(tgt)
+            try:
+                r = c.read_dids(tgt, dids)
+            except ConnectionLost as e:
+                self.size[tgt] = 1
+                self.note("%04X: the link was lost at a request for %s; one at a time from now on (%s)" % (tgt, sent, e))
+                raise
+            cut = split_reply(r.data, {did: was[(tgt, did)] for did in dids}) if r.status == "ok" else None
+            if cut is not None and len(cut) == len(unit):
+                self.strikes[tuple(unit)] = 0
+                for key in unit:
+                    yield key, Result("ok", data=b"\x62" + struct.pack(">H", key[1]) + cut[key[1]])
+                continue
+            # Said before the single reads, so the log shows what was sent just before a module fell silent.
+            if r.status == "timeout":
+                self.size[tgt] = 1
+                self.late[tgt] = time.monotonic() + MULTI_LATE_S
+                self.note("%04X: no answer to %d DIDs in one request (%s); one at a time from now on"
+                          % (tgt, len(unit), ",".join("%04X" % d for d in dids)))
+            elif cut is not None:
+                # A value that got shorter can make a reply fit with a neighbour swallowed, so such a reply is not used.
+                self.note("%04X: the reply to %s left out %s; it is not used, each DID is read alone"
+                          % (tgt, sent, ",".join("%04X" % d for d in dids if d not in cut)))
+            else:
+                self.note("%04X: a request for %s failed (%s); each DID is read alone" % (tgt, sent, self.what(r)))
+            alone: dict[tuple[int, int], Result] = {}
+            try:
+                for key in unit:
+                    alone[key] = self.single(c, key)
+                    yield key, alone[key]
+            except ConnectionLost as e:
+                if r.status not in ("timeout", "nack"):  # the module answered the request oddly, then the link: as silence after it
+                    self.size[tgt] = 1
+                    self.note("%04X: the link was lost at the single reads after it (%s); one at a time from now on" % (tgt, e))
+                raise
+            self.judge(tgt, unit, r, None if cut is None else {(tgt, d) for d in dids if d not in cut}, alone, was)
+
+    @staticmethod
+    def what(r: Result) -> str:
+        return r.text() if r.status != "ok" else "a reply that does not fit the known lengths"
+
+    def judge(self, tgt: int, unit: list, r: Result, left: set | None, alone: dict, was: dict) -> None:
+        """What a request for several DIDs that could not be used showed about the module, after the single reads of
+        its DIDs. `left`: the DIDs a fitting reply left out; None when there was no fitting reply."""
+        answered = [key for key, s in alone.items() if s.status == "ok"]
+        quiet = [s for s in alone.values() if s.status in ("timeout", "nack")]
+        if r.status == "timeout":  # read() has already put the module on single reads, and said so
+            self.note("%04X: %s" % (tgt, "%d of the %d single reads after it answered" % (len(answered), len(alone)) if answered
+                                    else "no single read answered after it either"))
+            return
+        if quiet and r.status != "nack":
+            # The module answered the request, though not as hoped, and then not every single read: if the request
+            # upset it, it must not get another. (A request the gateway refused never reached the module.)
+            self.size[tgt] = 1
+            self.note("%04X: %d of the %d single reads after it got no answer; one at a time from now on" % (tgt, len(quiet), len(alone)))
+            return
+        if not answered:  # refused alone too, or unreachable: no verdict on such requests
+            self.note("%04X: alone they gave %s" % (tgt, ", ".join(sorted({s.text() for s in alone.values()}))))
+            return
+        if r.status == "ok":
+            changed = [key for key in answered if self.length[key] != was[key]]
+            for key in changed:
+                self.alone.add(key)
+                self.note("%04X:%04X changed length (%d to %d bytes); reading it alone from now on" % (*key, was[key], self.length[key]))
+            if changed:
+                return
+        if left is not None:  # a DID that replies keep leaving out though it answers alone stays out of such requests
+            for key in answered:
+                if key in left:
+                    self.left_out[key] = self.left_out.get(key, 0) + 1
+                    if self.left_out[key] == 2:
+                        self.alone.add(key)
+                        self.note("%04X:%04X is left out of replies to several DIDs, though it answers alone; reading it alone "
+                                  "from now on" % key)
+            return
+        if r.status == "nrc" and r.code in (0x13, 0x14):  # too many DIDs, or too long a reply
+            self.size[tgt] = len(unit) // 2
+            self.note("%04X: %s to %d DIDs in one request; %s from now on"
+                      % (tgt, self.what(r), len(unit), "%d at most" % self.size[tgt] if self.size[tgt] > 1 else "one at a time"))
+            return
+        if r.status == "nrc" and len(answered) < len(unit):
+            return  # a DID that is refused alone too explains it: it is out of the next request
+        self.strikes[tuple(unit)] = self.strikes.get(tuple(unit), 0) + 1
+        if self.strikes[tuple(unit)] >= MULTI_STRIKES:  # in a row for these DIDs: a reply that is used sets it back to 0
+            self.size[tgt] = 1
+            self.note("%04X: %d requests for these DIDs failed in a row, though single reads answer; one at a time from now on"
+                      % (tgt, self.strikes[tuple(unit)]))
 
 
 def cmd_watch(args):
@@ -1766,6 +1975,9 @@ def cmd_watch(args):
     pairs = [p for p in parse_watch_specs(args.specs, getattr(args, "allow_caution", False)) if "%04X:%04X" % p not in args.hide and "%04X" % p[1] not in args.hide]
     if not pairs:  # --hide took them all: passes with no read would follow each other at full speed, a log line each
         raise SystemExit("nothing left to watch")
+    size = getattr(args, "multi", None)
+    if size is not None and size < 2:
+        raise SystemExit("--multi needs 2 or more (DIDs in one request)")
     sigs = decode.index(decode.load())
     log = os.path.join(store.run_dir(), "watch-%s.log" % (args.name or time.strftime("%H%M%S")))
     last: dict[tuple[int, int], str] = {}
@@ -1773,6 +1985,7 @@ def cmd_watch(args):
     hist: dict[tuple[int, int], list[float]] = {}
     noisy: set[tuple[int, int]] = set()
     emit = WatchLog(log)
+    multi = MultiReads(pairs, size, emit.note) if size else None
     c = None
     passes = 0
     started = None
@@ -1787,8 +2000,9 @@ def cmd_watch(args):
                     if not baseline_done:
                         emit("baseline: leave the car alone for %gs" % args.baseline)
             began, answered = time.monotonic(), 0
-            for key in pairs:
-                r = c.read_did(*key)
+            if multi:
+                multi.requests = 0
+            for key, r in (multi.read(c) if multi else ((key, c.read_did(*key)) for key in pairs)):
                 if r.status == "ok":
                     raw[key] = r.payload
                     answered += 1
@@ -1820,7 +2034,7 @@ def cmd_watch(args):
                         emit("%s CHANGE %s -> %s%s" % (name, last[key], val, extra))
                 last[key] = val
             passes += 1
-            emit.done(passes, time.monotonic() - began, answered, len(pairs) - answered)
+            emit.done(passes, time.monotonic() - began, answered, len(pairs) - answered, multi.requests if multi else None)
             if args.keepalive and args.interval > args.keepalive:
                 end = time.monotonic() + args.interval
                 while time.monotonic() < end and c is not None:
@@ -2106,6 +2320,207 @@ def cmd_import_legacy(args):
         print("%s: %d DIDs" % (tgt, n))
 
 
+MULTITEST_SIZES = "2,4,8,16"
+MULTITEST_TIMEOUT = 3.0  # for a request of several DIDs: a slow answer is a result to record, not a missing one
+
+
+def cmd_multitest(args):
+    """What one module does with several DIDs in one request (0x22), and whether that reads faster.
+
+    First every DID is read alone: the ones that answer are the test's DIDs, and their value lengths are what a
+    reply is cut by. Then, for each request size in turn, the DIDs are asked for in requests of that size, each
+    request with single reads of the same DIDs straight before and straight after it. A value from the request must
+    equal one of the two beside it; when it equals neither it counts as "moved" if the two single reads differ
+    (the value was changing, so it could not be checked) and as "differs" if they agree. The test stops at the first
+    request that is refused, not answered, cannot be cut, leaves a DID out or holds a value that differs, and at the
+    first single read beside a request that fails: it tries no larger size and does not repeat the request. A size
+    passes when none of that happened and at least one value was equal. If the module then answers nothing (no
+    single read, no TesterPresent), the command ends at once with an error. Caution DIDs and DIDs that hold an
+    identifier or are private are never part of it.
+    One line per run goes to runs/<date>/multitest-<MODULE>.jsonl."""
+    try:
+        sizes = sorted({int(x) for x in args.sizes.split(",")})
+    except ValueError:
+        raise SystemExit("--sizes needs whole numbers, e.g. %s" % MULTITEST_SIZES)
+    if not sizes or sizes[0] < 2:
+        raise SystemExit("--sizes: every size is 2 or more (DIDs in one request)")
+    if args.rounds < 1:
+        raise SystemExit("--rounds must be 1 or more")
+    if args.max_dids < 2:
+        raise SystemExit("--max-dids must be 2 or more")
+    # Never a caution DID here, whatever --allow-caution says.
+    pairs = list(dict.fromkeys(parse_watch_specs([args.spec], hint="a caution DID is never part of a multitest")))
+    tgt = pairs[0][0]
+    private = [did for _, did in pairs if hides_text(did) or private_key("%04X:%04X" % (tgt, did))]
+    dids = [did for _, did in pairs if did not in private][:None if args.spec.partition(":")[2].strip() else args.max_dids]
+    say = (lambda *a, **k: None) if getattr(args, "json", False) else print
+    c = connect(args)
+    took: list[float] = []  # seconds of every single read that answered
+
+    def alone(did: int) -> Result:
+        t0 = time.monotonic()
+        r = c.read_did(tgt, did)
+        if r.status == "ok":
+            took.append(time.monotonic() - t0)
+        return r
+
+    doc: dict = {"t": store.stamp(), "module": "%04X" % tgt, "rounds": args.rounds, "sizes": [], "best": None, "never_same": [], "fatal": None}
+    fatal = None
+    tried: set[int] = set()   # DIDs that came back in a request that was checked
+    equal: set[int] = set()   # ...and were equal to a single read beside it at least once
+    differed: set[int] = set()  # ...or differed from two single reads that agreed
+
+    def beside(chunk: list[int], when: str, z: dict) -> dict[int, Result] | None:
+        """Single reads of a request's DIDs. The first that fails ends the test (None): a request is only judged
+        against two good single reads of every DID, and a module that has stopped answering is not asked again."""
+        nonlocal fatal
+        out: dict[int, Result] = {}
+        for did in chunk:
+            out[did] = alone(did)
+            if out[did].status != "ok":
+                z["stopped"] = "%04X:%04X alone %s: %s" % (tgt, did, when, out[did].text())
+                if c.tester_present(tgt).status not in ("ok", "nrc"):  # a refusal is an answer
+                    z["stopped"] += "; no answer to TesterPresent either"
+                    fatal = ("%04X stopped answering after a request for %d DIDs (%s). Leave it alone; try `./p4 read %04X:%04X` in a "
+                             "few minutes" % (tgt, len(chunk), ",".join("%04X" % d for d in chunk), tgt, chunk[0])
+                             if when == "after the request" else
+                             "%04X stopped answering single reads between requests: is the car asleep?" % tgt)
+                return None
+        return out
+
+    def stop_on_signal(*_):
+        raise KeyboardInterrupt  # docker stop (SIGTERM) or a closed terminal: the record below is still written
+    handlers = {sig: signal.signal(sig, stop_on_signal) for sig in (signal.SIGTERM, signal.SIGHUP)}
+    try:
+        first = {did: alone(did) for did in dids}
+        gone = ["%04X (%s)" % (did, r.text()) for did, r in first.items() if r.status != "ok"]
+        dids = [did for did in dids if first[did].status == "ok"]
+        length = {did: len(first[did].payload) for did in dids}
+        names = ["%04X" % d for d in private]
+        left = ([(", ".join(names[:-1]) + " and " + names[-1] if len(names) > 1 else names[0]) + " (identifier or private)"]
+                if private else []) + gone
+        doc["left_out"] = ["%04X (identifier or private)" % d for d in private] + gone
+        say("%04X: %d DIDs answer alone%s" % (tgt, len(dids), "; left out: " + ", ".join(left) if left else ""))
+        if len(dids) < 2:
+            raise SystemExit("%04X: fewer than two DIDs to test with (%d answered alone)" % (tgt, len(dids)))
+        doc["dids"] = ["%04X" % d for d in dids]
+        for size in [n for n in sizes if n <= len(dids)]:
+            z: dict = {"size": size, "requests": 0, "ok": 0, "same": 0, "moved": 0, "differs": 0, "left_out": 0, "stopped": None}
+            doc["sizes"].append(z)
+            ms: list[float] = []
+            in_ok = 0
+            chunks = [dids[i:i + size] for i in range(0, len(dids), size)]
+            for chunk in [ch for _ in range(args.rounds) for ch in chunks if len(ch) == size]:  # a shorter rest is not a request of this size
+                before = beside(chunk, "before the next request", z)
+                if before is None:
+                    break
+                t0 = time.monotonic()
+                z["requests"] += 1
+                try:
+                    r = c.read_dids(tgt, chunk, MULTITEST_TIMEOUT)
+                except ConnectionLost:
+                    z["stopped"] = "connection lost at a request for %d DIDs (%s)" % (len(chunk), ",".join("%04X" % d for d in chunk))
+                    raise
+                dt = time.monotonic() - t0
+                got = split_reply(r.data, {did: length[did] for did in chunk}) if r.status == "ok" else None
+                if got is None:  # the test ends here; first, does the module still answer?
+                    z["stopped"] = ("a reply that does not fit the lengths of the single reads (%d bytes for %s)" % (
+                        len(r.data), ",".join("%04X" % d for d in chunk)) if r.status == "ok" else
+                        "%s%s" % (r.text(), " (%s)" % nrc_name(r.code) if r.status == "nrc" and r.code is not None
+                                  else " (%s)" % r.note if r.note else ""))
+                    check = alone(chunk[0])
+                    if check.status == "ok" and r.status == "timeout" and len(check.payload) != length[chunk[0]]:
+                        z["stopped"] += ("; an answer of %d bytes where %d was expected came at the next single read (the request "
+                                         "answered late?)" % (len(check.payload), length[chunk[0]]))
+                    elif check.status == "ok":
+                        z["stopped"] += " (single reads still answered)" if r.status == "timeout" else ""
+                    elif c.tester_present(tgt).status in ("ok", "nrc"):
+                        z["stopped"] += "; then %04X:%04X alone: %s" % (tgt, chunk[0], check.text())
+                    else:
+                        z["stopped"] += ", and no single read answered after it"
+                        fatal = "%04X stopped answering after a request for %d DIDs (%s). Leave it alone; try `./p4 read %04X:%04X` in a few minutes" % (
+                            tgt, len(chunk), ",".join("%04X" % d for d in chunk), tgt, chunk[0])
+                    break
+                after = beside(chunk, "after the request", z)
+                if after is None:
+                    break  # the request is not counted: its values were not checked on both sides
+                z["ok"] += 1
+                in_ok += len(got)
+                ms.append(dt * 1000)
+                for did in chunk:
+                    b, a = before[did].payload, after[did].payload
+                    if did not in got:
+                        z["left_out"] += 1
+                        z["stopped"] = z["stopped"] or "%04X:%04X left out of the reply, though it answers alone" % (tgt, did)
+                        continue
+                    tried.add(did)
+                    if got[did] in (b, a):
+                        z["same"] += 1
+                        equal.add(did)
+                    elif b == a:
+                        differed.add(did)
+                        z["differs"] += 1
+                        z["stopped"] = z["stopped"] or "%04X:%04X read %s with others, %s alone before and after" % (
+                            tgt, did, stored_value(did, got[did]), stored_value(did, b))
+                    else:
+                        z["moved"] += 1  # the two single reads differ: the value was changing, so it could not be checked
+                if z["stopped"]:
+                    break
+            z["ms_median"] = round(sorted(ms)[len(ms) // 2], 1) if ms else None
+            z["dids_per_s"] = round(in_ok / (sum(ms) / 1000), 1) if ms and sum(ms) > 0 else None
+            if not z["stopped"] and z["ok"] and not z["same"]:
+                z["stopped"] = "no value could be checked: every one was changing between its two single reads"
+            if z["stopped"]:
+                break
+            if z["ok"]:
+                doc["best"] = size
+    except ConnectionLost as e:
+        fatal = "the gateway dropped the connection (%s)" % e
+        if doc["sizes"]:
+            was = doc["sizes"][-1]["stopped"]
+            doc["sizes"][-1]["stopped"] = "%s; then the connection was lost" % was if was and not was.startswith("connection lost") else was or "connection lost"
+    except BaseException:  # Ctrl-C or a fault of the tool: the record must not read as a size that ended clean
+        if doc["sizes"]:
+            doc["sizes"][-1]["stopped"] = doc["sizes"][-1]["stopped"] or "interrupted"
+        raise
+    finally:
+        c.close()
+        for sig, handler in handlers.items():
+            signal.signal(sig, handler)
+        doc["single"] = {"reads": len(took), "ms_median": round(sorted(took)[len(took) // 2] * 1000, 1) if took else None,
+                         "per_s": round(len(took) / sum(took), 1) if took and sum(took) > 0 else None}
+        doc["never_same"] = ["%04X" % d for d in dids if d in tried - equal - differed]
+        doc["fatal"] = fatal
+        doc["untested"] = ["%04X" % d for d in dids if d not in tried] if "dids" in doc else []
+        if "dids" in doc:
+            store.append_jsonl(os.path.join(store.run_dir(), "multitest-%04X.jsonl" % tgt), doc)
+    one = doc["single"]
+    say("single reads: %s reads/s (median %s ms, %d reads)" % (one["per_s"], one["ms_median"], one["reads"]))
+    say("%13s %9s %5s %10s %8s %6s %6s %6s %8s %9s" % ("DIDs/request", "requests", "ok", "median ms", "DIDs/s", "gain", "same", "moved", "differs", "left out"))
+    for z in doc["sizes"]:
+        gain = "%.1fx" % (z["dids_per_s"] / one["per_s"]) if z.get("dids_per_s") and one["per_s"] else "-"
+        say("%13d %9d %5d %10s %8s %6s %6d %6d %8d %9d" % (z["size"], z["requests"], z["ok"], z["ms_median"] if z.get("ms_median") is not None else "-",
+                                                         z["dids_per_s"] if z.get("dids_per_s") is not None else "-", gain, z["same"], z["moved"], z["differs"], z["left_out"]))
+        if z["stopped"]:
+            say("stopped at %d DIDs per request: %s" % (z["size"], z["stopped"]))
+    skipped = [n for n in sizes if n > len(doc.get("dids", []))]
+    if skipped and not (doc["sizes"] and doc["sizes"][-1]["stopped"]):
+        say("not tried: %s DIDs per request (only %d DIDs in the test)" % (", ".join(map(str, skipped)), len(doc.get("dids", []))))
+    best = next((z for z in doc["sizes"] if z["size"] == doc["best"]), None)
+    if best:
+        say("largest request that passed: %d DIDs, %s DIDs/s against %s single reads/s" % (best["size"], best["dids_per_s"], one["per_s"]))
+    else:
+        say("no request size passed")
+    if doc["untested"] and doc["sizes"] and not doc["sizes"][-1]["stopped"]:
+        say("in no request (the DIDs did not fill another one): %s" % ", ".join(doc["untested"]))
+    if doc["never_same"]:
+        say("never equal to a single read beside it (changing at every read, so not checked): %s" % ", ".join(doc["never_same"]))
+    if getattr(args, "json", False):
+        print(json.dumps(doc, indent=1, sort_keys=True))
+    if fatal:
+        raise SystemExit(fatal)
+
+
 def cmd_didmap(args):
     """Regenerate docs/did-map.csv and docs/coverage.csv from runs/. did-map: every DID that answered OK plus
     DIDs that exist but refuse with NRC 22/33. coverage: per module, counts only (DIDs tried, answering, refused),
@@ -2212,7 +2627,7 @@ def watch_changes(path: str, day: datetime.date):
     with open(path) as f:
         for line in f:
             t = clock(line)
-            if t is None or analysis.is_pass(line):
+            if t is None or analysis.is_pass(line) or analysis.is_note(line):
                 continue
             first = first or t
             prev = t
@@ -3392,7 +3807,18 @@ def main(argv=None):
     s.add_argument("--show-first", action="store_true", help="print initial values too")
     s.add_argument("--name", help="log file suffix")
     s.add_argument("--passes", type=int, help="stop after N passes (default: run until stopped)")
+    s.add_argument("--multi", type=int, metavar="N",
+                   help="ask a module for up to N DIDs in one request (not measured on the car yet: off by default); "
+                        "falls back to single reads whenever a reply is refused, missing or does not fit")
     s.set_defaults(fn=cmd_watch)
+
+    s = sub.add_parser("multitest", help="what one module does with several DIDs in one request, each value checked against single reads")
+    s.add_argument("spec", help="1344 (its known DIDs, the first --max-dids) or 1344:D036,D039,D03A")
+    s.add_argument("--sizes", default=MULTITEST_SIZES, help="DIDs per request to try, smallest first (default %(default)s)")
+    s.add_argument("--rounds", type=int, default=5, help="times each size goes through the DIDs (default %(default)s)")
+    s.add_argument("--max-dids", type=int, default=32, help="most DIDs taken from a module given without DIDs (default %(default)s)")
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(fn=cmd_multitest)
 
     s = sub.add_parser("mark", help="add a timestamped line to local/session-log.md and runs/<date>/marks.jsonl")
     s.add_argument("text", nargs="+")

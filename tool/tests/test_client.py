@@ -252,3 +252,155 @@ def test_one_module_requests_refuse_a_broadcast_address(sim, c, target):
         with pytest.raises(client.FunctionalTarget):
             call()
     assert sim.seen == []
+
+
+# -- multi-DID reads: what a module may answer, and which replies are ours ------------------------------------
+def test_a_multi_reply_that_leaves_out_the_first_did_is_ours(sim, c):
+    sim.multi_omit.add(0x1601)  # ISO 14229: a module answers with the DIDs it supports and leaves the others out
+    r = c.read_dids(0x1601, [0x9999, 0xE37B, 0x2B15], timeout=0.3)
+    assert (r.status, r.data.hex()) == ("ok", "62e37b032b1500")
+
+
+def test_a_multi_reply_that_starts_with_a_did_not_asked_for_is_not_ours(sim, c):
+    sim.stale.add((0x1601, 0xE37B))  # 62 FFFF AA arrives before the real answer
+    r = c.read_dids(0x1601, [0xE37B, 0x2B15], timeout=0.3)
+    assert (r.status, r.data.hex()) == ("ok", "62e37b032b1500")
+
+
+def test_a_single_read_still_takes_only_its_own_did(sim, c):
+    sim.stale.add((0x1601, 0xE37B))
+    assert c.read_did(0x1601, 0xE37B, timeout=0.3).payload.hex() == "03"
+    assert client.DoIP._matches(b"\x22\xe3\x7b", bytes.fromhex("622b1500")) is None
+    assert client.DoIP._matches(b"\x22\xe3\x7b\x2b\x15", bytes.fromhex("622b1500")) == "ok"
+    assert client.DoIP._matches(b"\x22\xe3\x7b\x2b\x15", bytes.fromhex("62")) is None
+    assert client.DoIP._matches(b"\x22\xe3\x7b\x2b\x15", bytes.fromhex("627b2b00")) is None  # not on a DID boundary of the request
+
+
+def test_sim_a_module_that_omits_answers_nrc_31_when_no_did_is_left(sim, c):
+    sim.multi_omit.add(0x1601)
+    r = c.read_dids(0x1601, [0x9999, 0x9998])
+    assert (r.status, r.code) == ("nrc", 0x31)
+
+
+def test_sim_by_default_one_refused_did_fails_the_whole_multi_request(sim, c):
+    sim.nrc_script[(0x1601, 0x2B15)] = [0x22]
+    r = c.read_dids(0x1601, [0xE37B, 0x2B15])
+    assert (r.status, r.code) == ("nrc", 0x22)
+    assert c.read_did(0x1601, 0x2B15).code == 0x22  # a scripted refusal is used up by a single read only
+    assert c.read_dids(0x1601, [0xE37B, 0x2B15]).status == "ok"
+    assert c.read_dids(0x1601, [0xE37B, 0x9999]).code == 0x31
+
+
+def test_sim_a_left_out_refusal_is_still_there_for_the_single_read(sim, c):
+    sim.multi_omit.add(0x1601)
+    sim.nrc_script[(0x1601, 0x2B15)] = [0x22]
+    assert c.read_dids(0x1601, [0xE37B, 0x2B15]).data.hex() == "62e37b03"
+    assert c.read_did(0x1601, 0x2B15).code == 0x22 and c.read_did(0x1601, 0x2B15).status == "ok"
+
+
+def test_sim_an_answer_to_a_multi_request_can_be_slow(sim, c):
+    sim.multi_delay[(0x1601, 0xE37B)] = 1.5  # long after the single read below, so a slow runner cannot mix the two up
+    assert c.read_dids(0x1601, [0xE37B, 0x2B15], timeout=0.1).status == "timeout"
+    start = time.monotonic()
+    assert c.read_did(0x1601, 0xE37B).payload.hex() == "03" and time.monotonic() - start < 1.0  # single reads are not slowed
+
+
+def test_sim_a_module_can_limit_the_dids_per_request(sim, c):
+    sim.multi_limit[0x1601] = 2
+    assert c.read_dids(0x1601, [0xE37B, 0x2B15]).status == "ok"
+    r = c.read_dids(0x1601, [0xE37B, 0x2B15, 0x2B1A])
+    assert (r.status, r.code) == ("nrc", 0x13)
+    assert c.read_dids(0x1635, [0x4801, 0x49EF, 0xDA19]).status == "ok"  # the limit is per module
+
+
+def test_sim_a_module_can_limit_the_reply_length(sim, c):
+    sim.multi_reply_limit[0x1601] = 10  # bytes of UDS reply, the 62 included
+    assert c.read_dids(0x1601, [0xE37B, 0x2B15]).status == "ok"  # 7 bytes
+    r = c.read_dids(0x1601, [0xE37B, 0x2B1A, 0x2B20])            # 1 + 3 + 6 + 6
+    assert (r.status, r.code) == ("nrc", 0x14)
+
+
+def test_sim_a_module_can_ignore_multi_requests(sim, c):
+    sim.multi_silent.add(0x1601)
+    assert c.read_dids(0x1601, [0xE37B, 0x2B15], timeout=0.2).status == "timeout"
+    assert c.read_did(0x1601, 0xE37B).status == "ok"
+
+
+def test_sim_a_did_can_be_refused_only_next_to_others(sim, c):
+    sim.multi_nrc[(0x1601, 0x2B15)] = 0x31
+    assert c.read_did(0x1601, 0x2B15).status == "ok"
+    assert c.read_dids(0x1601, [0xE37B, 0x2B15]).code == 0x31
+    sim.multi_omit.add(0x1601)
+    assert c.read_dids(0x1601, [0xE37B, 0x2B15]).data.hex() == "62e37b03"
+
+
+def test_sim_a_did_can_read_differently_next_to_others(sim, c):
+    sim.multi_value[(0x1601, 0x2B15)] = "7f"
+    assert c.read_dids(0x1601, [0xE37B, 0x2B15]).data.hex() == "62e37b032b157f"
+    assert c.read_did(0x1601, 0x2B15).payload.hex() == "00"
+
+
+def test_sim_a_module_can_go_silent_at_its_first_multi_request(sim, c):
+    sim.multi_knockout.add(0x1601)
+    assert c.read_did(0x1601, 0xE37B).status == "ok"
+    assert c.read_dids(0x1601, [0xE37B, 0x2B15], timeout=0.2).status == "timeout"
+    assert c.read_did(0x1601, 0xE37B, timeout=0.2).status == "timeout"
+    assert c.read_did(0x1635, 0x4801).status == "ok"
+
+
+def test_sim_a_module_can_drop_the_connection_at_every_multi_request(sim, c):
+    sim.multi_drop.add(0x1601)
+    assert c.read_did(0x1601, 0xE37B).status == "ok"
+    with pytest.raises(ConnectionLost):
+        c.read_dids(0x1601, [0xE37B, 0x2B15])
+    c.connect()
+    assert c.read_did(0x1601, 0xE37B).status == "ok"
+
+
+def test_sim_a_module_can_ignore_a_multi_request_and_the_next_few_then_answer_again(sim, c):
+    sim.multi_mute[0x1601] = 1
+    assert c.read_dids(0x1601, [0xE37B, 0x2B15], timeout=0.2).status == "timeout"
+    assert c.read_did(0x1601, 0xE37B, timeout=0.2).status == "timeout"
+    assert c.read_did(0x1601, 0xE37B).status == "ok"
+
+
+def test_sim_multi_values_follow_the_script_and_the_session(sim, c):
+    sim.script[(0x1601, 0xE37B)] = ["03", "05"]
+    sim.extended[0x1601] = {0xAB01: b"\x07"}
+    assert c.read_dids(0x1601, [0xE37B, 0x2B15]).data.hex() == "62e37b032b1500"
+    assert c.read_dids(0x1601, [0xE37B, 0x2B15]).data.hex() == "62e37b052b1500"
+    assert c.read_dids(0x1601, [0xE37B, 0xAB01]).code == 0x31
+    sim.session[0x1601] = 3
+    assert c.read_dids(0x1601, [0xE37B, 0xAB01]).data.hex() == "62e37b05ab0107"
+
+
+def test_sim_a_knockout_did_anywhere_in_a_multi_request_silences_the_module(sim, c):
+    sim.knockout.add((0x1601, 0x2B15))
+    assert c.read_dids(0x1601, [0xE37B, 0x2B15], timeout=0.2).status == "timeout"
+    assert c.read_did(0x1601, 0xE37B, timeout=0.2).status == "timeout"
+
+
+def test_split_reply_walks_the_reply_by_the_known_lengths():
+    split = client.split_reply
+    lengths = {0xE37B: 1, 0x2B1A: 4, 0x2B15: 1}
+    assert split(bytes.fromhex("62e37b032b1a000001002b1500"), lengths) == {0xE37B: b"\x03", 0x2B1A: bytes.fromhex("00000100"), 0x2B15: b"\x00"}
+    assert split(bytes.fromhex("622b1500e37b03"), lengths) == {0x2B15: b"\x00", 0xE37B: b"\x03"}  # any order, any subset
+    assert split(bytes.fromhex("62e37b03"), {0xE37B: 1, 0xF100: 0}) == {0xE37B: b"\x03"}
+    assert split(bytes.fromhex("62e37b03f100"), {0xE37B: 1, 0xF100: 0}) == {0xE37B: b"\x03", 0xF100: b""}
+
+
+@pytest.mark.parametrize("reply", [
+    "62e37b032b1a0000012b1500",   # 2B1A one byte short: the next boundary is not a DID
+    "62e37b032b1a00000100",       # fine so far...
+    "62e37b032b1500ff",           # a byte left over
+    "62e37b03e37b03",             # the same DID twice
+    "62e37b032b20000005",         # a DID whose length is not known
+    "62e37b",                     # value missing
+    "62",                         # nothing
+    "7f2231",                     # not a positive reply
+    "",
+])
+def test_split_reply_refuses_whatever_does_not_fit(reply):
+    lengths = {0xE37B: 1, 0x2B1A: 4, 0x2B15: 1}
+    got = client.split_reply(bytes.fromhex(reply), lengths)
+    assert got == ({0xE37B: b"\x03", 0x2B1A: bytes.fromhex("00000100")} if reply == "62e37b032b1a00000100" else None)

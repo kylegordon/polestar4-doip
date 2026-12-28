@@ -53,7 +53,20 @@ READING = re.compile(r"^(?:\d{4}-\d\d-\d\dT)?\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d
 # Values can hold one space ("NRC 22", "no response", "NACK 06"); a decode follows after two spaces.
 TRANSITION = re.compile(r"^(CHANGE|noisy|baseline-noise|MUTED after) (.+?) -> (.+?)(?: \(changing more than .*\))?$")
 # The line a watch writes after each finished pass (cli.WatchLog.done), after its stamp.
-PASS = re.compile(r"^pass (\d+): (\d+(?:\.\d+)?)s, (\d+) answered, (\d+) failed$")
+# A watch with --multi adds the requests the pass took (since 2026-12-28).
+PASS = re.compile(r"^pass (\d+): (\d+(?:\.\d+)?)s, (\d+) answered, (\d+) failed(?:, (\d+) requests)?$")
+
+
+# What a watch with --multi writes, in the log only, when it changes how it reads a module (cli.MultiReads), after
+# its stamp: `multi: 1601: no answer to 2 DIDs in one request (E37B,2B15); one at a time from now on`. No reading and
+# no break: every reader leaves it out, as it does a pass line.
+NOTE = re.compile(r"^multi: ")
+
+
+def is_note(line: str) -> bool:
+    """True for a `multi:` note of a watch with --multi."""
+    m = CLOCK.match(line)
+    return m is not None and NOTE.match(line[m.end():]) is not None
 
 
 def is_pass(line: str) -> bool:
@@ -115,6 +128,7 @@ class Pass(NamedTuple):
     failed: int     # reads refused or not answered; each is also a reading line when it is the DID's first failure
     before: int     # reading lines of the log before this line. This pass's are those since the previous pass line,
     #                 or since a `connected:` line if one came later: lines before that are of a pass that was cut
+    requests: int | None = None  # requests the pass took, from a watch with --multi; None: one per read
 
 
 HEADER = re.compile(r"^(connected: |baseline|ERROR )")
@@ -127,7 +141,7 @@ def readings(lines, day: datetime.date, stats: dict | None = None, utc: bool = F
              exact: bool = False) -> list[Reading]:
     """Every reading line of one watch log in file order: first-pass values and CHANGE, noisy, baseline-noise and
     MUTED lines (each carries the value read), failures included. `connected:`, `baseline`, `ERROR` and pass lines
-    are skipped. A watch logs a DID only when its value differs from the previous pass, so between two of its lines
+    are skipped, and so are the `multi:` notes of a watch with --multi. A watch logs a DID only when its value differs from the previous pass, so between two of its lines
     the DID was read on every pass with the earlier value.
     `stats`, if given, gets "unparsed" (lines that are neither a reading nor a known header, so a format change
     cannot pass unnoticed; also reading lines whose value is neither hex nor a failure text the client writes, and
@@ -156,7 +170,9 @@ def readings(lines, day: datetime.date, stats: dict | None = None, utc: bool = F
             done = PASS.match(body)
             if t is not None and done:
                 st["passes"].append(Pass(t, int(done.group(1)), float(done.group(2)), int(done.group(3)),
-                                         int(done.group(4)), len(out)))
+                                         int(done.group(4)), len(out), int(done.group(5)) if done.group(5) else None))
+            elif t is not None and NOTE.match(body):
+                pass
             elif t is not None and HEADER.match(body):
                 if body.startswith("baseline"):  # polling was running then: not a break, but a time the log proves
                     st["break_info"].append((t, "baseline", len(out), None))
@@ -759,7 +775,7 @@ def did_changes(lines, day: datetime.date, did: str, log: str, stats: dict | Non
                 run_starts.add(conns)
             kept_any = kept_any or keep_days is None or t.date() in keep_days
             continue
-        if needle not in line or HEADER.match(body):
+        if needle not in line or HEADER.match(body) or NOTE.match(body):
             continue
         keep = keep_days is None or (t.date() in keep_days if t is not None else day in keep_days)
         mod = m.group(1).split(":")[0] if m else _module_of(line, did)

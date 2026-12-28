@@ -8,12 +8,24 @@ Behaviour copied from what the car did on 2026-11-10:
 
 Knobs (pending, stale, delay, ignore, silent, knockout, knockout_drop, drop_on, nack_dids, script, drop_after, activation_code,
 nack_code, alive_check_next, stored_silent, no_dtc_reply) let tests reproduce awkward timing a real gateway can show.
+
+A 0x22 with several DIDs: what this car's modules do with one had not been measured when this was written
+(2026-12-28), so the simulator offers each answer ISO 14229-1 allows and one it does not. By default the first DID
+the module would refuse fails the whole request with that DID's NRC. A module in multi_omit leaves refused DIDs out
+of its reply and answers NRC 31 only when none is left (the standard's wording). multi_limit is the most DIDs a
+module takes in one request (more: NRC 13), multi_reply_limit the longest reply it sends (longer: NRC 14), and a
+module in multi_silent never answers such a request; multi_nrc refuses a DID only when it is asked for with
+others, multi_value gives it another value there, and a module in multi_knockout falls silent at its first such
+request; multi_drop closes the connection at each one, and multi_mute makes the module ignore it and the next
+few requests, then answer again; multi_delay makes its answer late. The per-DID knobs that silence a module or drop the reply
+(knockout, knockout_drop, ignore) act on a DID anywhere in the request; stale, pending, delay and nack_dids go by
+the first DID.
 """
 import socket
 import struct
 import threading
 
-from .client import frame
+from .client import frame, read_dids
 
 
 class SimGateway:
@@ -39,6 +51,17 @@ class SimGateway:
         self.knockout_drop: set[tuple[int, int]] = set()  # ...and also closes the tester's connection
         self.nack_dids: set[tuple[int, int]] = set()  # the gateway NACKs a read of this DID
         self.script: dict[tuple[int, int], list[str]] = {}  # values served in order; the last one repeats
+        self.multi_omit: set[int] = set()            # modules that leave refused DIDs out of a multi-DID reply
+        self.multi_limit: dict[int, int] = {}        # module -> most DIDs in one request (more: NRC 13)
+        self.multi_reply_limit: dict[int, int] = {}  # module -> longest reply in bytes, the 62 included (longer: NRC 14)
+        self.multi_silent: set[int] = set()          # modules that never answer a multi-DID request
+        self.multi_nrc: dict[tuple[int, int], int] = {}  # a DID refused with this NRC only in a request with others
+        self.multi_value: dict[tuple[int, int], str] = {}  # a DID's value (hex) in a request with others only
+        self.multi_knockout: set[int] = set()        # modules that fall silent at their first multi-DID request
+        self.multi_delay: dict[tuple[int, int], float] = {}  # (module, first DID): a multi-DID answer comes this late
+        self.multi_drop: set[int] = set()            # a multi-DID request to these modules closes the tester's connection
+        self.multi_mute: dict[int, int] = {}         # module -> requests it ignores after (and with) each multi-DID request
+        self._muted: dict[int, int] = {}
         self.seen: list[tuple[int, bytes]] = []      # every UDS request received
         self.session: dict[int, int] = {}            # module -> active diagnostic session (default 1)
         self.extended: dict[int, dict[int, bytes]] = {}  # DIDs a module answers only in session 03
@@ -111,10 +134,13 @@ class SimGateway:
                 payload, buf = buf[8:8 + ln], buf[8 + ln:]
                 self.frames.append(ptype)
                 if ptype == 0x8001 and payload[4:5] == b"\x22" and len(payload) >= 7:
-                    key = (struct.unpack(">H", payload[2:4])[0], struct.unpack(">H", payload[5:7])[0])
-                    if key in self.knockout_drop:
-                        self.seen.append((key[0], payload[4:]))
-                        self.silent.add(key[0])
+                    tgt = struct.unpack(">H", payload[2:4])[0]
+                    if any((tgt, did) in self.knockout_drop for did in read_dids(payload[4:])):
+                        self.seen.append((tgt, payload[4:]))
+                        self.silent.add(tgt)
+                        return
+                    if len(read_dids(payload[4:])) > 1 and tgt in self.multi_drop:
+                        self.seen.append((tgt, payload[4:]))
                         return
                 if ptype == 0x8001 and payload[4:] in self.drop_on:
                     self.seen.append((struct.unpack(">H", payload[2:4])[0], payload[4:]))
@@ -163,12 +189,22 @@ class SimGateway:
         if target in self.silent:
             return out
         key = (target, struct.unpack(">H", uds[1:3])[0]) if uds[:1] == b"\x22" and len(uds) >= 3 else None
+        keys = {(target, did) for did in read_dids(uds)}  # every DID of a read; one for an ordinary read
         if key in self.nack_dids:
             return out[:-1] + [(0, frame(0x8003, struct.pack(">HHB", target, tester, self.nack_code)))]
-        if key in self.knockout:
+        if keys & self.knockout:
             self.silent.add(target)
             return out
-        if key in self.ignore:
+        if len(keys) > 1 and target in self.multi_knockout:
+            self.silent.add(target)
+            return out
+        if len(keys) > 1 and target in self.multi_mute:
+            self._muted[target] = self.multi_mute[target]
+            return out
+        if self._muted.get(target):
+            self._muted[target] -= 1
+            return out
+        if keys & self.ignore or (len(keys) > 1 and target in self.multi_silent):
             return out
         if uds[:1] == b"\x19" and (target, int.from_bytes(uds[2:5], "big")) in self.no_dtc_reply:
             return out
@@ -179,22 +215,61 @@ class SimGateway:
         if key in self.pending:
             for _ in range(self.pending_count.get(key, 1)):
                 out.append((0, frame(0x8001, struct.pack(">HH", target, tester) + b"\x7f\x22\x78")))
-        out.append((self.delay.get(key, 0), frame(0x8001, struct.pack(">HH", target, tester) + self._uds(target, uds))))
+        late = self.multi_delay.get(key, 0) if len(keys) > 1 else self.delay.get(key, 0)
+        out.append((late, frame(0x8001, struct.pack(">HH", target, tester) + self._uds(target, uds))))
         return out
+
+    def _did(self, addr: int, did: int, peek: bool = False) -> bytes | int:
+        """One DID's value as the module gives it now, or the NRC it refuses with. `peek`: without using up a
+        scripted value or refusal, or counting towards a session drop."""
+        if did == 0xF186 and did in self.modules[addr]:  # active session, only on modules given the DID
+            return bytes([self.session.get(addr, 1)])
+        if addr in self.session_drops and not peek:
+            self.session_drops[addr] -= 1
+            if self.session_drops[addr] <= 0:
+                del self.session_drops[addr]
+                self.session[addr] = 1
+        nrcs = self.nrc_script.get((addr, did))
+        if nrcs:
+            code = nrcs[0] if peek else nrcs.pop(0)
+            if not nrcs:
+                del self.nrc_script[(addr, did)]
+            return code
+        val = self.modules[addr].get(did)
+        if val is None and self.session.get(addr, 1) == 3:
+            val = self.extended.get(addr, {}).get(did)
+        seq = self.script.get((addr, did))
+        if seq:
+            val = bytes.fromhex(seq[0] if peek or len(seq) == 1 else seq.pop(0))
+        return val if val is not None else 0x31
 
     def _uds(self, addr, uds):
         sid = uds[0]
         if sid == 0x3E:
             return b"\x7e\x00"
         if sid == 0x22 and len(uds) > 3:
-            out = b"\x62"
-            for i in range(1, len(uds) - 1, 2):
-                did = struct.unpack(">H", uds[i:i + 2])[0]
-                val = self.modules[addr].get(did)
-                if val is None:
-                    return b"\x7f\x22\x31"  # one unknown DID fails the whole request
-                out += uds[i:i + 2] + val
-            return out
+            dids = read_dids(uds)
+            if len(dids) > self.multi_limit.get(addr, len(dids)):
+                return b"\x7f\x22\x13"
+            # Looked at first without using anything up: a request that is refused reads no value, so a scripted
+            # value must still be there for the single read that follows. A scripted refusal is never used up
+            # here, whether it fails the request or is left out of the reply: only a single read uses it.
+            now = {did: self.multi_nrc.get((addr, did)) or self._did(addr, did, peek=True) for did in dids}
+            refused = [did for did in dids if isinstance(now[did], int)]
+            if refused and addr not in self.multi_omit:
+                return b"\x7f\x22" + bytes([now[refused[0]]])
+            sent = [did for did in dids if did not in refused]
+            if not sent:
+                return b"\x7f\x22\x31"  # nothing left to answer with
+            for did in sent:
+                if (addr, did) in self.multi_value:
+                    now[did] = bytes.fromhex(self.multi_value[(addr, did)])
+            if 1 + sum(2 + len(now[did]) for did in sent) > self.multi_reply_limit.get(addr, 1 << 30):
+                return b"\x7f\x22\x14"
+            for did in sent:
+                if (addr, did) not in self.multi_value:
+                    self._did(addr, did)  # the scripted value that was peeked at is now used up
+            return b"\x62" + b"".join(struct.pack(">H", did) + now[did] for did in sent)
         if sid == 0x10:
             if uds not in (b"\x10\x01", b"\x10\x03"):
                 return b"\x7f\x10\x12"
@@ -203,27 +278,8 @@ class SimGateway:
             self.session[addr] = uds[1]
             return b"\x50" + uds[1:2] + b"\x00\x32\x01\xf4"
         if sid == 0x22 and len(uds) >= 3:
-            did = struct.unpack(">H", uds[1:3])[0]
-            if did == 0xF186 and did in self.modules[addr]:  # active session, only on modules given the DID
-                return b"\x62\xf1\x86" + bytes([self.session.get(addr, 1)])
-            if addr in self.session_drops:
-                self.session_drops[addr] -= 1
-                if self.session_drops[addr] <= 0:
-                    del self.session_drops[addr]
-                    self.session[addr] = 1
-            nrcs = self.nrc_script.get((addr, did))
-            if nrcs:
-                code = nrcs.pop(0)
-                if not nrcs:
-                    del self.nrc_script[(addr, did)]
-                return b"\x7f\x22" + bytes([code])
-            val = self.modules[addr].get(did)
-            if val is None and self.session.get(addr, 1) == 3:
-                val = self.extended.get(addr, {}).get(did)
-            seq = self.script.get((addr, did))
-            if seq:
-                val = bytes.fromhex(seq.pop(0) if len(seq) > 1 else seq[0])
-            return b"\x62" + uds[1:3] + val if val is not None else b"\x7f\x22\x31"
+            val = self._did(addr, struct.unpack(">H", uds[1:3])[0])
+            return b"\x7f\x22" + bytes([val]) if isinstance(val, int) else b"\x62" + uds[1:3] + val
         if sid == 0x19 and uds[1:2] == b"\x02":
             return b"\x59\x02\xff" + b"".join(self.stored.get(addr, [bytes.fromhex("d1234508")]))
         if sid == 0x19 and uds[1:2] == b"\x0a":

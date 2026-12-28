@@ -1,11 +1,13 @@
+import datetime
 import json
 import os
 import re
 
 import pytest
 
-from p4doip import store
+from p4doip import analysis, store
 from p4doip.cli import diff_snapshots, main, parse_ranges
+from p4doip.client import DoIP, read_dids
 
 
 def scan_records(root, tgt):
@@ -386,6 +388,825 @@ def test_watch_keeps_going_when_the_gateway_drops_it(p4, sim):
 def test_watch_without_known_dids_says_what_to_do(p4):
     with pytest.raises(SystemExit, match="run scan first"):
         p4("watch", "1635", "--passes", "1")
+
+
+# -- watch --multi: several DIDs of a module in one request, logged as single reads would be -------------------
+def reads_sent(sim):
+    """Each 0x22 the simulator received, as (module, [DIDs])."""
+    return [("%04X" % tgt, ["%04X" % d for d in read_dids(uds)]) for tgt, uds in sim.seen if uds[:1] == b"\x22"]
+
+
+def log_lines(root, name):
+    return [ln.split(" ", 1)[1] for ln in next(root.glob("runs/*/watch-%s.log" % name)).read_text().splitlines()]
+
+
+def value_lines(root, name):
+    """A watch log without its stamps, header and pass lines: what was read, in order."""
+    return [ln for ln in log_lines(root, name) if not re.match(r"pass \d+: |connected: |multi: ", ln)]
+
+
+def bare(lines):
+    """Lines without the decoded value in brackets."""
+    return [ln.split("  [")[0] for ln in lines]
+
+
+def values_by_pass(root, name):
+    """The value lines of each pass, sorted: a watch with --multi reads a module's DIDs together, so within a pass
+    the order of the lines may differ from the watch list's."""
+    out = [[]]
+    for ln in log_lines(root, name):
+        if re.match(r"pass \d+: ", ln):
+            out.append([])
+        elif not ln.startswith(("connected: ", "multi: ")):
+            out[-1].append(ln)
+    return [sorted(p) for p in out]
+
+
+def pass_lines(root, name):
+    return [ln.split("s, ", 1)[1] for ln in log_lines(root, name) if re.match(r"pass \d+: ", ln)]
+
+
+def test_watch_multi_learns_lengths_alone_then_asks_for_a_module_in_one_request(p4, sim, root):
+    sim.script[(0x1601, 0xE37B)] = ["03", "05", "09"]
+    out = p4("watch", "1601:E37B,2B15", "1635:4801", "1601:2B1A", "--passes", "3", "--multi", "8", "--name", "m", "--baseline", "0")
+    assert "1601:E37B CHANGE 03 -> 05  [epb_state=moving]" in out and "1601:E37B CHANGE 05 -> 09  [epb_state=released]" in out
+    assert reads_sent(sim) == [("1601", ["E37B"]), ("1601", ["2B15"]), ("1635", ["4801"]), ("1601", ["2B1A"]),
+                               ("1601", ["E37B", "2B15", "2B1A"]), ("1635", ["4801"]),
+                               ("1601", ["E37B", "2B15", "2B1A"]), ("1635", ["4801"])]
+    assert pass_lines(root, "m") == ["4 answered, 0 failed, 4 requests", "4 answered, 0 failed, 2 requests", "4 answered, 0 failed, 2 requests"]
+
+
+def test_watch_without_multi_writes_the_pass_line_as_before(p4, sim, root):
+    p4("watch", "1601:E37B,2B15", "--passes", "2", "--name", "s", "--baseline", "0")
+    assert pass_lines(root, "s") == ["2 answered, 0 failed", "2 answered, 0 failed"]
+    assert reads_sent(sim) == [("1601", ["E37B"]), ("1601", ["2B15"])] * 2
+
+
+def scripted(sim):
+    sim.script[(0x1601, 0xE37B)] = ["03", "05", "05", "09", "03"]
+    sim.script[(0x1601, 0x2B20)] = ["%08x" % n for n in range(3)]
+    sim.nrc_script[(0x1601, 0x2B15)] = [0x22, 0x22]   # refused twice, then it answers
+    sim.script[(0x1635, 0x49EF)] = ["01", "01", "02"]
+
+
+@pytest.mark.parametrize("knob", ["plain", "omit", "limit", "reply_limit", "silent", "refuses_one_in_a_request"])
+def test_watch_multi_logs_what_single_reads_log(p4, sim, root, knob):
+    specs = ["1601:E37B,2B15,2B20,2B1A,2B24", "1635:4801,49EF,DA19", "1A01:42F2", "1601:9999"]
+    scripted(sim)
+    p4("watch", *specs, "--passes", "6", "--name", "single", "--baseline", "0")
+    sim.seen.clear()
+    scripted(sim)
+    if knob == "omit":
+        sim.multi_omit.update({0x1601, 0x1635})
+    elif knob == "limit":
+        sim.multi_limit[0x1601] = 3
+    elif knob == "reply_limit":
+        sim.multi_reply_limit[0x1601] = 12
+    elif knob == "silent":
+        sim.multi_silent.add(0x1635)
+    elif knob == "refuses_one_in_a_request":
+        sim.multi_nrc[(0x1601, 0x2B1A)] = 0x31
+    p4("watch", *specs, "--passes", "6", "--multi", "8", "--name", "multi", "--baseline", "0")
+    assert values_by_pass(root, "multi") == values_by_pass(root, "single") and len(values_by_pass(root, "multi")) == 7
+    assert any(len(dids) > 1 for _, dids in reads_sent(sim))
+    assert len(reads_sent(sim)) < 6 * 10
+
+
+def test_watch_multi_halves_the_request_when_the_module_says_it_is_too_long(p4, sim, root):
+    sim.multi_limit[0x1601] = 2
+    p4("watch", "1601:E37B,2B15,2B1A,2B20,2B24", "--passes", "4", "--multi", "5", "--name", "h", "--baseline", "0")
+    sent = [dids for _, dids in reads_sent(sim)]
+    assert sent[5] == ["E37B", "2B15", "2B1A", "2B20", "2B24"] and sent[6:11] == [[d] for d in sent[5]]  # refused: alone this pass
+    assert sent[11:] == [["E37B", "2B15"], ["2B1A", "2B20"], ["2B24"]] * 2
+    assert "1601: NRC 13 to 5 DIDs in one request; 2 at most from now on" in p4.err
+    notes = [ln for ln in log_lines(root, "h") if ln.startswith("multi: ")]  # in the log too, where an unattended run keeps it
+    assert notes == ["multi: 1601: a request for 5 DIDs (E37B,2B15,2B1A,2B20,2B24) failed (NRC 13); each DID is read alone",
+                     "multi: 1601: NRC 13 to 5 DIDs in one request; 2 at most from now on"]
+    stats: dict = {}
+    analysis.readings(next(root.glob("runs/*/watch-h.log")).open(), datetime.date.today(), stats)
+    assert stats["unparsed"] == 0 and len(stats["breaks"]) == 1 and len(stats["passes"]) == 4
+    assert pass_lines(root, "h")[1:] == ["5 answered, 0 failed, 6 requests", "5 answered, 0 failed, 3 requests", "5 answered, 0 failed, 3 requests"]
+
+
+def test_watch_multi_gives_up_on_a_module_that_does_not_answer_such_requests(p4, sim, root):
+    sim.multi_silent.add(0x1601)
+    p4("watch", "1601:E37B,2B15", "1635:4801,49EF", "--passes", "4", "--multi", "8", "--name", "g", "--baseline", "0")
+    sent = reads_sent(sim)
+    assert sent.count(("1601", ["E37B", "2B15"])) == 1 and sent.count(("1635", ["4801", "49EF"])) == 3
+    assert "1601: no answer to 2 DIDs in one request (E37B,2B15); one at a time from now on" in p4.err
+    assert "1601: 2 of the 2 single reads after it answered" in p4.err
+    assert "multi: 1601: no answer to 2 DIDs in one request (E37B,2B15); one at a time from now on" in log_lines(root, "g")
+
+
+def test_watch_multi_gives_up_on_a_module_that_keeps_refusing(p4, sim, root):
+    sim.multi_nrc[(0x1601, 0x2B15)] = 0x31  # refused in a request with others, answered alone; the module fails the whole request
+    p4("watch", "1601:E37B,2B15", "--passes", "5", "--multi", "8", "--name", "r", "--baseline", "0")
+    assert reads_sent(sim).count(("1601", ["E37B", "2B15"])) == 2
+    assert "1601: a request for 2 DIDs (E37B,2B15) failed (NRC 31); each DID is read alone" in p4.err
+    assert "1601: 2 requests for these DIDs failed in a row, though single reads answer; one at a time from now on" in p4.err
+    assert pass_lines(root, "r")[-1] == "2 answered, 0 failed, 2 requests"
+
+
+def test_watch_multi_reads_a_did_alone_once_replies_have_left_it_out_twice(p4, sim, root):
+    sim.multi_omit.add(0x1601)
+    sim.multi_nrc[(0x1601, 0x2B15)] = 0x31
+    p4("watch", "1601:E37B,2B15,2B1A", "--passes", "5", "--multi", "8", "--name", "o", "--baseline", "0")
+    whole = [("1601", ["E37B", "2B15", "2B1A"]), ("1601", ["E37B"]), ("1601", ["2B15"]), ("1601", ["2B1A"])]  # a reply that leaves one out is not used
+    assert reads_sent(sim)[3:] == whole * 2 + [("1601", ["E37B", "2B1A"]), ("1601", ["2B15"])] * 2
+    assert "1601: the reply to 3 DIDs (E37B,2B15,2B1A) left out 2B15; it is not used, each DID is read alone" in p4.err
+    assert "1601:2B15 is left out of replies to several DIDs, though it answers alone" in p4.err
+    assert bare(value_lines(root, "o")) == ["1601:E37B 03", "1601:2B15 00", "1601:2B1A 00000100"]
+
+
+def test_watch_multi_never_repeats_a_request_that_cost_the_connection(p4, sim, root):
+    sim.multi_drop.add(0x1601)  # without the rule this watch never ends: connect, request, drop
+    sim.script[(0x1601, 0xE37B)] = ["03", "03", "09"]
+    out = p4("watch", "1601:E37B,2B15", "1635:4801,49EF", "--passes", "4", "--multi", "8", "--name", "d", "--baseline", "0")
+    sent = reads_sent(sim)
+    assert sent.count(("1601", ["E37B", "2B15"])) == 1 and sent.count(("1635", ["4801", "49EF"])) == 3
+    assert "ERROR connection lost" in out and "1601:E37B CHANGE 03 -> 09" in out
+    assert "1601: the link was lost at a request for 2 DIDs (E37B,2B15); one at a time from now on (" in p4.err
+    assert [ln for ln in log_lines(root, "d") if ln.startswith("multi: 1601: the link was lost at a request for 2 DIDs (E37B,2B15); one at a time from now on (")]
+
+
+def test_watch_multi_never_repeats_a_request_after_which_the_module_was_silent(p4, sim, root):
+    sim.multi_mute[0x1601] = 2  # no answer to the request for both nor to the two single reads after it; then it answers again
+    p4("watch", "1601:E37B,2B15", "--passes", "5", "--multi", "8", "--name", "q", "--baseline", "0")
+    assert reads_sent(sim).count(("1601", ["E37B", "2B15"])) == 1
+    notes = [ln for ln in log_lines(root, "q") if ln.startswith("multi: ")]
+    assert notes == ["multi: 1601: no answer to 2 DIDs in one request (E37B,2B15); one at a time from now on",
+                     "multi: 1601: no single read answered after it either"]
+    assert log_lines(root, "q").index(notes[0]) < log_lines(root, "q").index("1601:E37B CHANGE 03 -> no response")
+    assert bare(value_lines(root, "q")) == ["1601:E37B 03", "1601:2B15 00", "1601:E37B CHANGE 03 -> no response", "1601:2B15 CHANGE 00 -> no response",
+                                            "1601:E37B CHANGE no response -> 03", "1601:2B15 CHANGE no response -> 00"]
+
+
+def test_watch_multi_survives_a_did_listed_twice_whose_request_fails(p4, sim, root):
+    real, asked = sim._did, []
+
+    def did(addr, d, peek=False):  # E37B answers in the first pass (twice: it is listed twice) and is refused from then on
+        if d == 0xE37B:
+            if len(asked) >= 2:
+                return 0x22
+            if not peek:
+                asked.append(d)
+        return real(addr, d, peek)
+    sim._did = did
+    p4("watch", "1601:E37B,2B15,E37B,2B1A", "--passes", "3", "--multi", "8", "--name", "k", "--baseline", "0")
+    assert "1601:E37B CHANGE 03 -> NRC 22" in bare(value_lines(root, "k"))
+    assert pass_lines(root, "k")[-1].startswith("2 answered, 2 failed")
+
+
+def test_watch_multi_never_guesses_when_a_value_changes_length(p4, sim, root):
+    sim.script[(0x1601, 0x2B15)] = ["00", "00", "00ab", "00ab", "00ab"]
+    sim.script[(0x1601, 0xE37B)] = ["03", "03", "03", "05", "09"]
+    p4("watch", "1601:2B15,E37B,2B1A", "--passes", "5", "--multi", "8", "--name", "v", "--baseline", "0")
+    assert bare(value_lines(root, "v")) == ["1601:2B15 00", "1601:E37B 03", "1601:2B1A 00000100", "1601:2B15 CHANGE 00 -> 00ab",
+                                            "1601:E37B CHANGE 03 -> 05", "1601:E37B CHANGE 05 -> 09"]
+    assert "1601:2B15 changed length (1 to 2 bytes)" in p4.err
+    assert reads_sent(sim)[-2:] == [("1601", ["2B15"]), ("1601", ["E37B", "2B1A"])]
+
+
+def test_watch_multi_reads_identifier_and_caution_dids_alone(p4, sim, root):
+    sim.set(0x1601, 0xF18C, "0a0b0c0d")
+    sim.set(0x1601, 0xED20, "f18c0a0b0c0d")
+    sim.set(0x1601, 0xF802, "41424344")  # private on 1601
+    sim.set(0x1251, 0xD110, "01")        # caution
+    sim.set(0x1251, 0x2B15, "00")
+    sim.set(0x1251, 0x2B16, "00")
+    p4("--allow-caution", "watch", "1601:F18C,E37B,ED20,2B15,F802", "1251:D110,2B15,2B16", "--passes", "3", "--multi", "8", "--name", "i", "--baseline", "0")
+    several = [x for x in reads_sent(sim) if len(x[1]) > 1]
+    assert several == [("1601", ["E37B", "2B15"]), ("1251", ["2B15", "2B16"])] * 2
+    assert "0a0b0c0d" not in next(root.glob("runs/*/watch-i.log")).read_text()
+
+
+def test_watch_multi_never_sends_a_blocked_did(p4, sim):
+    sim.modules[0x1301] = {0xEE12: b"\x01", 0xEE13: b"\x02", 0xEE15: b"\x03"}
+    p4("watch", "1301:EE12,EE13,EE15", "--passes", "3", "--multi", "8", "--baseline", "0")
+    assert reads_sent(sim)[2:] == [("1301", ["EE12", "EE15"])] * 2  # the sim fixture checks that no blocked DID was sent
+
+
+def test_watch_multi_keeps_going_when_the_gateway_drops_it(p4, sim):
+    sim.script[(0x1601, 0xE37B)] = ["03", "03", "09"]
+    sim.drop_after = 2  # in the second pass, at the request for both
+    out = p4("watch", "1601:E37B,2B15", "--passes", "3", "--multi", "8", "--baseline", "0")
+    assert "ERROR connection lost" in out and "1601:E37B CHANGE 03 -> 09" in out
+
+
+def test_watch_multi_puts_a_did_listed_twice_in_two_requests(p4, sim):
+    p4("watch", "1601:E37B,2B15,E37B", "--passes", "2", "--multi", "8", "--baseline", "0")
+    assert reads_sent(sim)[3:] == [("1601", ["E37B", "2B15"]), ("1601", ["E37B"])]
+
+
+class FakeCar:
+    """A client for MultiReads that answers from lists: `alone` for single reads, `several` for requests of more."""
+
+    def __init__(self, alone, several):
+        self.asked: list[list[str]] = []
+        self.alone, self.several = [self.result(x) for x in alone], [self.result(x) for x in several]
+
+    @staticmethod
+    def result(x):
+        from p4doip.client import Result
+        if x in ("timeout", "nack"):
+            return Result(x, code=6 if x == "nack" else None)
+        return Result("nrc", code=int(x[4:], 16)) if x.startswith("7f22") else Result("ok", data=bytes.fromhex(x))
+
+    def read_did(self, tgt, did):
+        self.asked.append(["%04X" % did])
+        return self.alone.pop(0)
+
+    def read_dids(self, tgt, dids):
+        self.asked.append(["%04X" % d for d in dids])
+        return self.several.pop(0)
+
+
+def multi_passes(car, n, pairs=((0x1601, 0xE37B), (0x1601, 0x2B15))):
+    """n passes of a MultiReads over the fake car: per pass, what each DID read as. Its notes go to car.notes."""
+    from p4doip.cli import MultiReads
+    car.notes = []
+    multi = MultiReads(list(pairs), 8, car.notes.append)
+    return [{"%04X" % key[1]: r.payload.hex() if r.status == "ok" else r.text() for key, r in multi.read(car)} for _ in range(n)]
+
+
+def test_watch_multi_asks_again_when_a_late_reply_for_several_answers_a_single_read():
+    # The request for both gets no answer in time; its reply then arrives as if it answered the single read of E37B.
+    car = FakeCar(["62e37b03", "622b1500", "62e37b032b1500", "62e37b05", "622b1500"], ["timeout"])
+    assert multi_passes(car, 2) == [{"E37B": "03", "2B15": "00"}, {"E37B": "05", "2B15": "00"}]
+    assert car.asked[2:] == [["E37B", "2B15"], ["E37B"], ["E37B"], ["2B15"]]
+    assert car.notes == ["1601: no answer to 2 DIDs in one request (E37B,2B15); one at a time from now on",
+                         "1601:E37B: an answer of 4 bytes where 1 was expected was not used; asked again", "1601: 2 of the 2 single reads after it answered"]
+
+
+def test_watch_multi_asks_again_when_the_late_reply_comes_a_pass_later():
+    # Nothing answers in the second pass, so E37B has no current length when the late reply arrives in the third.
+    car = FakeCar(["62e37b03", "622b1500", "timeout", "timeout", "62e37b032b1500", "62e37b05", "622b1500"], ["timeout"])
+    assert multi_passes(car, 3)[2] == {"E37B": "05", "2B15": "00"}
+    assert car.asked[-3:] == [["E37B"], ["E37B"], ["2B15"]]
+
+
+def test_watch_multi_is_not_fooled_by_an_old_single_reply_arriving_at_a_request_for_several():
+    # An old answer to a single read of 2B15 is taken as the reply to the request for both; the real reply then
+    # arrives at the single read of E37B. Both are read alone, E37B twice, and it stays in the request: one reply
+    # without it proves nothing.
+    car = FakeCar(["62e37b03", "622b1500", "62e37b052b1500", "62e37b05", "622b1500"], ["622b1500", "62e37b092b1500"])
+    assert multi_passes(car, 3) == [{"E37B": "03", "2B15": "00"}, {"E37B": "05", "2B15": "00"}, {"E37B": "09", "2B15": "00"}]
+    assert car.asked[2:] == [["E37B", "2B15"], ["E37B"], ["E37B"], ["2B15"], ["E37B", "2B15"]]
+
+
+def test_watch_multi_takes_a_new_length_only_when_two_reads_in_a_row_have_it():
+    car = FakeCar(["62e37b03", "622b1500", "62e37b0305", "62e37b0306", "622b1500"], ["timeout"])
+    assert multi_passes(car, 2)[1] == {"E37B": "0306", "2B15": "00"}
+    car = FakeCar(["62e37b03", "622b1500", "62e37b0305", "62e37b030607", "62e37b03060708", "622b1500"], ["timeout"])
+    assert multi_passes(car, 2)[1] == {"E37B": "03060708", "2B15": "00"}  # at most one of three is a late answer, and not the last
+    assert "1601:E37B: three reads gave 2, 3 and 4 bytes (1 before); the last is logged" in car.notes
+
+
+def test_watch_multi_asks_again_when_a_refusal_follows_an_unanswered_request_for_several():
+    # 7F 22 xx names no DID: the late refusal of the request for both would be logged as E37B's.
+    car = FakeCar(["62e37b03", "622b1500", "7f2213", "62e37b03", "622b1500"], ["timeout"])
+    assert multi_passes(car, 2)[1] == {"E37B": "03", "2B15": "00"}
+    car = FakeCar(["62e37b03", "622b1500", "7f2222", "7f2222", "622b1500"], ["timeout"])
+    assert multi_passes(car, 2)[1] == {"E37B": "NRC 22", "2B15": "00"}  # refused twice: that is the DID's own answer
+
+
+def test_watch_multi_r3_a_reread_that_fails_is_what_gets_logged():
+    # The late reply is never taken: if asking again gets no answer, or a refusal, that is the DID's reading.
+    car = FakeCar(["62e37b03", "622b1500", "62e37b032b1500", "timeout", "622b1500"], ["timeout"])
+    assert multi_passes(car, 2)[1] == {"E37B": "no response", "2B15": "00"}
+    car = FakeCar(["62e37b03", "622b1500", "62e37b032b1500", "7f2231", "7f2231", "622b1500"], ["timeout"])
+    assert multi_passes(car, 2)[1] == {"E37B": "NRC 31", "2B15": "00"}
+    assert "1601:E37B: an answer of 4 bytes where 1 was expected was not used; asked again" in car.notes
+
+
+def test_watch_multi_r3_stops_asking_a_module_whose_refusal_was_followed_by_silence():
+    for refusal in ("7f2231", "62e37b03ff"):  # refused, or a reply that does not fit; then no single read is answered
+        car = FakeCar(["62e37b03", "622b1500", "timeout", "timeout", "62e37b03", "622b1500", "62e37b03", "622b1500"], [refusal])
+        assert multi_passes(car, 4)[3] == {"E37B": "03", "2B15": "00"}
+        assert [a for a in car.asked if len(a) > 1] == [["E37B", "2B15"]]
+        assert car.notes[-1] == "1601: 2 of the 2 single reads after it got no answer; one at a time from now on"
+
+
+def test_watch_multi_r3_stops_asking_a_module_when_the_link_goes_after_a_failed_request():
+    from p4doip.cli import MultiReads
+    from p4doip.client import ConnectionLost
+
+    class Dropping(FakeCar):
+        def read_did(self, tgt, did):
+            if len(self.asked) == 3:  # the first single read after the refused request
+                self.asked.append(["lost"])
+                raise ConnectionLost("gone")
+            return super().read_did(tgt, did)
+    car, notes = Dropping(["62e37b03", "622b1500", "62e37b03", "622b1500"], ["7f2231"]), []
+    multi = MultiReads([(0x1601, 0xE37B), (0x1601, 0x2B15)], 8, notes.append)
+    list(multi.read(car))
+    with pytest.raises(ConnectionLost):
+        list(multi.read(car))
+    assert [key for key, _ in multi.read(car)] == [(0x1601, 0xE37B), (0x1601, 0x2B15)] and car.asked[-2:] == [["E37B"], ["2B15"]]
+    assert notes == ["1601: a request for 2 DIDs (E37B,2B15) failed (NRC 31); each DID is read alone",
+                     "1601: the link was lost at the single reads after it (gone); one at a time from now on"]
+
+
+def test_watch_multi_r3_counts_a_busy_refusal_as_a_failure_like_any_other():
+    car = FakeCar(["62e37b03", "622b1500"] * 4, ["7f2221", "7f2221"])
+    multi_passes(car, 4)
+    assert [a for a in car.asked if len(a) > 1] == [["E37B", "2B15"]] * 2
+    assert car.notes[-1] == "1601: 2 requests for these DIDs failed in a row, though single reads answer; one at a time from now on"
+
+
+def test_watch_multi_r3_says_how_many_single_reads_answered_after_an_unanswered_request():
+    car = FakeCar(["62e37b03", "622b1500", "62e37b03", "timeout"], ["timeout"])
+    multi_passes(car, 2)
+    assert car.notes[-1] == "1601: 1 of the 2 single reads after it answered"
+
+
+def test_watch_multi_r3_a_request_that_times_out_keeps_the_modules_later_requests_back(p4, sim, root):
+    sim.multi_silent.add(0x1601)
+    out = p4("watch", "1601:E37B,2B15,2B1A,2B20", "--passes", "3", "--multi", "2", "--name", "t", "--baseline", "0")
+    assert [dids for _, dids in reads_sent(sim) if len(dids) > 1] == [["E37B", "2B15"]]  # not the second request of that pass either
+    assert "multi:" not in out  # notes are in the log and on stderr, never on the screen that scripts read
+
+
+def test_watch_multi_r3_gives_up_on_replies_that_do_not_fit(p4, sim, root):
+    sim.multi_value[(0x1601, 0x2B15)] = "7f7f"  # two bytes next to others, one alone: no reply can be cut
+    p4("watch", "1601:E37B,2B15", "--passes", "5", "--multi", "8", "--name", "f", "--baseline", "0")
+    assert reads_sent(sim).count(("1601", ["E37B", "2B15"])) == 2
+    assert "multi: 1601: a request for 2 DIDs (E37B,2B15) failed (a reply that does not fit the known lengths); each DID is read alone" in log_lines(root, "f")
+    assert bare(value_lines(root, "f")) == ["1601:E37B 03", "1601:2B15 00"]
+
+
+def test_watch_multi_r3_keeps_a_did_that_starts_refusing_out_of_later_requests(p4, sim, root):
+    real, asked = sim._did, []
+
+    def did(addr, d, peek=False):  # 2B15 answers in the first pass and is refused from then on
+        if d == 0x2B15:
+            if asked:
+                return 0x31
+            if not peek:
+                asked.append(d)
+        return real(addr, d, peek)
+    sim._did = did
+    p4("watch", "1601:E37B,2B15,2B1A", "--passes", "4", "--multi", "8", "--name", "x", "--baseline", "0")
+    assert reads_sent(sim)[3:] == [("1601", ["E37B", "2B15", "2B1A"]), ("1601", ["E37B"]), ("1601", ["2B15"]), ("1601", ["2B1A"])] + [
+        ("1601", ["E37B", "2B1A"]), ("1601", ["2B15"])] * 2
+    assert "1601:2B15 CHANGE 00 -> NRC 31" in bare(value_lines(root, "x"))
+
+
+def test_watch_multi_r3_halves_the_request_when_the_reply_would_be_too_long(p4, sim, root):
+    sim.multi_reply_limit[0x1601] = 13
+    p4("watch", "1601:E37B,2B15,2B1A,2B20", "--passes", "3", "--multi", "4", "--name", "y", "--baseline", "0")
+    assert "1601: NRC 14 to 4 DIDs in one request; 2 at most from now on" in p4.err
+    assert reads_sent(sim)[-2:] == [("1601", ["E37B", "2B15"]), ("1601", ["2B1A", "2B20"])]
+
+
+def test_watch_multi_r3_changes_and_events_leave_the_notes_out(p4, sim, root, capsys):
+    day = root / "runs" / "2026-12-28"
+    day.mkdir(parents=True)
+    body = ["2026-12-28T10:00:01.000+00:00 connected: 2 reads per pass -> x", "2026-12-28T10:00:02.000+00:00 1601:2B15 00",
+            "2026-12-28T10:00:03.000+00:00 1601:2B15 CHANGE 00 -> 01", "2026-12-28T10:00:04.000+00:00 pass 1: 1.000s, 2 answered, 0 failed, 2 requests"]
+    notes = ["2026-12-28T09:59:00.000+00:00 multi: 1601:2B15 changed length (1 to 2 bytes); reading it alone from now on",
+             "2026-12-28T10:30:00.000+00:00 multi: 1601:2B15 is left out of replies to several DIDs, though it answers alone; reading it alone from now on"]
+    (day / "watch-n.log").write_text("\n".join(body) + "\n")
+    from p4doip.cli import watch_changes
+    plain = (watch_changes(str(day / "watch-n.log"), datetime.date(2026, 12, 28)), p4("events", "2B15", "--date", "2026-12-28", "--json"))
+    (day / "watch-n.log").write_text("\n".join(notes[:1] + body + notes[1:]) + "\n")
+    assert (watch_changes(str(day / "watch-n.log"), datetime.date(2026, 12, 28)), p4("events", "2B15", "--date", "2026-12-28", "--json")) == plain
+    assert json.loads(plain[1])["unparsed"] == 0
+
+
+LONG = ((0x1601, 0x2B1A), (0x1601, 0x2B15))  # four bytes, then one
+
+
+def test_watch_multi_r4_a_value_that_got_shorter_does_not_swallow_its_neighbour():
+    # 2B1A goes from four bytes to one: 62 2B1A 11 2B15 55 fits the old lengths as 2B1A = 11 2B 15 55 with 2B15 left out.
+    car = FakeCar(["622b1a00000100", "622b1500", "622b1a11", "622b1a11", "622b1555"], ["622b1a000001002b1500", "622b1a112b1555"])
+    assert multi_passes(car, 3, LONG)[2] == {"2B1A": "11", "2B15": "55"}
+    assert car.notes[-1] == "1601:2B1A changed length (4 to 1 bytes); reading it alone from now on"
+    assert not [n for n in car.notes if "is left out of replies" in n]
+
+
+@pytest.mark.parametrize("after", [["62e37b03", "timeout"], ["nack", "nack"], ["7f2231", "timeout"]])
+@pytest.mark.parametrize("reply", ["7f2222", "62e37b03ff", "62e37b03"])  # refused, a misfit, a reply that leaves one out
+def test_watch_multi_r4_any_silence_after_a_request_that_was_not_used_ends_such_requests(after, reply):
+    car = FakeCar(["62e37b03", "622b1500"] + after + ["62e37b03", "622b1500"] * 2, [reply])
+    assert multi_passes(car, 4)[3] == {"E37B": "03", "2B15": "00"}
+    assert [a for a in car.asked if len(a) > 1] == [["E37B", "2B15"]]
+    assert car.notes[-1] == "1601: %d of the 2 single reads after it got no answer; one at a time from now on" % (2 if after[0] == "nack" else 1)
+
+
+def test_watch_multi_r4_stops_asking_when_the_link_goes_after_a_reply_that_left_dids_out():
+    from p4doip.cli import MultiReads
+    from p4doip.client import ConnectionLost
+
+    class Dropping(FakeCar):
+        def read_did(self, tgt, did):
+            if len(self.asked) == 3:
+                self.asked.append(["lost"])
+                raise ConnectionLost("gone")
+            return super().read_did(tgt, did)
+    car, notes = Dropping(["62e37b03", "622b1500", "62e37b03", "622b1500"], ["62e37b03"]), []
+    multi = MultiReads([(0x1601, 0xE37B), (0x1601, 0x2B15)], 8, notes.append)
+    list(multi.read(car))
+    with pytest.raises(ConnectionLost):
+        list(multi.read(car))
+    list(multi.read(car))
+    assert car.asked[-2:] == [["E37B"], ["2B15"]] and notes[-1] == "1601: the link was lost at the single reads after it (gone); one at a time from now on"
+
+
+def test_watch_multi_r4_reads_a_caution_did_once_a_pass_whatever_it_answers(root):
+    # On a module that has had a shared request, a single read of a new length is asked again: never a caution DID.
+    pairs = ((0x1251, 0xD110), (0x1251, 0xD001), (0x1251, 0xD002))
+    car = FakeCar(["62d11001", "62d00101", "62d00201", "62d11001", "62d1100102", "7f2231"], ["62d00101d00201"] * 3)
+    got = multi_passes(car, 4, pairs)
+    assert [p["D110"] for p in got] == ["01", "01", "0102", "NRC 31"] and car.asked.count(["D110"]) == 4 and not car.notes
+
+
+def test_watch_multi_r4_counts_failures_in_a_row_per_request(p4, sim, root):
+    sim.multi_nrc[(0x1601, 0x2B15)] = 0x31  # the module's other request is answered in between: still two in a row for this one
+    p4("watch", "1601:E37B,2B15,2B1A,2B20", "--passes", "5", "--multi", "2", "--name", "s", "--baseline", "0")
+    assert reads_sent(sim).count(("1601", ["E37B", "2B15"])) == 2 and reads_sent(sim).count(("1601", ["2B1A", "2B20"])) == 1
+
+
+def test_watch_multi_r4_a_request_that_is_used_in_between_sets_the_count_back():
+    car = FakeCar(["62e37b03", "622b1500"] * 3, ["7f2231", "62e37b032b1500", "7f2231", "62e37b032b1500"])
+    multi_passes(car, 5)
+    assert len([a for a in car.asked if len(a) > 1]) == 4
+
+
+@pytest.mark.parametrize("n", ["1", "0", "-3"])
+def test_watch_multi_needs_two_or_more(p4, n):
+    with pytest.raises(SystemExit, match="--multi needs 2 or more"):
+        p4("watch", "1601:E37B,2B15", "--passes", "1", "--multi", n)
+
+
+# -- multitest: what a module does with several DIDs in one request, each value beside single reads --------------
+FIVE = "1601:E37B,2B15,2B1A,2B20,2B24"
+
+
+def multitest_record(root):
+    return [json.loads(ln) for ln in next(root.glob("runs/*/multitest-1601.jsonl")).read_text().splitlines()][-1]
+
+
+def test_multitest_times_each_request_size_with_single_reads_beside_it(p4, sim, root):
+    out = p4("multitest", FIVE, "--sizes", "2,4", "--rounds", "2")
+    sent = [dids for _, dids in reads_sent(sim)]
+    several = [i for i, dids in enumerate(sent) if len(dids) > 1]
+    assert [sent[i] for i in several] == [["E37B", "2B15"], ["2B1A", "2B20"]] * 2 + [["E37B", "2B15", "2B1A", "2B20"]] * 2
+    for i in several:  # every DID of the request read alone straight before it and straight after it
+        n = len(sent[i])
+        assert sent[i - n:i] == [[d] for d in sent[i]] == sent[i + 1:i + 1 + n]
+    assert "1601: 5 DIDs answer alone" in out and "single reads: " in out
+    rows = [ln.split() for ln in out.splitlines() if re.match(r" +\d+ ", ln)]
+    assert [(r[0], r[1], r[2]) for r in rows] == [("2", "4", "4"), ("4", "2", "2")]
+    assert "largest request that passed: 4 DIDs" in out
+    rec = multitest_record(root)
+    assert rec["module"] == "1601" and rec["dids"] == ["E37B", "2B15", "2B1A", "2B20", "2B24"] and rec["best"] == 4
+    assert [(z["size"], z["requests"], z["ok"], z["same"], z["moved"], z["differs"], z["left_out"], z["stopped"]) for z in rec["sizes"]] == [
+        (2, 4, 4, 8, 0, 0, 0, None), (4, 2, 2, 8, 0, 0, 0, None)]
+    assert rec["single"]["reads"] > 0 and rec["single"]["per_s"] > 0 and all(z["dids_per_s"] > 0 for z in rec["sizes"])
+
+
+def test_multitest_stops_at_the_first_size_the_module_refuses(p4, sim, root):
+    sim.multi_limit[0x1601] = 2
+    out = p4("multitest", FIVE, "--sizes", "2,4,5", "--rounds", "3")
+    lens = [len(dids) for _, dids in reads_sent(sim)]
+    assert lens.count(4) == 1 and 5 not in lens  # one refusal ends the test: no second try, no larger size
+    assert "stopped at 4 DIDs per request: NRC 13 (incorrectMessageLengthOrInvalidFormat)" in out
+    assert "largest request that passed: 2 DIDs" in out
+    rec = multitest_record(root)
+    assert rec["best"] == 2 and rec["sizes"][-1]["stopped"].startswith("NRC 13")
+
+
+def test_multitest_stops_at_a_value_that_differs_from_both_single_reads(p4, sim, root):
+    sim.multi_value[(0x1601, 0x2B15)] = "7f"  # the module gives another value in a request with others
+    out = p4("multitest", FIVE, "--sizes", "2,4", "--rounds", "3")
+    assert "stopped at 2 DIDs per request: 1601:2B15 read 7f with others, 00 alone before and after" in out
+    assert "no request size passed" in out
+    rec = multitest_record(root)
+    assert rec["best"] is None and rec["sizes"][0]["differs"] == 1 and len(rec["sizes"]) == 1
+
+
+def test_multitest_counts_a_value_that_was_changing_as_moved_not_as_wrong(p4, sim, root):
+    sim.script[(0x1601, 0x2B20)] = ["%08x" % n for n in range(200)]  # another value at every read
+    p4("multitest", FIVE, "--sizes", "2", "--rounds", "2")
+    rec = multitest_record(root)
+    z = rec["sizes"][0]
+    assert (z["same"], z["moved"], z["differs"], z["stopped"]) == (6, 2, 0, None)
+    assert rec["best"] == 2 and rec["never_same"] == ["2B20"]
+    assert "never equal to a single read beside it (changing at every read, so not checked): 2B20" in p4("multitest", FIVE, "--sizes", "2", "--rounds", "1")
+
+
+def test_multitest_does_not_pass_a_size_at_which_no_value_could_be_checked(p4, sim, root):
+    sim.script[(0x1601, 0x2B20)] = ["%08x" % n for n in range(200)]
+    sim.script[(0x1601, 0x2B1A)] = ["%08x" % n for n in range(200)]
+    out = p4("multitest", "1601:2B20,2B1A", "--sizes", "2", "--rounds", "2")
+    assert "stopped at 2 DIDs per request: no value could be checked: every one was changing between its two single reads" in out
+    assert "no request size passed" in out and multitest_record(root)["best"] is None
+
+
+def silent_after(monkeypatch, sim, n):
+    """The module stops answering once its nth request for several DIDs has been answered."""
+    real, count = DoIP.read_dids, [0]
+
+    def read_dids(self, tgt, dids, timeout=1.0):
+        r = real(self, tgt, dids, timeout)
+        count[0] += 1
+        if count[0] == n:
+            sim.silent.add(tgt)
+        return r
+    monkeypatch.setattr(DoIP, "read_dids", read_dids)
+
+
+def test_multitest_ends_when_the_single_reads_after_a_request_are_not_answered(p4, sim, root, monkeypatch):
+    silent_after(monkeypatch, sim, 1)
+    with pytest.raises(SystemExit, match="1601 stopped answering after a request for 2 DIDs"):
+        p4("multitest", FIVE, "--sizes", "2,4", "--rounds", "2")
+    sent = [dids for _, dids in reads_sent(sim)]
+    assert [len(d) for d in sent].count(2) == 1 and sent[-1] == ["E37B"]  # one single read not answered is enough
+    rec = multitest_record(root)
+    assert rec["best"] is None and rec["sizes"][0]["ok"] == 0 and rec["sizes"][0]["same"] == 0
+    assert rec["sizes"][0]["stopped"] == "1601:E37B alone after the request: no response; no answer to TesterPresent either"
+    assert rec["fatal"].startswith("1601 stopped answering after a request for 2 DIDs")
+
+
+def test_multitest_stops_when_a_single_read_beside_a_request_is_refused(p4, sim, root):
+    real, asked = sim._did, []
+
+    def did(addr, d, peek=False):  # 2B1A answers in the first pass and is refused alone after it: conditions changed under the test
+        if d == 0x2B1A and not peek:
+            asked.append(d)
+            if len(asked) > 1:
+                return 0x22
+        return real(addr, d, peek)
+    sim._did = did
+    out = p4("multitest", FIVE, "--sizes", "2,4", "--rounds", "2")
+    assert "stopped at 2 DIDs per request: 1601:2B1A alone before the next request: NRC 22" in out
+    rec = multitest_record(root)
+    assert rec["best"] is None and rec["sizes"][0]["ok"] == 1
+    assert [len(dids) for _, dids in reads_sent(sim) if len(dids) > 1] == [2]
+
+
+def test_multitest_says_so_when_reads_stop_but_testerpresent_still_answers(p4, sim, root):
+    sim.multi_silent.add(0x1601)
+    real = sim._did
+    sim._did = lambda addr, d, peek=False: real(addr, d, peek) if len(sim.seen) < 8 else 0x22  # after the request, reads are refused
+    out = p4("multitest", FIVE, "--sizes", "2", "--rounds", "1")
+    assert "stopped at 2 DIDs per request: no response; then 1601:E37B alone: NRC 22" in out
+    assert "single reads still answered" not in out
+
+
+def test_multitest_ends_when_the_module_is_silent_after_a_refused_request(p4, sim, root, monkeypatch):
+    sim.multi_limit[0x1601] = 1
+    silent_after(monkeypatch, sim, 1)
+    with pytest.raises(SystemExit, match="1601 stopped answering after a request for 2 DIDs"):
+        p4("multitest", FIVE, "--sizes", "2", "--rounds", "1")
+    assert multitest_record(root)["sizes"][0]["stopped"] == "NRC 13 (incorrectMessageLengthOrInvalidFormat), and no single read answered after it"
+
+
+def test_multitest_ends_when_the_module_is_silent_after_a_reply_that_does_not_fit(p4, sim, root, monkeypatch):
+    sim.multi_value[(0x1601, 0x2B15)] = "7f7f"
+    silent_after(monkeypatch, sim, 1)
+    with pytest.raises(SystemExit, match="1601 stopped answering after a request for 2 DIDs"):
+        p4("multitest", FIVE, "--sizes", "2", "--rounds", "1")
+
+
+def test_multitest_counts_only_requests_of_the_full_size(p4, sim, root):
+    sim.set(0x1601, 0x2B25, "00")
+    p4("multitest", FIVE + ",2B25", "--sizes", "4", "--rounds", "2")  # six DIDs: one request of four; the other two are not sent as "4"
+    assert [dids for _, dids in reads_sent(sim) if len(dids) > 1] == [["E37B", "2B15", "2B1A", "2B20"]] * 2
+    assert multitest_record(root)["sizes"][0]["requests"] == 2
+
+
+def test_multitest_r3_ends_when_the_module_goes_silent_between_requests(p4, sim, root, monkeypatch):
+    real, count = DoIP.read_did, [0]
+
+    def read_did(self, tgt, did, timeout=1.0):  # 5 reads in the first pass, 2 before and 2 after the first request; then silence
+        count[0] += 1
+        if count[0] == 10:
+            sim.silent.add(tgt)
+        return real(self, tgt, did, timeout)
+    monkeypatch.setattr(DoIP, "read_did", read_did)
+    with pytest.raises(SystemExit, match="1601 stopped answering single reads between requests"):
+        p4("multitest", FIVE, "--sizes", "2", "--rounds", "2")
+    rec = multitest_record(root)
+    assert [len(d) for _, d in reads_sent(sim)].count(2) == 1 and rec["fatal"].startswith("1601 stopped answering single reads")
+    assert rec["sizes"][0]["stopped"] == "1601:2B1A alone before the next request: no response; no answer to TesterPresent either"
+
+
+def test_multitest_r3_does_not_call_a_did_that_differs_one_that_was_changing(p4, sim, root):
+    sim.multi_value[(0x1601, 0x2B15)] = "7f"
+    out = p4("multitest", FIVE, "--sizes", "2", "--rounds", "1")
+    assert "never equal" not in out and multitest_record(root)["never_same"] == [] and multitest_record(root)["fatal"] is None
+
+
+def test_multitest_r3_waits_longer_than_a_single_read_for_the_answer_to_a_request(p4, sim, root):
+    for key in ((0x1601, 0xE37B), (0x1601, 0x2B1A)):
+        sim.multi_delay[key] = 1.3  # slower than the 1 s a single read gets: still an answer, and its time is recorded
+    p4("multitest", FIVE, "--sizes", "2", "--rounds", "1")
+    z = multitest_record(root)["sizes"][0]
+    assert (z["ok"], z["same"], z["stopped"]) == (2, 4, None) and z["ms_median"] > 1300
+    assert z["dids_per_s"] == pytest.approx(2 / 1.3, rel=0.3)  # DIDs per second of request time, not per millisecond
+
+
+def test_multitest_r3_says_when_the_module_kept_saying_pending(p4, sim, root):
+    sim.pending.add((0x1601, 0xE37B))
+    sim.pending_count[(0x1601, 0xE37B)] = 50
+    real = sim._handle
+
+    def handle(ptype, p):  # pending only for requests of several DIDs
+        if ptype == 0x8001 and len(p) == 7:
+            saved, sim.pending = sim.pending, set()
+            try:
+                return real(ptype, p)
+            finally:
+                sim.pending = saved
+        return real(ptype, p)
+    sim._handle = handle
+    out = p4("multitest", FIVE, "--sizes", "2", "--rounds", "1")
+    assert "stopped at 2 DIDs per request: no response (8 response-pending replies (limit 8))" in out
+
+
+def test_multitest_r4_writes_its_record_when_docker_stops_it(p4, sim, root, monkeypatch):
+    import signal
+    real, before = DoIP.read_dids, signal.getsignal(signal.SIGTERM)
+
+    def read_dids(self, tgt, dids, timeout=1.0):
+        r = real(self, tgt, dids, timeout)
+        os.kill(os.getpid(), signal.SIGTERM)
+        return r
+    monkeypatch.setattr(DoIP, "read_dids", read_dids)
+    with pytest.raises(KeyboardInterrupt):
+        p4("multitest", FIVE, "--sizes", "2", "--rounds", "1")
+    z = multitest_record(root)["sizes"][0]
+    assert (z["requests"], z["stopped"]) == (1, "interrupted") and signal.getsignal(signal.SIGTERM) is before
+
+
+def test_multitest_r4_a_refused_tester_present_is_still_an_answer(p4, sim, root, monkeypatch):
+    from p4doip.client import Result
+    real, asked = sim._did, []
+
+    def did(addr, d, peek=False):  # 2B1A answers in the first pass and is refused alone after it
+        if d == 0x2B1A and not peek:
+            asked.append(d)
+            if len(asked) > 1:
+                return 0x22
+        return real(addr, d, peek)
+    sim._did = did
+    monkeypatch.setattr(DoIP, "tester_present", lambda self, tgt: Result("nrc", code=0x11))
+    p4("multitest", FIVE, "--sizes", "2", "--rounds", "1")
+    assert multitest_record(root)["fatal"] is None
+
+
+def test_multitest_r4_a_value_equal_to_only_one_of_the_reads_beside_it_is_the_same(p4, sim, root):
+    sim.script[(0x1601, 0x2B15)] = ["00", "00", "01", "01"]  # first pass, before, in the request, after: equal to the one after
+    sim.script[(0x1601, 0x2B20)] = ["05", "05", "05", "06"]  # ...and equal to the one before
+    p4("multitest", FIVE, "--sizes", "2", "--rounds", "1")
+    z = multitest_record(root)["sizes"][0]
+    assert (z["same"], z["moved"], z["differs"], z["stopped"]) == (4, 0, 0, None)
+
+
+def test_multitest_r4_says_when_the_link_went_after_a_failed_request(p4, sim, root):
+    sim.multi_value[(0x1601, 0x2B15)] = "7f7f"
+    sim.drop_after = 5 + 2 + 1  # the first pass, two single reads, the request: then the single read that checks the module
+    with pytest.raises(SystemExit, match="the gateway dropped the connection"):
+        p4("multitest", FIVE, "--sizes", "2", "--rounds", "1")
+    stopped = multitest_record(root)["sizes"][0]["stopped"]
+    assert stopped.startswith("a reply that does not fit") and stopped.endswith("; then the connection was lost")
+
+
+def test_multitest_r4_max_dids_and_sizes_that_do_not_apply(p4, sim, root):
+    out = p4("multitest", FIVE, "--max-dids", "2", "--sizes", "2,8", "--rounds", "1")  # a list is never cut short
+    rec = multitest_record(root)
+    assert len(rec["dids"]) == 5 and [z["size"] for z in rec["sizes"]] == [2]
+    assert "not tried: 8 DIDs per request (only 5 DIDs in the test)" in out
+
+
+def test_multitest_records_a_connection_lost_at_the_request_itself(p4, sim, root):
+    sim.multi_drop.add(0x1601)
+    with pytest.raises(SystemExit, match="the gateway dropped the connection"):
+        p4("multitest", FIVE, "--sizes", "2,4", "--rounds", "2")
+    z = multitest_record(root)["sizes"][0]
+    assert (z["requests"], z["ok"], z["stopped"]) == (1, 0, "connection lost at a request for 2 DIDs (E37B,2B15)")
+
+
+def test_multitest_marks_a_run_that_was_interrupted(p4, sim, root, monkeypatch):
+    def read_dids(self, tgt, dids, timeout=1.0):
+        raise KeyboardInterrupt
+    monkeypatch.setattr(DoIP, "read_dids", read_dids)
+    with pytest.raises(KeyboardInterrupt):
+        p4("multitest", FIVE, "--sizes", "2", "--rounds", "1")
+    rec = multitest_record(root)
+    assert rec["sizes"][0]["stopped"] == "interrupted" and rec["best"] is None
+
+
+def test_multitest_says_when_the_answer_came_late(p4, sim, root, monkeypatch):
+    from p4doip.client import Result
+    real, late = DoIP.read_did, []
+
+    def read_dids(self, tgt, dids, timeout=1.0):  # no answer in time...
+        late.append(Result("ok", data=bytes.fromhex("62e37b032b1500")))
+        return Result("timeout")
+
+    def read_did(self, tgt, did, timeout=1.0):    # ...it arrives at the single read that checks the module still answers
+        return late.pop() if late else real(self, tgt, did, timeout)
+    monkeypatch.setattr(DoIP, "read_dids", read_dids)
+    monkeypatch.setattr(DoIP, "read_did", read_did)
+    out = p4("multitest", FIVE, "--sizes", "2", "--rounds", "1")
+    assert "stopped at 2 DIDs per request: no response; an answer of 4 bytes where 1 was expected came at the next single read (the request answered late?)" in out
+    assert "single reads still answered" not in out
+
+
+def test_multitest_records_the_dids_it_left_out_and_those_no_request_held(p4, sim, root):
+    sim.set(0x1601, 0xF18C, "0a0b0c0d")
+    out = p4("multitest", FIVE + ",F18C,9999", "--sizes", "2,4", "--rounds", "1")
+    rec = multitest_record(root)
+    assert rec["untested"] == ["2B24"] and rec["left_out"] == ["F18C (identifier or private)", "9999 (NRC 31)"]
+    assert "in no request (the DIDs did not fill another one): 2B24" in out
+
+
+def test_multitest_ends_when_the_gateway_drops_the_connection(p4, sim, root):
+    sim.drop_after = 5 + 4  # the first pass, two single reads, the request, two single reads: then the next single read
+    with pytest.raises(SystemExit, match="the gateway dropped the connection"):
+        p4("multitest", FIVE, "--sizes", "2,4", "--rounds", "2")
+    rec = multitest_record(root)
+    assert rec["best"] is None and rec["sizes"][-1]["stopped"] == "connection lost"
+
+
+def test_multitest_reads_a_did_given_twice_once(p4, sim, root):
+    p4("multitest", "1601:E37B,E37B,2B15", "--sizes", "2", "--rounds", "1")
+    rec = multitest_record(root)
+    assert rec["dids"] == ["E37B", "2B15"] and rec["sizes"][0]["stopped"] is None and rec["best"] == 2
+
+
+def test_multitest_stops_when_a_reply_leaves_a_did_out(p4, sim, root):
+    sim.multi_omit.add(0x1601)
+    sim.multi_nrc[(0x1601, 0x2B1A)] = 0x31
+    out = p4("multitest", FIVE, "--sizes", "2,4", "--rounds", "2")
+    assert "stopped at 2 DIDs per request: 1601:2B1A left out of the reply, though it answers alone" in out
+
+
+def test_multitest_stops_at_a_reply_that_does_not_fit_the_lengths(p4, sim, root):
+    sim.multi_value[(0x1601, 0x2B15)] = "7f7f"
+    out = p4("multitest", FIVE, "--sizes", "2", "--rounds", "2")
+    assert "stopped at 2 DIDs per request: a reply that does not fit the lengths of the single reads" in out
+
+
+def test_multitest_ends_at_once_when_the_module_stops_answering(p4, sim, root):
+    sim.multi_knockout.add(0x1601)  # silent from its first request for several DIDs on
+    with pytest.raises(SystemExit, match="1601 stopped answering after a request for 2 DIDs"):
+        p4("multitest", FIVE, "--sizes", "2,4", "--rounds", "3")
+    lens = [len(dids) for _, dids in reads_sent(sim)]
+    assert lens.count(2) == 1 and 4 not in lens and len(lens) - lens.index(2) <= 4  # two single reads and one more to be sure
+    assert multitest_record(root)["sizes"][0]["stopped"] == "no response, and no single read answered after it"
+
+
+def test_multitest_a_request_that_is_not_answered_while_single_reads_are_stops_the_ladder_only(p4, sim, root):
+    sim.multi_silent.add(0x1601)
+    out = p4("multitest", FIVE, "--sizes", "2,4", "--rounds", "2")
+    assert "stopped at 2 DIDs per request: no response (single reads still answered)" in out
+    assert [len(dids) for _, dids in reads_sent(sim) if len(dids) > 1] == [2] and multitest_record(root)["best"] is None
+
+
+def test_multitest_takes_one_module_and_leaves_out_identifier_caution_and_blocked_dids(p4, sim, root):
+    sim.set(0x1601, 0xF18C, "0a0b0c0d")
+    sim.set(0x1601, 0xF802, "41424344")
+    sim.set(0x1601, 0xED20, "f18c0a0b0c0d")
+    out = p4("multitest", "1601:F18C,E37B,F802,ED20,2B15,9999", "--sizes", "2", "--rounds", "1")
+    assert "left out: F18C, F802 and ED20 (identifier or private), 9999 (NRC 31)" in out
+    assert all(dids in (["E37B", "2B15"], ["E37B"], ["2B15"], ["9999"]) for _, dids in reads_sent(sim))
+    sim.seen.clear()
+    sim.set(0x1251, 0xD110, "01")
+    sim.set(0x1251, 0x2B15, "00")
+    sim.set(0x1251, 0x2B16, "00")
+    p4("--allow-caution", "multitest", "1251:D110,F18C,2B15,2B16", "--sizes", "2")
+    assert "D110" not in [d for _, dids in reads_sent(sim) for d in dids]
+    assert "never part of a multitest" in p4.err and "--allow-caution" not in p4.err
+    with pytest.raises(SystemExit, match="fewer than two DIDs"):
+        p4("multitest", "1601:E37B,9999")
+    with pytest.raises(SystemExit, match="one module"):
+        p4("multitest", "1601:E37B,2B15,1635:4801")
+    with pytest.raises(SystemExit):
+        p4("multitest", "1FFF:E37B,2B15")
+    sim.modules[0x1301] = {0xEE12: b"\x01", 0xEE13: b"\x02", 0xEE15: b"\x03"}
+    p4("multitest", "1301:EE12,EE13,EE15", "--sizes", "2", "--rounds", "1")  # EE13 is blocked: the sim fixture checks none was sent
+    assert ("1301", ["EE12", "EE15"]) in reads_sent(sim)
+
+
+def test_multitest_takes_a_whole_module_from_its_scans_up_to_max_dids(p4, sim, root):
+    p4("scan", "1601", "--ranges", "E37B,2B15,2B1A,2B20,2B24")
+    sim.seen.clear()
+    out = p4("multitest", "1601", "--sizes", "2", "--rounds", "1", "--max-dids", "3", "--json")
+    doc = json.loads(out)
+    assert doc["dids"] == ["2B15", "2B1A", "2B20"] and doc["sizes"][0]["requests"] == 1
+    assert {d for _, dids in reads_sent(sim) for d in dids} == {"2B15", "2B1A", "2B20"}
+
+
+@pytest.mark.parametrize("bad, why", [(["--sizes", "1,2"], "2 or more"), (["--sizes", "x"], "whole numbers"), (["--sizes", ""], "whole numbers"),
+                                      (["--rounds", "0"], "--rounds must be"), (["--max-dids", "1"], "--max-dids must be")])
+def test_multitest_refuses_settings_that_make_no_test(p4, sim, bad, why):
+    with pytest.raises(SystemExit, match=why):
+        p4("multitest", FIVE, *bad)
+    assert sim.seen == []
 
 
 # -- identify / dtc / mark -----------------------------------------------------

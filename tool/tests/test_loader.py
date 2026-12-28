@@ -353,6 +353,25 @@ def test_an_old_and_a_new_log_of_one_recording_read_the_same(root):
     assert all(a <= b for a, b in zip(*ends))
 
 
+def test_a_watch_with_requests_for_several_dids_reads_the_same(root):
+    """`watch --multi` adds the requests to each pass line and writes `multi:` notes: neither is a reading or a break."""
+    with open(os.path.join(HERE, "watch-passes.log")) as f:
+        plain = f.read().splitlines()
+    multi = [ln + ", 2 requests" if " pass " in ln else ln for ln in plain]
+    multi[2:2] = ["2026-12-28T10:00:01.000+00:00 multi: 1601: a request for 2 DIDs (AAAA,BBBB) failed (NRC 31); each DID is read alone"]
+    multi.append("2026-12-28T10:00:06.000+00:00 multi: 1601:AAAA changed length (1 to 2 bytes); reading it alone from now on")
+    got = []
+    for name, lines in (("plain", plain), ("multi", multi)):
+        d = root / name / "runs" / "2026-12-28"
+        d.mkdir(parents=True)
+        (d / "watch-passes.log").write_text("\n".join(lines) + "\n")
+        w = loader.Archive(str(root / name), exact=True).watch("2026-12-28", "watch-passes.log")
+        got.append(([(s.start, s.end, s.new) for s in w.segments], w.reads, {k: w.changes(k) for k in w.reads}, w.lines, w.unparsed,
+                    [p[:6] for p in w.passes]))
+        assert [p.requests for p in w.passes] == ([2, 2, 2] if name == "multi" else [None] * 3)
+    assert got[0] == got[1]
+
+
 @pytest.mark.parametrize("path", [os.path.join(HERE, n) for n in sorted(os.listdir(HERE)) if n.startswith("watch-")]
                          + [os.path.join(DATA, "watch-leads-drive.log")])
 def test_it_agrees_with_the_readers_the_other_commands_use(root, path):

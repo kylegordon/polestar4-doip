@@ -106,6 +106,28 @@ def read_dids(uds: bytes) -> list[int]:
     return [struct.unpack(">H", uds[i:i + 2])[0] for i in range(1, len(uds) - 1, 2)]
 
 
+def split_reply(data: bytes, lengths: dict[int, int]) -> dict[int, bytes] | None:
+    """A positive multi-DID reply (62, then DID and value, repeated) cut into its values by the value lengths the
+    caller knows, which is the only way to find the boundaries. `lengths` holds the DIDs of the request and no
+    other. The reply may hold them in any order and leave some out. None unless every boundary is one of those
+    DIDs, none comes twice and the last value ends exactly where the reply does: a caller must then read the DIDs
+    one at a time and never guess."""
+    if data[:1] != b"\x62" or len(data) < 3:
+        return None
+    out: dict[int, bytes] = {}
+    pos = 1
+    while pos < len(data):
+        if pos + 2 > len(data):
+            return None
+        did = struct.unpack(">H", data[pos:pos + 2])[0]
+        n = lengths.get(did)
+        if n is None or did in out or pos + 2 + n > len(data):
+            return None
+        out[did] = data[pos + 2:pos + 2 + n]
+        pos += 2 + n
+    return out
+
+
 def check_not_blocked(target: int, uds: bytes) -> None:
     for did in read_dids(uds):
         why = blocked_reason(target, did)
@@ -312,8 +334,11 @@ class DoIP:
             return None
         if resp[0] != uds[0] + 0x40:
             return None
-        if uds[0] == 0x22 and resp[1:3] != uds[1:3]:
-            return None  # reply for another DID
+        if uds[0] == 0x22 and resp[1:3] not in [uds[i:i + 2] for i in range(1, len(uds) - 1, 2)]:
+            # Reply for another DID. A request for several is answered with the ones the module supports, in ISO
+            # 14229-1, so its reply may open with any of them: taking only the first made a refused first DID look
+            # like a timeout.
+            return None
         if uds[0] in (0x19, 0x10) and resp[1:2] != uds[1:2]:
             return None  # reply for another sub-function
         if uds[0] == 0x19 and uds[1:2] in (b"\x04", b"\x06") and resp[2:5] != uds[2:5]:
@@ -388,8 +413,8 @@ class DoIP:
         return self.request(target, b"\x22" + struct.pack(">H", did), timeout)
 
     def read_dids(self, target: int, dids: list[int], timeout: float = 1.0) -> Result:
-        """Experimental: one 0x22 carrying several DIDs. The answer is a 62 + (DID + value) sequence whose
-        boundaries need the DID lengths from docs/did-map.csv; callers must not assume a split."""
+        """One 0x22 carrying several DIDs. The answer is a 62 + (DID + value) sequence whose boundaries need each
+        value's length (split_reply); it may leave out DIDs the module refuses, and callers must not assume a split."""
         if not dids:
             raise ReadOnlyViolation("read_dids needs at least one DID")
         uds = b"\x22" + b"".join(struct.pack(">H", d) for d in dids)

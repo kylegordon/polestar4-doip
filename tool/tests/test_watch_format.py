@@ -446,3 +446,29 @@ def test_watchlog_keeps_pass_lines_off_the_screen(tmp_path, capsys):
     log.done(7, 0.0412, 1, 0)
     assert "pass" not in capsys.readouterr().out and "1601:E37B 03" in read(tmp_path / "w.log")[0]
     assert read(tmp_path / "w.log")[1].endswith(" pass 7: 0.041s, 1 answered, 0 failed")
+
+
+def test_a_pass_line_of_a_multi_watch_carries_its_requests():
+    lines = ["2026-12-28T10:00:00.100+00:00 connected: 3 reads per pass -> x",
+             "2026-12-28T10:00:00.200+00:00 1601:E37B 03",
+             "2026-12-28T10:00:00.300+00:00 pass 1: 0.200s, 3 answered, 0 failed, 3 requests",
+             "2026-12-28T10:00:00.400+00:00 pass 2: 0.100s, 3 answered, 0 failed",
+             "2026-12-28T10:00:00.500+00:00 pass 3: 0.050s, 2 answered, 1 failed, 1 requests"]
+    stats: dict = {}
+    got = analysis.readings(lines, datetime.date(2026, 12, 28), stats)
+    assert [r.key for r in got] == ["1601:E37B"] and stats["unparsed"] == 0
+    assert [(p.number, p.answered, p.failed, p.requests) for p in stats["passes"]] == [(1, 3, 0, 3), (2, 3, 0, None), (3, 2, 1, 1)]
+    assert all(analysis.is_pass(ln) for ln in lines[2:]) and not analysis.is_pass(lines[1])
+
+
+def test_a_note_of_a_multi_watch_is_no_reading_no_break_and_not_unparsed():
+    lines = ["2026-12-28T10:00:00.100+00:00 connected: 3 reads per pass -> x",
+             "2026-12-28T10:00:00.200+00:00 1601:E37B 03",
+             "2026-12-28T10:00:01.300+00:00 multi: 1601: no answer to 2 DIDs in one request (E37B,2B15); one at a time from now on",
+             "2026-12-28T10:00:02.300+00:00 1601:E37B CHANGE 03 -> 05",
+             "2026-12-28T10:00:02.400+00:00 pass 1: 2.200s, 3 answered, 0 failed, 4 requests"]
+    with_note, without = {}, {}
+    got = analysis.readings(lines, datetime.date(2026, 12, 28), with_note)
+    assert got == analysis.readings(lines[:2] + lines[3:], datetime.date(2026, 12, 28), without)
+    assert with_note == without and with_note["unparsed"] == 0 and len(with_note["breaks"]) == 1
+    assert analysis.is_note(lines[2]) and not analysis.is_note(lines[1]) and not analysis.is_note(lines[4]) and not analysis.is_pass(lines[2])
