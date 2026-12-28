@@ -3,6 +3,11 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-28 - Open questions holds only what is open
+
+- `docs/findings.md`: answered items are out of Open questions (wheel speeds, yaw rate, wiper setting and washer, charge port cover, Steering Feel, drive mode, door locks); each is under its module.
+- `scripts/rules-check.py`: fails when an item there says it was found, Confirmed or C. It runs before every push and in `scripts/release.sh`.
+
 ## 2026-12-28 - Release 2026.12.28
 
 - Public site: the Help wanted page no longer lists a queued check whose signal is already Confirmed.

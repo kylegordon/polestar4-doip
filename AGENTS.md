@@ -82,7 +82,8 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
 - A grade change touches every record of the signal (owner 2026-12-21): when a lead enters the catalogue or a signal's grade
   changes, move or reword it in the same commit everywhere it is written: its `docs/findings.md` bullet leaves the module's
   `**Leads**` list for a `**Signals (<date>)**` line (the site marks every Leads item Unconfirmed and lists it on Help
-  wanted), and the DISCOVERIES.md entry moves section. Grep
+  wanted), and the DISCOVERIES.md entry moves section. If it answers an item under "Open questions" in `docs/findings.md`, take
+  the item out rather than noting the answer beside it (its result goes in the module's section; what is still open stays). Grep
   the DID across `docs/`, `DISCOVERIES.md` and `catalogue/` before committing.
   The site build fails when a Leads bullet's subject (after any `**Leads**:` label, before the first `: ` outside brackets in
   its first sentence) opens with a catalogued signal id, alone or first in brackets, as in `` `E3B7` (`some_id`, C): ``; a
@@ -114,7 +115,7 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   (`./p4 test -k "test_privacy or test_client"`); an edit under `tool/` or `catalogue/hazards.yaml`
   always includes `test_client` and `test_hazards`. These subsets never replace the full run.
 - Rules a script checks: `scripts/rules-check.py`, run by `scripts/prepublish-check.sh`, lists them at its top (waiting words such as "a
-  second day", short dates, a grade or hazard change without its discovery log bullet, a stale grade in `docs/`, the layout of the unreleased
+  second day", short dates, a grade or hazard change without its discovery log bullet, a stale grade in `docs/`, an answered item left under Open questions, the layout of the unreleased
   entry, a lead or a `NEXT.md` ask left behind, the Pages workflow's pins). When a new rule can be checked by a script, add it there with a
   failing and a passing case in `tool/tests/test_rules_check.py` in the same commit; keep as prose only what needs judgement.
 - One coherent change at a time.

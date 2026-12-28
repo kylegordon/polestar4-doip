@@ -10,6 +10,8 @@ Exit 0 = clean, 1 = a rule is broken (each line says where and what to do), 2 = 
   grade      a signal added, regraded, moved to another DID or module, or removed since the last release has its
              bullet in the unreleased DISCOVERIES.md entry, under the right heading, and is not still a lead there
   findings   a grade written in brackets after signal ids in docs/ is the catalogue's
+  answered   the "Open questions" section of docs/findings.md holds only what is open: no item says found, Confirmed or C
+             (a C reading named only as a reference fails too: leave its grade out there)
   hazard     a hazard added, changed or removed since the last release is named in the unreleased entry
   layout     the unreleased entry: its heading; module headings with the catalogue's addresses and labels, in order; signals
              in DID order, opening with their code, under a heading of their module; "Rest of the reply"; no codes in the
@@ -27,8 +29,9 @@ HEX = r"[0-9A-F]{4}"
 SIGNALS, HAZARDS, MODULES = "catalogue/signals.yaml", "catalogue/hazards.yaml", "catalogue/modules.yaml"
 CHECKS, LOG, PAGES = "catalogue/checks.yaml", "DISCOVERIES.md", ".github/workflows/pages.yml"
 DID_MAP = "docs/did-map.csv"
+FINDINGS = "docs/findings.md"
 PINNED = ("tool/requirements.txt", "tool/requirements-dev.txt")
-NEEDED = (SIGNALS, HAZARDS, MODULES, CHECKS, LOG, PAGES, DID_MAP, *PINNED)
+NEEDED = (SIGNALS, HAZARDS, MODULES, CHECKS, LOG, PAGES, DID_MAP, FINDINGS, *PINNED)
 
 
 class CannotRun(Exception):
@@ -308,6 +311,24 @@ def check_findings(files, sigs):
     return out
 
 
+NOT_FOUND = re.compile(r"\b(?:not|no|none|nothing|never|cannot|to be)\b(?:(?!\bbut\b)(?:[^.;:,()]|(?<=\w)[,:](?=\w))){0,60}\b(?:found|confirmed)\b"
+                       r"|\bfound (?:nothing|no|none)\b", re.I)
+ANSWERED = re.compile(r"\b(?i:found|confirmed)\b|(?:[(,;:]|\b(?:is|now|graded)) ?C(?=[ ,;:.)]|$)")
+
+
+def check_answered(text):
+    """An answer noted beside an open question leaves the question listed: it goes to its module's section instead."""
+    out, inside = [], False
+    for n, line in enumerate(text.splitlines(), 1):
+        if line.startswith("## "):
+            inside = line[3:].strip() == "Open questions"
+        m = ANSWERED.search(NOT_FOUND.sub("", line)) if inside else None
+        if m:
+            out.append("%s:%d: answered: %r under Open questions: take the answered item out, its result goes in the module's section (%s)"
+                       % (FINDINGS, n, m[0].strip("(,; "), line.strip()[:60]))
+    return out
+
+
 def check_hazards(new, old, opened):
     text, out = "\n".join("\n".join(e[2]) for e in opened), []
     text += "\n" + "\n".join("%s %s" % (b["heading"], b["text"]) for e in opened for b in bullets(e))     # a bullet with the modules above it
@@ -471,7 +492,7 @@ def main():
     tag = last_release() if have_head else None
     opened = open_entries(log, tag)
 
-    problems = check_wording(prose) + check_dates(prose) + check_findings(docs, sigs)
+    problems = check_wording(prose) + check_dates(prose) + check_findings(docs, sigs) + check_answered(prose[FINDINGS])
     problems += check_layout(log, opened, labels(prose[MODULES]), lengths(show("", DID_MAP)))
     problems += check_leads(prose[CHECKS], sigs) + check_pages(show("", PAGES), {p: show("", p) for p in PINNED})
     if tag:

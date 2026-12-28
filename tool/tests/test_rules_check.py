@@ -208,6 +208,28 @@ def test_a_grade_in_docs_follows_the_catalogue():
         assert R.check_findings({DOC: good}, sigs) == []
 
 
+@pytest.mark.parametrize("item", [
+    "**Wheel speeds**: found and placed (`1601:E3E4`)", "**Also not found**: the range. Door locks (`4054`) were found on 2026-11-14.",
+    "**Also not found**: Steering Feel (not found on 2026-11-20, is `330A`, Confirmed 2026-12-22)", "**Lid**: known (C, 2026-11-14)",
+    "**Rain**: washer request (`420A`/`41E9`, C); rain sensor not found", "**Rain**: not on the CEM but found on `1C01`",
+    "**Rain**: graded C on 2026-12-28", "**Rain**: is C since 2026-12-28", "**Rain**: C, 2026-12-28"])
+def test_an_answered_open_question_fails(item):
+    assert ":3: answered" in R.check_answered("## Open questions\n\n- %s\n" % item)[0]
+
+
+@pytest.mark.parametrize("item", [
+    "**Also not found**: one-pedal level; the displayed range.", "**Tyre pressure**: no DID found among those searched. The scans found nothing either.",
+    "**Rain sensor**: not found: one snapshot at 9 °C, C-rate unknown", "**Lateral acceleration**: not found. `2B11` follows another axis (P).",
+    "**Tyre**: none of the 2,856 DIDs read by 2026-11-11 was found to hold it", "**Tyre**: no match for `1A01:281F` was found",
+    "**Tyre**: it cannot be found on the CEM", "**Tyre**: still to be found, to be confirmed on a wet drive"])
+def test_an_open_question_passes(item):
+    assert R.check_answered("## Open questions\n\n- %s\n" % item) == []
+
+
+def test_answers_outside_open_questions_are_not_its_business():
+    assert R.check_answered("## 1601 VDDM\n\n- found (C)\n\n## Open questions\n\n- **A**: open\n\n## After\n\n- found (C)\n") == []
+
+
 def test_a_hazard_change_is_said_for_its_own_module():
     one = '- {module: "1251", did: "D110", action: caution,\n   why: "see issue #2, did: AAAA"}\n'
     old, both = R.hazards(one), R.hazards(one + '- {module: "1301", did: "D110", action: block}\n')
@@ -384,6 +406,7 @@ def add(repo, *more):
 
 def test_every_rule_is_wired_in(repo):
     (repo / "docs/a.md").write_text("not checked " + "yet, seen on " + "12-07\n`a_signal` (C)\n")
+    (repo / "docs/findings.md").write_text("## Open questions\n\n- **A**: found\n")
     (repo / "catalogue/hazards.yaml").write_text('- {module: "1301", did: "EE14", action: block}\n')
     (repo / "catalogue/checks.yaml").write_text("- id: x\n  signal: lead:1635:4801\n")
     (repo / "DISCOVERIES.md").write_text(log("**Leads**\n\n#### 1999 X (Y)\n- `1635:4802`: x\n"))
@@ -391,7 +414,7 @@ def test_every_rule_is_wired_in(repo):
     add(repo)
     rc, out = run(repo)
     assert rc == 1
-    for rule in ("wording", "dates", "findings", "hazard", "layout", "lead", "pages"):
+    for rule in ("wording", "dates", "findings", "answered", "hazard", "layout", "lead", "pages"):
         assert ": %s: " % rule in out, rule
 
 
