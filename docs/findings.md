@@ -543,9 +543,9 @@ What has been learned about one car, module by module, including leads that are 
 
 ## Tyre pressure sensors by radio (2026-12-23)
 
-Received with a USB radio receiver (SDR) in the car on two drives. This is the sensors' own radio signal, not a diagnostic reading.
+Received with a USB radio receiver (SDR) in the car, first on two drives on 2026-12-23. Bytes 6 to 8 were worked out from 635 complete frames (394 sends) from 2026-12-23 to 2026-12-28. This is the sensors' own radio signal, not a diagnostic reading.
 
-- **Received**: 151 frames, all from this car's four sensors, whose IDs match `1A01:281F`. The checksum is right on all 141 complete frames. Two sensors gave 131 of the 141, and one gave a single complete frame.
+- **Received on 2026-12-23**: 151 frames, all from this car's four sensors, whose IDs match `1A01:281F`. The checksum is right on all 141 complete frames. Two sensors gave 131 of the 141, and one gave a single complete frame.
 - **Signal**: 433.92 MHz band, FSK, Manchester coded, 52 µs per half-bit.
 - **Frame**, after the sync bits:
 
@@ -554,14 +554,29 @@ Received with a USB radio receiver (SDR) in the car on two drives. This is the s
 | 0-3 | Sensor ID |
 | 4 | Pressure, x 1.373 kPa, no offset |
 | 5 | Temperature, minus 50 °C (Provisional) |
-| 6 | `24` or `01`; meaning unknown |
-| 7 | Usually `02`, `04` or `06`: copy 1, 2 or 3 of the same send |
-| 8 | Not decoded |
+| 6 | `24` moving, `01` stopped or slow (Provisional) |
+| 7 | `02`, `04` or `06`: copy 1, 2 or 3 of the same send; `03`, `05` or `07` in 8 sends |
+| 8 | Sending phase, plus a number from 0 to 7 in bits 4-6 (Provisional) |
 | 9 | CRC-8 over bytes 0-8, polynomial 0x07, start value 0xAA |
 
 - **Pressure**: the app moves in the same 1.373 kPa steps. At the two app updates during the drives, each sensor heard within a minute was within about one step of an app reading.
 - **Temperature**: the usual offset for this kind of sensor gives 8 to 13 °C, rising on each drive, with 9.6 to 10.3 °C outside. No separate tyre temperature was available to check it.
-- **How often**: the two sensors heard best sent every 16 to 17 seconds while driving, up to three copies each time. Nothing was decoded in two recordings with the car parked, but weak signals would have been missed.
+- **Moving or stopped (byte 6)**: at the 174 sends with `24` and a recorded speed the car was doing 16 to 126 km/h (median 48). At the 29 with `01` it was doing 0 to 38 km/h (median 8).
+- **Sending phase (byte 8, bit 7 and the low four bits)**:
+
+| Byte 6 | Byte 8 | Sends | When |
+|---|---|---|---|
+| `24` | bit 7 set, low digit `5` | 201 | first 10 minutes or so of driving, a send every 16 to 17 seconds |
+| `24` | bit 7 clear, low digit `7` | 91 | later in the drive, about every 60 seconds |
+| `24` | bit 7 set, low digit `6` | 5 | not known |
+| `01` | bit 7 clear, low digit `A` | 21 | stopped or slow in the first phase |
+| `01` | bit 7 clear, low digit `2` | 21 | mostly stopped or slow in the later phase |
+| `01` | bit 7 clear, low digit `1` | 47 | mostly parked, one send an hour |
+| `01` | bit 7 clear, low digit `3` | 8 | the same 8 sends whose byte 7 is odd; possibly the change to parked |
+
+- **Number from 0 to 7 (byte 8, bits 4-6)**: the same in every copy of a send, all eight values about equally common, and no link from one send to the next. It is not the wheel's angle: it also changes between the hourly sends of a parked car. Purpose not known.
+- **Warnings**: no send with a known low battery or fast pressure loss has been received, so any bit for them is not known.
+- **How often**: every 16 to 17 seconds at first, then about every 60 seconds, and once an hour when parked, up to three copies each time. Nearly all sends are from two of the four sensors.
 - **Which wheel**: not established. The four pressures were too close together to tell apart.
 - **Part number**: tyre sensor sellers list a Schrader (Sensata) 433 MHz sensor for the Polestar 4: part 80002489, with 3162 as the Schrader replacement type. The same part's longer numbers are in `catalogue/hardware.yaml`. It has not been read off a sensor on this car.
 - **Maker**: not confirmed. The bit timing, checksum and pressure step are the same as in the Hyundai (VDO) decoder of the open source receiver program rtl_433, with the fields in a different order. That program labels these frames "Hyundai-VDO" and shows wrong pressures and temperatures for them. The public description of a similar Schrader sensor has another checksum and pressure step.
@@ -569,7 +584,7 @@ Received with a USB radio receiver (SDR) in the car on two drives. This is the s
 
 ## Open questions
 
-- **Tyre pressure**: no DID found among those searched, though the wheel sensors can be read by radio (see Tyre pressure sensors by radio). On 2026-12-23 none of the 249 DIDs watched on two drives matched the radio pressures, and the known DIDs of `1A01`, `1023`, `1201` and `1011` read parked held nothing matching the app. Those four modules have not yet been read in full while driving. The sensor IDs are on the CEM (`1A01:281F`); `2800`-`28FF` holds nothing else, and none of the 332 CEM values matches. `1A01` `42ED`/`42EE` answer while driving but stay flat at about 4985 all day (not pressure); `45B2`/`45C9` refuse even while driving (2026-11-15). Earlier: the app showed 2.3 bar on all four; the 2,856 DIDs read by 2026-11-11 and the first 269 of the 273 new CEM DIDs were searched for that value in common encodings (bar x10, x100, kPa gauge and absolute, kPa/2.5, kPa/4, psi, psi x10, mbar; four values in one DID or four nearby DIDs): no real match. `1601:D282` and `D911`-`D913` ruled out. The full-range scans of `1A01`, `1601`, `1011` and `1015` found nothing either. A deflate test (let 0.3 bar out of one tyre, diff) is planned but not done.
+- **Tyre pressure**: no DID found among those searched, though the wheel sensors can be read by radio (see Tyre pressure sensors by radio). On 2026-12-23 none of the 249 DIDs watched on two drives matched the radio pressures, and the known DIDs of `1A01`, `1023`, `1201` and `1011` read parked held nothing matching the app. On 2026-12-24 the same four modules (746 DIDs) were read in full on three drives, with no match either. The sensor IDs are on the CEM (`1A01:281F`); `2800`-`28FF` holds nothing else, and none of the 332 CEM values matches. `1A01` `42ED`/`42EE` answer while driving but stay flat at about 4985 all day (not pressure); `45B2`/`45C9` refuse even while driving (2026-11-15). Earlier: the app showed 2.3 bar on all four; the 2,856 DIDs read by 2026-11-11 and the first 269 of the 273 new CEM DIDs were searched for that value in common encodings (bar x10, x100, kPa gauge and absolute, kPa/2.5, kPa/4, psi, psi x10, mbar; four values in one DID or four nearby DIDs): no real match. `1601:D282` and `D911`-`D913` ruled out. The full-range scans of `1A01`, `1601`, `1011` and `1015` found nothing either. A deflate test (let 0.3 bar out of one tyre, diff) is planned but not done.
 - **Lateral acceleration**: not found. `1614:D92D` byte 1 and `2B11` on `1601` and `1701` follow longitudinal acceleration (P). `1601:EF06`, `EFA5` and `EFA6` are not rates.
 - **Rain sensor**: not found: one natural-rain snapshot was confounded (standby, seat occupancy changed); candidate `4104` unproven (`40E2` follows the 12 V load, 2026-12-25). Lead (2026-12-18): `42EF` flickers `000082`/`000282` in rain with the car on (one evening); a wet-screen snapshot read `000082` and one straight after a wiper swipe `000282`, so the link to a wet screen is not shown. On 2026-12-19, parked on a dry evening (the owner's report), it flickered to `000282` 124 times in the 55 minutes before the owner came to the car (power mode `01`, climate off and then on), each time for a second or less: the flicker is not limited to a wet screen.
 - **Steering wheel buttons**: only one of the 16 can be read through the diagnostic port, and only by what it does: with Pilot Assist off, left on the left pad changes the drive mode (`1601:E450`). Tested on 2026-12-26, parked, with held presses.

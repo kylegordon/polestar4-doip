@@ -10,9 +10,18 @@ New Provisional, Stronger, still Provisional, Corrections, Leads, Not found). Wi
 heading per module from catalogue/modules.yaml (a short group name when one heading covers several modules), in address order. Each signal is one bullet, "`MODULE:DID` plain name", in DID order,
 with the evidence as plain sub-bullets that name other signals in words, not codes. -->
 
-## 2026.12.28.2 - Wiper button is on the lighting stalk
+## 2026.12.28.2 - Tyre sensor status bytes; wiper button is on the lighting stalk
 
-One correction to the gear stalk notes. No reading or grade changes.
+More of the tyre sensors' own radio message is decoded, and one correction to the gear stalk notes. No diagnostic reading or grade changes.
+
+**Tyre pressure sensors, by radio**
+
+- Radio message byte 6: moving or stopped (Provisional)
+  - One value at 174 sends with a recorded speed of 16 to 126 km/h, the other at 29 sends at 0 to 38 km/h.
+- Radio message byte 8: sending phase, and a number from 0 to 7 (Provisional)
+  - A send every 16 to 17 seconds for the first 10 minutes or so of driving, then about every 60 seconds, and once an hour when parked. The byte has its own values for each.
+  - The number is the same in every copy of a send and has no link to the next. It also changes while parked, so it is not the wheel's angle.
+  - From 394 sends, nearly all from two of the four sensors. The table is in the findings.
 
 **Corrections**
 

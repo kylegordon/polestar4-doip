@@ -3,6 +3,10 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-28 - Tyre sensor radio message, bytes 6 to 8
+
+- `docs/findings.md`: what bytes 6 to 8 of the tyre sensors' radio message hold. The tyre pressure open question now says that four modules were read in full while driving on 2026-12-24.
+
 ## 2026-12-28 - Two chimes when the driver has something to do
 
 - `scripts/announce/phrases.txt`: a leading `!` marks a line that asks for an action. It gets two chimes, then the group, then the task. First two: the cooling group (climate off) and the power limit group (pulls and firm stops).
