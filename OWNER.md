@@ -72,10 +72,12 @@ When they do apply, they replace the contributor rules. The shared rules in `AGE
   When one is created, say where it is stored. Raise every open "Remind:" memory at session start and after each drive
   report, and delete the memory when the task is done.
 - Guards outlive sessions (owner 2026-12-27): a battery floor, hard stop or other limit the owner sets runs on the in-car
-  laptop (a unit like `p4-charge-guard`), never only as a check scheduled inside a session. Standing battery floor for
+  laptop, never only as a check scheduled inside a session. Since 2026-12-28 the standing floor is kept by the supervisor
+  there (unit `p4-sup`, `local/unattended/SUPERVISOR.md`), which runs the recorder and every job; before that it was a unit
+  like `p4-charge-guard`. Standing battery floor for
   all unattended work on an unplugged car: 25 % (`1601:E4A1`, or the Home Assistant battery level with its age checked).
-  Check before every wake; no wake at 27 % or below; at 25 % stop all scans and watches and let the car sleep. The owner
-  can set another floor for one night.
+  Check before every wake (`local/remote/car.sh may-wake`); no wake at 27 % or below; at 25 % stop all scans and watches
+  and let the car sleep. The owner can set another floor for one night.
 - This PC's network (owner 2026-12-26: turning Tailscale on cut all access): never change Tailscale, VPN, routes or exit
   nodes on the owner's PC without asking, and read the saved settings before proposing a change.
 - Owner actions while away from the terminal (owner 2026-12-24): when the owner must do something (plug in, a step at the
