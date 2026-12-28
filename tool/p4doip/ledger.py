@@ -39,7 +39,7 @@ import re
 from typing import Any, NamedTuple
 
 from . import analysis, crosscheck, sources
-from .privacy import EMBEDDED_ID_DIDS, decodes_to_identifier, mask, private_key
+from .privacy import decodes_to_identifier, identifier_key, mask
 
 TEST_GAP = 600
 ASIDE = 3            # marks
@@ -329,8 +329,7 @@ def _outcome(marks: list[Mark], i: int, way: str, one_pass: float, runs: sources
     return Outcome(i, tuple(path if len(path) <= MAX_PATH else path[:MAX_PATH - 1] + path[-1:]))
 
 
-def hidden(key: str) -> bool:
-    return private_key(key) or int(key.split(":")[1], 16) in EMBEDDED_ID_DIDS
+hidden = identifier_key
 
 
 # -- all logs ----------------------------------------------------------------

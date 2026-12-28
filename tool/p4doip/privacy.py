@@ -57,6 +57,14 @@ EMBEDDED_ID_DIDS = {0xED20, 0xEDA0, 0xF13F}
 _FIXED_FIELDS = {0xF1A0: 8, 0xF1AA: 8, 0xF1AB: 8, 0xF18C: 4, 0xF120: 7, 0xF12A: 7, 0xF12B: 7}
 _COUNTED_FIELDS = {0xF1AE: 8, 0xF12E: 7, 0xF13F: 12}
 _SERIAL_TAG, _ENTRIES_TAG, _SERIAL_LEN, _ENTRY_LEN = b"\xf1\x8c", b"\xf1\x3f", 4, 12
+
+
+def identifier_key(key: str) -> bool:
+    """True for a "MOD:DID" whose values the offline analyses never read out: private keys, and on every module the
+    DIDs that carry a serial inside a longer value (a word cut out of one would print it as a number)."""
+    return private_key(key) or int(key.split(":")[1], 16) in EMBEDDED_ID_DIDS
+
+
 KEY_FILE = ("local", "privacy-key")  # under the project root; local/ is never tracked, exported or published
 
 _keys: dict[str, bytes] = {}

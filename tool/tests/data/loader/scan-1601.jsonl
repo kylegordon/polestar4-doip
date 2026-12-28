@@ -1,0 +1,9 @@
+{"scan": "1601", "ranges": "AAAA-CCCC", "t": "2026-11-14T16:00:00+00:00"}
+{"did": "AAAA", "tgt": "1601", "status": "ok", "data": "0A0B", "t": "2026-11-14T16:00:01+00:00"}
+{"did": "AAAB", "tgt": "1601", "status": "nrc", "code": "31", "t": "2026-11-14T16:00:02+00:00"}
+{"did": "AAAC", "tgt": "1601", "status": "timeout", "t": "2026-11-14T16:00:03+00:00"}
+{"did": "AAAA", "tgt": "1601", "status": "ok", "data": "0a0d", "t": "2026-11-14"}
+{"did": "F190", "tgt": "1601", "status": "ok", "data": "a1a2a3a4", "t": "2026-11-14T16:00:04+00:00"}
+{"did": "AAAD", "tgt": "1601", "status": "ok", "data": "0a0", "t": "2026-11-14T16:00:05+00:00"}
+{"did": "AAAE", "tgt": "1601", "status": "ok", "da
+{"_p4_repaired": true}

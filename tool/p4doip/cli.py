@@ -23,7 +23,7 @@ from . import __version__, analysis, decode, faults, hazards, identity, sessions
 from .client import (NACK_UNKNOWN_TARGET, ActivationRefused, BlockedRead, CautionedRead, ConnectionLost, DoIP, FunctionalTarget,
                      Result, blocked_reason, caution_reason, is_functional, is_transient, nrc_name)
 from .privacy import MASKED_DIDS  # noqa: F401 - re-exported (see below)
-from .privacy import KEY_FILE, PRIVATE_KEYS, decodes_to_identifier, export_value, hides_text, mask, private_key, readable_runs, readable_text, stand_in_key, stored_value
+from .privacy import KEY_FILE, PRIVATE_KEYS, decodes_to_identifier, export_value, hides_text, identifier_key, mask, private_key, readable_runs, readable_text, stand_in_key, stored_value
 
 IDENTITY_DIDS = [0xF180, 0xF181, 0xF182, 0xF183, 0xF184, 0xF186, 0xF187, 0xF188, 0xF189, 0xF18A, 0xF18B,
                  0xF18C, 0xF18E, 0xF18F, 0xF191, 0xF192, 0xF193, 0xF194, 0xF195, 0xF196, 0xF197, 0xF198,
@@ -1447,12 +1447,6 @@ def watch_key(text: str) -> str:
         return crosscheck._key(text.strip())
     except ValueError as e:
         raise SystemExit(str(e))
-
-
-def identifier_key(key: str) -> bool:
-    """True for a MOD:DID whose values timein and stepsize never read out: private keys, and on every module the
-    DIDs that carry a serial inside a longer value (a word cut out of one would print it as a number)."""
-    return private_key(key) or int(key.split(":")[1], 16) in identity.EMBEDDED_ID_DIDS
 
 
 def analysis_days(args) -> list[str]:
@@ -3635,6 +3629,7 @@ def main(argv=None):
     s = sub.add_parser("signals", help="list and validate catalogue/signals.yaml")
     add_json(s)
     s.set_defaults(fn=cmd_signals)
+
 
     args = p.parse_args(argv)
     try:

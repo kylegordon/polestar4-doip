@@ -3,6 +3,13 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-28 - One loader for watch logs, snapshots, scans and marks
+
+- `tool/p4doip/loader.py`: `loader.Archive` gives every analysis the same readings: failed reads end a value, nothing is carried over a new watch or through time without polling, bare stamps roll over at midnight, noisy lines count, private DIDs are dropped, a copy of a log counts once. In logs with pass lines a resumed watch is known again at its first pass line, and two readings are paired pass by pass. Built on `analysis.readings` and `sources.Runs`. One fixture per case in `tool/tests/data/loader/`. On all watch logs (1,599) it gives the same readings and polling times as the readers of `crosscheck`, and the same values as the files for all snapshots.
+- What it read is kept in `local/index/runs.sqlite`; a file is read again when it changes or could not be opened, everything when the reading code changes.
+- `privacy.identifier_key` is the one test for a DID whose values are never read out (it was in `cli.py`, and a second time in `ledger.py`).
+- `AGENTS.md`: analysis scripts read `runs/` through the loader.
+
 ## 2026-12-28 - Writing rules checked by a script
 
 - New `scripts/rules-check.py`, run by `scripts/prepublish-check.sh` (so also in CI): the rules of `AGENTS.md` that a script can check, on the git index. Waiting words ("not checked yet", "a second day") and short dates in `catalogue/`, `docs/` and `DISCOVERIES.md`; a signal or hazard changed since the last release without its bullet in the unreleased entry, or still a lead there; a grade in brackets in `docs/` that is not the catalogue's; the layout of the unreleased entry; a catalogued reading called a lead in `catalogue/checks.yaml`; an ask left in `NEXT.md` for a signal the push grades C, where that file exists; the Pages workflow's permissions and pins.

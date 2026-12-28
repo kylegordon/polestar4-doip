@@ -1,0 +1,11 @@
+2026-11-14T13:00:00+00:00 connected: 2 reads per pass -> x
+2026-11-14T13:00:00+00:00 baseline: leave the car alone for 10s
+2026-11-14T13:00:00+00:00 1601:AAAA 01  [a name 1]
+2026-11-14T13:00:00+00:00 1601:BBBB 10
+2026-11-14T13:00:05+00:00 1601:AAAA baseline-noise 01 -> 02
+2026-11-14T13:00:10+00:00 baseline over: 1 noisy values hidden. Go.
+2026-11-14T13:00:15+00:00 1601:AAAA noisy 02 -> 03
+2026-11-14T13:00:20+00:00 1601:BBBB MUTED after 10 -> 11 (changing more than 5 times in 10s; still logged)
+2026-11-14T13:00:25+00:00 1601:BBBB noisy 11 -> 12
+2026-11-14T13:00:30+00:00 1601:BBBB CHANGE 12
+2026-11-14T13:00:31+00:00 something else
