@@ -45,6 +45,7 @@ import os
 import re
 import sqlite3
 import sys
+import urllib.request
 import zlib
 from concurrent.futures import ProcessPoolExecutor
 from typing import Any, Callable, Iterable, Iterator, NamedTuple
@@ -52,7 +53,7 @@ from typing import Any, Callable, Iterable, Iterator, NamedTuple
 from . import analysis, crosscheck, privacy, sources, store
 from .sources import Runs, Span, epoch
 
-INDEX = ("local", "index", "runs.sqlite")
+INDEX = ("local", "index", "runs.sqlite")   # under the root; P4_INDEX puts it elsewhere (a root that cannot be written)
 KEY = re.compile(r"[0-9A-F]{4}:[0-9A-F]{4}")
 WORKERS = 8
 POOL_FROM = 32   # fewer files than this are read in this process
@@ -425,6 +426,22 @@ def _listed(root: str, days: Iterable[str]) -> dict[tuple[str, str], tuple[str, 
     return out
 
 
+def index_path(root: str) -> str:
+    return os.environ.get("P4_INDEX") or os.path.join(root, *INDEX)
+
+
+def _may_write(path: str) -> bool:
+    """Whether a path given in P4_INDEX may be written: nothing there, an empty file, or a database that is an index."""
+    if not os.path.exists(path) or os.path.isfile(path) and not os.path.getsize(path):
+        return True
+    db = sqlite3.connect("file:%s?mode=ro" % urllib.request.pathname2url(os.path.abspath(path)), uri=True)
+    try:
+        names = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    finally:
+        db.close()
+    return not names or {"reads", "files", "code"} <= names
+
+
 class Archive:
     """runs/, read through the index. `days`: only these run days (folder names); all of them when None."""
 
@@ -436,7 +453,7 @@ class Archive:
         self.exact = exact
         self._days = set(self.days)
         self.in_memory = False
-        self._db = _open(os.path.join(self.root, *INDEX)) if _as_it_is else self._ready()
+        self._db = _open(index_path(self.root)) if _as_it_is else self._ready()
         # What an analysis should say about its input: files that cannot be read, lines that were not understood, copies left out.
         self.problems: list[str] = ["no run day %s" % d for d in sorted(set(days or ()) - set(every))]
         self.unparsed = 0
@@ -463,14 +480,19 @@ class Archive:
         self.problems.sort()
 
     def _ready(self) -> sqlite3.Connection:
-        path = os.path.join(self.root, *INDEX)
+        path = index_path(self.root)
+        given = bool(os.environ.get("P4_INDEX"))     # a path someone typed: nothing there is ever deleted
         try:
-            os.makedirs(os.path.dirname(path), exist_ok=True)
+            os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+            if given and not _may_write(path):
+                raise OSError("P4_INDEX names a file that is not an index; it is left alone")
             try:
                 return self._refreshed(path)
             except sqlite3.OperationalError:   # cannot be written, or another process holds it
                 raise
             except sqlite3.DatabaseError as e:
+                if given:
+                    raise
                 print("the index is damaged (%s): building it again" % e, file=sys.stderr)
                 os.unlink(path)
                 return self._refreshed(path)
@@ -536,7 +558,7 @@ class Archive:
         except sqlite3.OperationalError:
             raise
         except sqlite3.DatabaseError as e:     # damage in a part that opening it did not touch
-            raise SystemExit("the index is damaged (%s): delete %s and run this again" % (e, os.path.join(*INDEX)))
+            raise SystemExit("the index is damaged (%s): delete %s and run this again" % (e, os.environ.get("P4_INDEX") or os.path.join(*INDEX)))
 
     def files(self, kind: str, having: Iterable[str] = ()) -> list[tuple[str, str]]:
         """(day, file name) of the chosen days' files of a kind ("watch", "snap", "scan") that hold every DID of `having`,

@@ -4,6 +4,8 @@ import glob
 import json
 import os
 import re
+import subprocess
+import sys
 import threading
 import time
 import traceback
@@ -14,6 +16,9 @@ SRV = os.environ.get("P4_WEB_OUT", "/srv")
 HOST = os.environ.get("P4_WEB_HOST", "127.0.0.1")  # localhost by default: the pages hold car data
 PORT = int(os.environ.get("P4_WEB_PORT", "8088"))
 HIST = 600  # points kept per DID
+# The drive and charge table (./p4 trips) reads all of runs/: it is made by its own process, at most this often.
+TRIPS_EVERY = 600
+TRIPS_INDEX = os.environ.get("P4_INDEX", "/tmp/p4-web-runs.sqlite")   # the project is mounted read-only, and /srv is served
 # Watch lines carry milliseconds since 2026-12-27 ("10:00:00.123"): read to the whole second, like the older logs.
 LINE = re.compile(r"(?:(\d{4}-\d\d-\d\d)T)?(\d\d:\d\d:\d\d)(?:\.\d+)?([+-]\d\d:\d\d)? ([0-9A-F]{4}:[0-9A-F]{4}) (.*)")
 FRACTION = re.compile(r"^((?:\d{4}-\d\d-\d\dT)?\d\d:\d\d:\d\d)\.\d+")
@@ -166,6 +171,43 @@ def charge_sessions():
             out.append({"start": time.strftime("%Y-%m-%d %H:%M", time.localtime(s[0]["e"])),
                         "end": time.strftime("%H:%M:%S", time.localtime(s[-1]["e"])), "points": s})
     return out[::-1]
+
+
+trips_lock = threading.Lock()
+trips_state = {"table": None, "error": None, "at": 0.0, "made": None, "building": False}
+
+
+def trips_build():
+    """Run `p4 trips --json` over the mounted project and keep what it says; a failure keeps the last table and says why."""
+    env = dict(os.environ, PYTHONPATH=os.path.join(W, "tool"), P4_ROOT=W, P4_INDEX=TRIPS_INDEX)
+    table, error = None, None
+    try:
+        r = subprocess.run([sys.executable, "-m", "p4doip", "trips", "--json"], env=env, capture_output=True, text=True, timeout=1800)
+        if r.stderr:
+            print(r.stderr, end="", file=sys.stderr)    # a traceback, or the loader saying it had no index on disk
+        if r.returncode:     # negative: killed by that signal
+            error = "exit %d: %s" % (r.returncode, (r.stderr.strip().splitlines() or ["no message"])[-1])
+        else:
+            table = json.loads(r.stdout)
+    except (OSError, ValueError, subprocess.TimeoutExpired) as ex:
+        error = repr(ex)
+    if error:
+        print("drive and charge table: %s" % error, file=sys.stderr)
+    with trips_lock:
+        trips_state.update(building=False, error=error, at=time.time())
+        if table is not None:
+            trips_state.update(table=table, made=time.time())
+
+
+def trips_status():
+    """The last table made, starting a new one in the background when it is old. The first answer has none yet."""
+    with trips_lock:
+        if not trips_state["building"] and time.time() - trips_state["at"] > TRIPS_EVERY:
+            trips_state["building"] = True
+            threading.Thread(target=trips_build, daemon=True).start()
+        t = trips_state["table"]
+        return {"sections": t["sections"] if t else None, "error": trips_state["error"], "building": trips_state["building"],
+                "made": trips_state["made"]}
 
 
 def numeric(val, extra):
@@ -433,6 +475,8 @@ class H(SimpleHTTPRequestHandler):
             with matrix_lock:
                 body = json.dumps({"sessions": charge_sessions()}).encode()
             return self.send_body(body, "application/json")
+        if self.path.split("?")[0] == "/trips.json":
+            return self.send_body(json.dumps(trips_status()).encode(), "application/json")
         if self.path.split("?")[0] == "/now.json":
             try:
                 body = json.dumps(now_status()).encode()

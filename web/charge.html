@@ -15,6 +15,9 @@ select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-
 .charts{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:12px}
 @media (max-width:480px){.charts{grid-template-columns:1fr}}
 canvas{width:100%;height:220px;display:block;background:var(--card);border-radius:6px}
+.scroll{overflow-x:auto;background:var(--card);border-radius:6px}
+table{border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+th,td{padding:2px 8px;text-align:right;border-bottom:1px solid var(--line)}th{color:var(--mut);font-weight:600}
 .key{font-size:12px;color:var(--mut)}.key b{display:inline-block;width:10px;height:3px;vertical-align:middle;margin:0 4px 0 8px}
 </style></head><body>
 <nav><a href="now.html">Now</a><a href="index.html">Overview</a><a href="live.html">Live</a><a href="battery.html">Battery</a><a href="matrix.html">Matrix</a><a href="charge.html">Charge</a><a href="findings.html">Findings</a><a href="signals.html">Signals</a><a href="research.html">Research</a><a href="text.html">Text</a><a href="marks.html">Timeline</a><a href="logs.html">Watch logs</a></nav>
@@ -28,7 +31,10 @@ canvas{width:100%;height:220px;display:block;background:var(--card);border-radiu
 <div><h2>Pack temperature (EE83, 28 sensors)</h2><canvas id="temp"></canvas><div class="key"><b style="background:var(--s2)"></b>max °C<b style="background:var(--acc)"></b>min °C</div></div>
 <div><h2>Cell-group voltage (DA31, 110 groups)</h2><canvas id="cells"></canvas><div class="key"><b style="background:var(--s2)"></b>max V<b style="background:var(--acc)"></b>min V<b style="background:var(--mut)"></b>spread mV (right axis)</div></div>
 </div>
-<p class="l">Decodes from catalogue/signals.yaml (4802 current and 497C voltage are probable, not confirmed). Power = −current × voltage. Energy is integrated from pack power, so it is energy into the pack, not from the charger. A new session starts after a 15 min gap in charge-watch readings.</p>
+<h2>All drives and charges (./p4 trips)</h2>
+<div class="l" id="trips-status">Loading…</div>
+<div id="trips"></div>
+<p class="l">Above: decodes from catalogue/signals.yaml (4802 current and 497C voltage are Confirmed; the 489C limit and EE83 temperatures are Provisional). Power = −current × voltage. Energy is integrated from pack power, so it is energy into the pack, not from the charger. A new session starts after a 15 min gap in charge-watch readings.</p>
 <script>
 const $ = id => document.getElementById(id);
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
@@ -128,5 +134,35 @@ async function load(){
 $('pick').onchange = () => { chosen = $('pick').value; pinned = chosen !== (sessions[0] || {}).start; draw() };
 window.onresize = draw;
 load(); setInterval(load, 10000);
+function el(tag, text){ const e = document.createElement(tag); if (text != null) e.textContent = text; return e }
+let tripsShown = null;
+async function loadTrips(){
+  try {
+    const r = await fetch('trips.json', {cache: 'no-store'});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    $('trips-status').textContent = (j.made ? 'Made ' + new Date(j.made * 1000).toLocaleString() + '.' : 'Not made yet.')
+      + (j.building ? ' Making a new one…' : '') + (j.error ? ' Failed: ' + j.error : '');
+    $('trips-status').className = j.error ? 'stale' : 'l';
+    if (j.sections && j.made !== tripsShown) {
+      tripsShown = j.made;
+      $('trips').replaceChildren(...j.sections.map(sec => {
+        const box = el('div');
+        box.append(el('h2', sec.title));
+        if (sec.table) {
+          const t = el('table'), wrap = el('div'); wrap.className = 'scroll';
+          sec.table.forEach((row, i) => { const tr = el('tr'); row.forEach(c => tr.append(el(i ? 'td' : 'th', c))); t.append(tr) });
+          wrap.append(t); box.append(wrap);
+        }
+        sec.lines.forEach(line => { const p = el('div', line); p.className = 'l'; box.append(p) });
+        return box;
+      }));
+    }
+  } catch (e) {
+    $('trips-status').textContent = 'No answer from the server: ' + e.message;
+    $('trips-status').className = 'stale';
+  }
+}
+loadTrips(); setInterval(loadTrips, 15000);
 </script>
 </body></html>

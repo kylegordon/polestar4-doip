@@ -1705,6 +1705,12 @@ TIMEIN_NOTES = [
 ]
 
 
+def cmd_trips(args):
+    """A table of every drive and every charge, with each figure's gaps and the capacity between charge levels (offline)."""
+    from . import trips
+    trips.run(args.date, args.json)
+
+
 def cmd_timein(args):
     """Seconds each value of one DID was current, split by the state of others (offline, from watch logs)."""
     from . import crosscheck
@@ -4581,6 +4587,11 @@ def main(argv=None):
 
     relate.add_commands(sub)
     census.add_commands(sub)
+
+    s = sub.add_parser("trips", help="drives and charges over all run days from Confirmed signals, and the capacity summed over charges (offline)")
+    s.add_argument("--date", action="append", metavar="YYYY-MM-DD", help="only this run day (repeatable; default: all)")
+    add_json(s)
+    s.set_defaults(fn=cmd_trips)
 
     args = p.parse_args(argv)
     try:

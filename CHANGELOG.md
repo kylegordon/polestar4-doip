@@ -3,6 +3,12 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-28 - Drive and charge tables
+
+- New offline command `./p4 trips` (`tool/p4doip/trips.py`): a row per drive and per charge over all run days, and the capacity from current summed between two charge levels, fitted on some charges and checked on the others. Figures come from Confirmed signals only; the power limit and the pack temperatures have none and are marked.
+- The status site's Charge page shows the same tables (rebuild the `p4-web` image, and mount `/etc/localtime` as the README shows for local times). Its line saying that the pack current and voltage were not confirmed was out of date.
+- `P4_INDEX` puts the loader's index somewhere else than `local/index/`, for a read-only project, where the tool runs directly (the status site); `./p4` does not pass it on. A file there that is not an index is left alone.
+
 ## 2026-12-28 - Census of the uncatalogued DIDs
 
 - New offline command `./p4 census` (`tool/p4doip/census.py`): for every answering DID that is not in the catalogue, the reads, the values, the bytes that move, its class, the car states it has and has not been read in, and the Confirmed signal it follows. It writes a ranked list to `local/census.md` and a table to `local/census.tsv`.
