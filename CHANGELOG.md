@@ -3,6 +3,12 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-28 - Extended-session list: the other 30 modules
+
+- `catalogue/sessions.yaml`: 30 more modules may be asked for the extended diagnostic session by `./p4 xscan`, on the owner's word of 2026-12-27: `1A01`, `1201`, `1202` and the 13 others that remained, then the 14 safety-related ones by name (brakes, steering, airbags, the high-voltage battery, the motors, the gateway). `1A30` is listed again, this time for the full range. Only the driver assistance computer (`1301`) is not listed, and it never can be.
+- The in-car laptop used this list on the night of 2026-12-27; the result of each first try is still to be written next to its entry.
+- `tool/tests/test_sessions.py`: the "not listed" cases use an address no module has, since `1301` is now the only module left off the list.
+
 ## 2026-12-28 - Watch suites from the open questions
 
 - New `scripts/suite-plan.py`: lists the queued checks, Provisional signals and leads with what the logs hold for each (no look yet, open, has its drives, still on drives, needs the owner's yes), packs the open ones into suites at 24 reads a second, and scores a runner's suites by the pairs each question would get on past drives.

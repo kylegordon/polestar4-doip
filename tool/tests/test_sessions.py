@@ -112,11 +112,10 @@ def test_the_never_list_is_exactly_this():
     assert set(sessions.BUILTIN_NEVER) == {0x1301}
 
 
-@pytest.mark.parametrize("module", [0x1001, 0x1601, 0x1615, 0x1631, 0x1633, 0x1635, 0x1637, 0x1670, 0x1672, 0x1675, 0x1676,
-                                    0x1691, 0x1701, 0x1C01])
-def test_modules_that_matter_most_are_refused_until_the_owner_approves_them(root, module):
-    """No longer on the never-list, and none is approved. Take one out of here only with its approval in sessions.yaml."""
-    assert "not listed" in sessions.refusal(module)
+def test_an_address_outside_the_list_is_refused(root):
+    """Every module but the never-list is approved since 2026-12-27 (owner, by name), so the unlisted case uses an address no module has."""
+    assert 0x1999 not in sessions.load()
+    assert "not listed" in sessions.refusal(0x1999)
 
 
 @pytest.mark.parametrize("target", ["1FFF", "E400", "E000"])
@@ -140,7 +139,7 @@ def test_listed_module_can_be_asked_in_and_out(sim, c):
     assert session_requests(sim) == [(0x1212, "1003"), (0x1212, "1001")]
 
 
-@pytest.mark.parametrize("target", [0x1A01, 0x1601, 0x1701, 0x1C01, 0x1301, 0x1001, 0x1FFF, 0xE400, 0xE000])
+@pytest.mark.parametrize("target", [0x1999, 0x1301, 0x1FFF, 0xE400, 0xE000])
 def test_unlisted_never_listed_and_broadcast_targets_are_refused(sim, c, target):
     for extended in (True, False):
         with pytest.raises(ReadOnlyViolation):
@@ -202,7 +201,7 @@ def test_xscan_resumes_without_reading_again(p4, root, sim):
     assert sim.seen == []
 
 
-@pytest.mark.parametrize("target, why", [("1A01", "not listed"), ("1701", "not listed"), ("1601", "not listed"), ("1301", "can never"), ("1FFF", "broadcast")])
+@pytest.mark.parametrize("target, why", [("1999", "not listed"), ("1301", "can never"), ("1FFF", "broadcast")])
 def test_xscan_refuses_other_modules_before_connecting(p4, sim, target, why):
     with pytest.raises(SystemExit, match=why):
         p4("xscan", target, "--ranges", "D900-D905")
