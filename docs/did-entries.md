@@ -205,19 +205,12 @@ Examples the confirming session must supply:
 - TODO raw while releasing/applying, expected `03`.
 - TODO raw released, expected `01`.
 
-### T19 — epb_operations gains 1701 — AFTER-SESSION
+### T19 — epb_operations_bscm (`1701:2B20`) to C — AFTER-SESSION
 
-Comment for `signals.yaml`:
+In `signals.yaml` since 2026-12-28 as its own entry (`epb_operations_bscm`, P), since it reads 5 or 6 above `1601`'s. After the session:
+set it to `confidence: C` and add to its comment:
 
-    # 2B20 answers 4 B on 1701 like 1601 (did-map.csv 1701,2B20); the counter gains one on each EPB release
-    # (signals.yaml epb_operations), confirmed in step with 1601 (docs/did-ledger.md T19).
-
-Replace the existing `epb_operations` entry with:
-
-```yaml
-- {id: epb_operations, module: "1601,1701", did: "2B20", name: Parking brake operation counter, type: u, confidence: C,
-   examples: [{raw: "0000056b", value: 1387}]}
-```
+    # C: gained one on each release, in step with 1601 (docs/did-ledger.md T19).
 
 Examples the confirming session must supply:
 

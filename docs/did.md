@@ -138,7 +138,7 @@ D §0-§11 and Sessions A/B/C are in [did-sessions.md](did-sessions.md); drafts 
 | T16 | `40A8` -> `1A29` seat switches | needs-session | Session B2 (nothing recorded) | [T16](did-ledger.md) |
 | T17 | `2B1A` -> `1701` EPB position | needs-session | Session B1 (one partial pass recorded) | [T17](did-ledger.md) |
 | T18 | `2B15` -> `1701` EPB lamp | needs-session | Session B1 (one partial pass recorded) | [T18](did-ledger.md) |
-| T19 | `2B20` -> `1701` EPB counter | needs-session | Session B1 (pre-check D9) | [T19](did-ledger.md) |
+| T19 | `2B20` -> `1701` EPB counter | needs-session | P since 2026-12-28 as `epb_operations_bscm`; Session B1 for C | [T19](did-ledger.md) |
 | T20 | `EE02` -> `1650` 12 V rail | ruled-out | closed (D5: differs at every paired snapshot) | [T20](did-ledger.md) |
 | T21 | `EE02` -> `1C01` 12 V rail | ruled-out | closed (D5) | [T21](did-ledger.md) |
 | T22 | `EE02` -> `1301` 12 V rail | ruled-out | closed (D5) | [T22](did-ledger.md) |

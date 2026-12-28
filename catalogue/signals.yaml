@@ -219,6 +219,11 @@
    examples: [{raw: "03", value: moving}]}
 - {id: epb_operations, module: "1601", did: "2B20", name: Parking brake operation counter, type: u, confidence: C,
    examples: [{raw: "0000056b", value: 1387}]}
+# 1701 2B20 (P, 2026-12-28): 5 higher than 1601's in 35 snapshots from 2026-11-11 to 2026-11-22 and 6 higher in 23 from 2026-11-22 to 2026-12-26 (19 different values);
+# the difference grew by one on 2026-11-22, the day of the software update.
+# In the one watch in which both moved (2026-11-20) this one counted 37 s after 1601's. From the logs only: C needs two marked releases and applies with both polled.
+- {id: epb_operations_bscm, module: "1701", did: "2B20", name: "Parking brake operation counter, second count (5 or 6 higher)", type: u, confidence: P,
+   examples: [{raw: "00000698", value: 1688}]}
 
 # -- steering (SAS 1672) ---------------------------------------------------
 - {id: steering_angle, module: "1672", did: "3019", name: "Steering wheel angle (left positive, scale approximate)", type: s, scale: 0.0554, unit: deg, confidence: C,
@@ -389,6 +394,13 @@
 # runs up to 2 km ahead of the app, which updates about once a minute.
 - {id: odometer, module: "1001,1011,1012,1015,1023,1201,1212,1301,1314,1316,1317,1344,1601,1614,1631,1633,1637,1650,1670,1672,1675,1676,1691,1701,1A01,1A11,1A12,1A13,1A15,1A21,1A22,1A27,1A28,1A29,1A30,1BB3,1BB4,1C01", did: "DD01", name: Odometer (same DID on every module), type: u, unit: " km", confidence: C,
    examples: [{raw: "004254", value: 16980}]}
+# DA1E (C, 2026-12-28): equal to the app's odometer at 12 of 12 paired readings on 5 days (6 separate rises, 2 distances held for 30 minutes or more), and to
+# DD01 in all 76 snapshots. Findings: it sits next to the day counter DA1F.
+- {id: odometer_da1e, module: "1201", did: "DA1E", name: "Odometer, second copy next to the day counter", type: u, unit: " km", confidence: C,
+   examples: [{raw: "00004b6a", value: 19306}]}
+# D91B (P, 2026-12-28): equal to DD01 in 73 of 76 snapshots, 3 or 4 km behind in the other three. 34 of its 42 steps in watch logs were 4 km, the others 1 to 3. From the logs only.
+- {id: odometer_d91b, module: "1201", did: "D91B", name: "Odometer, moving in steps of 4 km on a drive", type: u, unit: " km", confidence: P,
+   examples: [{raw: "00004b6a", value: 19306}]}
 - {id: pack_current, module: "1635", did: "4802", name: HV pack current (+ = discharge), type: u, scale: 0.1, add: -1638.4, unit: " A", confidence: C,
    examples: [{raw: "4000", value: 0}]}
 # 497C C (2026-12-05): fell 0.6-0.9 V 2-6 s after each of two charger stops and rose at each of two resumes, in step with 4802.
@@ -427,7 +439,8 @@
    examples: [{raw: "0217", value: 535}, {raw: "0000", value: 0}]}
 - {id: hv_level_4978, module: "1635", did: "4978", name: "0 with the high-voltage system off, about 490 to 585 with it on (meaning and unit unknown)", type: u, confidence: C,
    examples: [{raw: "0217", value: 535}, {raw: "0000", value: 0}]}
-# 4974, 497A C: 0 to 4 with it off and 496 to 641 with it on, both ways twice on 2026-12-23 (watch-hvflags.log); 4975 and 497B are identical to them in 41 snapshots (not watched).
+# 4974, 497A C: 0 to 4 with it off and 496 to 641 with it on, both ways twice on 2026-12-23 (watch-hvflags.log); 4975 and 497B: whether they are copies is open. They equal them in all 44 snapshots (0 to 641), but
+# in the 2026-12-25 watches 4975 read 2009 to 2022 (watch-day_bat3.log), 497B 2026 to 2038 (watch-day_bat1.log), and both a steady 9 for two hours (watch-day_wide.log). 4974 and 497A were not watched that day, so what they read then is not known: a watch of all four settles it.
 # 491A C: 1380 / 3b80 at the same four steps; it passed through 2380 or 2b80 while switching on.
 - {id: hv_level_4974, module: "1635", did: "4974", name: "0 to 4 with the high-voltage system off, about 490 to 645 with it on (meaning and unit unknown)", type: u, confidence: C,
    examples: [{raw: "0226", value: 550}, {raw: "0000", value: 0}]}
@@ -928,6 +941,11 @@
 # EE00 C: 25.5 -> 416 -> 26 -> 415 -> 25.5 V at the four high-voltage steps of the 2026-12-22 night test (see 1635 EE80).
 - {id: charger_dc_voltage, module: "1650", did: "EE00", name: "Charger DC voltage (reads ~1 % above the 1635 pack voltage)", len: 2, type: u, scale: 0.1, unit: " V", confidence: C,
    examples: [{raw: "112b", value: 439.5}]}
+# EE1A bytes 0-1 (P, 2026-12-28): follows the 1635 pack voltage (497C) in 11,380 watch passes on 900 logs, r 0.9999, 10.03 counts per volt, middle error 0.1 V.
+# With the high-voltage system off it read about 26 V like EE00, so it measures outside the battery. About 2.5 V below EE00. Bytes 2-3 are within 2 counts of bytes 0-1
+# in 33 snapshots; bytes 4-7 were 0. It was not in the logs of the marked high-voltage steps.
+- {id: charger_hv_voltage_ee1a, module: "1650", did: "EE1A", name: "High voltage at the charger, second reading", offset: 0, len: 2, type: u, scale: 0.1, unit: " V", confidence: P,
+   examples: [{raw: "10df10df00000000", value: 431.9}]}
 # High-voltage state flags, C: both ways twice on 2026-12-23 (watch-hvflags.log, see 1635 2060) and in the night test snapshots; in every other log (865 readings) the on value.
 # EE0A, EE0B, EE0D and FD43 change about 3 s before the voltage falls at a switch-off, EE0C about 2 s after.
 - {id: hv_state_ee0a, module: "1650", did: "EE0A", name: "Follows the high-voltage system on/off", values: {"00": "high voltage off", "01": "high voltage on"}, confidence: C,
@@ -947,6 +965,26 @@
    examples: [{raw: "80", value: "sounding"}, {raw: "00", value: "off"}]}
 - {id: mobileye_uptime, module: "1301", did: "EE04", name: Mobileye unit uptime, type: u, scale: 0.001, unit: " s", confidence: P,
    examples: [{raw: "0000a248", value: 41.544}]}
+# E4AF (P, 2026-12-28): 10,581 reads fall on 30 start times, those of one start mostly within 1 to 6 s; steady at 9.996 counts a second in 65 of 70 logs.
+# 1301's own uptime starts 29 to 41 s after it. From the logs only: C needs two marked wakes read from the first second.
+- {id: vddm_uptime, module: "1601", did: "E4AF", name: Time since the module started, type: u, scale: 0.1, unit: " s", confidence: P,
+   examples: [{raw: "00005139", value: 2079.3}]}
+# Unix time (P, 2026-12-28). 1301 D006: 0 to 217 s behind our clock in 27 snapshots, whose stamp is written at the end of the snapshot, and 1 s behind in both scans.
+# 1023 D974: -1 to 2 s from our clock in 7 of 8 watch logs (487 values) and 0 and 1 s in two scans, but it can stand still: 33 hours old at the start of one log
+# (2026-12-07), and the same value in two snapshots 3.5 hours apart (2026-11-22). Both P: a clock has no marked step; what sets it and stops it is open.
+# The two examples are made-up times, not readings.
+- {id: clock_unix_mobileye, module: "1301", did: "D006", name: "Date and time (seconds since 1970, UTC)", type: u, unit: " s", confidence: P,
+   examples: [{raw: "65000000", value: 1694498816}]}
+- {id: clock_unix_bncm, module: "1023", did: "D974", name: "Date and time (seconds since 1970, UTC; can stand still)", type: u, unit: " s", confidence: P,
+   examples: [{raw: "65000001", value: 1694498817}]}
+# 1672 301F (P, 2026-12-28): one count a second in all five watch logs that hold it (225 to 7,041 s); between snapshots it gains less than the time passed when the car slept
+# between them, and never fell in 27 snapshots. From the logs only: C needs two marked sleeps with a reading before and after each.
+- {id: awake_seconds_sas, module: "1672", did: "301F", name: "Seconds the module has been awake, in total", type: u, unit: " s", confidence: P,
+   examples: [{raw: "002324da", value: 2303194}]}
+# 1A01 41CF (P, 2026-12-28): 0 in all 28 readings in power mode 0d, and counting once a second in 01 and 02 (154 readings) up to 65535, where it stays (15 readings).
+# From the logs only: C needs two marked changes out of mode 0d with it polled.
+- {id: seconds_since_mode_0d, module: "1A01", did: "41CF", name: "Seconds since the car left power mode 0d (0 while in it, stops at 65535)", type: u, unit: " s", confidence: P,
+   examples: [{raw: "58e6", value: 22758}, {raw: "0000", value: 0}]}
 - {id: park_dist_b112, module: "1015", did: "B112", name: "Parking sensor distance, rear left corner (cm; 511 = nothing seen)", type: u, unit: " cm", confidence: P,
    examples: [{raw: "0059", value: 89}]}
 # B113 C: 01ff -> 0059/005a -> 01ff at marked rear-right objects (2026-11-14 16:10, 16:20-16:22) and 01ff -> 002b -> 01ff at the canister (2026-11-20 19:17-19:18).
@@ -1202,6 +1240,11 @@
 # 3019 = 0x3853 - 0.5614 x 1672:3019 on drives; at the locks 1670 read about 10045 (left) and 18740 (right), 1676 within 0-2 counts. Scale not measured.
 - {id: steering_angle_raw_psc, module: "1670,1676", did: "3019", name: "Steering angle, raw counts (about 0x3853 centre, lower = left; scale not measured)", type: u, add: -14419, confidence: C,
    examples: [{raw: "3832", value: -33}, {raw: "273d", value: -4374}, {raw: "4937", value: 4324}]}
+# D900 (C, 2026-12-28) = 0x707F - 3019 on both channels: the same angle, mirrored. Same marked rounds (2026-11-20, watch-steer-t2.log): 18765 and 18736 at left lock, 10055 and 10064
+# at right lock on 1670; 18755 and 18736, 10048 and 10064 on 1676; about 14310 and 14410 at centre between. In all runs the sum is within 1 of 0x707F in most of 8,544 and 8,315
+# paired passes, and in all 51 and 37 snapshots; larger differences while turning.
+- {id: steering_angle_mirrored_psc, module: "1670,1676", did: "D900", name: "Steering angle, mirrored copy of 3019 (same sign as 3019 here; scale not measured)", type: u, scale: -1, add: 14380, confidence: C,
+   examples: [{raw: "3901", value: -213}, {raw: "4930", value: -4356}, {raw: "2750", value: 4316}]}
 # D901 rose to 0x7c-0xb4 at both right-lock holds and fell to 0x1c-0x52 at both left-lock holds, back to about 0x60 at centre, on both channels.
 - {id: steer_load_psc, module: "1670,1676", did: "D901", name: "Steering load? (raw, one byte; about 0x60 centred, higher at right lock, lower at left lock)", type: u, confidence: C,
    examples: [{raw: "63", value: 99}, {raw: "a9", value: 169}, {raw: "1d", value: 29}]}
@@ -1362,6 +1405,10 @@
 # Against 1656:D110 on 2026-12-18: 1029 paired reads, r 0.993, slope 1.002 (./p4 crosscheck; check closed 2026-12-21).
 - {id: supply_v_402a, module: "1A01", did: "402A", name: 12 V supply (0.1 V steps), type: u, scale: 0.1, unit: " V", confidence: C,
    examples: [{raw: "8e", value: 14.2}, {raw: "7c", value: 12.4}]}
+# 1A15 D110 (P, 2026-12-28): r 0.9988 with 1A01 402A over 35 snapshots and scans (12.1 to 15.1 V), 0.04 to 0.27 V above it at 0.01 V a count.
+# From the logs only: C needs the DC-DC converter started and stopped twice with it polled.
+- {id: supply_v_d110_1a15, module: "1A15", did: "D110", name: "12 V supply at the tailgate module", type: u, scale: 0.01, unit: " V", confidence: P,
+   examples: [{raw: "059d", value: 14.37}]}
 # 430F: nine 3-byte counters. Three went up one count a minute while the car stayed in one power mode (DD0A) and held while it was in the others:
 # bytes 3-5 in 01 (2026-12-16 22:43-23:22: 232 -> 272 in 39 min), bytes 12-14 in 02 (2026-11-14 13:20-14:14: 5 -> 59 in 54 min; 2026-12-18 16:59-17:31:
 # 3 -> 35 in 32 min), bytes 24-26 in 0d (2026-11-14 14:16-14:44: 13 -> 41 in 28 min; 2026-11-20 18:29-18:32: 22 -> 25). They do not count every minute:
@@ -1386,6 +1433,15 @@
    examples: [{raw: "0f", value: active}]}
 - {id: pilot_assist_active_e451, module: "1601", did: "E451", name: "Pilot Assist active", values: {"00": "not active", "05": "active"}, tested_on: "US-spec, issue #2", confidence: C,
    examples: [{raw: "05", value: active}]}
+# E422 byte 0, E425 byte 0, E427 byte 2 (P, 2026-12-28) against E3B7 on four drive days (2026-11-15, 2026-11-19, 2026-12-10, 2026-12-13): all three changed at 16 engagements out of 16
+# that a pass split and at 16 of 17 ends. E422 8e and E427 ca at 44 of 53 passes with it active, E425 51 at 44 of 53 (the rest are the pass of the change); E422 4e and E427 c9 with a request
+# waiting (9 of 12 and 8 of 12). E425 byte 0 is otherwise the drive mode (01 Range, 04 Performance, see E450). From the logs only.
+- {id: pilot_assist_e422, module: "1601", did: "E422", name: "Pilot Assist state, second copy", offset: 0, len: 1, values: {"0e": "off", "2e": "off", "4e": "requested, not active", "8e": "active"}, confidence: P,
+   examples: [{raw: "0e011001", value: "off"}, {raw: "8e011001", value: "active"}]}
+- {id: pilot_assist_e425, module: "1601", did: "E425", name: "Drive mode, or Pilot Assist active", offset: 0, len: 1, values: {"01": "Range", "04": "Performance", "51": "Pilot Assist active"}, confidence: P,
+   examples: [{raw: "01080105", value: "Range"}, {raw: "511981f5", value: "Pilot Assist active"}]}
+- {id: pilot_assist_e427, module: "1601", did: "E427", name: "Pilot Assist state, third copy", offset: 2, len: 1, values: {"c0": "off", "c9": "requested, not active", "ca": "active"}, confidence: P,
+   examples: [{raw: "0000c003", value: "off"}, {raw: "0000ca01", value: "active"}]}
 - {id: pilot_assist_request, module: "1601", did: "E47D", name: "Pilot Assist requested", values: {"00": "off", "01": "requested"}, tested_on: "US-spec, issue #2", confidence: C,
    examples: [{raw: "01", value: requested}]}
 - {id: pilot_assist_psc, module: "1670,1676", did: "D906", name: "Pilot Assist steering (00 while active)", values: {"ff": "not active", "00": "active"}, tested_on: "US-spec, issue #2", confidence: C,

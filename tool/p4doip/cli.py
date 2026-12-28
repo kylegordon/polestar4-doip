@@ -19,7 +19,7 @@ from typing import Callable, NoReturn
 
 import yaml
 
-from . import __version__, analysis, decode, doipudp, faults, hazards, identity, relate, sessions, store, survey
+from . import __version__, analysis, census, decode, doipudp, faults, hazards, identity, relate, sessions, store, survey
 from .client import (NACK_UNKNOWN_TARGET, ActivationRefused, BlockedRead, CautionedRead, ConnectionLost, DoIP, FunctionalTarget,
                      Result, blocked_reason, caution_reason, is_functional, is_transient, nrc_name, split_reply)
 from .privacy import MASKED_DIDS  # noqa: F401 - re-exported (see below)
@@ -4580,6 +4580,7 @@ def main(argv=None):
     s.set_defaults(fn=cmd_signals)
 
     relate.add_commands(sub)
+    census.add_commands(sub)
 
     args = p.parse_args(argv)
     try:

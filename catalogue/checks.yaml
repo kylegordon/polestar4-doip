@@ -197,6 +197,16 @@
   opened: 2026-12
   note: the app can update some minutes after a drive. Graded 2026-12-27 from the app's history read by hand; this check repeats it on new exports.
 
+- id: da1e-1201-app-odometer
+  signal: odometer_da1e
+  hypothesis: 1201:DA1E shows the same distance as the app's odometer, rises with each drive and holds while parked.
+  kind: equal
+  a: {did: "1201:DA1E"}
+  b: {outside: "app.odometer", unit: "km"}
+  max_age: 21600
+  bar: {min_pairs: 6, tolerance: 1, min_rises: 2, min_holds: 2, min_levels: 4}
+  opened: 2026-12
+
 - id: e37a-1601-app-battery
   signal: displayed_soc_fine
   hypothesis: 1601:E37A x 0.05155 is the battery percentage the app shows.

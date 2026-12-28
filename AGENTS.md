@@ -77,7 +77,7 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   `scripts/outside-export.py`). An entry that covers several modules is graded per module: split out the ones whose evidence is complete. Say in the signal's comment why it is still P.
 - Analysis scripts read `runs/` through `p4doip.loader` (`loader.Archive`: `watches()`, `snapshots()`, `scans()`, `marks()`, `outside()`; how
   to use it is at the top of `tool/p4doip/loader.py`), never with a parser or a list of private DIDs of their own. For two readings against each other,
-  copies, a series in the snapshots or a reference sweep, first use `./p4 pair`, `copies`, `findseries` and `refsweep`.
+  copies, a series in the snapshots or a reference sweep, first use `./p4 pair`, `copies`, `findseries` and `refsweep`. `./p4 census` lists what is left to decode and the car states each module still lacks.
 - A grade change touches every record of the signal (owner 2026-12-21): when a lead enters the catalogue or a signal's grade
   changes, move or reword it in the same commit everywhere it is written: its `docs/findings.md` bullet leaves the module's
   `**Leads**` list for a `**Signals (<date>)**` line (the site marks every Leads item Unconfirmed and lists it on Help

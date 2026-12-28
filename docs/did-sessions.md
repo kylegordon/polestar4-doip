@@ -308,9 +308,9 @@ for f in sorted(glob.glob("runs/*/snap-*.json")):
 ```
 
 Pass: over each pair straddling drive days, both counters rise by the same delta; equal deltas on two
-separate day-pairs = the C bar for a counter. Static-equal pairs prove nothing. Fail: deltas differ —
-ruled out (the shared-DID trap the ledger's parking-brake preamble warns about). Record: widen
-`epb_operations` citing the snapshot pairs.
+separate day-pairs = the C bar for a counter. Static-equal pairs prove nothing. Fail: deltas differ.
+Result (2026-12-28, 58 snapshots, 19 values): equal deltas on every pair but the one across the software update of
+2026-11-22, where `1701` gained one more. In the catalogue as its own entry, `epb_operations_bscm` (P): the counts are 5 or 6 apart.
 
 ### D10 — drive and mirror rows that hinge on watch logs (T01-T07, T34) — BOTH\* or NOTHING
 
@@ -445,7 +445,7 @@ Pass criteria: every candidate (T08-T11 `1316`, `1317`, `1344`, `1672` re-verifi
 (`catalogue/signals.yaml id srs_supply_v`); `1C01:D112` (already P in the catalogue) is the cross-check. Safe on
 `1301`: this watch reads `D112` only, and only `EE13` and `EE14` are refused there (`docs/findings.md § 1301`).
 
-**Follow-up**: finalise and paste the drafts for `2B1A`/`2B15`/`2B20` -> `1701` (T17/T18/T19);
+**Follow-up**: finalise and paste the drafts for `2B1A`/`2B15` -> `1701` (T17/T18), and raise `epb_operations_bscm` to C (T19);
 `40A3`/`40A8` -> `1A27` (T13/T15); `40A3`/`40A8` -> `1A29` (T14/T16, or the note that it stays unlabelled);
 `FE0D` -> `1A13` (T34); `D112` -> `1301` (T12), plus the re-verified `D112` rows for
 `1316`/`1317`/`1344`/`1672` (T08-T11) — into [did-entries.md](did-entries.md).

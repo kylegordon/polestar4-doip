@@ -1031,16 +1031,20 @@ def _archive(args) -> loader.Archive:
     return loader.Archive(days=analysis_days(args) if args.date or args.since else None)
 
 
-def _show(runs: loader.Archive, lines: list[str]) -> None:
-    print("\n".join(lines))
-    for p in runs.problems:
-        print(p)
+def input_notes(runs: loader.Archive) -> list[str]:
+    """What of the input could not be used."""
+    out = list(runs.problems)
     if runs.unparsed:
         worst = sorted(runs.unparsed_in.items(), key=lambda x: (-x[1], x[0]))
-        print("%d line(s) of the files read were not understood: %s%s" % (
+        out.append("%d line(s) of the files read were not understood: %s%s" % (
             runs.unparsed, ", ".join("%s %d" % x for x in worst[:3]), " and %d more file(s)" % (len(worst) - 3) if len(worst) > 3 else ""))
     if runs.copies:
-        print("%d log(s) left out as copies: %s" % (len(runs.copies), ", ".join("%s/%s" % x for x in sorted(runs.copies)[:3])))
+        out.append("%d log(s) left out as copies: %s" % (len(runs.copies), ", ".join("%s/%s" % x for x in sorted(runs.copies)[:3])))
+    return out
+
+
+def _show(runs: loader.Archive, lines: list[str]) -> None:
+    print("\n".join([*lines, *input_notes(runs)]))
 
 
 def _max_age(args) -> None:

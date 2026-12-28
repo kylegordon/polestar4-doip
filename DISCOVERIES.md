@@ -12,7 +12,7 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 
 ## Unreleased - Odometer, battery level, cell voltages and charge pilot confirmed
 
-11 readings Confirmed from data already recorded: the app's own figures, and noted charging and climate starts and stops.
+13 readings Confirmed from data already recorded: the app's own figures, noted charging and climate starts and stops, and steering to full lock. 12 new Provisional ones come from a census of every reading that is not in the catalogue.
 
 **Now Confirmed**
 
@@ -64,6 +64,68 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 - `1A01:DD02`: 12 V supply (0.1 V steps)
   - 12.0 to 12.7 V with the 12 V converter off, 14.1 to 14.2 V with it on: up at the same 2 starts, down at the same 2 stops.
 
+**New Confirmed**
+
+#### 1201 Infotainment (IHU)
+- `1201:DA1E`: odometer, second copy, km
+  - Equal to the app at 12 of 12 paired readings on five days: six rises, two distances held.
+  - Equal to the Confirmed odometer in all 76 snapshots.
+
+#### 1670, 1676 Power steering (PSCM, ?)
+- `1670:D900`, `1676:D900`: steering angle, mirrored copy
+  - 18765 and 18736 at left lock, 10055 and 10064 at right lock on the first channel; 18755 and 18736, 10048 and 10064 on the second.
+  - It and the Confirmed angle add up to 28799 within 1 count in all 88 snapshots and in most of 16,859 paired drive readings.
+
+**New Provisional**
+
+#### 1023 Key system control module (BNCM)
+- `1023:D974`: date and time, seconds since 1970 (UTC)
+  - Within 2 s of our clock in 7 of 8 logs. It can stand still: 33 hours old at the start of the other.
+
+#### 1201 Infotainment (IHU)
+- `1201:D91B`: odometer in steps of 4 km on drives
+  - Equal to the Confirmed odometer in 73 of 76 snapshots, 3 or 4 km behind in the others.
+  - 34 of its 42 steps in the logs were 4 km.
+
+#### 1301 Mobileye SuperVision ECU (ADCU3)
+- `1301:D006`: date and time, seconds since 1970 (UTC)
+  - 1 s from our clock in both scans.
+
+#### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:E422` byte 0: Pilot Assist state, second copy
+  - Changed at 16 of 16 engagements and 16 of 17 ends, on four drive days.
+  - Rest of the reply: not decoded
+- `1601:E425` byte 0: drive mode, or Pilot Assist active
+  - 51 with Pilot Assist active, at the same engagements and ends; otherwise 01 in Range and 04 in Performance.
+  - Rest of the reply: not decoded
+- `1601:E427` byte 2: Pilot Assist state, third copy
+  - The same engagements and ends.
+  - Rest of the reply: not decoded
+- `1601:E4AF`: time since the module started, tenths of a second
+  - 10,581 readings fall on 30 starts, most within 1 to 6 s.
+
+#### 1650 Charger / charge inlet (CDD)
+- `1650:EE1A` bytes 0-1: high voltage at the charger, second reading
+  - Follows the pack voltage in 11,380 paired readings, middle difference 0.1 V; about 26 V with the high-voltage system off.
+  - Rest of the reply: bytes 2-3 repeat it within 2 counts, bytes 4-7 not decoded
+
+#### 1672 Steering angle (SAS)
+- `1672:301F`: seconds the module has been awake, in total
+  - One a second in 5 of 5 logs, and less than the time passed when the car slept in between.
+
+#### 1701 Brake system (BSCM)
+- `1701:2B20`: parking brake operation counter, second count
+  - 5 above the Confirmed counter in 35 snapshots, and 6 above it in 23 from the software update of 2026-11-22 on.
+  - In the one watch in which both moved it counted 37 s after the Confirmed one.
+
+#### 1A01 Central electronics (CEM)
+- `1A01:41CF`: seconds since the car left power mode 0d
+  - 0 in all 28 readings in that mode. Counting in 154 of 169 readings in modes 01 and 02, and at its end, 65535, in the other 15.
+
+#### 1A15 Tailgate (POT)
+- `1A15:D110`: 12 V supply (0.01 V steps)
+  - 0.04 to 0.27 V above the Confirmed supply reading in 35 readings, 12.1 to 15.1 V.
+
 **Still Provisional**
 
 #### 1635 HV battery (BECM)
@@ -73,15 +135,33 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 
 **Leads**
 
+#### 1201 Infotainment (IHU)
+- `1201:D91C`, `1201:D91D`, `1201:D91E`, `1201:D91F`: follow the odometer, up to 20 km behind
+  - All four the same in the snapshots compared, 0 to 20 km behind in 76.
+
+#### 1635 HV battery (BECM)
+- `1635:4975`, `1635:497B`: perhaps copies of the two Confirmed readings next to them
+  - Equal to them in all 44 snapshots. In watches on 2026-12-25 without the other two they read about 2,010 and 2,030, and later a steady 9.
+
 #### 1A01 Central electronics (CEM)
 - `1A01:4123` bytes 22-23: perhaps the odometer when the car was last parked
   - Equal to the odometer in 116 of 116 parked snapshots, at 13 distances.
   - In three snapshots taken on drives it read the distance at the start of that drive, 3, 6 and 7 km behind.
   - Rest of the reply: not decoded
+- `1A01:40F0` bytes 25-26: perhaps the odometer at some event
+  - Equal to the odometer in 118 of 121 snapshots at 17 distances, 3 to 7 km behind in the others.
+  - Rest of the reply: not decoded
+- `1A01:440B` bytes 23-26: copy of the minutes in power mode 0d
+  - Equal to that Provisional counter in all 121 snapshots, 26 different values.
+  - Rest of the reply: not decoded
 
 #### 1A27, 1A28, 1A29 Seats (SMD, SMP, SMB)
 - `220A` on all three: perhaps the 12 V supply (0.1 V steps)
   - Within 0.2 V of the Confirmed supply reading in all 118 readings, from 50 snapshots.
+
+#### 1BB3, 1BB4 Headlamps (HCML, HCMR)
+- `4357` on both: follows the 12 V supply, about 2,590 counts per volt
+  - 27 readings with the Confirmed supply reading, 12.1 to 15.1 V.
 
 **Not found**
 

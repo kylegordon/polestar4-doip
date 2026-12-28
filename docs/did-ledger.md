@@ -245,7 +245,8 @@ Family: parking brake. Verdict: **needs-session** (plausibility weak).
 Result (2026-12-07): one partial pass is recorded (`runs/2026-11-20/watch-settings.log`): `1701:2B15` `01` ->
 `03` at 18:22:39 and back at 18:23:20; `1701:2B1A` `0108` -> `0210` -> `0108` (2 bytes, not a truncation of
 `1601`'s map); `1701:2B20` `000005cf` -> `000005d0` at 18:23:20 while `1601:2B20` stepped `5c9` -> `5ca`
-(18:12:36) and `5ca` -> `5cb` (18:22:43): different counts, not in step. The value-key hypothesis does not
+(18:12:36) and `5ca` -> `5cb` (18:22:43): 6 above it for the first 4 s that both were read, then 5, then 4 for 37 s, then 5 again. At that second step `1701`
+counted 37 s after `1601`. 58 snapshots show it 5 or 6 above (T19). The value-key hypothesis does not
 match. Session B1 still needed.
 Evidence: answers, 2 B (`did-map.csv 1701,2B1A`) vs `1601`'s 4 B (`did-map.csv 1601,2B1A`) — the 4-byte value map
 (`signals.yaml id epb_position`) cannot be read off a 2-byte answer as written; an offset/len variant would be needed.
@@ -266,7 +267,7 @@ Entry: [did-entries.md](did-entries.md) T18 (AFTER-SESSION).
 Family: parking brake. Verdict: **needs-session**.
 Evidence: answers, 4 B like `1601` (`did-map.csv 1701,2B20` vs `1601,2B20`); decode `signals.yaml id epb_operations`.
 Procedure: same session (Session B1); pass = the counter gains one on each release, in step with `1601`.
-Offline pre-check: Session D §9 (BOTH*).
+Offline pre-check: Session D §9 (BOTH*). Since 2026-12-28 in the catalogue as `epb_operations_bscm` (P): it reads 5 or 6 above `1601`'s.
 Entry: [did-entries.md](did-entries.md) T19 (AFTER-SESSION).
 
 ## Battery/charger-range DIDs (`EE02`, `EE07`, `EE71`, `EE72`, `EE13`) — T20-T33

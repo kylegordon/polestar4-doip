@@ -3,6 +3,12 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-28 - Census of the uncatalogued DIDs
+
+- New offline command `./p4 census` (`tool/p4doip/census.py`): for every answering DID that is not in the catalogue, the reads, the values, the bytes that move, its class, the car states it has and has not been read in, and the Confirmed signal it follows. It writes a ranked list to `local/census.md` and a table to `local/census.tsv`.
+- A number has to fit a signal better than the same signal shifted by 1 and 5 minutes, compared over the same moments, so two readings that only drift the same way are listed as a trend. A switch has to share far more changes with it than chance gives.
+- Catalogue: 14 new signals (2 Confirmed, 12 Provisional) and a check of the second odometer against the app.
+
 ## 2026-12-28 - Scan ladder: scaling read, DoIP status requests, snapshot check for the extended-session scan
 
 Nothing here has been sent to a car yet.
