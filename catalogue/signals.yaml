@@ -626,7 +626,9 @@
    examples: [{raw: "ffe2ffefffe5fff4", value: -27}]}
 - {id: corner_motion_c4, module: "1614", did: "D902", offset: 6, len: 2, name: "Ride height or motion? rear right", type: s, confidence: P,
    examples: [{raw: "ffe2ffefffe5fff4", value: -12}]}
-- {id: outside_temp_becm, module: "1635", did: "EE07", name: "Outside air temperature (offset per issue 2; not yet checked against the dash)", type: u, scale: 0.01, add: -50, unit: " C", confidence: P,
+# EE07 against the app's outside temperature (2026-12-20 to 2026-12-27): 15 pairs, 60 % more than 1.5 C apart. The app's figure also moves while the
+# car sleeps, so it may be a weather figure and settles nothing. P: C needs the dash figure noted beside a reading at two rises and two falls.
+- {id: outside_temp_becm, module: "1635", did: "EE07", name: "Outside air temperature (offset per issue 2)", type: u, scale: 0.01, add: -50, unit: " C", confidence: P,
    examples: [{raw: "1644", value: 7.0}]}
 
 # -- added 2026-11-13 (drives, parked tests and an audit of all recorded data) ------------------
@@ -1401,7 +1403,7 @@
 - {id: accelerator_pedal, module: "1601", did: "D3A5", offset: 2, len: 1, name: "Accelerator pedal", type: u, unit: "%", tested_on: "US-spec, issue #2", confidence: C,
    examples: [{raw: "66292a5d00", value: 42}]}
 # 2051 and DA03: plain-percent battery health on the US car (97, constant; the car showed 97 %). Here 96 and 97 in every snapshot from
-# 2026-11-11 to 2026-12-20; not yet compared with this car's displayed battery health.
+# 2026-11-11 to 2026-12-20. This car shows no figure to compare: its Battery Health page was gone from Car Status on 2026-12-22.
 - {id: battery_health_2051, module: "1635", did: "2051", name: "Battery health (as a whole percent)", type: u, unit: "%", tested_on: "US-spec, issue #2", confidence: P,
    examples: [{raw: "0060", value: 96}]}
 - {id: battery_health_da03, module: "1635", did: "DA03", name: "Battery health (as a whole percent), second copy", type: u, unit: "%", tested_on: "US-spec, issue #2", confidence: P,

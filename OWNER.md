@@ -104,7 +104,12 @@ When they do apply, they replace the contributor rules. The shared rules in `AGE
   each direction and names the step it still lacks. A step where the DID was already
   at the target is not a change. Before the owner finishes or pauses, ask for the exact step that any candidate still
   lacks (2026-12-20: `1A11:D961` was already left at the round 2 "all left" mark, so it stayed P and needed another trip to the car).
-- New runs (a drive, a parked test, a pull from the in-car laptop): without being asked, first save the app's and
+- New runs (a drive, a parked test, a pull from the in-car laptop): since 2026-12-27 this PC pulls from the in-car laptop
+  every 5 minutes (`p4-arrival.timer`, `local/arrival/`, radio files included) and, 10 minutes after a drive ends, runs
+  crosscheck, the reference sweep and the radio comparison by itself and sends the report and the next drive's card to the
+  owner's phone. For a drive, start from the newest `local/analysis/<day>/arrival/<time>/report.md` and `new-hits.txt`, rerun a
+  step only when the report is missing or says it failed, and update `local/arrival/asks.txt` after grading. It does not save
+  the app's values and does not cover parked tests. So, always and without being asked, first save the app's and
   charger's values through the Home Assistant connector (two `ha_get_history` calls, then `./p4 outside`: the steps are at
   the top of `scripts/outside-export.py`; no token, nothing for the owner to do), since Home Assistant keeps 7 days (do the
   same in any analysis session when the newest `outside.jsonl` is over 5 days old); then (1) run
@@ -121,7 +126,7 @@ When they do apply, they replace the contributor rules. The shared rules in `AGE
   what to do on the next drive, what the in-car laptop will scan and watch next (and why), and whether the unreleased changes are worth a release now (with the reason). Queue a new pairwise question in `catalogue/checks.yaml`
   (our own wording, no confidence field; never a minimum number of days: evidence is steps and paired reads, not time passing, owner 2026-12-21) rather than in notes; keep extra scripts in `local/analysis/<run>/`.
   Radio data (owner 2026-12-24): if the in-car laptop's radio receiver (SDR) recorded during the runs (`tpms-sdr/data/<start time>/rx.json`
-  there), it is part of the same analysis. Copy those files to `local/tpms-<day>/car/`, decode them, and compare each tyre sensor's pressure and
+  there), it is part of the same analysis. The 5-minute pull files them in `local/tpms-<day>/car/` and the arrival report compares a drive's. For anything it does not cover, decode them and compare each tyre sensor's pressure and
   temperature with every DID watched while it transmitted and with any snapshot taken on the drive (reuse the latest `local/tpms-*/` scripts:
   `frames.py`, `dids2.py`, `wheel.py`). Report the sends per sensor, the DIDs compared and any match, or that there was no radio data. The files hold
   sensor IDs: `local/` only, never printed or published.

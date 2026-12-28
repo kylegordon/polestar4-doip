@@ -64,7 +64,8 @@ The image has no git, so the tracked-file list is passed in (`.site-files` and `
 | `scripts/suite-replay.py` | Replays the drives in `runs/` through `scripts/suite-choice.sh` and lists every decision that differs from `unattended.log`; `--fixtures` writes a drive as a test fixture with no position, date or clock time. Offline, in the image: `docker run --rm --network none -v "$PWD":/w:ro --entrypoint python p4doip:local /w/scripts/suite-replay.py --root /w`. `scripts/suite-replay.sh` is its bash half |
 | `scripts/pcap_uds.py` | Offline decoder for DoIP/UDS in pcap files |
 | `scripts/patterns.txt` | The identifying-content patterns, shared by the prepublish check and the public site's output scan |
-| `scripts/prepublish-check.sh` | Fails if anything identifying (VIN, SIM or modem IDs, phone numbers, raw runs, pcaps) is tracked, or if `docs/did-map.csv` or `docs/coverage.csv` is stale where `runs/` exists |
+| `scripts/prepublish-check.sh` | Fails if anything identifying (VIN, SIM or modem IDs, phone numbers, raw runs, pcaps) is tracked, if `docs/did-map.csv` or `docs/coverage.csv` is stale where `runs/` exists, or if `scripts/rules-check.py` finds a broken writing rule |
+| `scripts/rules-check.py` | The writing rules of `AGENTS.md` that a script can check, on the git index: waiting words, short dates, grade changes without their discovery log bullet, stale grades in `docs/`, the discovery log layout, Pages pins. The list is at its top; standard library only |
 | `DISCOVERIES.md` | Discovery log: what each release (session) found |
 | `AGENTS.md` | Rules for AI agents working in this repository: contributor rules first, then the shared rules |
 | `OWNER.md` | Rules for the maintainer's own agents only; other agents ignore it |

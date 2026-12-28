@@ -10,6 +10,11 @@ pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="git not ins
 FAKE_VIN = "YSM" + "4ZPAA0TF000000"  # split so this file never holds a whole VIN
 
 
+# What scripts/rules-check.py reads: it stops with an error when one is missing.
+RULES_READ = ["catalogue/signals.yaml", "catalogue/hazards.yaml", "catalogue/modules.yaml", "catalogue/checks.yaml", "DISCOVERIES.md", "docs/did-map.csv",
+              ".github/workflows/pages.yml", "tool/requirements.txt", "tool/requirements-dev.txt"]
+
+
 def run(repo, *cmd):
     return subprocess.run(cmd, cwd=repo, capture_output=True, text=True)
 
@@ -17,8 +22,11 @@ def run(repo, *cmd):
 @pytest.fixture
 def repo(tmp_path):
     os.makedirs(tmp_path / "scripts")
-    for name in ("prepublish-check.sh", "patterns.txt"):
+    for name in ("prepublish-check.sh", "patterns.txt", "rules-check.py"):
         shutil.copy(os.path.join(REPO, "scripts", name), tmp_path / "scripts")
+    for name in RULES_READ:
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(os.path.join(REPO, name), tmp_path / name) if name.endswith((".yml", ".txt")) else (tmp_path / name).write_text("")
     run(tmp_path, "git", "init", "-q")
     run(tmp_path, "git", "config", "user.email", "t@example.invalid")
     run(tmp_path, "git", "config", "user.name", "t")
@@ -35,6 +43,16 @@ def test_clean_repo_passes(repo):
     assert check(repo) == 0
     run(repo, "git", "commit", "-qm", "clean")
     assert check(repo) == 0
+
+
+def test_a_broken_writing_rule_fails_and_a_rules_check_that_cannot_run_is_an_error(repo):
+    (repo / "docs" / "x.md").write_text("not checked " + "yet\n")
+    run(repo, "git", "add", "-A")
+    assert check(repo) == 1
+    run(repo, "git", "rm", "-q", "--cached", "docs/x.md")
+    assert check(repo) == 0
+    os.remove(repo / "scripts" / "rules-check.py")
+    assert check(repo) == 2
 
 
 def test_missing_patterns_file_is_an_error(repo):
@@ -64,7 +82,8 @@ def test_vin_in_history_fails_after_deletion(repo):
     assert check(repo) == 1
 
 
-@pytest.mark.parametrize("path", ["runs/2026-11-11/scan-1601.jsonl", "local/notes.md", "captures/a.pcap", "sub/runs/x.jsonl", "NEXT.md"])
+@pytest.mark.parametrize("path", ["runs/2026-11-11/scan-1601.jsonl", "local/notes.md", "captures/a.pcap", "sub/runs/x.jsonl", "NEXT.md", "CLAUDE.local.md",
+                                  ".claude/settings.local.json"])
 def test_private_paths_fail(repo, path):
     (repo / path).parent.mkdir(parents=True, exist_ok=True)
     (repo / path).write_text("x\n")

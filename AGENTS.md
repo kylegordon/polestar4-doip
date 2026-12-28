@@ -104,6 +104,10 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   no substitute. During fix rounds run only the affected test modules, as one `-k` expression
   (`./p4 test -k "test_privacy or test_client"`); an edit under `tool/` or `catalogue/hazards.yaml`
   always includes `test_client` and `test_hazards`. These subsets never replace the full run.
+- Rules a script checks: `scripts/rules-check.py`, run by `scripts/prepublish-check.sh`, lists them at its top (waiting words such as "a
+  second day", short dates, a grade or hazard change without its discovery log bullet, a stale grade in `docs/`, the layout of the unreleased
+  entry, a lead or a `NEXT.md` ask left behind, the Pages workflow's pins). When a new rule can be checked by a script, add it there with a
+  failing and a passing case in `tool/tests/test_rules_check.py` in the same commit; keep as prose only what needs judgement.
 - One coherent change at a time.
 - Never commit `local/`, `runs/`, `captures/`, `external/` or `NEXT.md`, the VIN, or the name of any
   third-party diagnostic tool.

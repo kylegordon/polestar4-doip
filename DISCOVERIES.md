@@ -64,6 +64,13 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 - `1A01:DD02`: 12 V supply (0.1 V steps)
   - 12.0 to 12.7 V with the 12 V converter off, 14.1 to 14.2 V with it on: up at the same 2 starts, down at the same 2 stops.
 
+**Still Provisional**
+
+#### 1635 HV battery (BECM)
+- `1635:EE07`: outside air temperature
+  - Against the app's outside temperature: 15 pairs on four days, 60 % of them more than 1.5 °C apart.
+  - The app's figure also moves while the car sleeps, so it may be a weather figure.
+
 **Leads**
 
 #### 1A01 Central electronics (CEM)
@@ -881,7 +888,7 @@ Three marked tests on this car. With the car charging at home, the wallbox was s
 - `1635:2051`: battery health as a whole percent
   - US car: 97 in every log, with 97 % shown. Here 96 in every snapshot from 2026-11-11 to 2026-12-20.
 - `1635:DA03`: battery health as a whole percent, second copy
-  - US car: 97, as above. Here 97 in every snapshot over the same dates; this car's displayed health has not yet been compared.
+  - US car: 97, as above. Here 97 in every snapshot over the same dates; this car shows no figure to compare (its Battery Health page was gone from Car Status on 2026-12-22).
 - `1635:F4B2`: battery health on US-spec cars (x 100/255)
   - US car: 247 or 248 (96.9 or 97.3 %), flipping by one count between reads, with 97 % shown; two public OBD-on-UDS documents name it as the battery state of health. Not answered on this car.
 - `1635:F45B`: displayed state of charge on US-spec cars (x 100/255)
@@ -2094,7 +2101,7 @@ One drive on 2026-11-12 with an unattended session rotating default-range scans 
 - The 2026.11.12 entry's "full default-range sweep of every module" covered 28 of the 43 modules. Not yet swept: `1001`, `1201`, `1601` (part), `1A01`, `1A11`, `1A21`, `1A22`, `1A28` (part), `1A29`, `1BB3`, `1BB4`; `1301` is left at `EE13` on purpose.
 
 **Not found**
-- Tyre pressure: none of the 2,856 DIDs read before this session matches the 2.3 bar the app showed (the new DIDs are not checked yet).
+- Tyre pressure: none of the 2,856 DIDs read before this session matches the 2.3 bar the app showed. Later searches found none either (see 2026.12.26).
 
 ## 2026.11.12 - First full map
 

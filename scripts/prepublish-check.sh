@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 git rev-parse --git-dir >/dev/null
 fail=0
 
-bad_paths=$(git ls-files | grep -i -E '(^|/)(local|runs|captures|external)/|(^|/)NEXT\.md$|\.(pcap|pcapng|cap)$' || true)
+bad_paths=$(git ls-files | grep -i -E '(^|/)(local|runs|captures|external)/|(^|/)(NEXT|CLAUDE\.local)\.md$|(^|/)\.claude/settings\.local\.json$|\.(pcap|pcapng|cap)$' || true)
 if [ -n "$bad_paths" ]; then
   echo "FAIL: tracked paths that must stay local:"; echo "$bad_paths"; fail=1
 fi
@@ -77,6 +77,12 @@ if [ -n "$have_scans" ] && [ -d tool ] && command -v python3 >/dev/null; then
     echo "NOTE: did-map freshness check did not run (exit $rc)"
   fi
 fi
+
+# The writing rules of AGENTS.md that a script can check: each is listed at the top of scripts/rules-check.py.
+rc=0
+python3 -B scripts/rules-check.py || rc=$?
+if [ "$rc" -eq 1 ]; then fail=1
+elif [ "$rc" -ne 0 ]; then echo "ERROR: the rules check did not run (exit $rc)"; exit 2; fi
 
 [ "$fail" = 0 ] && echo "prepublish-check: OK"
 exit "$fail"

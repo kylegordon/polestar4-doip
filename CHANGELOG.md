@@ -3,6 +3,13 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-28 - Writing rules checked by a script
+
+- New `scripts/rules-check.py`, run by `scripts/prepublish-check.sh` (so also in CI): the rules of `AGENTS.md` that a script can check, on the git index. Waiting words ("not checked yet", "a second day") and short dates in `catalogue/`, `docs/` and `DISCOVERIES.md`; a signal or hazard changed since the last release without its bullet in the unreleased entry, or still a lead there; a grade in brackets in `docs/` that is not the catalogue's; the layout of the unreleased entry; a catalogued reading called a lead in `catalogue/checks.yaml`; an ask left in `NEXT.md` for a signal the push grades C, where that file exists; the Pages workflow's permissions and pins.
+- `scripts/prepublish-check.sh` also refuses a tracked `CLAUDE.local.md` or `.claude/settings.local.json`.
+- Found by it and corrected: `docs/findings.md` still had three Confirmed signals as Provisional (`1635:0343`, `1650:EE00`, `1675:D941`); four "not checked yet" caveats now give the data or the step that is missing.
+- `OWNER.md`: new runs start from the arrival report this PC makes by itself.
+
 ## 2026-12-28 - Survey of the fault code requests not used so far
 
 - `./p4 dtc --survey` (`tool/p4doip/survey.py`), parked only: asks a module for counts, narrower lists, first and latest codes, counters, freeze frames and extended data (service `19`). It compares the fault codes before and after, and skips a module that gives no list to compare. Three requests in a row without an answer end that module; a silent module, a dropped connection (the request is not repeated), a gear other than P, or lists that are gone or changed by more than a new cycle ends the run. `--frames` leaves out a freeze frame whose request dropped the connection. Not yet run on the car.
