@@ -22,6 +22,14 @@ Tyre snapshot finished.
 Moving snapshot. One module, one pass.
 Refused readings. One pass.
 Snapshot set started.
+# Rare states (local/unattended/rare.py): said when a recording of one starts.
+Low battery group. Power limit and cells.
+Cold weather group. Heating and cooling loops.
+Hot weather group. Heating and cooling loops.
+Motorway group. Radar and parking sensors.
+Fast charge recording started.
+Key card snapshot started.
+New software found. Reading the fault codes.
 # Watch groups by name: local/unattended/powerbutton.sh and run.sh say these when a group starts.
 Recording started. Key, doors, gear and cooling group.
 Power limit group. Battery power, motor speed and brakes.

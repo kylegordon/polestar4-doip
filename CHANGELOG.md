@@ -3,6 +3,11 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-28 - Spoken lines for rare states
+
+- `scripts/announce/phrases.txt`: seven lines for recordings of states the car is seldom in (low battery, cold and hot weather, motorway speed, a fast charge, a key card unlock, new software).
+- Nothing uses them yet: the recorder's table of rare states is not switched on or deployed.
+
 ## 2026-12-28 - A job queue step for the runner, and the queue on the Now page
 
 - `scripts/suite-choice.sh`: `next_step` asks a runner's `queue_due` first at every gate, parked and moving, and answers `queue` when it says yes; a runner without that function chooses as before. The queue itself (which job, its conditions, its stop rule) is the runner's and not part of this repository.
