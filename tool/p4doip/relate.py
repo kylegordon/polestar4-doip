@@ -1,0 +1,1144 @@
+"""`p4 pair`, `p4 copies`, `p4 findseries` and `p4 refsweep`: how one reading goes with the others, over all of runs/.
+
+Offline and read-only, through loader.Archive. What they print are leads: a match between readings of the car is never more
+than Provisional (AGENTS.md, Evidence). Next to what they find stands what chance or a shared trend would give, but for the
+correlations and purities of refsweep.
+
+A reference is a signal id of catalogue/signals.yaml (id@MODULE when several modules have it), a MOD:DID, or some bytes of one:
+MOD:DID@2 (from byte 2, counted from 0) and MOD:DID@2+1 (one byte). A signal is decoded; a DID is taken as an unsigned big-endian number.
+
+pair. Paired by polling pass (loader.Watch.pairs): one pair for each pass in which either of the two logged a reading, so a value
+that stands still for an hour counts once. The line is a = slope * b + intercept by least squares. "Moved" is the same
+correlation with b read LATER (60 and 300) seconds after a: two readings that only share a slow trend keep theirs.
+
+copies. The reference's bytes, in either byte order, at any place in another reply. A share of equal pairs says little by itself
+(two flags that are mostly 0 are mostly equal), so it is set against the share expected if the two had nothing to do with each
+other: agreement = (equal - by chance) / (1 - by chance), over every log that reads both, also those in which they never met. Listed from AGREE (0.8) with MIN_EQUAL (5) equal pairs and MIN_VALUES (3) different equal values, or
+every value of the reference when it has fewer, in the snapshots or in the watches. A snapshot reads its DIDs one after another, so a
+moving value differs a little there: with MANY (10) different equal values HALF (0.5) is enough.
+
+findseries. Every place in every snapshot (1 to 4 bytes, both orders, signed too where that makes a difference) whose number is a
+straight line of a series: a reading, an outside measure (app., charger., screen., gauge.) or values from a file. Listed when the
+largest error is at most WORST of the series' range. An outside measure is taken as it stood when the snapshot was made; a snapshot
+shortly before it changed is left out, since the source can lag the car. "Moved" is the error against the series of later snapshots: when it is as
+small, the place only shares the trend. The last line gives how many places fit the series turned round by a quarter, a half
+and three quarters: what the search finds in a series that is not there.
+
+refsweep. For each reference, over the watch logs that hold it and the snapshots:
+- DIDs that change with it, within 2 s or in the same pass (as far apart as the two were in the first pass, within 2 s),
+  against the number expected without a link: from how often they change, or the number met with the reference's changes MOVED
+  (30 and 60 s either way), whichever is larger. Two readings that both change only while driving meet often by themselves;
+- a number: DIDs that rise and fall with it (rank correlation of the paired passes), and in how many single logs they do. Of a reply
+  of more than 4 bytes each of the first CHANNELS (16) is compared by itself; each number is tried signed too. Two readings that both only grow go together too: `p4
+  pair` shows whether more than a trend links them;
+- a state (at most FEW values): DIDs whose value tells its states apart. Purity weighs each state the same; two states count
+  from PURE_2, more from PURE_N, when each was seen at least twice. With two states 0.5 is what a DID that knows nothing gets.
+Each section says how many DIDs had too little data to be judged there: "none" says nothing about those.
+"""
+import bisect
+import collections
+import datetime
+import fnmatch
+import functools
+import itertools
+import math
+import os
+import re
+from concurrent.futures import ProcessPoolExecutor
+from typing import Any, Callable, Iterable, NamedTuple, Sequence
+
+from . import analysis, crosscheck, decode, loader, sources
+from .privacy import decodes_to_identifier, identifier_key, mask
+
+LATER = (60, 300)
+AGREE = 0.8
+MIN_VALUES = 3
+MANY, HALF = 10, 0.5
+MIN_EQUAL = 5          # equal pairs a copy needs in one source
+WORTH = 0.2            # agreement from which the best miss is named
+WORST = 0.06
+LEAST, DISTINCT = 8, 6
+WIDTHS = (1, 2, 3, 4)
+FEW = sources.FEW
+CO_S = 2               # stamps are whole seconds
+MOVED = (-60, -30, 30, 60)
+CO_MIN, CO_LOGS, CO_LIFT = 4, 2, 5
+RANK_MIN, RANK_N, RANK_DAYS = 0.8, 30, 2
+SNAP_N = 12
+PURE_2, PURE_N, PURE_VALUES = 0.85, 0.7, 24
+SNAP_PURE_2, SNAP_PURE_N, SNAP_VALUES = 0.95, 0.8, 12
+CHANNELS = 16          # single bytes of a long reply compared with a number
+DATES = 12             # days listed one by one
+SHOW = analysis.SHOW_BYTES
+
+
+# -- references ----------------------------------------------------------------
+class Ref(NamedTuple):
+    text: str
+    key: str
+    word: Callable[[bytes], bytes | None]      # the bytes compared
+    number: Callable[[bytes], float | None]    # their value: decoded for a signal, else unsigned
+    raw: Callable[[bytes], bytes | None]       # word with every bit of its bytes: a signal of bits names only some
+    numeric: bool = True                       # False: a signal whose values are states, flags or text
+
+
+REF = re.compile(r"([0-9A-Fa-f]{4}:[0-9A-Fa-f]{4})(?:@(\d+)(?:\+(\d+))?)?")
+
+
+def ref_of(text: str, sigs: list[dict]) -> Ref:
+    """A Ref from what was typed; SystemExit with the reason when it names nothing usable or something private."""
+    m = REF.fullmatch(text.strip())
+    numeric = True
+    if m:
+        key = m[1].upper()
+        spec: dict = {} if m[2] is None else {"byte": int(m[2])} | ({} if m[3] is None else {"bytes": int(m[3])})
+        if spec.get("bytes") == 0:
+            raise SystemExit("%s: at least one byte" % text)
+        word = raw = crosscheck.word(spec)
+
+        def number(p: bytes) -> float | None:
+            w = word(p)
+            return None if w is None or len(w) > SHOW else int.from_bytes(w, "big")
+    else:
+        name, _, module = text.strip().partition("@")
+        found = {(k, s["id"]): s for (tgt, did), ss in decode.index(sigs).items() for s in ss
+                 if s["id"] == name and (not module or module.upper() == "%04X" % tgt) for k in ["%04X:%04X" % (tgt, did)]}
+        if not found:
+            raise SystemExit("%r is neither a signal of catalogue/signals.yaml nor MOD:DID[@byte[+bytes]]" % text)
+        if len(found) > 1:
+            raise SystemExit("%s is on several modules: %s" % (name, ", ".join(sorted("%s@%s" % (n, k[:4]) for k, n in found))))
+        (key, _), sig = found.popitem()
+
+        numeric = sources._is_number(sig)
+
+        def word(p: bytes) -> bytes | None:
+            return sources._word(sig, p)
+
+        def raw(p: bytes) -> bytes | None:
+            return sources._word({k: v for k, v in sig.items() if k != "bits"}, p)
+
+        def number(p: bytes) -> float | None:
+            return sources._number(sig, p) if numeric else None
+    if identifier_key(key):
+        raise SystemExit("%s is private or carries an identifier: its values are never read out" % key)
+    return Ref(text.strip(), key, word, number, raw, numeric)
+
+
+def _replies(runs: loader.Archive, ref: Ref) -> set[str]:
+    """Every different reply of the reference's DID."""
+    out = {r.value for w in runs.watches([ref.key], [ref.key]) for r in w.reads[ref.key] if analysis.payload(r.value) is not None}
+    out |= {s.values[ref.key] for s in runs.snapshots([ref.key], [ref.key])}
+    return out | {v for f in runs.scans([ref.key], [ref.key]) for _, v in f.reads[ref.key]}
+
+
+def need_bytes(ref: Ref, replies: Iterable[str]) -> None:
+    """SystemExit when no reply is long enough for the bytes that were asked for."""
+    got = [bytes.fromhex(v) for v in replies]
+    if got and all(ref.word(p) is None for p in got):
+        raise SystemExit("%s: no reply reaches those bytes, the longest has %d" % (ref.text, max(map(len, got))))
+
+
+def refuse_identifier(runs: loader.Archive, ref: Ref) -> None:
+    """SystemExit when a reply of the DID reads as an identifier in text: some bytes of it would not look like one."""
+    if any(decodes_to_identifier(v) for v in _replies(runs, ref)):
+        raise SystemExit("%s reads as an identifier: its values are never read out" % ref.key)
+
+
+def need_number(runs: loader.Archive, ref: Ref) -> None:
+    """SystemExit with the reason when none of the reference's replies gives a number: "nothing found" would be wrong."""
+    refuse_identifier(runs, ref)
+    if not ref.numeric:
+        raise SystemExit("%s is a state, not a number" % ref.text)
+    replies = [bytes.fromhex(v) for v in _replies(runs, ref)]
+    if not replies or any(ref.number(p) is not None for p in replies):
+        return
+    need_bytes(ref, [p.hex() for p in replies])
+    longest = max(len(p) for p in replies)
+    raise SystemExit("%s: a value of more than %d bytes is no number; name some of its %d bytes, as in %s@0+2" % (ref.text, SHOW, longest, ref.key))
+
+
+@functools.lru_cache(1)
+def _signals() -> list[dict]:
+    """The catalogue, read once in each worker process."""
+    return decode.load()
+
+
+def names(sigs: list[dict]) -> dict[str, str]:
+    """MOD:DID -> " [signal/C, signal/P]" for the catalogued ones."""
+    out: dict[str, str] = {}
+    for (tgt, did), ss in decode.index(sigs).items():
+        got = list(dict.fromkeys("%s/%s" % (s["id"], s["confidence"]) for s in ss))
+        out["%04X:%04X" % (tgt, did)] = " [%s%s]" % (", ".join(got[:3]), ", ..." if len(got) > 3 else "")
+    return out
+
+
+def shown(value: str) -> str:
+    """A reply as printed: short ones only, and none that reads as an identifier."""
+    if len(value) > 2 * SHOW:
+        return "(%d bytes)" % (len(value) // 2)
+    return "[hidden]" if decodes_to_identifier(value) or mask(value) != value else value
+
+
+def num(x: float) -> str:
+    text = "%d" % x if float(x).is_integer() and abs(x) < 1e15 else "%.5g" % x
+    return text if mask(text) == text else "[number hidden]"
+
+
+def _bytes(p: bytes) -> bytes:
+    return p
+
+
+def _age(w: loader.Watch) -> float:
+    """Seconds two reads of one pass can be apart: a wide watch takes longer than DEFAULT_MAX_AGE to come round."""
+    return max(crosscheck.DEFAULT_MAX_AGE, w.per_pass / sources.READS_PER_S)
+
+
+def _changed(w: loader.Watch, ref: Ref) -> list[float]:
+    """When the reference's own bytes changed."""
+    return [c.t for c in w.changes(ref.key) if ref.word(bytes.fromhex(c.old)) != ref.word(bytes.fromhex(c.new))]
+
+
+# -- statistics ----------------------------------------------------------------
+class Line(NamedTuple):
+    n: int
+    r: float | None
+    slope: float | None
+    intercept: float | None
+    errors: list[float]   # sizes, sorted
+
+
+def line(ab: list[tuple[float, float]]) -> Line:
+    st = crosscheck.linear_stats([crosscheck.Pair(datetime.datetime.min, a, b, 0.0) for a, b in ab])
+    m, c = st["slope"], st["intercept"]
+    if m is None:
+        return Line(len(ab), st["r"], m, c, [])
+    noise = 1e-12 * max(abs(a) for a, _ in ab)     # what the arithmetic itself leaves
+    return Line(len(ab), st["r"], m, c, sorted(e if e > noise else 0.0 for e in (abs(a - m * b - c) for a, b in ab)))
+
+
+def ranks(xs: list) -> list[float]:
+    order = sorted(range(len(xs)), key=lambda i: xs[i])
+    out = [0.0] * len(xs)
+    i = 0
+    while i < len(order):
+        j = i
+        while j + 1 < len(order) and xs[order[j + 1]] == xs[order[i]]:
+            j += 1
+        for k in range(i, j + 1):
+            out[order[k]] = (i + j) / 2
+        i = j + 1
+    return out
+
+
+def rank_r(xs: list, ys: list) -> float | None:
+    """Spearman's rank correlation; None when either side stands still."""
+    if len(xs) < 3 or len(set(xs)) < 2 or len(set(ys)) < 2:
+        return None
+    a, b = ranks(xs), ranks(ys)
+    m = (len(a) - 1) / 2
+    sab = sum((x - m) * (y - m) for x, y in zip(a, b))
+    return sab / math.sqrt(sum((x - m) ** 2 for x in a) * sum((y - m) ** 2 for y in b))
+
+
+def by_chance(ab: collections.Counter) -> float:
+    """The share of equal pairs if the two sides had nothing to do with each other; ab counts (a, b)."""
+    left: collections.Counter = collections.Counter()
+    right: collections.Counter = collections.Counter()
+    for (a, b), n in ab.items():
+        left[a] += n
+        right[b] += n
+    total = sum(left.values())
+    return sum(n * right[v] for v, n in left.items()) / total ** 2 if total else 0.0
+
+
+# -- pair ----------------------------------------------------------------------
+class PairDay(NamedTuple):
+    watch: list[tuple[float, float]]
+    moved: dict[int, list[tuple[float, float]]]
+    other: list[tuple[float, float]]            # snapshots and scans
+
+
+def _pair_log(runs: loader.Archive, job: tuple) -> tuple[str, list, dict]:
+    day, name, ta, tb, age = job
+    a, b = (ref_of(x, _signals()) for x in (ta, tb))
+    w = runs.watch(day, name, [a.key, b.key])
+    got = [(p.t, p.a, p.b) for p in w.pairs(a.key, b.key, a.number, b.number, age)]
+    moved: dict[int, list] = {}
+    for later in LATER:
+        for t, x, _ in got:
+            v = w.at(b.key, t + later)
+            y = b.number(bytes.fromhex(v)) if v is not None else None
+            if y is not None:
+                moved.setdefault(later, []).append((x, y))
+    return day, [(x, y) for _, x, y in got], moved
+
+
+def pair_days(runs: loader.Archive, a: Ref, b: Ref, max_age: float | None) -> tuple[dict[str, PairDay], int, int, int, int]:
+    """Per day the pairs of (a, b), the logs that gave some, the logs that hold both but gave none, the reads in scans that carry a
+    date without a time, and the scans that hold both but gave no pair."""
+    files = runs.files("watch", [a.key, b.key])
+    out: dict[str, PairDay] = {}
+    used = untimed = far = 0
+    for day, got, moved in runs.map(_pair_log, [(d, n, a.text, b.text, max_age) for d, n in files]):
+        used += bool(got)
+        d = out.setdefault(day, PairDay([], {}, []))
+        d.watch.extend(got)
+        for k, v in moved.items():
+            d.moved.setdefault(k, []).extend(v)
+    for s in runs.snapshots([a.key, b.key], [a.key, b.key]):
+        x, y = a.number(bytes.fromhex(s.values[a.key])), b.number(bytes.fromhex(s.values[b.key]))
+        if x is not None and y is not None:
+            out.setdefault(s.day, PairDay([], {}, [])).other.append((x, y))
+    if a.key[:4] == b.key[:4]:       # a scan file holds one module
+        for f in runs.scans([a.key, b.key], [a.key, b.key]):
+            untimed += sum(t is None for k in (a.key, b.key) for t, _ in f.reads[k])
+            near = sources.Nearest([sources.Span(t, t, v) for t, v in f.reads[b.key] if t is not None])
+            paired = not all(any(t is not None and x.number(bytes.fromhex(v)) is not None for t, v in f.reads[x.key]) for x in (a, b))
+            for t, v in f.reads[a.key]:
+                o = near(t, max_age or crosscheck.DEFAULT_MAX_AGE) if t is not None else None
+                x, y = a.number(bytes.fromhex(v)), b.number(bytes.fromhex(o.value)) if o else None
+                if x is not None and y is not None:
+                    paired = True
+                    out.setdefault(f.day, PairDay([], {}, [])).other.append((x, y))
+            far += not paired
+    return out, used, len(files) - used, untimed, far
+
+
+def pair_report(runs: loader.Archive, a: Ref, b: Ref, max_age: float | None) -> list[str]:
+    days, used, unused, untimed, far = pair_days(runs, a, b, max_age)
+    out = ["a = %s, b = %s" % (a.text, b.text)]
+
+    def describe(label: str, ab: list[tuple[float, float]]) -> list[str]:
+        if not ab:
+            return ["%s: none" % label]
+        xs, ys = [x for x, _ in ab], [y for _, y in ab]
+        rows = ["%s: %d; a %s to %s, b %s to %s; equal in %d" % (
+            label, len(ab), num(min(xs)), num(max(xs)), num(min(ys)), num(max(ys)), sum(x == y for x, y in ab))]
+        fit = line(ab)
+        if fit.r is None or fit.slope is None or fit.intercept is None:
+            return rows + ["  no line: %s" % ("fewer than three pairs" if fit.n < 3 else "one side stands still")]
+        e = fit.errors
+        rows.append("  a = %.6g * b %+.6g, r %.4f; error: middle %.4g, 95 %% within %.4g, largest %.4g" % (
+            fit.slope, fit.intercept, fit.r, e[len(e) // 2], e[int(0.95 * (len(e) - 1))], e[-1]))
+        ratio = sorted(x / y for x, y in ab if y)
+        if len(ratio) == len(ab):
+            rows.append("  a / b: middle %.5g, 90 %% from %.5g to %.5g" % (ratio[len(ratio) // 2], ratio[len(ratio) // 20], ratio[-1 - len(ratio) // 20]))
+        return rows
+
+    watch = [p for d in days.values() for p in d.watch]
+    out += describe("passes in %d watch log(s)" % used, watch)
+    for later in LATER:
+        ab = [p for d in days.values() for p in d.moved.get(later, [])]
+        r = line(ab).r
+        if watch and r is not None:
+            out.append("  moved: b read %d s later, r %.4f (%d pairs)" % (later, r, len(ab)))
+    if unused:
+        out.append("  %d log(s) hold both but gave no pair: one of them gave no value, or they are read too far apart in a pass" % unused)
+    out += describe("snapshots and scans", [p for d in days.values() for p in d.other])
+    if far:
+        out.append("  %d scan(s) hold both but read them more than %g s apart" % (far, max_age or crosscheck.DEFAULT_MAX_AGE))
+    if untimed:
+        out.append("  %d read(s) in scans carry no time of day and were not paired" % untimed)
+    if len(days) > 1:
+        out.append("per day (passes):")
+        for day in sorted(days):
+            if days[day].watch:
+                f = line(days[day].watch)
+                text = "one side stands still" if f.n > 2 else "too few"
+                if f.r is not None and f.slope is not None:
+                    text = "r %.4f, slope %.5g, largest error %.4g" % (f.r, f.slope, f.errors[-1])
+                out.append("  %s  %5d  %s" % (day, f.n, text))
+    return out
+
+
+# -- copies --------------------------------------------------------------------
+Place = tuple[str, int, bool]  # MOD:DID, first byte, True when the bytes are reversed
+
+
+class Tally(NamedTuple):
+    words: dict[Place, collections.Counter]    # place -> (reference's bytes, the bytes there) -> pairs
+    together: collections.Counter              # place -> changes of the reference it made too, to the same value
+    changes: collections.Counter               # MOD:DID -> changes of the reference while both were paired
+    own: set[bytes]                            # the values of the reference
+
+
+def _places_of(key: str, pairs: list[tuple[bytes, bytes]]) -> set[Place]:
+    """Where the reply held the reference's bytes at least once; pairs of (reference's bytes, whole reply)."""
+    return {(key, i, turned) for ref, reply in set(pairs) for turned in (False, True) if not (turned and (len(ref) < 2 or ref == ref[::-1]))
+            for i in _finds(reply, ref[::-1] if turned else ref)}
+
+
+def _count(t: Tally, key: str, pairs: list[tuple[bytes, bytes]], places: Iterable[Place], changes: bool = False) -> None:
+    for place in places:
+        _, i, turned = place
+        c = t.words.setdefault(place, collections.Counter())
+        for ref, reply in pairs:
+            w = reply[i:i + len(ref)]
+            c[(ref, w[::-1] if turned else w)] += 1
+        if changes:
+            for (r0, p0), (r1, p1) in zip(pairs, pairs[1:]):
+                if r0 != r1:
+                    x0, x1 = (p[i:i + len(r1)][::-1 if turned else 1] for p in (p0, p1))
+                    t.together[place] += x0 == r0 and x1 == r1
+    if changes:
+        t.changes[key] += sum(x[0] != y[0] for x, y in zip(pairs, pairs[1:]))
+
+
+def _finds(reply: bytes, word: bytes) -> Iterable[int]:
+    i = reply.find(word)
+    while i >= 0:
+        yield i
+        i = reply.find(word, i + 1)
+
+
+def _copies_log(runs: loader.Archive, job: tuple) -> Tally:
+    """One log's pairs at `places`; None: at every place that held the reference's bytes at least once in this log."""
+    day, name, text, places = job
+    ref = ref_of(text, _signals())
+    w = runs.watch(day, name, None if places is None else [ref.key, *(p[0] for p in places)])
+    out = Tally({}, collections.Counter(), collections.Counter(), {x for s in w.spans(ref.key) if (x := ref.raw(bytes.fromhex(s.value))) is not None})
+    for key in w.reads:
+        if key != ref.key:
+            got = [(p.a, p.b) for p in w.pairs(ref.key, key, ref.raw, _bytes)]
+            if got:
+                _count(out, key, got, _places_of(key, got) if places is None else [p for p in places if p[0] == key], changes=True)
+    return out
+
+
+class Copy(NamedTuple):
+    equal: int
+    n: int
+    values: int       # different values that were equal
+    chance: float
+
+    @property
+    def agreement(self) -> float:
+        return (self.equal / self.n - self.chance) / (1 - self.chance) if self.n and self.chance < 1 else 0.0
+
+
+def copy_of(c: collections.Counter) -> Copy:
+    return Copy(sum(n for (a, b), n in c.items() if a == b), sum(c.values()), len({a for a, b in c if a == b}), by_chance(c))
+
+
+def find_copies(runs: loader.Archive, ref: Ref) -> tuple[list[tuple[Place, Copy, Copy, int, int]], int, int, int, tuple[Place, Copy] | None]:
+    """(place, in snapshots, in watch passes, changes made together, changes) of each copy, best first; the snapshots, logs and
+    different values of the reference looked at; the best place that agrees too seldom, in the logs in which it ever did."""
+    snap = Tally({}, collections.Counter(), collections.Counter(), set())
+    pairs: dict[str, list[tuple[bytes, bytes]]] = {}
+    own: set[bytes] = set()
+    snaps = 0
+    for s in runs.snapshots([ref.key]):
+        w = ref.raw(bytes.fromhex(s.values[ref.key]))
+        if w is None:
+            continue
+        snaps += 1
+        own.add(w)
+        for k, v in s.values.items():
+            if k != ref.key:
+                pairs.setdefault(k, []).append((w, bytes.fromhex(v)))
+    for k, got in pairs.items():
+        _count(snap, k, got, _places_of(k, got))
+    files = runs.files("watch", [ref.key])
+
+    def in_watches(jobs: list[tuple]) -> Tally:
+        total = Tally({}, collections.Counter(), collections.Counter(), set())
+        for t in runs.map(_copies_log, jobs):
+            for place, c in t.words.items():
+                total.words.setdefault(place, collections.Counter()).update(c)
+            total.own.update(t.own)
+            total.together.update(t.together)
+            total.changes.update(t.changes)
+        return total
+
+    def good(c: Copy) -> bool:
+        return need > 1 and c.values >= need and c.equal >= MIN_EQUAL and c.agreement >= (HALF if c.values >= MANY else AGREE)
+
+    # First where the bytes ever met, then those places in every log: one where they never met speaks against a copy.
+    met = in_watches([(d, n, ref.text, None) for d, n in files])
+    own |= met.own
+    need = min(MIN_VALUES, len(own))
+    maybe = sorted({p for t in (snap, met) for p, c in t.words.items() if good(copy_of(c))})
+    holding: dict[tuple[str, str], list[Place]] = {}
+    for p in maybe:
+        for f in runs.files("watch", [ref.key, p[0]]):
+            holding.setdefault(f, []).append(p)
+    watch = in_watches([(d, n, ref.text, ps) for (d, n), ps in sorted(holding.items())])
+    out = []
+    for place in maybe:
+        a, b = (copy_of(t.words.get(place, collections.Counter())) for t in (snap, watch))
+        if good(a) or good(b):
+            out.append((place, a, b, watch.together[place], watch.changes[place[0]]))
+    out.sort(key=lambda x: (-max(x[1].agreement, x[2].agreement), -x[1].values - x[2].values, x[0]))
+    seldom = max(((c.agreement, p, c) for t in (snap, met) for p, w in t.words.items() if (c := copy_of(w)).equal >= MIN_EQUAL and c.values >= need),
+                 key=lambda x: x[0], default=None)
+    return out, snaps, len(files), len(own), (seldom[1], seldom[2]) if seldom and seldom[0] >= WORTH and need > 1 else None
+
+
+def copies_report(runs: loader.Archive, ref: Ref, sigs: list[dict], top: int) -> list[str]:
+    got, snaps, logs, values, seldom = find_copies(runs, ref)
+    label = names(sigs)
+    out = ["%s: %d different value(s) in %d snapshot(s) and %d watch log(s)" % (ref.text + label.get(ref.key, ""), values, snaps, logs)]
+    if not values:
+        return out + ["it is in no snapshot or watch log (scans are not searched)"]
+    if values < 2:
+        return out + ["it never changed, so nothing can be told from equal values"]
+    out.append("%d place(s) hold the same bytes (agreement from %g, or %g with %d different values)" % (len(got), AGREE, HALF, MANY))
+    if not got and seldom:
+        (key, i, turned), c = seldom
+        out.append("  the nearest agrees too seldom: %s byte %d%s, %d of %d equal where they ever met, by chance %.0f%%" % (
+            key, i, " (bytes reversed)" if turned else "", c.equal, c.n, 100 * c.chance))
+    for (key, i, turned), a, b, together, changes in got[:top]:
+        parts = ["%s %d of %d equal, %d values, by chance %.0f%%" % (what, c.equal, c.n, c.values, 100 * c.chance) for what, c in (("snapshots:", a), ("passes:", b)) if c.n]
+        out.append("  %s byte %d%s%s  %s%s" % (key, i, " (bytes reversed)" if turned else "", label.get(key, ""), "; ".join(parts),
+                                              "; changed with it at %d of %d changes" % (together, changes) if changes else ""))
+    return out + (["  %d more (--top)" % (len(got) - top)] if len(got) > top else [])
+
+
+# -- findseries ----------------------------------------------------------------
+class Fit(NamedTuple):
+    worst: float      # largest error as a share of the series' range
+    key: str
+    off: int
+    size: int
+    kind: str         # "big", "little", with "signed"
+    slope: float
+    intercept: float
+    n: int
+    largest: float
+    moved: float | None
+
+
+def fit_of(xs: list, ys: list[float], least: int, distinct: int) -> tuple[float, float, float, float] | None:
+    """(largest error / range of ys, slope, intercept, largest error) of ys = slope * xs + intercept."""
+    if len(xs) < least or len(set(xs)) < distinct or len(set(ys)) < distinct:
+        return None
+    n = len(xs)
+    mx, my = sum(xs) / n, sum(ys) / n
+    sxx = sum((x - mx) ** 2 for x in xs)
+    m = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sxx if sxx else 0.0
+    if not m:
+        return None
+    e = max(abs(y - my - m * (x - mx)) for x, y in zip(xs, ys))
+    return e / (max(ys) - min(ys)), m, my - m * mx, e
+
+
+def _places(key: str, rows: list[tuple[float, bytes]], least: int, distinct: int) -> Iterable[tuple[int, int, str, list[int], list[float]]]:
+    """(offset, bytes, kind, numbers, series) of every place that changes enough; rows: (series value, reply) in time order."""
+    if len({p for _, p in rows}) < distinct:
+        return
+    longest = max(len(p) for _, p in rows)
+    for size in WIDTHS:
+        for off in range(longest - size + 1):
+            part = [(y, p[off:off + size]) for y, p in rows if len(p) >= off + size]
+            if len(part) < least or len({w for _, w in part}) < distinct:
+                continue
+            ys = [y for y, _ in part]
+            for order in ("big", "little") if size > 1 else ("big",):
+                xs = [int.from_bytes(w, order) for _, w in part]     # type: ignore[arg-type]
+                yield off, size, order, xs, ys
+                half = 1 << (8 * size - 1)
+                if min(xs) < half <= max(xs):
+                    yield off, size, order + " signed", [x - 2 * half if x >= half else x for x in xs], ys
+
+
+def _search(job: tuple) -> tuple[list[Fit], list[int]]:
+    """The places of one DID that fit, and how many fit the series turned round by each quarter."""
+    key, rows, least, distinct, worst = job
+    out, turned = [], [0, 0, 0]
+    for off, size, kind, xs, ys in _places(key, rows, least, distinct):
+        n = len(xs)
+        for q in (1, 2, 3):
+            k = q * n // 4
+            f = fit_of(xs, ys[k:] + ys[:k], least, distinct)
+            turned[q - 1] += f is not None and f[0] <= worst
+        f = fit_of(xs, ys, least, distinct)
+        if f is not None and f[0] <= worst:
+            k = max(1, n // 4)
+            m = fit_of(xs[:-k], ys[k:], 3, 2)
+            out.append(Fit(f[0], key, off, size, kind, f[1], f[2], n, f[3], m[0] if m else None))
+    return out, turned
+
+
+def ref_series(runs: loader.Archive, ref: Ref, max_age: float) -> Callable[[loader.Snapshot], float | None]:
+    """The reference's value for a snapshot: its own, else the one read nearest in time within max_age."""
+    spans = [s for w in runs.watches([ref.key], [ref.key]) for s in w.spans(ref.key)]
+    spans += [sources.Span(s.t, s.t, s.values[ref.key]) for s in runs.snapshots([ref.key], [ref.key]) if s.t is not None]
+    spans += [sources.Span(t, t, v) for f in runs.scans([ref.key], [ref.key]) for t, v in f.reads[ref.key] if t is not None]
+    near = sources.Nearest(spans)
+
+    def value(s: loader.Snapshot) -> float | None:
+        v = s.values.get(ref.key)
+        if v is None and s.t is not None:
+            got = near(s.t, max_age)
+            v = got.value if got else None
+        return ref.number(bytes.fromhex(v)) if v is not None else None
+    return value
+
+
+def timed_series(values: Sequence[tuple[float, float]], max_age: float) -> Callable[[loader.Snapshot], float | None]:
+    """The value given nearest in time to a snapshot, within max_age."""
+    values = sorted(values, key=lambda x: x[0])
+    ts = [t for t, _ in values]
+
+    def value(s: loader.Snapshot) -> float | None:
+        at = s.t
+        if at is None or not ts:
+            return None
+        i = bisect.bisect_left(ts, at)
+        t, v = min(values[max(i - 1, 0):i + 1], key=lambda x: abs(x[0] - at))
+        return v if abs(t - at) <= max_age else None
+    return value
+
+
+def standing_series(rows: Sequence[tuple[float, float | None]], max_age: float) -> Callable[[loader.Snapshot], float | None]:
+    """An outside measure for a snapshot. Its rows are changes, so a value stands until the next row, up to sources.STANDS. The source
+    can lag the car: a snapshot nearer to the next different number, that one within max_age, has no certain value."""
+    ts = [t for t, _ in rows]
+
+    def value(s: loader.Snapshot) -> float | None:
+        i = bisect.bisect_right(ts, s.t) if s.t is not None else 0
+        if s.t is None or not i or s.t - ts[i - 1] > sources.STANDS:
+            return None
+        change = next((t for t, v in itertools.islice(rows, i, None) if v not in (None, rows[i - 1][1])), None)
+        if change is not None and change - s.t <= min(max_age, s.t - ts[i - 1]):
+            return None
+        return rows[i - 1][1]
+    return value
+
+
+def file_series(path: str, max_age: float) -> tuple[Callable[[loader.Snapshot], float | None], Callable[[], list[int]]]:
+    """Values from a file, a line each: an ISO time with its offset, or a snapshot's file name (* and ? allowed), then a number. The
+    second function gives the lines no snapshot has used."""
+    timed: list[tuple[float, float]] = []
+    named: list[tuple[str, float, int]] = []
+    lines: dict[float, int] = {}
+    used: set[int] = set()
+    day_of: dict[int, str] = {}     # line with a plain file name -> the day it was used for
+    with open(path, encoding="utf-8") as f:
+        for n, text in enumerate(f, 1):
+            part = text.split("#")[0].split()
+            if not part:
+                continue
+            try:
+                what, value = part[0], float(part[1])
+                if len(part) != 2 or not math.isfinite(value):
+                    raise ValueError
+                if re.match(r"\d{4}-?\d\d-?\d\dT", what):
+                    at = datetime.datetime.fromisoformat(what)
+                    if at.tzinfo is None:
+                        raise ValueError
+                    if at.timestamp() in lines:
+                        raise SystemExit("%s line %d: the same time as line %d" % (path, n, lines[at.timestamp()]))
+                    timed.append((at.timestamp(), value))
+                    lines[at.timestamp()] = n
+                else:
+                    named.append((what, value, n))
+            except (ValueError, IndexError):
+                raise SystemExit("%s line %d: a time with its offset or a snapshot's name, then a number" % (path, n))
+    which = timed_series([(t, lines[t]) for t, _ in timed], max_age)
+    by_line = {lines[t]: v for t, v in timed}
+
+    def value_of(s: loader.Snapshot) -> float | None:
+        for pattern, v, n in named:
+            file = os.path.basename(s.name)
+            if any(fnmatch.fnmatchcase(x, pattern) for x in (s.name, s.name[:-5], "%s/%s" % (s.day, file[5:-5]), file, file[:-5], file[5:-5])):    # with or without snap- and .json
+                used.add(n)
+                if not re.search(r"[/*?\[]", pattern) and day_of.setdefault(n, s.day) != s.day:
+                    raise SystemExit("%s line %d: %s is there on %s and on %s: write DAY/%s" % (path, n, pattern, day_of[n], s.day, pattern))
+                return v
+        line_no = which(s)
+        if line_no is None:
+            return None
+        used.add(int(line_no))
+        return by_line[int(line_no)]
+    return value_of, lambda: sorted({*lines.values(), *(n for _, _, n in named)} - used)
+
+
+def find_series(runs: loader.Archive, value: Callable[[loader.Snapshot], float | None], skip: str = "", least: int = LEAST, distinct: int = DISTINCT,
+                worst: float = WORST) -> tuple[list[Fit], list[int], int, list[float], int, int]:
+    """(fits, best first; places that fit the series turned round; DIDs searched; the series; DIDs in too few snapshots; snapshots
+    without a value of the series)."""
+    rows: dict[str, list[tuple[float, float, bytes]]] = {}
+    series = []
+    without = 0
+    for s in runs.snapshots():
+        y = value(s)
+        if y is None:
+            without += 1
+            continue
+        series.append(y)
+        for k, v in s.values.items():
+            if k != skip:
+                rows.setdefault(k, []).append((s.t if s.t is not None else datetime.datetime.fromisoformat(s.day + "T00:00+00:00").timestamp(), y, bytes.fromhex(v)))
+    jobs = [(k, [(y, p) for _, y, p in sorted(v, key=lambda x: x[0])], least, distinct, worst) for k, v in rows.items() if len(v) >= least]
+    if len(jobs) < loader.POOL_FROM:
+        got = [_search(j) for j in jobs]
+    else:
+        with ProcessPoolExecutor(min(loader.WORKERS, os.cpu_count() or 1)) as pool:
+            got = list(pool.map(_search, jobs, chunksize=16))
+    return (sorted(f for fits, _ in got for f in fits), [sum(t[q] for _, t in got) for q in range(3)], len(jobs), series, len(rows) - len(jobs), without)
+
+
+def series_report(name: str, found: tuple[list[Fit], list[int], int, list[float], int, int], sigs: list[dict], top: int, least: int, distinct: int, worst: float) -> list[str]:
+    fits, turned, dids, series, few, without = found
+    lacking = ["%d other snapshot(s) had no value of it, or none near enough in time" % without] if without else []
+    label = names(sigs)
+    if len(series) < least or len(set(series)) < distinct:
+        return ["%s: %d snapshot(s) have a value, %d different; at least %d and %d are needed" % (name, len(series), len(set(series)), least, distinct), *lacking]
+    # One DID often fits at several places (the low byte of a word, a wider word): the best one stands for it.
+    best: dict[str, list[Fit]] = {}
+    for f in fits:
+        best.setdefault(f.key, []).append(f)
+    out = ["%s: %d snapshots, %d different values, %s to %s; %d DIDs searched%s" % (name, len(series), len(set(series)), num(min(series)), num(max(series)), dids,
+                                                                                               ", %d are in too few of them" % few if few else ""),
+           *lacking, "%d DID(s) follow it with every error within %g %% of its range (%d places)" % (len(best), 100 * worst, len(fits))]
+    for f, *more in list(best.values())[:top]:
+        out.append("  %s byte %d, %d %s%s%s  series = %.5g * it %+.5g; %d snapshots, largest error %.3g (%.1f %%), moved %s%s" % (
+            f.key, f.off, f.size, "byte" if f.size == 1 else "bytes", "" if f.size == 1 and f.kind == "big" else " " + f.kind, label.get(f.key, ""), f.slope, f.intercept, f.n,
+            f.largest, 100 * f.worst, "%.0f %%" % (100 * f.moved) if f.moved is not None else "-", "; %d more place(s)" % len(more) if more else ""))
+    if len(best) > top:
+        out.append("  %d more (--top)" % (len(best) - top))
+    return out + ["the series turned round by a quarter, a half and three quarters fits %d, %d and %d places" % tuple(turned)]
+
+
+# -- refsweep ------------------------------------------------------------------
+class Part(NamedTuple):
+    """What one log adds for one reference."""
+    seconds: dict[bytes, float]                                             # per value of the reference
+    changes: int
+    co: dict[str, tuple[int, float, int]]                                   # DID -> together, expected, its changes
+    level: dict[str, tuple[list[float], list[int], int]]                    # channel -> the reference's numbers, its own, bits of its own
+    states: dict[str, dict[bytes, tuple[dict[str, float], int]]]            # DID -> state -> (seconds per value, episodes)
+    beside: set[str]                                                        # every DID the log reads
+    longer: set[str]                                                        # those with more than CHANNELS bytes
+
+
+def channels(key: str, reply: bytes) -> dict[str, tuple[int, int]]:
+    """The numbers of a reply that are compared, with their bits: the whole of a short one, else each of its first bytes."""
+    if len(reply) <= 4:
+        return {key: (int.from_bytes(reply, "big"), 8 * len(reply))} if reply else {}
+    return {"%s byte %d" % (key, i): (x, 8) for i, x in enumerate(reply[:CHANNELS])}
+
+
+def best_r(xs: list, ys: list[int], bits: int) -> tuple[float | None, list[int], str]:
+    """(rank correlation, the numbers it is of, " signed" when they are): signed or not, whichever goes better with xs."""
+    r = rank_r(xs, ys)
+    half = 1 << (bits - 1)
+    if min(ys, default=0) < half <= max(ys, default=0):
+        zs = [y - 2 * half if y >= half else y for y in ys]
+        other = rank_r(xs, zs)
+        if other is not None and (r is None or abs(other) > abs(r)):
+            return other, zs, " signed"
+    return r, ys, ""
+
+
+def _sweep_log(runs: loader.Archive, job: tuple) -> dict[str, Part]:
+    day, name, refs, as_number = job
+    w = runs.watch(day, name)
+    sigs = _signals()
+    out = {}
+    polled = max(1.0, w.seconds())
+    changed = {k: [c.t for c in w.changes(k)] for k in w.reads}
+    for text in refs:
+        ref = ref_of(text, sigs)
+        spans = _stretches(w, ref)
+        if not spans:
+            continue
+        part = Part({}, 0, {}, {}, {}, {k for k in w.reads if k != ref.key and w.spans(k)}, {k for k, rs in w.reads.items() if any(len(r.value) > 2 * CHANNELS for r in rs)})
+        for a, b, x, _ in spans:
+            part.seconds[x] = part.seconds.get(x, 0.0) + b - a
+        own = _changed(w, ref)
+        for k in w.reads:
+            if k == ref.key:
+                continue
+            ts = changed[k]
+            if own and ts:
+                part.co[k] = (*_met(own, ts, _apart(w, ref.key, k), polled), len(ts))
+            if as_number[text]:
+                if len(part.seconds) > 1:
+                    for p in w.pairs(ref.key, k, ref.number, _bytes):
+                        if p.a is not None:
+                            for ch, (y, bits) in channels(k, p.b).items():
+                                xs, ys, _ = part.level.setdefault(ch, ([], [], bits))
+                                xs.append(p.a)
+                                ys.append(y)
+            else:
+                part.states[k] = _held(spans, w.spans(k))
+        out[text] = part._replace(changes=len(own))
+    return out
+
+
+def _apart(w: loader.Watch, a: str, b: str) -> Callable[[float], float]:
+    """Seconds from a's read to b's in a pass at time t (0 when that is more than a pass)."""
+    starts, gaps = [], []
+    for lo, hi in w.watches():
+        gap = w.apart(a, b, lo, hi)
+        if gap is not None:
+            starts.append(next(r.t for r in w.reads[a] if r.n >= lo))
+            gaps.append(gap if abs(gap) <= _age(w) else 0.0)
+    return lambda t: gaps[max(0, bisect.bisect_right(starts, t) - 1)] if gaps else 0.0
+
+
+def _met(own: list[float], other: list[float], apart: Callable[[float], float], polled: float) -> tuple[int, float]:
+    """(changes of the reference that the other DID changed at too, the number expected without a link). `apart`: _apart."""
+    def count(by: float) -> int:
+        return sum(any((i := bisect.bisect_left(other, t + by + d - CO_S)) < len(other) and other[i] <= t + by + d + CO_S for d in {0.0, apart(t)}) for t in own)
+    width = 2 * CO_S + 1
+    rate = sum(min(1.0, len(other) * (width + min(width, abs(apart(t)))) / polled) for t in own)
+    return count(0), max(rate, sum(count(by) for by in MOVED) / len(MOVED))
+
+
+def _stretches(w: loader.Watch, ref: Ref) -> list[tuple[float, float, bytes, int]]:
+    """(start, end, the reference's bytes, number of the stretch). A stretch goes on while those bytes stay the same, through changes in
+    the rest of the reply and through a lost connection."""
+    out: list[tuple[float, float, bytes, int]] = []
+    starts = [s.start for s in w.segments if s.new]
+    for s in w.spans(ref.key):
+        x = ref.word(bytes.fromhex(s.value))
+        if x is None:
+            continue
+        same = out and out[-1][2] == x and bisect.bisect_right(starts, out[-1][0]) == bisect.bisect_right(starts, s.start)
+        out.append((s.start, s.end, x, out[-1][3] + (not same) if out else 0))
+    return out
+
+
+def _held(ref: list[tuple[float, float, bytes, int]], other: list[sources.Span]) -> dict[bytes, tuple[dict[str, float], int]]:
+    """state -> (seconds the other DID held each value in it, stretches of the state in which it was read)."""
+    seconds: dict[bytes, dict[str, float]] = {}
+    seen: dict[bytes, set[int]] = {}
+    i = j = 0
+    while i < len(ref) and j < len(other):
+        a, b, x, stretch = ref[i]
+        s = other[j]
+        lo, hi = max(a, s.start), min(b, s.end)
+        if hi > lo:
+            by = seconds.setdefault(x, {})
+            by[s.value] = by.get(s.value, 0.0) + hi - lo
+            seen.setdefault(x, set()).add(stretch)
+        if b <= s.end:
+            i += 1
+        else:
+            j += 1
+    return {x: (by, len(seen[x])) for x, by in seconds.items()}
+
+
+def purity(by_state: dict[Any, dict[str, float]]) -> tuple[float, int]:
+    """(how well a value tells the state, each state weighing the same; how many values): 1 when no value is seen in two states."""
+    total = {x: sum(by.values()) for x, by in by_state.items()}
+    values = {v for by in by_state.values() for v in by}
+    best = sum(max(by.get(v, 0) / total[x] for x, by in by_state.items()) for v in values)
+    return best / len(by_state), len(values)
+
+
+class Swept(NamedTuple):
+    ref: Ref
+    number: bool
+    logs: int
+    days: dict[str, int]                         # day -> changes of the reference
+    seconds: dict[bytes, float]
+    co: list[tuple]                              # DID, together, expected, its changes, logs, days
+    level: list[tuple]                           # channel, r, pairs, days, logs with the same sign, logs that can say
+    states: list[tuple]                          # DID, purity, {state: (stretches, seconds per value)}
+    snap_level: list[tuple]                      # channel, r, snapshots
+    snap_states: list[tuple]                     # DID, purity, {state: Counter of values}
+    thin: dict[str, int]                         # section -> DIDs with too little data to be judged there
+    longer: int                                  # DIDs with more than CHANNELS bytes
+    snaps: int                                   # snapshots that hold the reference
+    need_days: int                               # days a correlation needs: RANK_DAYS, or 1 when one day was chosen
+
+
+def _rank_job(job: tuple) -> tuple:
+    ch, parts, days = job
+    xs = [x for a, _, _ in parts for x in a]
+    r, ys, signed = best_r(xs, [y for _, b, _ in parts for y in b], max(bits for _, _, bits in parts))
+    ends = list(itertools.accumulate((len(a) for a, _, _ in parts), initial=0))
+    alone = [x for i, j in zip(ends, ends[1:]) if j - i >= 8 and (x := rank_r(xs[i:j], ys[i:j])) is not None] if r is not None and abs(r) >= RANK_MIN else []
+    return ch + signed, r, len(xs), days, sum(x * (r or 0) > 0 for x in alone), len(alone)
+
+
+def _is_state(runs: loader.Archive, ref: Ref) -> bool:
+    return not ref.numeric or len({ref.word(bytes.fromhex(v)) for v in _replies(runs, ref)} - {None}) <= FEW
+
+
+def sweep(runs: loader.Archive, refs: list[Ref], states: set[str] = frozenset(), numbers: set[str] = frozenset()) -> list[Swept]:  # type: ignore[assignment]
+    """The reference sweep of each of `refs`. One of `states` or `numbers` is taken as such; the others by how many values they have."""
+    as_number = {r.text: r.text in numbers or r.text not in states and not _is_state(runs, r) for r in refs}
+    for r in refs:
+        (need_number if as_number[r.text] else refuse_identifier)(runs, r)
+    want: dict[tuple[str, str], list[str]] = {}
+    for r in refs:
+        for f in runs.files("watch", [r.key]):
+            want.setdefault(f, []).append(r.text)
+    items = [(d, n, texts, as_number) for (d, n), texts in sorted(want.items())]
+    parts: dict[str, list[tuple[str, Part]]] = {r.text: [] for r in refs}
+    for (day, _, _, _), got in zip(items, runs.map(_sweep_log, items)):
+        for text, p in got.items():
+            parts[text].append((day, p))
+    snaps = list(runs.snapshots())
+    return [_merged(r, as_number[r.text], parts[r.text], snaps, min(RANK_DAYS, len(runs.days))) for r in refs]
+
+
+def _merged(ref: Ref, number: bool, parts: list[tuple[str, Part]], snaps: list[loader.Snapshot], need_days: int = RANK_DAYS) -> Swept:
+    days: dict[str, int] = {}
+    seconds: collections.Counter = collections.Counter()
+    beside: dict[str, list[int]] = {}      # DID -> logs in which it was read and the reference changed, those changes
+    longer: set[str] = set()
+    co: dict[str, list] = {}
+    level: dict[str, tuple[list, set[str]]] = {}
+    states: dict[str, dict[bytes, tuple[collections.Counter, list[int]]]] = {}
+    for day, p in parts:
+        days[day] = days.get(day, 0) + p.changes
+        seconds.update(p.seconds)
+        longer |= p.longer
+        for k in p.beside:
+            b = beside.setdefault(k, [0, 0])
+            b[0] += p.changes > 0
+            b[1] += p.changes
+        for k, (near, expected, own) in p.co.items():
+            c = co.setdefault(k, [0, 0.0, 0, 0, set()])
+            c[0] += near
+            c[1] += expected
+            c[2] += own
+            if near:
+                c[3] += 1
+                c[4].add(day)
+        for ch, xy in p.level.items():
+            got = level.setdefault(ch, ([], set()))
+            got[0].append(xy)
+            got[1].add(day)
+        for k, by_state in p.states.items():
+            for x, (by, n) in by_state.items():
+                total = states.setdefault(k, {}).setdefault(x, (collections.Counter(), [0]))
+                total[0].update(by)
+                total[1][0] += n
+    co_out = sorted(((k, c[0], c[1], c[2], c[3], len(c[4])) for k, c in co.items()
+                     if c[0] >= CO_MIN and c[3] >= CO_LOGS and c[0] >= CO_LIFT * c[1]), key=lambda x: (-x[1] / x[2] * min(x[1], 50), x[0]))
+    jobs = [(ch, xy, len(ds)) for ch, (xy, ds) in level.items() if len(ds) >= need_days and sum(len(a) for a, _, _ in xy) >= RANK_N]
+    if len(jobs) < loader.POOL_FROM:
+        ranked = [_rank_job(j) for j in jobs]
+    else:
+        with ProcessPoolExecutor(min(loader.WORKERS, os.cpu_count() or 1)) as pool:
+            ranked = list(pool.map(_rank_job, jobs, chunksize=16))
+    level_out = sorted((x for x in ranked if x[1] is not None and abs(x[1]) >= RANK_MIN), key=lambda x: (-round(abs(x[1]), 3), -x[2], x[0]))
+    judged = {ch[:9] for ch, _, _ in jobs}
+    thin = {"co": sum(n < CO_LOGS or changes < CO_MIN for n, changes in beside.values()), "level": len(set(beside) - judged)}
+    told = many = snap_many = 0
+    state_out = []
+    for k, totals in states.items():
+        twice = {x: (count[0], dict(held)) for x, (held, count) in totals.items() if count[0] >= 2}
+        if len(twice) > 1:
+            told += 1
+            pure, values = purity({x: held for x, (_, held) in twice.items()})
+            many += values > PURE_VALUES
+            if 2 <= values <= PURE_VALUES and pure >= (PURE_2 if len(twice) == 2 else PURE_N):
+                state_out.append((k, pure, twice))
+    state_out.sort(key=lambda x: (-round(x[1], 3), x[0]))
+    thin["states"] = len(beside) - told
+    snap_level, snap_states, thin["snap"], snap_many = _in_snapshots(ref, number, snaps)
+    thin["many"], thin["snap many"] = many, snap_many
+    return Swept(ref, number, len(parts), days, dict(seconds), co_out, level_out, state_out, snap_level, snap_states, thin,
+                 len(longer | {k for x in snaps if ref.key in x.values for k, v in x.values.items() if len(v) > 2 * CHANNELS}),
+                 sum(ref.key in x.values for x in snaps), need_days)
+
+
+def _in_snapshots(ref: Ref, number: bool, snaps: list[loader.Snapshot]) -> tuple[list[tuple], list[tuple], int, int]:
+    xy: dict[str, tuple[list, list, int]] = {}
+    held: dict[str, dict[bytes, collections.Counter]] = {}
+    for s in snaps:
+        p = bytes.fromhex(s.values.get(ref.key, ""))
+        x = ref.number(p) if number else ref.word(p)
+        if x is None:
+            continue
+        for k, v in s.values.items():
+            if k == ref.key:
+                continue
+            if number:
+                for ch, (y, bits) in channels(k, bytes.fromhex(v)).items():
+                    got = xy.setdefault(ch, ([], [], bits))
+                    got[0].append(x)
+                    got[1].append(y)
+            else:
+                held.setdefault(k, {}).setdefault(x, collections.Counter())[v] += 1   # type: ignore[arg-type]
+    level = []
+    enough: dict[str, bool] = {}
+    for ch, (xs, ys, bits) in xy.items():
+        enough[ch[:9]] = enough.get(ch[:9], False) or len(xs) >= SNAP_N and len(set(xs)) > 1 and (len(set(ys)) >= DISTINCT or len(set(ys)) == 1)
+        r, _, signed = best_r(xs, ys, bits) if len(xs) >= SNAP_N and len(set(ys)) >= DISTINCT else (None, ys, "")
+        if r is not None and abs(r) >= RANK_MIN:
+            level.append((ch + signed, r, len(xs)))
+    states = []
+    many = 0
+    for k, by_state in held.items():
+        twice = {x: c for x, c in by_state.items() if sum(c.values()) >= 2}
+        enough[k] = len(twice) > 1
+        if len(twice) > 1:
+            pure, values = purity({x: dict(c) for x, c in twice.items()})
+            many += values > SNAP_VALUES
+            if 2 <= values <= SNAP_VALUES and pure >= (SNAP_PURE_2 if len(twice) == 2 else SNAP_PURE_N):
+                states.append((k, pure, twice))
+    return (sorted(level, key=lambda x: (-round(abs(x[1]), 3), -x[2], x[0])), sorted(states, key=lambda x: (-round(x[1], 3), x[0])),
+            sum(not x for x in enough.values()), many)
+
+
+def sweep_report(found: list[Swept], sigs: list[dict], top: int) -> list[str]:
+    label = names(sigs)
+
+    def tag(channel: str) -> str:
+        return channel + label.get(channel[:9], "")
+
+    def values(by: dict[str, float], unit: str) -> str:
+        most = sorted(by.items(), key=lambda x: (-x[1], x[0]))
+        return ", ".join("%s %d%s" % (shown(v), n, unit) for v, n in most[:3]) + (", +%d" % (len(most) - 3) if len(most) > 3 else "")
+
+    def section(out: list[str], title: str, rows: list[str], thin: int, needs: str, many: int = 0, most: int = 0) -> None:
+        why = ["%d DIDs not judged: under %s" % (thin, needs)] if thin else []
+        why += ["%d DIDs left out: more than %d different replies" % (many, most)] if many else []
+        out.append("%s: %s%s" % (title, len(rows) or "none", " (%s)" % "; ".join(why) if why else ""))
+        out.extend("  " + r for r in rows[:top])
+        if len(rows) > top:
+            out.append("  %d more (--top)" % (len(rows) - top))
+
+    out: list[str] = []
+    for s in found:
+        out += ["", "== %s (%s)" % (s.ref.text + label.get(s.ref.key, ""), "a number" if s.number else "a state")]
+        out.append("read in %d watch log(s) on %d day(s) and in %d snapshot(s); changed %d time(s), on %d day(s)" % (
+            s.logs, len(s.days), s.snaps, sum(s.days.values()), sum(n > 0 for n in s.days.values())))
+        dates = [(d, n) for d, n in sorted(s.days.items()) if n]
+        if len(dates) > 1:
+            out.append("changes per day: " + ", ".join("%s %d" % x for x in dates[-DATES:]) + (", %d day(s) before" % (len(dates) - DATES) if len(dates) > DATES else ""))
+        if s.longer and s.number:
+            out.append("only the first %d bytes of a reply are compared; %d DIDs have more" % (CHANNELS, s.longer))
+        if not s.number:
+            out.append("values: " + ", ".join("%s %d s" % (shown(x.hex()), n) for x, n in sorted(s.seconds.items(), key=lambda x: -x[1])))
+        section(out, "change with it", ["%s: %d of its changes, %.1f expected, in %d log(s) on %d day(s); %d changes of its own" % (tag(k), near, e, logs, days, own)
+                                        for k, near, e, own, logs, days in s.co], s.thin["co"], "%d logs or %d changes of the reference" % (CO_LOGS, CO_MIN))
+        if s.number:
+            section(out, "rise and fall with it", ["%s: r %.3f over %d passes on %d day(s); the same way in %d of %d single logs" % (tag(ch), r, n, days, same, logs)
+                                                   for ch, r, n, days, same, logs in s.level], s.thin["level"], "%d passes or %d day(s) in which it changed" % (RANK_N, s.need_days))
+            section(out, "the same, in snapshots", ["%s: r %.3f over %d" % (tag(ch), r, n) for ch, r, n in s.snap_level], s.thin["snap"],
+                    "%d snapshots, %d different values or 2 of the reference" % (SNAP_N, DISTINCT))
+        else:
+            section(out, "tell its states apart", ["%s: %.2f; %s" % (tag(k), p, " | ".join("%s (%d times): %s" % (shown(x.hex()), n, values(by, " s")) for x, (n, by) in sorted(st.items())))
+                                                   for k, p, st in s.states], s.thin["states"], "two states seen twice", s.thin["many"], PURE_VALUES)
+            section(out, "the same, in snapshots", ["%s: %.2f; %s" % (tag(k), p, " | ".join("%s: %s" % (shown(x.hex()), values(by, "")) for x, by in sorted(st.items())))
+                                                    for k, p, st in s.snap_states], s.thin["snap"], "two states seen twice", s.thin["snap many"], SNAP_VALUES)
+    return out[1:]
+
+
+# -- the commands --------------------------------------------------------------
+def _archive(args) -> loader.Archive:
+    from .cli import analysis_days
+    return loader.Archive(days=analysis_days(args) if args.date or args.since else None)
+
+
+def _show(runs: loader.Archive, lines: list[str]) -> None:
+    print("\n".join(lines))
+    for p in runs.problems:
+        print(p)
+    if runs.unparsed:
+        worst = sorted(runs.unparsed_in.items(), key=lambda x: (-x[1], x[0]))
+        print("%d line(s) of the files read were not understood: %s%s" % (
+            runs.unparsed, ", ".join("%s %d" % x for x in worst[:3]), " and %d more file(s)" % (len(worst) - 3) if len(worst) > 3 else ""))
+    if runs.copies:
+        print("%d log(s) left out as copies: %s" % (len(runs.copies), ", ".join("%s/%s" % x for x in sorted(runs.copies)[:3])))
+
+
+def _max_age(args) -> None:
+    if args.max_age is not None and args.max_age <= 0:
+        raise SystemExit("--max-age is a number of seconds above 0")
+
+
+def cmd_pair(args) -> None:
+    sigs = decode.load()
+    a, b = ref_of(args.a, sigs), ref_of(args.b, sigs)
+    if a.key == b.key:
+        raise SystemExit("a and b are the same DID: they are always read together")
+    _max_age(args)
+    runs = _archive(args)
+    for r in (a, b):
+        need_number(runs, r)
+    _show(runs, pair_report(runs, a, b, args.max_age))
+
+
+def cmd_copies(args) -> None:
+    sigs = decode.load()
+    ref = ref_of(args.ref, sigs)
+    runs = _archive(args)
+    need_bytes(ref, _replies(runs, ref))
+    _show(runs, copies_report(runs, ref, sigs, args.top))
+
+
+def cmd_findseries(args) -> None:
+    sigs = decode.load()
+    if (args.ref is None) == (args.values is None):
+        raise SystemExit("give a reference, an outside measure or --values FILE, one of them")
+    if args.least < 3 or args.distinct < 2 or not 0 < args.worst < 100:
+        raise SystemExit("--least is at least 3, --distinct at least 2, --worst a percentage")
+    _max_age(args)
+    runs = _archive(args)
+    skip = ""
+    notes: list[str] = []
+    unused: Callable[[], list[int]] = list
+    if args.values is not None:
+        try:
+            name = args.values
+            value, unused = file_series(args.values, args.max_age or crosscheck.OUTSIDE_MAX_AGE)
+        except OSError as e:
+            raise SystemExit("%s: %s" % (args.values, e.strerror))
+    elif sources.OUTSIDE_NAME.fullmatch(args.ref):
+        outside = runs.outside()
+        rows = outside.values
+        if args.ref in outside.mixed:
+            raise SystemExit("%s is given in more than one unit: not compared" % args.ref)
+        if outside.bad:
+            notes.append("%d line(s) of outside.jsonl could not be used" % outside.bad)
+        if args.ref not in rows:
+            raise SystemExit("; ".join(["no outside measure %s; there is %s" % (args.ref, ", ".join(sorted(rows)) or "none"), *notes]))
+        name, value = args.ref, standing_series(rows[args.ref], args.max_age or crosscheck.OUTSIDE_MAX_AGE)
+    else:
+        ref = ref_of(args.ref, sigs)
+        need_number(runs, ref)
+        name, skip, value = ref.text, ref.key, ref_series(runs, ref, args.max_age or 60)
+    found = find_series(runs, value, skip, args.least, args.distinct, args.worst / 100)
+    if left := unused():
+        notes.append("%d line(s) of the file were used for no snapshot: %s%s" % (len(left), ", ".join(map(str, left[:10])), ", ..." if len(left) > 10 else ""))
+    _show(runs, series_report(name, found, sigs, args.top, args.least, args.distinct, args.worst / 100) + notes)
+
+
+def cmd_refsweep(args) -> None:
+    sigs = decode.load()
+    refs = list({r.text: r for r in (ref_of(x, sigs) for x in args.refs)}.values())
+    runs = _archive(args)
+    kinds = {r.text for r in refs}
+    _show(runs, sweep_report(sweep(runs, refs, kinds if args.state else frozenset(), kinds if args.number else frozenset()), sigs, args.top))  # type: ignore[arg-type]
+
+
+def add_commands(sub) -> None:
+    def add(name: str, fn: Callable, text: str):
+        s = sub.add_parser(name, help=text + " (offline)")
+        s.add_argument("--date", help="only this run day")
+        s.add_argument("--since", help="only run days from this one on")
+        s.set_defaults(fn=fn)
+        return s
+    what = "a signal id (id@MODULE), MOD:DID or MOD:DID@byte+bytes"
+    s = add("pair", cmd_pair, "two readings paired by polling pass, with the line through them")
+    s.add_argument("a", help=what)
+    s.add_argument("b", help=what)
+    s.add_argument("--max-age", type=float, help="seconds apart within a pass at most (default: one pass, at least %g)" % crosscheck.DEFAULT_MAX_AGE)
+    s = add("copies", cmd_copies, "other DIDs that hold the same bytes as a reading")
+    s.add_argument("ref", help=what)
+    s.add_argument("--top", type=int, default=40, help="lines shown (default %(default)s)")
+    s = add("findseries", cmd_findseries, "every place in the snapshots that follows a reading, an outside measure or values from a file")
+    s.add_argument("ref", nargs="?", help=what + ", or an outside measure such as app.odometer")
+    s.add_argument("--values", metavar="FILE", help="lines of TIME NUMBER or SNAPSHOT-NAME NUMBER")
+    s.add_argument("--max-age", type=float, help="seconds between a snapshot and the value taken for it (default 60 for a reading, 3600 for the others)")
+    s.add_argument("--least", type=int, default=LEAST, help="snapshots needed (default %(default)s)")
+    s.add_argument("--distinct", type=int, default=DISTINCT, help="different values needed (default %(default)s)")
+    s.add_argument("--worst", type=float, default=100 * WORST, help="largest error in %% of the series' range (default %(default)g)")
+    s.add_argument("--top", type=int, default=40, help="DIDs shown (default %(default)s)")
+    s = add("refsweep", cmd_refsweep, "what changes with a reading, follows it or tells its states apart, over all runs")
+    s.add_argument("refs", nargs="+", help=what)
+    kind = s.add_mutually_exclusive_group()
+    kind.add_argument("--state", action="store_true", help="take the references as states (default: those with at most %d values)" % FEW)
+    kind.add_argument("--number", action="store_true", help="take them as numbers")
+    s.add_argument("--top", type=int, default=40, help="lines shown per section (default %(default)s)")

@@ -25,10 +25,10 @@ When they do apply, they replace the contributor rules. The shared rules in `AGE
   same pass; never ship or report it as "not checked yet".
 - Reference sweep before publishing (owner 2026-12-20): every push to `main` republishes the public site, so before any
   release and before any push that adds a signal or changes one's grade or meaning, take each such signal (new or
-  changed C, and new P) as a reference and sweep all of `runs/` for what it explains: other DIDs that change with it
-  (co-change against base rate, ±2 s or the same pass), numeric DIDs whose level follows it (rank correlation, watches
-  and snapshots), DIDs whose values split by its states (`./p4 timein`), and what the reference itself did across
-  earlier drives, charges and days. Check each hit against the raw lines and the catalogue, grade it under the Evidence
+  changed C, and new P) as a reference and sweep all of `runs/` for what it explains with `./p4 refsweep REFERENCE...`: other
+  DIDs that change with it (co-change against base rate, ±2 s or the same pass), numeric DIDs whose level follows it (rank
+  correlation, watches and snapshots), DIDs whose values split by its states, and what the reference itself did across
+  earlier drives, charges and days. Follow a hit up with `./p4 pair`, `copies`, `findseries` and `timein`. Check each hit against the raw lines and the catalogue, grade it under the Evidence
   rules (a log correlation is a lead, or P with repeated clean steps against a C reference; never C without marked
   actions), and put what it finds into the same push or release. Keep the scripts and output in
   `local/analysis/sweep-<day>/`, run as part of the one analysis script (New runs). Skip it only for pushes that change no signal (code, wording, tests).
@@ -139,7 +139,7 @@ When they do apply, they replace the contributor rules. The shared rules in `AGE
   `frames.py`, `dids2.py`, `wheel.py`). Report the sends per sensor, the DIDs compared and any match, or that there was no radio data. The files hold
   sensor IDs: `local/` only, never printed or published.
   To save tokens (owner 2026-12-20), steps (1)-(3) and the reference sweep run as one script that writes a short
-  report of hits: reuse and extend the latest `local/analysis/` script rather than writing a new one each time, read
+  report of hits: call the commands (`./p4 refsweep`, `pair`, `copies`, `findseries`) or `p4doip.loader` from it rather than parsing logs again, read
   the report once, and open raw `runs/` lines only for the hits being graded.
 - Open questions before grading or release: before writing "not tested", "unknown" or "whether ... is not known" into
   `catalogue/`, `docs/` or `DISCOVERIES.md`, and again before `scripts/release.sh`, check whether DIDs already in `runs/` (or

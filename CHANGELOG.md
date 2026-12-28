@@ -3,6 +3,16 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-28 - The repeated analyses as commands
+
+- New offline commands `./p4 pair`, `./p4 copies`, `./p4 findseries` and `./p4 refsweep` (`tool/p4doip/relate.py`), in place of scripts written anew for each analysis. They say how much of their input could not be judged or used.
+- Compared with the past scripts on the same frozen runs:
+  - `pair`: the same 31, 47 and 40 snapshot pairs and ratios, plus 203 and 38 watch passes the old script could not read.
+  - `copies`: the same three copies of the cell charge readings, equal in the same 35 of 47 snapshots.
+  - `findseries`: 187 of 192 old hits; the other five lie just over the limit now that the error is taken against the range of the series.
+  - `refsweep`, changes in common: the counts are the same, but 180 of 245 old hits are dropped. They lay just over the limit of five times the expected number, which is now about 1.3 times larger because the other DID's place later in the same pass counts too. 21 are new, read in the same pass more than 2 s apart, such as the odometer copies on `1675` and `1676`.
+  - `refsweep`, rank correlations: passes and snapshots are judged apart, and in snapshots a DID needs six different values (764 dropped).
+
 ## 2026-12-28 - One loader for watch logs, snapshots, scans and marks
 
 - `tool/p4doip/loader.py`: `loader.Archive` gives every analysis the same readings: failed reads end a value, nothing is carried over a new watch or through time without polling, bare stamps roll over at midnight, noisy lines count, private DIDs are dropped, a copy of a log counts once. In logs with pass lines a resumed watch is known again at its first pass line, and two readings are paired pass by pass. Built on `analysis.readings` and `sources.Runs`. One fixture per case in `tool/tests/data/loader/`. On all watch logs (1,599) it gives the same readings and polling times as the readers of `crosscheck`, and the same values as the files for all snapshots.
