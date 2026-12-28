@@ -1,5 +1,7 @@
 # Lines scripts/announce.sh can speak, one per line. After a change run scripts/announce-render.sh.
 # Keep them short. Never a VIN, serial, place or reading.
+# A leading "!" marks a line that asks the driver to do something: two chimes, the group, then the task. Callers leave the "!" out.
+# Take the task out here and in the caller when it is no longer needed.
 Announcements are working.
 Recording started.
 Recording stopped.
@@ -33,6 +35,7 @@ New software found. Reading the fault codes.
 # Watch groups by name: local/unattended/powerbutton.sh and run.sh say these when a group starts.
 Recording started. Key, doors, gear and cooling group.
 Power limit group. Battery power, motor speed and brakes.
+! Power limit group. Battery power, motor speed and brakes. Where it is safe, do full pulls and firm stops.
 Pulls finished. Key, doors, gear and cooling group.
 Power group. Pedal, current and motor speed.
 Battery and body group.
@@ -49,6 +52,7 @@ Pressure group. Brake pressure and pedal.
 Motion group. Turning and acceleration.
 Rain group. Wipers and rain sensor.
 Cooling group. Loops and battery temperature.
+! Cooling group. Loops and battery temperature. After two minutes, turn climate off until the next announcement.
 Axle group A. Acceleration.
 Axle group B. Steering and turning.
 Rear motor group.

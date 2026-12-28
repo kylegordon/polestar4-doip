@@ -106,7 +106,7 @@ play() {  # play LINE: T0 = start, T1 = end
   local err rc
   heard || return 1
   T0=$(now_ms)
-  err=$(timeout -k 1 12 "${PLAYER[@]}" "$WAV/$(slug "$1").wav" 2>&1 9>&- </dev/null); rc=$?
+  err=$(P4_PLAYER_SECS=11 timeout -k 1 12 "${PLAYER[@]}" "$WAV/$(slug "$1").wav" 2>&1 9>&- </dev/null); rc=$?
   T1=$(now_ms)
   # A player that fell back to another speaker says the line late: then count back from its end.
   ((rc == 0 && T1 - T0 > $(wav_ms "$1") + 1500)) && { note "sound started late: took $((T1 - T0)) ms: $1"; T0=$((T1 - $(wav_ms "$1"))); }
@@ -221,7 +221,7 @@ await() {  # await STEP END_MS|"" : wait for the change, "ready" or the end. WHY
 }
 until_ms() { while (($(now_ms) < $1)); do orders || return 1; sleep 0.05; done; orders; }
 
-say_late() { exec 9>>"$LOCK"; flock -w 15 9 && play "$1"; local rc=$?; exec 9>&-; return $rc; }
+say_late() { exec 9>>"$LOCK"; flock -w 35 9 && play "$1"; local rc=$?; exec 9>&-; return $rc; }
 step() {  # 0 done, 1 cut by an order, 2 not heard
   local i=$1 t EARLY=0 WHY
   GO=0
@@ -237,7 +237,7 @@ step() {  # 0 done, 1 cut by an order, 2 not heard
     ((LOST)) && { note "the watch has lost the car"; return 2; }
   done
   exec 9>>"$LOCK" || return 2
-  flock -w 15 9 || { note "another voice kept the sound"; return 2; }
+  flock -w 35 9 || { note "another voice kept the sound"; return 2; }
   note "prompt $(name "$i")"
   play "${SAY[$i]}" || return 2
   if [[ -z ${HOLD[$i]} ]]; then

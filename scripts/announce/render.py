@@ -1,5 +1,7 @@
 """Render scripts/announce/phrases.txt to sound files: a rising two-note chime, a pause, then the line.
 
+A line that starts with "!" asks the driver to do something: it gets the chime twice.
+
 Runs in the container of scripts/announce-render.sh: render.py PHRASES MODEL OUT_DIR
 The chime is made from sine tones here, so it carries no licence.
 """
@@ -10,8 +12,9 @@ import wave
 
 LEAD = 0.0     # seconds of silence first; raise it if the output cuts off the start of the chime
 PAUSE = 0.35   # seconds between chime and speech
+GAP = 0.15     # seconds between the two chimes of a task
 LOUDNESS = 0.08
-MAX_SECS = 8   # announce.sh stops a player after 10 s
+MAX_SECS = 12  # car-player.sh stops a sound after 14 s, announce.sh stops the player after 15 s
 
 
 def slug(text):
@@ -33,6 +36,11 @@ def read_phrases(path):
     if not seen:
         raise SystemExit("no phrases in %s" % path)
     return seen
+
+
+def chimes_and_words(line):
+    """2 chimes for a task ("! Turn climate off."), 1 for any other line, and the words to say."""
+    return (2 if line.startswith("!") else 1), line.lstrip("! ")
 
 
 def main(phrases, model, out):
@@ -80,10 +88,12 @@ def main(phrases, model, out):
     folder = pathlib.Path(out)
     folder.mkdir(parents=True, exist_ok=True)
     for name, text in names.items():
+        count, text = chimes_and_words(text)
+        chimes = [chime] + [silence(GAP), chime] * (count - 1)
         speech = np.concatenate([c.audio_float_array for c in voice.synthesize(text)]).astype(float)
         if len(speech) < 0.3 * rate or not np.isfinite(speech).all() or abs(speech).max() < 0.01:
             raise SystemExit("the voice made no speech for: %r" % text)
-        x = np.concatenate([silence(LEAD), chime, silence(PAUSE), level(speech)])
+        x = np.concatenate([silence(LEAD), *chimes, silence(PAUSE), level(speech)])
         x *= min(1, 0.95 / abs(x).max())
         if len(x) / rate > MAX_SECS:
             raise SystemExit("longer than %d s: %r" % (MAX_SECS, text))

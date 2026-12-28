@@ -3,6 +3,12 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-28 - Two chimes when the driver has something to do
+
+- `scripts/announce/phrases.txt`: a leading `!` marks a line that asks for an action. It gets two chimes, then the group, then the task. First two: the cooling group (climate off) and the power limit group (pulls and firm stops).
+- `scripts/announce.sh`: such a line waits up to 20 s for one already playing; other lines are still dropped. Its log says when the car player fell back to the laptop speaker. Recordings may now last 12 s.
+- `scripts/prompts.sh`: waits up to 35 s for another voice (was 15 s), and sets its own limit on the shared car player.
+
 ## 2026-12-28 - Wiper button is on the lighting stalk
 
 - `docs/findings.md`: the `1633` note no longer puts the wiper button on the gear stalk.

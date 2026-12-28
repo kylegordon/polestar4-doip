@@ -1,6 +1,7 @@
 import importlib.util
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import time
@@ -107,10 +108,39 @@ def test_a_slow_player_does_not_hold_the_caller_and_a_second_line_is_dropped(box
     assert box.played.read_text().count("\n") == 1
 
 
+def test_a_task_gets_two_chimes_and_the_mark_is_not_spoken():
+    assert render.chimes_and_words("! Turn climate off.") == (2, "Turn climate off.")
+    assert render.chimes_and_words("Scan done.") == (1, "Scan done.")
+    assert not re.search(r"^\s+!", PHRASES.read_text(), re.M)  # announce.sh looks for the mark at the start of the line
+
+
+def test_a_task_for_the_driver_waits_for_the_line_before(box):
+    box.phrases.write_text("%s\n! Turn climate off.\n" % LINE)
+    (box.dir / "wav" / "turn-climate-off.wav").write_bytes(b"x")
+    play = box.player("sleep 1\n")
+    box.say(LINE, play=play)
+    wait_for(box.played, "wav")
+    assert box.say("Turn climate off.", play=play) < 0.9
+    log = wait_for(box.log, "done: turn-climate-off")
+    assert log.index("done: fast-watch-running") < log.index("playing: turn-climate-off")
+
+
+def test_a_task_gives_up_on_a_line_that_never_ends(box):
+    box.phrases.write_text("%s\n! Turn climate off.\n" % LINE)
+    (box.dir / "wav" / "turn-climate-off.wav").write_bytes(b"x")
+    box.script.write_text(box.script.read_text().replace("\nTASK_WAIT=20\n", "\nTASK_WAIT=1\n"))
+    box.say(LINE, play=box.player("sleep 4\n"))
+    wait_for(box.played, "wav")
+    box.say("Turn climate off.")
+    wait_for(box.log, "another is playing: turn-climate-off")
+
+
 def test_a_hung_player_is_stopped_and_the_next_line_plays(box):
     text = box.script.read_text()
-    assert "\nMAX_SECS=10\n" in text and render.MAX_SECS < 10
-    box.script.write_text(text.replace("\nMAX_SECS=10\n", "\nMAX_SECS=1\n"))
+    assert "\nMAX_SECS=15\n" in text and "\nTASK_WAIT=20\n" in text
+    player = int(re.search(r"P4_PLAYER_SECS:-(\d+)", (ROOT / "scripts" / "prompts" / "car-player.sh").read_text()).group(1))
+    assert render.MAX_SECS < player < 15
+    box.script.write_text(text.replace("\nMAX_SECS=15\n", "\nMAX_SECS=1\n"))
     box.say(LINE, play=box.player("exec sleep 30\n"))
     wait_for(box.log, "player exit 124")
     time.sleep(0.2)  # the lock goes when the first call exits, just after it logs
@@ -136,6 +166,11 @@ def test_a_failing_or_missing_player_is_logged(box, play, message):
     fail = box.player("printf 'device\\nbusy\\n' >&2\nexit 1\n")
     box.say(LINE, play=fail if play == "fail" else play)
     assert wait_for(box.log, message).count("\n") == 2
+
+
+def test_what_a_player_says_is_logged_when_it_works_too(box):
+    box.say(LINE, play=box.player("echo laptop speaker >&2\n"))
+    wait_for(box.log, "done: fast-watch-running (player: laptop speaker)")
 
 
 def test_a_lock_that_cannot_be_opened_is_logged(box):
@@ -175,7 +210,8 @@ def test_both_scripts_name_a_line_the_same(box, line):
 def test_every_phrase_is_short_and_reaches_its_own_recording(box):
     shutil.copy(PHRASES, box.phrases)
     for name, line in render.read_phrases(PHRASES).items():
-        assert len(line) <= 60, line
+        assert len(line) <= (115 if line.startswith("!") else 60), line
+        line = line.lstrip("! ")
         if name != "fast-watch-running":
             box.say(line)
             wait_for(box.log, "no recording: %s\n" % name)
