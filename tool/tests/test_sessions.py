@@ -908,3 +908,333 @@ def test_xscan_marks_suspects_when_the_silenced_module_is_the_gateway_itself(p4,
     assert "D902" in [r["did"] for r in ext_records(root) if r.get("status") == "suspect"]
     sim.silent.clear()
     sim.session[0x1212] = 1
+
+
+# -- xscan --snapshot-check and --twin (scan ladder rung X2) --------------------------------------------
+def test_xscan_refuses_a_module_without_fault_code_service_as_before(p4, sim):
+    sim.no_dtc_service.add(0x1212)
+    with pytest.raises(SystemExit, match="stored fault codes of 1212 could not be read first"):
+        p4("xscan", "1212", "--ranges", "D900-D905")
+    assert session_requests(sim) == []
+
+
+@pytest.mark.parametrize("knob", ["no_dtc_service", "stored_silent"])
+def test_xscan_snapshot_check_stands_in_where_the_fault_codes_cannot_be_read(p4, root, sim, knob):
+    getattr(sim, knob).add(0x1212)
+    p4("scan", "1212", "--ranges", "D900-D905,DD0A")
+    out = p4("xscan", "1212", "--ranges", "D900-D905", "--timeout", "0.05", "--snapshot-check")
+    assert session_requests(sim) == [(0x1212, "1003"), (0x1212, "1001")]
+    assert "snapshot check in place of the fault code lists: 3 DIDs the same" in out
+    recs = ext_records(root)
+    assert recs[0]["snapshot_before"] == {"D900": "aa", "D905": "cc", "DD0A": "0d"}
+    after = [r for r in recs if r.get("event") == "snapshot-after"]
+    assert len(after) == 1 and after[0]["values"] == recs[0]["snapshot_before"]
+    # the snapshot is of the default session: taken before 10 03 and after 10 01
+    seen = [(tgt, uds.hex()) for tgt, uds in sim.seen]
+    enter, leave = seen.index((0x1212, "1003")), seen.index((0x1212, "1001"))
+    assert seen[:enter].count((0x1212, "22dd0a")) >= 2 and (0x1212, "22dd0a") in seen[leave:]
+
+
+def test_xscan_snapshot_check_needs_known_dids(p4, sim):
+    sim.no_dtc_service.add(0x1212)
+    with pytest.raises(SystemExit, match="needs DIDs 1212 is known to answer"):
+        p4("xscan", "1212", "--ranges", "D900-D905", "--snapshot-check")
+    assert sim.seen == []
+
+
+def test_xscan_snapshot_check_refuses_if_too_few_dids_answer_to_stand_in(p4, sim):
+    sim.no_dtc_service.add(0x1212)
+    p4("scan", "1212", "--ranges", "D900-D905,DD0A")
+    sim.ignore.update({(0x1212, 0xD900), (0x1212, 0xD905)})
+    with pytest.raises(SystemExit, match="only 1 of its 3 known DIDs answered, too few to stand in"):
+        p4("xscan", "1212", "--ranges", "D901-D904", "--snapshot-check")
+    assert session_requests(sim) == []
+
+
+def test_xscan_snapshot_check_stops_on_a_changed_value_that_never_changed_before(p4, root, sim, capsys):
+    sim.no_dtc_service.add(0x1212)
+    sim.script[(0x1212, 0xD905)] = ["cc", "cc", "cc", "dd"]  # the scan, the snapshot before, the xscan read, the snapshot after
+    p4("scan", "1212", "--ranges", "D900-D905,DD0A")
+    with pytest.raises(SystemExit, match="the scan finished, but: 1212 snapshot check: 1 DIDs that had only ever shown one value changed: D905"):
+        p4("xscan", "1212", "--ranges", "D900-D905", "--timeout", "0.05", "--snapshot-check")
+    assert sim.session[0x1212] == 1
+    assert "WARNING: 1212 snapshot check" in capsys.readouterr().err
+
+
+def test_xscan_snapshot_check_allows_a_value_that_changes_by_itself(p4, root, sim):
+    sim.no_dtc_service.add(0x1212)
+    sim.script[(0x1212, 0xD905)] = ["c0", "cc", "cc", "dd"]  # two values before the scan ever started: it changes by itself
+    sim.set(0x1212, 0xD906, "11")
+    p4("scan", "1212", "--ranges", "D900-D906,DD0A")
+    out = p4("xscan", "1212", "--ranges", "D900-D905", "--timeout", "0.05", "--snapshot-check")
+    assert "snapshot check in place of the fault code lists: 3 DIDs the same, 1 that change by themselves differ" in out
+
+
+def test_xscan_snapshot_check_needs_three_dids_that_read_the_same(p4, root, sim):
+    """Values that all change by themselves show nothing: the check has not been made."""
+    sim.no_dtc_service.add(0x1212)
+    sim.script[(0x1212, 0xD905)] = ["c0", "cc", "cc", "dd"]
+    p4("scan", "1212", "--ranges", "D900-D905,DD0A")
+    with pytest.raises(SystemExit, match="1212 snapshot check: only 2 DIDs read the same before and after, too few to stand in"):
+        p4("xscan", "1212", "--ranges", "D900-D905", "--timeout", "0.05", "--snapshot-check")
+    assert sim.session[0x1212] == 1
+
+
+def test_xscan_snapshot_leaves_out_identifier_dids(p4, root, sim):
+    sim.no_dtc_service.add(0x1212)
+    sim.set(0x1212, 0xF190, "57" * 17)
+    sim.set(0x1212, 0xF18C, "31" * 8)
+    p4("scan", "1212", "--ranges", "D900-D905,DD0A,F18C,F190")
+    sim.seen.clear()
+    p4("xscan", "1212", "--ranges", "D900-D905", "--timeout", "0.05", "--snapshot-check")
+    asked = [uds.hex() for tgt, uds in sim.seen if tgt == 0x1212]
+    assert "22f190" not in asked and "22f18c" not in asked
+    assert sorted([r for r in ext_records(root) if "snapshot_before" in r][0]["snapshot_before"]) == ["D900", "D905", "DD0A"]
+
+
+def test_xscan_snapshot_is_only_a_note_where_the_fault_codes_were_compared(p4, root, sim):
+    sim.script[(0x1212, 0xD905)] = ["cc", "cc", "cc", "dd"]
+    p4("scan", "1212", "--ranges", "D900-D905,DD0A")
+    out = p4("xscan", "1212", "--ranges", "D900-D905", "--timeout", "0.05", "--snapshot-check")
+    assert "fault codes unchanged; snapshot: 2 DIDs the same; 1 DIDs that had only ever shown one value changed: D905" in out
+
+
+def test_xscan_snapshot_verdict(root):
+    from p4doip.cli import xscan_snapshot_verdict
+    store.append_jsonl(store.scan_path(0x1212), {"t": store.stamp(), "tgt": "1212", "did": "D900", "status": "ok", "data": "a9"})
+    with open(os.path.join(store.run_dir(), "snap-x.json"), "w") as f:
+        f.write('{"t": "x", "values": {"1212:D902": "01", "1212:D903": "no response", "1A01:D905": "ff"}}')
+    before = {"D900": "aa", "D901": "bb", "D902": "02", "D903": "10", "D904": "no response", "D905": "cc", "D906": "01"}
+    after = {"D900": "ab", "D901": "bb", "D902": "03", "D903": "11", "D904": "20", "D905": "NRC 31"}
+    bad, note, same = xscan_snapshot_verdict(0x1212, before, after)
+    assert same == 1
+    assert bad == ["2 DIDs answered before the scan and not after: D905 (NRC 31) D906 (not read)",
+                   "1 DIDs that had only ever shown one value changed: D903"]
+    assert note == "1 DIDs the same, 2 that change by themselves differ"
+    assert xscan_snapshot_verdict(0x1212, {"D901": "bb"}, {"D901": "bb"}) == ([], "1 DIDs the same", 1)
+
+
+def test_xscan_twin_fault_codes_are_read_before_and_after(p4, root, sim):
+    p4("scan", "1212", "--ranges", "D900-D905,DD0A")
+    sim.stored[0x1A01] = [bytes.fromhex("d1234508")]
+    sim.no_dtc_service.add(0x1212)
+    out = p4("xscan", "1212", "--ranges", "D900-D905", "--timeout", "0.05", "--snapshot-check", "--twin", "1A01")
+    assert "snapshot check in place of the fault code lists: 3 DIDs the same; 1A01 fault codes unchanged" in out
+    seen = [(tgt, uds.hex()) for tgt, uds in sim.seen]
+    enter, leave = seen.index((0x1212, "1003")), seen.index((0x1212, "1001"))
+    assert (0x1A01, "1902ff") in seen[:enter] and (0x1A01, "1902ff") in seen[leave:]
+    assert not [1 for tgt, uds in seen[enter:leave] if tgt == 0x1A01], "the twin is only read outside the session"
+    recs = ext_records(root)
+    assert recs[0]["twin"] == "1A01" and recs[0]["twin_dtc_before"]["stored"].startswith("5902")
+    assert [r for r in recs if r.get("event") == "twin-dtc-after"][0]["twin_dtc_after"] == recs[0]["twin_dtc_before"]
+    # the twin's lists are not the scanned module's: the fault history reads every dtc_before and dtc_after of this file as 1212's
+    assert not [r for r in recs if r.get("event") == "twin-dtc-after" and "dtc_after" in r]
+    from p4doip import faults
+    twins = set(faults.records(bytes.fromhex(recs[0]["twin_dtc_before"]["stored"])))
+    mine = {c for r in faults.load(str(root)).reads.get("1212", []) for c in r.codes}
+    assert twins and not twins & mine, "the twin's codes are not filed under the scanned module"
+
+
+def test_xscan_twin_fault_code_change_is_a_problem(p4, root, sim, capsys):
+    real = sim._uds
+
+    def uds(addr, req):  # a code appears on the twin once the module has been asked into the session
+        if req == b"\x10\x03":
+            sim.stored[0x1A01] = [bytes.fromhex("d1234508"), bytes.fromhex("c0730009")]
+        return real(addr, req)
+    sim._uds = uds
+    with pytest.raises(SystemExit, match="1A01 .the other address of 1212. stored fault codes differ after the scan"):
+        p4("xscan", "1212", "--ranges", "D900-D905", "--timeout", "0.05", "--twin", "1A01")
+    assert session_requests(sim) == [(0x1212, "1003"), (0x1212, "1001")]
+
+
+def test_xscan_twin_must_give_its_fault_codes_first(p4, sim):
+    sim.stored_silent.add(0x1A01)
+    with pytest.raises(SystemExit, match="stored fault codes of 1A01 .the other address of 1212. could not be read first"):
+        p4("xscan", "1212", "--ranges", "D900-D905", "--twin", "1A01")
+    assert session_requests(sim) == []
+
+
+@pytest.mark.parametrize("twin, why", [("1212", "not 1212 again"), ("1FFF", "broadcast address")])
+def test_xscan_refuses_a_bad_twin_before_connecting(p4, sim, twin, why):
+    with pytest.raises(SystemExit, match=why):
+        p4("xscan", "1212", "--ranges", "D900-D905", "--twin", twin)
+    assert sim.seen == []
+
+
+def test_xscan_snapshot_check_never_reads_a_did_an_earlier_extended_scan_recorded_as_suspect(p4, root, sim):
+    sim.no_dtc_service.add(0x1212)
+    sim.set(0x1212, 0xD906, "11")
+    p4("scan", "1212", "--ranges", "D900-D906,DD0A")
+    store.append_jsonl(os.path.join(store.run_dir(), "ext-1212.jsonl"), {"t": store.stamp(), "tgt": "1212", "did": "D906", "status": "suspect"})
+    sim.seen.clear()
+    p4("xscan", "1212", "--ranges", "D900-D906", "--timeout", "0.05", "--snapshot-check")
+    assert session_requests(sim) == [(0x1212, "1003"), (0x1212, "1001")]
+    assert (0x1212, "22d906") not in [(tgt, uds.hex()) for tgt, uds in sim.seen]
+    head = [r for r in ext_records(root) if "snapshot_before" in r][0]
+    assert sorted(head["snapshot_before"]) == ["D900", "D905", "DD0A"]
+
+
+@pytest.mark.parametrize("known, ignored, said", [
+    # 3 or more, but under 3 in 4 (never three unanswered in a row, which would end the snapshot early)
+    ("D8F0-D8F1,D900-D907,DD0A,DE00", (0xD8F0, 0xD8F1, 0xD906, 0xD907, 0xDE00), "only 3 of its 8 known DIDs answered"),
+    ("D900-D905", (), "only 2 of its 2 known DIDs answered"),  # all of them, but under 3
+])
+def test_xscan_snapshot_check_needs_three_dids_and_three_in_four(p4, sim, known, ignored, said):
+    sim.no_dtc_service.add(0x1212)
+    for d in ignored:
+        sim.set(0x1212, d, "11")
+    p4("scan", "1212", "--ranges", known)
+    sim.ignore.update((0x1212, d) for d in ignored)
+    with pytest.raises(SystemExit, match=said + ", too few to stand in"):
+        p4("xscan", "1212", "--ranges", "D901-D904", "--snapshot-check")
+    assert session_requests(sim) == []
+
+
+def lose_the_list_in_the_session(sim, then=lambda: None):
+    real = sim._uds
+
+    def uds(addr, req):  # the stored list comes before the scan and no longer after
+        if req == b"\x10\x03":
+            sim.stored_silent.add(0x1212)
+            then()
+        return real(addr, req)
+    sim._uds = uds
+
+
+def test_xscan_fault_codes_lost_after_the_scan_stay_a_problem_without_the_snapshot_check(p4, sim):
+    lose_the_list_in_the_session(sim)
+    with pytest.raises(SystemExit, match="1212 stored fault codes could not be compared .before: read, after: "):
+        p4("xscan", "1212", "--ranges", "D900-D905", "--timeout", "0.05")
+
+
+def test_xscan_fault_codes_lost_after_the_scan_are_a_problem_with_the_snapshot_check_too(p4, sim, capsys):
+    """The snapshot stands in only where the list did not come before the scan."""
+    p4("scan", "1212", "--ranges", "D900-D905,DD0A")
+    lose_the_list_in_the_session(sim)
+    with pytest.raises(SystemExit, match="1212 stored fault codes could not be compared .before: read, after: "):
+        p4("xscan", "1212", "--ranges", "D900-D905", "--timeout", "0.05", "--snapshot-check")
+    out = capsys.readouterr().out
+    assert "1212: checks on leaving: snapshot: 3 DIDs the same" in out and "fault codes unchanged" not in out
+    assert "in place of the fault code lists" not in out
+
+
+def test_xscan_snapshot_check_stops_when_dids_no_longer_answer(p4, sim, capsys):
+    sim.no_dtc_service.add(0x1212)
+    p4("scan", "1212", "--ranges", "D900-D905,DD0A")
+    real = sim._uds
+
+    def uds(addr, req):
+        if req == b"\x10\x03":
+            sim.ignore.update({(0x1212, 0xD900), (0x1212, 0xDD0A)})
+        return real(addr, req)
+    sim._uds = uds
+    with pytest.raises(SystemExit, match="1212 snapshot check: 2 DIDs answered before the scan and not after: D900 .* DD0A"):
+        p4("xscan", "1212", "--ranges", "D901-D905", "--timeout", "0.05", "--snapshot-check")
+    assert session_requests(sim) == [(0x1212, "1003"), (0x1212, "1001")] and sim.session[0x1212] == 1
+    assert "1212: checks on leaving: none passed" in capsys.readouterr().out
+
+
+def test_xscan_says_what_it_checked_on_leaving_even_when_it_ends_on_a_problem(p4, sim, capsys):
+    """The job on the car reads this line: a scan that ends on the twin's list has still made its snapshot check."""
+    sim.no_dtc_service.add(0x1212)
+    p4("scan", "1212", "--ranges", "D900-D905,DD0A")
+    real = sim._uds
+
+    def uds(addr, req):
+        if req == b"\x10\x03":
+            sim.stored[0x1A01] = [bytes.fromhex("d1234508"), bytes.fromhex("c0730009")]
+        return real(addr, req)
+    sim._uds = uds
+    with pytest.raises(SystemExit, match="1A01 .the other address of 1212. stored fault codes differ after the scan"):
+        p4("xscan", "1212", "--ranges", "D900-D905", "--timeout", "0.05", "--snapshot-check", "--twin", "1A01")
+    out = capsys.readouterr().out
+    assert "1212: checks on leaving: snapshot check in place of the fault code lists: 3 DIDs the same\n" in out
+
+
+def test_xscan_twin_fault_codes_lost_after_the_scan_are_a_problem(p4, sim, capsys):
+    real = sim._uds
+
+    def uds(addr, req):
+        if req == b"\x10\x03":
+            sim.stored_silent.add(0x1A01)
+        return real(addr, req)
+    sim._uds = uds
+    with pytest.raises(SystemExit, match="1A01 .the other address of 1212. stored fault codes could not be compared"):
+        p4("xscan", "1212", "--ranges", "D900-D905", "--timeout", "0.05", "--twin", "1A01")
+    assert session_requests(sim) == [(0x1212, "1003"), (0x1212, "1001")]
+    assert "1A01 fault codes unchanged" not in capsys.readouterr().out
+
+
+def test_xscan_snapshot_dids_that_no_longer_answer_are_a_problem_even_where_the_fault_codes_compared(p4, sim):
+    p4("scan", "1212", "--ranges", "D900-D905,DD0A")
+    real = sim._uds
+
+    def uds(addr, req):
+        if req == b"\x10\x03":
+            sim.ignore.update({(0x1212, 0xD900), (0x1212, 0xDD0A)})
+        return real(addr, req)
+    sim._uds = uds
+    with pytest.raises(SystemExit, match="1212 snapshot check: 2 DIDs answered before the scan and not after: D900 .* DD0A"):
+        p4("xscan", "1212", "--ranges", "D901-D905", "--timeout", "0.05", "--snapshot-check")
+
+
+def test_xscan_snapshot_check_does_not_hide_a_supported_list_lost_after_the_scan(p4, sim):
+    """The stored list never comes, so the snapshot stands in; the supported list came before and not after."""
+    sim.stored_silent.add(0x1212)
+    sim.supported[0x1212] = [bytes.fromhex("d1234508")]
+    p4("scan", "1212", "--ranges", "D900-D905,DD0A")
+    real = sim._uds
+
+    def uds(addr, req):
+        if req == b"\x10\x03":
+            sim.no_dtc_service.add(0x1212)
+        return real(addr, req)
+    sim._uds = uds
+    with pytest.raises(SystemExit, match="1212 supported fault codes could not be compared .before: read, after: NRC 11"):
+        p4("xscan", "1212", "--ranges", "D900-D905", "--timeout", "0.05", "--snapshot-check")
+
+
+def test_xscan_snapshot_leaves_out_position_dids(p4, root, sim, monkeypatch):
+    from p4doip import privacy
+    monkeypatch.setattr(privacy, "PRIVATE_KEYS", set(privacy.PRIVATE_KEYS) | {"1212:D906"})
+    sim.no_dtc_service.add(0x1212)
+    sim.set(0x1212, 0xD906, "11")
+    p4("scan", "1212", "--ranges", "D900-D906,DD0A")
+    sim.seen.clear()
+    p4("xscan", "1212", "--ranges", "D900-D905", "--timeout", "0.05", "--snapshot-check")
+    assert (0x1212, "22d906") not in [(tgt, uds.hex()) for tgt, uds in sim.seen]
+    assert sorted([r for r in ext_records(root) if "snapshot_before" in r][0]["snapshot_before"]) == ["D900", "D905", "DD0A"]
+
+
+def test_xscan_after_snapshot_gives_way_to_a_stop(p4, root, sim, monkeypatch):
+    """Stopped (the container has 30 s to end): the after-snapshot reads only a few DIDs and compares only those."""
+    from p4doip import cli
+    monkeypatch.setattr(cli, "XSCAN_SNAP_HURRY", 3)
+    sim.no_dtc_service.add(0x1212)
+    for d in (0xD906, 0xD907):
+        sim.set(0x1212, d, "11")
+    p4("scan", "1212", "--ranges", "D900-D907,DD0A")
+    real = cli.Link.do
+
+    def do(self, name, *a, **k):  # the stop arrives while the scan is leaving the session
+        if name == "session" and a[1:] == (False,):
+            self.hurry = True
+        return real(self, name, *a, **k)
+    monkeypatch.setattr(cli.Link, "do", do)
+    out = p4("xscan", "1212", "--ranges", "D900-D905", "--timeout", "0.05", "--snapshot-check")
+    after = [r for r in ext_records(root) if r.get("event") == "snapshot-after"][0]
+    assert list(after["values"]) == ["D900", "D905", "D906"] and after["of"] == 5
+    assert "3 DIDs the same (the first 3 of 5: the scan was stopped)" in out
+
+
+def test_xscan_refuses_when_the_module_goes_silent_in_the_snapshot_before(p4, root, sim):
+    """Its list came, so the too-few-answered rule does not apply: three known DIDs in a row unanswered still stop it."""
+    for d in (0xD906, 0xD907, 0xD908):
+        sim.set(0x1212, d, "11")
+    p4("scan", "1212", "--ranges", "D900-D908,DD0A")
+    sim.ignore |= {(0x1212, 0xD906), (0x1212, 0xD907), (0x1212, 0xD908)}
+    sim.seen.clear()
+    with pytest.raises(SystemExit, match="refusing: 1212 left three of its known DIDs in a row unanswered"):
+        p4("xscan", "1212", "--ranges", "D900-D905", "--timeout", "0.05", "--snapshot-check")
+    assert session_requests(sim) == [], "no session request"

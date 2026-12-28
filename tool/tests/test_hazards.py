@@ -4,7 +4,7 @@ import os
 import pytest
 
 from p4doip import hazards
-from p4doip.client import CautionedRead, DoIP, caution_reason
+from p4doip.client import BlockedRead, CautionedRead, DoIP, caution_reason
 
 from conftest import REPO
 
@@ -87,6 +87,39 @@ def test_client_refuses_a_caution_read_unless_allowed(sim, monkeypatch):
         assert not [u for _, u in sim.seen if u == b"\x22\xd1\x10"]
         c.allow_caution = True
         assert c.read_did(0x1251, 0xD110).status in ("ok", "nrc")
+
+
+def test_client_refuses_a_caution_scaling_read_unless_allowed(sim, monkeypatch):
+    """A hazard is on the DID, whichever read service asks about it: service 24 as service 22."""
+    monkeypatch.setenv("P4_ROOT", REPO)
+    hazards.clear_cache()
+    with DoIP("127.0.0.1", sim.port) as c:
+        with pytest.raises(CautionedRead):
+            c.read_scaling(0x1251, 0xD110)
+        assert sim.seen == []
+        c.allow_caution = True
+        assert c.read_scaling(0x1251, 0xD110).status == "nrc"
+        assert [u.hex() for _, u in sim.seen] == ["24d110"]
+
+
+def test_hazards_from_the_file_cover_scaling_reads(sim, root, monkeypatch):
+    monkeypatch.setenv("P4_ROOT", str(root))
+    write_hazards(root, '- {module: "1601", did: "E37B", action: block, why: "test"}\n'
+                        '- {module: "1601", did: "2B15", action: caution, why: "test"}\n')
+    with DoIP("127.0.0.1", sim.port) as c:
+        with pytest.raises(BlockedRead):
+            c.read_scaling(0x1601, 0xE37B)
+        with pytest.raises(BlockedRead):
+            c.request_all(0x1FFF, bytes.fromhex("24e37b"), window=0.1)  # a broadcast would reach the module
+        with pytest.raises(CautionedRead):
+            c.read_scaling(0x1601, 0x2B15)
+        with pytest.raises(CautionedRead):
+            c.request_all(0x1FFF, bytes.fromhex("242b15"), window=0.1)
+        assert sim.seen == []
+        assert c.read_scaling(0x1635, 0xE37B).status == "nrc"  # the same DID on another module is not covered
+        c.allow_caution = True
+        with pytest.raises(BlockedRead):  # --allow-caution never lifts a block
+            c.read_scaling(0x1601, 0xE37B)
 
 
 def test_ee14_is_built_in_so_a_missing_file_still_blocks_it(tmp_path):

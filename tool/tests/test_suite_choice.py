@@ -435,6 +435,22 @@ def test_wide_1301_reads_shorten_the_watches_and_end_after_three_passes() -> Non
     assert not [x for _, x in run("flag mobw on", "set MOBW_N 2", gate(0, "40"), gate(300)) if x.endswith("end")]
 
 
+def test_wide_1301_reads_end_only_when_the_same_four_miss_twice_running() -> None:
+    """Scan ladder rung D: one missed answer asks the same four again; a second miss of the same four ends the reads."""
+    def rule(*calls: str) -> list[str]:
+        return bash("; ".join(f"{c}; echo $?" if c.startswith("mobw_missed") else c for c in calls)).stdout.split()
+    a, b = "mobw_missed 'D05B D365 D91E D940'", "mobw_missed 'D943 D9FD D9FE D230'"
+    assert rule(a) == ["0"]                                 # a first miss: ask again
+    assert rule(a, a) == ["0", "1"]                         # the same four twice running: end
+    assert rule(a, "mobw_answered", a) == ["0", "0"]        # answered in between: a first miss again
+    assert rule(a, b, a) == ["0", "0", "0"]                 # another four in between is not "the same four twice running"
+    assert rule(a, a, a) == ["0", "1", "0"]                 # after an end the count starts again
+    assert rule(b, b) == ["0", "1"]
+    none = "mobw_missed ''"
+    assert rule(none, none) == ["0", "0"]                   # no DIDs named: never "the same four"
+    assert rule(a, none, a) == ["0", "0", "1"]              # and it does not stand between two misses of the same four
+
+
 def test_1301_is_refused_in_suites_and_its_two_hazards_in_the_slow_reads() -> None:
     assert bash("suites_ok 1601:E450 1012").returncode == 0
     assert bash("suites_ok 1601:E450 1301:EE00").returncode != 0 and bash("suites_ok 1301").returncode != 0

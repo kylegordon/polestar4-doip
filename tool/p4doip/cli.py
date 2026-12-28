@@ -19,7 +19,7 @@ from typing import Callable, NoReturn
 
 import yaml
 
-from . import __version__, analysis, decode, faults, hazards, identity, relate, sessions, store, survey
+from . import __version__, analysis, decode, doipudp, faults, hazards, identity, relate, sessions, store, survey
 from .client import (NACK_UNKNOWN_TARGET, ActivationRefused, BlockedRead, CautionedRead, ConnectionLost, DoIP, FunctionalTarget,
                      Result, blocked_reason, caution_reason, is_functional, is_transient, nrc_name, split_reply)
 from .privacy import MASKED_DIDS  # noqa: F401 - re-exported (see below)
@@ -501,6 +501,8 @@ XSCAN_MAX_LOSSES = 3        # times the session may be found lost and entered ag
 XSCAN_SILENT = 5            # unanswered reads in a row before the module is checked
 XSCAN_PARK_S = 10.0         # longest the scan reads on without checking that the car is still in Park
 XSCAN_STOPS = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)  # docker stop, Ctrl-C, a closed terminal
+XSCAN_SNAP_MIN = 3          # --snapshot-check: fewer answered DIDs than this cannot stand in for the fault code list
+XSCAN_SNAP_HURRY = 100      # --snapshot-check: DIDs read after a scan that was stopped (the container has 30 s to end)
 
 
 def xscan_path(target: int) -> str:
@@ -514,9 +516,18 @@ def cmd_xscan(args):
     Order: the car must read Park and the module must report the default session; its fault codes are saved;
     10 03 is sent and the session DID must then read 03; DIDs are read in blocks, and a block is kept only if
     the session DID still reads 03 after it; at the end, and on any stop, 10 01 is sent and the fault codes are
-    read again and compared. Results go to runs/<date>/ext-<TGT>.jsonl."""
+    read again and compared. Results go to runs/<date>/ext-<TGT>.jsonl.
+
+    --snapshot-check: also read every DID the module is known to answer, before and after. Where its stored fault
+    code list did not come before the scan (no service 19, a list too long, no answer), that comparison stands in as
+    the check. A list that came before and not after is a problem either way.
+    --twin MODULE: the same unit's other address; its fault code lists are read before and after as well."""
     target = args.target
-    refuse_broadcast([target])
+    twin = getattr(args, "twin", None)
+    snap_check = getattr(args, "snapshot_check", False)
+    refuse_broadcast([target] + ([twin] if twin is not None else []))
+    if twin == target:
+        raise SystemExit("--twin names the other address of the same unit, not %04X again" % target)
     why = sessions.refusal(target)
     if why:
         raise SystemExit("refusing: %s" % why)
@@ -544,6 +555,11 @@ def cmd_xscan(args):
         print("%04X: nothing left to read in that range (use --rescan to read it again)" % target)
         xscan_summary(target, path)
         return
+    # Not in the snapshot: hazards and suspects, and identifier or position DIDs (their values are not for saving).
+    check_dids = [d for d in store.known_ok(target) if d not in never and d != SESSION_DID and not hides_text(d)
+                  and not private_key("%04X:%04X" % (target, d))] if snap_check else []
+    if snap_check and not check_dids:
+        raise SystemExit("refusing: --snapshot-check needs DIDs %04X is known to answer, and none is on file (scan it first)" % target)
 
     def hurry(signum, frame) -> None:
         link.hurry = True
@@ -572,11 +588,34 @@ def cmd_xscan(args):
         r = read_twice(target, SESSION_DID, direct)
         return r.payload.hex() if r.status == "ok" else r.text()
 
-    def dtcs() -> dict[str, str]:
+    def dtcs(addr: int = target) -> dict[str, str]:
         out = {}
         for kind, req in (("stored", b"\x19\x02\xff"), ("supported", b"\x19\x0a")):
-            r = link.do("request", target, req, 3.0)
+            r = link.do("request", addr, req, 3.0)
             out[kind] = r.data.hex() if r.status == "ok" else r.text()
+        return out
+
+    snap_cut = False  # the last snapshot was cut short by a stop: only the DIDs it holds were asked
+    snap_silent = False  # the last snapshot ended on three unanswered in a row
+
+    def snapshot(dids: list[int]) -> dict[str, str]:
+        """One read of each of these DIDs the module is known to answer (two tries each), default session. Ends early
+        after three unanswered in a row: the module is not answering, and the rest then counts as not read. Once a stop
+        has been asked for it reads no more than XSCAN_SNAP_HURRY of them."""
+        nonlocal snap_cut, snap_silent
+        out: dict[str, str] = {}
+        silent = 0
+        snap_cut = snap_silent = False
+        for did in dids:
+            if link.hurry and len(out) >= XSCAN_SNAP_HURRY:
+                snap_cut = True
+                break
+            r = read_twice(target, did, False)
+            out["%04X" % did] = stored_value(did, r.payload) if r.status == "ok" else r.text()
+            silent = silent + 1 if r.status == "timeout" else 0
+            if silent >= 3:
+                snap_silent = True
+                break
         return out
 
     def event(what: str, **more) -> None:
@@ -599,17 +638,37 @@ def cmd_xscan(args):
                          % (target, SESSION_DID, was))
     mode = link.do("read_did", target, USAGE_MODE_DID)
     before = dtcs()
+    snap_before = snapshot(check_dids) if snap_check else {}
+    snap_read = sum(1 for v in snap_before.values() if xscan_value(v))
     if before["stored"][:2] != "59":
-        raise SystemExit("refusing: the stored fault codes of %04X could not be read first (%s), so a change could not be seen"
-                         % (target, before["stored"]))
-    store.append_jsonl(path, {"v": 1, "tool": __version__, "commit": os.environ.get("P4_COMMIT", ""), "run": store.stamp(),
-                              "session": "extended", "usage_mode": mode.payload.hex() if mode.status == "ok" else mode.text(),
-                              "timeout": args.timeout, "dtc_before": before})
+        if not snap_check:
+            raise SystemExit("refusing: the stored fault codes of %04X could not be read first (%s), so a change could not be seen"
+                             % (target, before["stored"]))
+        if snap_read < XSCAN_SNAP_MIN or snap_read * 4 < len(check_dids) * 3:
+            raise SystemExit("refusing: the stored fault codes of %04X could not be read first (%s) and only %d of its %d known "
+                             "DIDs answered, too few to stand in as the check"
+                             % (target, before["stored"], snap_read, len(check_dids)))
+    if snap_silent:
+        raise SystemExit("refusing: %04X left three of its known DIDs in a row unanswered in the snapshot before the scan; "
+                         "no session request was sent. Check that the module still answers before any further read." % target)
+    twin_before = dtcs(twin) if twin is not None else {}
+    if twin is not None and twin_before["stored"][:2] != "59":
+        raise SystemExit("refusing: the stored fault codes of %04X (the other address of %04X) could not be read first (%s), "
+                         "so a change could not be seen" % (twin, target, twin_before["stored"]))
+    head = {"v": 1, "tool": __version__, "commit": os.environ.get("P4_COMMIT", ""), "run": store.stamp(),
+            "session": "extended", "usage_mode": mode.payload.hex() if mode.status == "ok" else mode.text(),
+            "timeout": args.timeout, "dtc_before": before}
+    if snap_check:
+        head["snapshot_before"] = snap_before
+    if twin is not None:
+        head.update(twin="%04X" % twin, twin_dtc_before=twin_before)
+    store.append_jsonl(path, head)
     entered = False
     ok = losses = busy = i = 0
     lost_at = -1
     problems: list[str] = []
     not_given: list[str] = []
+    checked: list[str] = []  # what the closing line may say was compared
     start = time.monotonic()
 
     def enter() -> None:
@@ -797,20 +856,83 @@ def cmd_xscan(args):
                               % (target, SESSION_DID, back, r.text(), target, SESSION_DID), file=sys.stderr, flush=True)
                     if back in ("01", "03"):
                         after = dtcs()
+                        for _ in range(2):  # a list that came before the scan gets two more tries to come after it
+                            if after["stored"][:2] == "59" or before["stored"][:2] != "59" or link.hurry:
+                                break
+                            time.sleep(1.0)
+                            after = dtcs()
                         event("dtc-after", dtc_after=after)
                     else:  # the module is not answering: do not spend the stop time on two more unanswered requests
                         after = {"stored": "not read", "supported": "not read"}
+                    uncompared: list[str] = []
                     for kind in ("stored", "supported"):
                         if after[kind][:3] == "NRC" and before[kind] == after[kind]:
                             not_given.append(kind)  # refused the same way both times: this module does not give that list
                             continue
                         if after[kind][:2] != "59" or before[kind][:2] != "59":
-                            problems.append("%04X %s fault codes could not be compared (before: %s, after: %s)"
-                                            % (target, kind, "read" if before[kind][:2] == "59" else before[kind],
-                                               "read" if after[kind][:2] == "59" else after[kind]))
+                            uncompared.append("%04X %s fault codes could not be compared (before: %s, after: %s)"
+                                              % (target, kind, "read" if before[kind][:2] == "59" else before[kind],
+                                                 "read" if after[kind][:2] == "59" else after[kind]))
                         elif after[kind] != before[kind]:
                             problems.append("%04X %s fault codes differ after the scan: run ./p4 dtc %04X and compare"
                                             % (target, kind, target))
+                    lists_compared = before["stored"][:2] == "59" and after["stored"][:2] == "59"
+                    own = [m for m in problems if "%04X stored fault codes" % target in m or "%04X supported fault codes" % target in m]
+                    if snap_check:
+                        # The stand-in: only where the stored list did not come before the scan does a snapshot difference
+                        # count as a problem, and an uncomparable list not. A list that came before and not after is a
+                        # problem with or without the option.
+                        stand_in = before["stored"][:2] != "59"
+                        snap_after = snapshot(check_dids) if back in ("01", "03") else {}
+                        # stopped: only what there was time for was asked, and only that is compared
+                        keys = set(snap_after) if snap_cut else set(snap_before)
+                        event("snapshot-after", values=snap_after, **({"of": len(check_dids)} if snap_cut else {}))
+                        bad, note, same = xscan_snapshot_verdict(target, {k: v for k, v in snap_before.items() if k in keys}, snap_after)
+                        if snap_cut:
+                            note += " (the first %d of %d: the scan was stopped)" % (len(keys), len(check_dids))
+                        if not stand_in:
+                            # the lists are the check; of the snapshot, DIDs that no longer answer are still a problem,
+                            # and a changed value is a note
+                            gone = [m for m in bad if "answered before the scan and not after" in m]
+                            problems += uncompared + ["%04X snapshot check: %s" % (target, m) for m in gone]
+                            if lists_compared and not own and not uncompared:
+                                checked.append("fault codes unchanged")
+                            if not gone:
+                                checked.append("snapshot: " + note + ("; " + "; ".join(bad) if bad else ""))
+                        else:
+                            wrong = ["%04X snapshot check: %s" % (target, m) for m in bad]
+                            wrong += [m for m in uncompared if "(before: read," in m]  # a list that came before and not after
+                            if snap_read < XSCAN_SNAP_MIN or snap_read * 4 < len(check_dids) * 3:
+                                wrong += uncompared + ["%04X snapshot check: only %d of %d known DIDs answered before the "
+                                                       "scan, too few to stand in" % (target, snap_read, len(check_dids))]
+                            elif same < XSCAN_SNAP_MIN:
+                                wrong += uncompared + ["%04X snapshot check: only %d DIDs read the same before and after, too few "
+                                                       "to stand in" % (target, same)]
+                            wrong = list(dict.fromkeys(wrong))
+                            problems += wrong
+                            if not wrong:
+                                checked.append("snapshot check in place of the fault code lists: " + note)
+                    else:
+                        problems += uncompared
+                        if lists_compared and not own and not uncompared:
+                            checked.append("fault codes unchanged")
+                    if twin is not None:
+                        twin_after = dtcs(twin)
+                        # twin_dtc_after, not dtc_after: ./p4 dtclog files every dtc_after of this file under the scanned module
+                        event("twin-dtc-after", twin="%04X" % twin, twin_dtc_after=twin_after)
+                        for kind in ("stored", "supported"):
+                            if twin_after[kind][:3] == "NRC" and twin_before[kind] == twin_after[kind]:
+                                continue
+                            if twin_after[kind][:2] != "59" or twin_before[kind][:2] != "59":
+                                problems.append("%04X (the other address of %04X) %s fault codes could not be compared "
+                                                "(before: %s, after: %s)"
+                                                % (twin, target, kind, "read" if twin_before[kind][:2] == "59" else twin_before[kind],
+                                                   "read" if twin_after[kind][:2] == "59" else twin_after[kind]))
+                            elif twin_after[kind] != twin_before[kind]:
+                                problems.append("%04X (the other address of %04X) %s fault codes differ after the scan: "
+                                                "run ./p4 dtc %04X and compare" % (twin, target, kind, twin))
+                        if not any("%04X (the other address" % twin in m for m in problems):
+                            checked.append("%04X fault codes unchanged" % twin)
                 except BaseException as e:  # whatever went wrong, the warning below must still be printed
                     with contextlib.suppress(OSError):
                         event("leave", status="failed", session=back)
@@ -822,6 +944,8 @@ def cmd_xscan(args):
                               file=sys.stderr, flush=True)
                 for msg in problems:
                     print("WARNING: " + msg, file=sys.stderr, flush=True)
+                # Said here as well as in the closing line: a scan that was stopped, or ends on a problem, has no closing line.
+                print("%04X: checks on leaving: %s" % (target, "; ".join(checked) or "none passed"), flush=True)
         finally:
             link.close()
             for sig, was_set in old_stops.items():
@@ -831,8 +955,65 @@ def cmd_xscan(args):
         print("%d reads stayed busy and were not recorded; run again to read them" % busy)
     if problems:
         raise SystemExit("%04X: the scan finished, but: %s" % (target, "; ".join(problems)))
-    print("%04X: back in the default session (%04X reads 01); fault codes unchanged%s"
-          % (target, SESSION_DID, "".join(" (%s list refused before and after: not compared)" % k for k in not_given)))
+    print("%04X: back in the default session (%04X reads 01); %s%s"
+          % (target, SESSION_DID, "; ".join(checked) or "nothing could be compared",
+             "".join(" (%s list refused before and after: not compared)" % k for k in not_given)))
+
+
+def xscan_value(text: str) -> bool:
+    """True for a value as a snapshot stores it (hex), false for the text of a refusal or a missing answer."""
+    return bool(re.fullmatch(r"(?:[0-9a-f]{2})+", text))
+
+
+def default_values(target: int) -> dict[int, set[str]]:
+    """Every value each DID of a module has shown in saved snapshots and default-session scans, all days."""
+    seen: dict[int, set[str]] = collections.defaultdict(set)
+    prefix = "%04X:" % target
+    for p in glob.glob(os.path.join(store.root(), "runs", "*", "snap-*.json")):
+        try:
+            with open(p) as f:
+                values = json.load(f).get("values", {})
+        except (OSError, ValueError, AttributeError):
+            continue
+        for key, v in values.items():
+            if key.startswith(prefix) and isinstance(v, str) and xscan_value(v):
+                with contextlib.suppress(ValueError):
+                    seen[int(key[5:], 16)].add(v)
+    for p in glob.glob(os.path.join(store.root(), "runs", "*", "scan-%04X.jsonl" % target)):
+        for r in store.read_jsonl(p):
+            if r.get("status") == "ok" and isinstance(r.get("data"), str) and "did" in r:
+                with contextlib.suppress(ValueError):
+                    seen[int(r["did"], 16)].add(r["data"])
+    return seen
+
+
+def xscan_snapshot_verdict(target: int, before: dict[str, str], after: dict[str, str]) -> tuple[list[str], str, int]:
+    """Compare two snapshots of one module taken around an extended-session scan: (what is wrong, a one-line count,
+    how many DIDs read the same).
+    Wrong: a DID that answered before and does not after, and a changed value on a DID that has only ever shown one
+    value in the default session (saved snapshots and scans). A DID that has shown several values changes by itself,
+    so its difference is counted and not held against the scan."""
+    history = default_values(target)
+    same, varies, gone, changed = 0, [], [], []
+    for did_s, b in sorted(before.items()):
+        if not xscan_value(b):
+            continue  # not answered before: nothing to compare
+        a = after.get(did_s)
+        if a is None or not xscan_value(a):
+            gone.append("%s (%s)" % (did_s, a or "not read"))
+        elif a == b:
+            same += 1
+        elif len(history.get(int(did_s, 16), set()) | {b}) >= 2:
+            varies.append(did_s)
+        else:
+            changed.append(did_s)
+    bad = []
+    if gone:
+        bad.append("%d DIDs answered before the scan and not after: %s" % (len(gone), " ".join(gone)))
+    if changed:
+        bad.append("%d DIDs that had only ever shown one value changed: %s" % (len(changed), " ".join(changed)))
+    note = "%d DIDs the same" % same + (", %d that change by themselves differ" % len(varies) if varies else "")
+    return bad, note, same
 
 
 def xscan_summary(target: int, path: str) -> int:
@@ -2302,6 +2483,330 @@ def cmd_read(args):
         print(json.dumps(out, indent=1, sort_keys=True))
 
 
+# Service 24 scalingByte, high nibble: the type of the value (ISO 14229-1, annex C). The low nibble is the number
+# of bytes: of the value itself, or, for the four types in SCALING_EXT, of the extension bytes that follow.
+SCALING_TYPES = {0x0: "unsigned number", 0x1: "signed number", 0x2: "bit map without mask", 0x3: "bit map with mask",
+                 0x4: "binary coded decimal", 0x5: "state encoded", 0x6: "ASCII", 0x7: "signed floating point",
+                 0x8: "packet", 0x9: "formula", 0xA: "unit or format", 0xB: "state and connection type"}
+SCALING_EXT = {0x2, 0x9, 0xA, 0xB}
+SCALING_SILENT = 3  # unanswered scaling requests in a row, the module still answering, before the command gives up on it
+
+
+def scaling_fields(data: bytes) -> list[str] | None:
+    """A scaling answer (after 64 and the DID) as readable fields, or None if it does not parse. A reading aid only:
+    the raw bytes are what is stored."""
+    out, pos = [], 0
+    while pos < len(data):
+        kind, n = data[pos] >> 4, data[pos] & 0x0F
+        if kind not in SCALING_TYPES:
+            return None
+        pos += 1
+        if kind in SCALING_EXT:
+            if pos + n > len(data):
+                return None
+            out.append("%s %s" % (SCALING_TYPES[kind], data[pos:pos + n].hex() or "(no bytes)"))
+            pos += n
+        else:
+            out.append("%s, %d byte%s" % (SCALING_TYPES[kind], n, "" if n == 1 else "s"))
+    return out or None
+
+
+def scaling_path(target: int) -> str:
+    """Apart from scan-<TGT>.jsonl: a scaling answer is not a value, and nothing that builds the DID map reads this file."""
+    return os.path.join(store.run_dir(), "scaling-%04X.jsonl" % target)
+
+
+def cmd_scaling(args):
+    """Ask one module how it scales some DIDs (service 24, a read). Never yet sent to a car as of 2026-12-28.
+
+    Parked only: the car must read Park first. The module's fault code lists are read before and after. Each DID is
+    asked once; a hazard on a DID covers its scaling read too, and a DID recorded as hazard or suspect on this module
+    is not asked. If the module goes silent while the gateway still answers, the request is recorded as suspect and
+    never sent again. Answers go to runs/<date>/scaling-<TGT>.jsonl."""
+    target = args.target
+    refuse_broadcast([target])
+    dids: list[int] = []
+    for word in args.dids:
+        for part in word.split(","):
+            if part.strip():
+                if not re.fullmatch(r"[0-9A-Fa-f]{1,4}", part.strip()):
+                    raise SystemExit("scaling: %r is not a DID (0000-FFFF, one at a time or a comma list); nothing sent" % part.strip())
+                dids.append(hexint(part))
+    if not dids:
+        raise SystemExit("scaling needs at least one DID")
+    never = {d for d, r in store.load_scans(target).items() if r["status"] in ("hazard", "suspect")}
+    # and the suspects of earlier scaling requests and of extended-session scans: a hazard on a DID covers its scaling read
+    for name in ("scaling-%04X.jsonl" % target, "ext-%04X.jsonl" % target):
+        for p in glob.glob(os.path.join(store.root(), "runs", "*", name)):
+            never |= {int(r["did"], 16) for r in store.read_jsonl(p) if r.get("status") == "suspect" and "did" in r}
+    todo = []
+    for d in dict.fromkeys(dids):
+        hazard = blocked_reason(target, d) or (None if args.allow_caution else caution_reason(target, d))
+        if hides_text(d) or private_key("%04X:%04X" % (target, d)):
+            print("skipping %04X: an identifier or position DID; its scaling is not asked" % d, file=sys.stderr)
+        elif d in never:
+            print("skipping %04X: recorded as a hazard or suspect on this module" % d, file=sys.stderr)
+        elif hazard:
+            print("skipping %s" % hazard, file=sys.stderr)
+        else:
+            todo.append(d)
+    if not todo:
+        raise SystemExit("nothing to ask")
+    path = scaling_path(target)
+    link = Link(args)
+
+    def alive(addr: int, direct: bool = False) -> bool:
+        """Three tries. `direct`: a dropped connection is raised, not hidden by a reconnect."""
+        try:
+            return any((link.c.tester_present(addr) if direct else link.do("tester_present", addr)).status in ("ok", "nrc")
+                       for _ in range(3))
+        except SystemExit:  # Link.do gave up reconnecting
+            return False
+
+    def suspect(recs: list[dict], why: str) -> None:
+        for q in recs:
+            store.append_jsonl(path, {"t": q["t"], "tgt": q["tgt"], "did": q["did"], "status": "suspect", "why": why})
+
+    def named(recs: list[dict], first: bool = False) -> str:
+        dids = list(dict.fromkeys(q["did"] for q in recs))
+        return ("The" if first else "the") + (" request for %s is" % dids[0] if len(dids) == 1 else " requests for %s are" % ", ".join(dids))
+
+    def dtcs() -> dict[str, str]:
+        """A list, "NRC xx" where the module refuses it for good, or other words where it was not read (busy counts as
+        not read: it says nothing about whether the module offers the list)."""
+        out = {}
+        for kind, req in (("stored", b"\x19\x02\xff"), ("supported", b"\x19\x0a")):
+            r = link.do("request", target, req, 3.0)
+            tries = 1
+            while r.status == "nrc" and is_transient(r.code) and tries < RETRY_ATTEMPTS and not link.hurry:
+                time.sleep(0.2 * tries)
+                r = link.do("request", target, req, 3.0)
+                tries += 1
+            if r.status == "ok":
+                out[kind] = r.data.hex()
+            else:
+                out[kind] = ("busy, " if r.status == "nrc" and is_transient(r.code) else "") + r.text()
+        return out
+
+    asked = answered = silent = 0
+    stopped = ""
+    failed = False  # the requests ended on something that needs a look at the car
+    stop_asked = 0  # the signal that asked for a stop
+
+    def on_stop(signum, frame) -> None:
+        # Nothing is raised: the request in flight is answered or times out within seconds, and what it did to the
+        # module is then checked and recorded as usual. The loop ends before the next request.
+        nonlocal stop_asked
+        stop_asked = signum
+        link.hurry = True
+
+    old_stops = {sig: signal.getsignal(sig) for sig in XSCAN_STOPS}
+    try:
+        for sig, was_set in old_stops.items():
+            if not (sig == signal.SIGHUP and was_set == signal.SIG_IGN):  # started with nohup: keep ignoring it
+                signal.signal(sig, on_stop)
+        gear = link.do("read_did", *PARK_GEAR)
+        if gear.status != "ok":
+            gear = link.do("read_did", *PARK_GEAR)
+        if gear.status != "ok" or gear.payload != b"\x00":
+            raise SystemExit("refusing: the car does not read Park (%04X:%04X %s). Scaling reads are parked only."
+                             % (PARK_GEAR[0], PARK_GEAR[1], gear.text()))
+        parked = time.monotonic()
+        mode = link.do("read_did", target, USAGE_MODE_DID)
+        if mode.status == "nack":
+            raise SystemExit(explain_nack(mode.code or 0, target))
+        before = dtcs()
+        if before["stored"][:2] != "59" and before["stored"][:3] != "NRC":
+            raise SystemExit("refusing: the stored fault codes of %04X could not be read first (%s), so a change could not be seen"
+                             % (target, before["stored"]))
+        store.append_jsonl(path, {"v": 1, "tool": __version__, "commit": os.environ.get("P4_COMMIT", ""), "run": store.stamp(),
+                                  "service": "24", "usage_mode": mode.payload.hex() if mode.status == "ok" else mode.text(),
+                                  "timeout": args.timeout, "dtc_before": before})
+        # What may be the cause of a drop or a silence noticed now: the last answered request and every unanswered one
+        # after it (as xscan's latest()). The harm may only show one request later.
+        open_recs: list[dict] = []
+        for did in todo:
+            if stop_asked:
+                stopped = "stopped on request before the request for %04X; %d of %d DIDs asked" % (did, asked, len(todo))
+                break
+            if time.monotonic() - parked > XSCAN_PARK_S:
+                try:  # direct: a connection the last request dropped must be seen here, not hidden by a reconnect
+                    gear = link.c.read_did(*PARK_GEAR)
+                    if gear.status != "ok":
+                        gear = link.c.read_did(*PARK_GEAR)
+                except ConnectionLost as e:
+                    suspect(open_recs, "the connection dropped just after this request (%s)" % e)
+                    stopped = "the connection dropped after the last request (%s)%s" % (
+                        e, "; %s recorded as suspect and will not be sent again" % named(open_recs) if open_recs else "")
+                    failed = True
+                    break
+                if gear.status != "ok" or gear.payload != b"\x00":
+                    stopped = "the car no longer reads Park (%04X:%04X %s); not asking further" % (PARK_GEAR[0], PARK_GEAR[1], gear.text())
+                    # Park not read at all: the last requests may be why. Direct, so that a dropped connection is seen.
+                    if gear.status != "ok" and open_recs:
+                        gateway = link.c.gateway or GATEWAY
+                        try:
+                            gone = not alive(target, direct=True)
+                        except ConnectionLost as e:
+                            gone = False
+                            suspect(open_recs, "the connection dropped just after this request (%s)" % e)
+                            stopped += ". The connection dropped (%s): %s recorded as suspect and will not be sent again" % (e, named(open_recs))
+                        if gone and alive(PARK_GEAR[0] if target == gateway else gateway):
+                            suspect(open_recs, "%04X stopped answering after this request; the gateway still answered" % target)
+                            stopped += ". %04X has stopped answering: %s recorded as suspect and will not be sent again" % (target, named(open_recs))
+                    failed = True
+                    break
+                parked = time.monotonic()
+            rec: dict = {"t": store.stamp(), "tgt": "%04X" % target, "did": "%04X" % did, "status": "timeout"}
+            asked += 1
+            try:
+                # link.c, not link.do: a request that drops the connection is never sent again by a reconnect
+                # Sent once, also when the module says busy: that answer is recorded as retryable for a later run.
+                r = link.c.read_scaling(target, did, args.timeout)
+            except ConnectionLost as e:
+                suspect(open_recs + [rec], "the connection dropped at or just after this request (%s)" % e)
+                stopped = ("the connection dropped at %04X (%s); %s recorded as suspect and will not be sent again"
+                           % (did, e, named(open_recs + [rec])))
+                failed = True
+                break
+            rec["status"] = r.status
+            if r.status == "nack":
+                suspect(open_recs + [rec], "refused by the gateway at or just after this request: %s" % explain_nack(r.code or 0, target))
+                stopped = "%s (%s recorded as suspect and will not be sent again)" % (explain_nack(r.code or 0, target), named(open_recs + [rec]))
+                failed = True
+                break
+            if r.status == "timeout":
+                try:
+                    answering = alive(target, direct=True)
+                except ConnectionLost as e:
+                    suspect(open_recs + [rec], "the connection dropped just after this request (%s)" % e)
+                    stopped = ("the connection dropped just after the request for %04X (%s); %s recorded as suspect and will "
+                               "not be sent again" % (did, e, named(open_recs + [rec])))
+                    failed = True
+                    break
+                if not answering:
+                    gateway = link.c.gateway or GATEWAY
+                    if alive(PARK_GEAR[0] if target == gateway else gateway):
+                        suspect(open_recs + [rec], "%04X stopped answering at or just after this request; the gateway still answered" % target)
+                        stopped = ("%04X stopped answering at the scaling request for %04X; the gateway still answers. %s recorded "
+                                   "as suspect and will not be sent again. Check the car before any further read."
+                                   % (target, did, named(open_recs + [rec], True)))
+                    else:
+                        stopped = "the car stopped answering at %04X (the gateway too); that request was not recorded" % did
+                    failed = True
+                    break
+                store.append_jsonl(path, rec)
+                open_recs.append(rec)
+                print("%04X %04X scaling: no response" % (target, did), flush=True)
+                silent += 1
+                if silent >= SCALING_SILENT:
+                    stopped = "%d scaling requests in a row went unanswered with %04X still answering; not asking further" % (silent, target)
+                    failed = True  # the list was not finished
+                    break
+                continue
+            silent = 0
+            open_recs = [rec]
+            if r.status == "ok":
+                answered += 1
+                rec["data"] = r.payload.hex()
+                fields = scaling_fields(r.payload)
+                print("%04X %04X scaling OK %s%s" % (target, did, rec["data"], "  " + "; ".join(fields) if fields else ""), flush=True)
+            else:
+                rec["code"] = "%02X" % (r.code or 0)
+                if is_transient(r.code):
+                    rec["retryable"] = True
+                print("%04X %04X scaling: %s (%s)" % (target, did, r.text(), nrc_name(r.code or 0)), flush=True)
+            store.append_jsonl(path, rec)
+            if r.status == "nrc" and r.code in (0x11, 0x7F):
+                stopped = "%04X does not offer service 24 in this session (%s); not asking further" % (target, nrc_name(r.code or 0))
+                break
+        if not failed and open_recs:
+            # Is the module still there, on the same connection? A drop or a silence the last requests caused would
+            # otherwise be hidden by the reconnect of the fault code read below.
+            try:
+                still = alive(target, direct=True)
+            except ConnectionLost as e:
+                still = None
+                suspect(open_recs, "the connection dropped just after this request (%s)" % e)
+                stopped = "the connection dropped after the last request (%s); %s recorded as suspect and will not be sent again" % (
+                    e, named(open_recs))
+                failed = True
+            if still is False:
+                gateway = link.c.gateway or GATEWAY
+                if alive(PARK_GEAR[0] if target == gateway else gateway):
+                    suspect(open_recs, "%04X stopped answering after this request; the gateway still answered" % target)
+                    stopped = ("%04X stopped answering after the last scaling request; the gateway still answers. %s recorded as "
+                               "suspect and will not be sent again. Check the car before any further read."
+                               % (target, named(open_recs, True)))
+                else:
+                    stopped = "the car stopped answering after %s (the gateway too); nothing was recorded as suspect" % open_recs[-1]["did"]
+                failed = True
+        try:
+            after = dtcs()
+        except SystemExit:
+            after = {"stored": "not read", "supported": "not read"}
+        store.append_jsonl(path, {"t": store.stamp(), "tgt": "%04X" % target, "event": "dtc-after", "dtc_after": after})
+    finally:
+        link.close()
+        for sig, was_set in old_stops.items():
+            signal.signal(sig, was_set)
+    print("%04X: %d scaling requests sent, %d answered" % (target, asked, answered))
+    if stopped:
+        print(stopped, file=sys.stderr)
+    problems = []
+    said = []
+    for kind in ("stored", "supported"):
+        if before[kind][:2] == "59" and after[kind][:2] == "59":
+            if before[kind] != after[kind]:
+                problems.append("%s fault codes differ after the scaling requests: run ./p4 dtc %04X and compare" % (kind, target))
+            else:
+                said.append("%s unchanged" % kind)
+        elif before[kind] == after[kind] and before[kind][:3] == "NRC":
+            said.append("%s not compared (%04X refuses that list: %s)" % (kind, target, before[kind]))
+        else:
+            problems.append("%s fault codes could not be compared (before: %s, after: %s)"
+                            % (kind, "read" if before[kind][:2] == "59" else before[kind],
+                               "read" if after[kind][:2] == "59" else after[kind]))
+    for msg in problems:
+        print("WARNING: %04X %s" % (target, msg), file=sys.stderr)
+    print("%04X fault codes: %s" % (target, "; ".join(said) or "nothing compared"))
+    if problems or failed:
+        raise SystemExit(1)
+    if stop_asked:
+        raise SystemExit(128 + stop_asked)
+
+
+def cmd_powermode(args):
+    """Ask the gateway DoIP's two status questions over UDP: its diagnostic power mode and its entity status. No
+    diagnostic connection is made and no module is asked. Never yet sent to a car as of 2026-12-28."""
+    kinds = {"power": doipudp.POWER_MODE, "entity": doipudp.ENTITY_STATUS}
+    wanted = [args.only] if args.only else ["power", "entity"]
+    out = []
+    path = os.path.join(store.run_dir(), "powermode.jsonl")
+    for name in wanted:
+        try:
+            r = doipudp.ask(args.host, kinds[name], args.port, args.timeout)
+        except doipudp.UdpRefused as e:
+            raise SystemExit(str(e))
+        rec = {"t": store.stamp(), "kind": name, "status": r.status}
+        if r.status == "ok":
+            rec["data"] = r.data.hex()
+            rec["text"] = doipudp.power_mode_text(r.data) if name == "power" else doipudp.entity_status_text(r.data)
+        elif r.status == "nack":
+            rec["code"] = "%02X" % (r.code or 0)
+        elif r.note:
+            rec["note"] = r.note
+        store.append_jsonl(path, rec)
+        out.append(rec)
+        if not getattr(args, "json", False):
+            what = "power mode" if name == "power" else "entity status"
+            print("%s: %s" % (what, rec["text"] + " (" + rec["data"] + ")" if r.status == "ok" else r.text()))
+    if getattr(args, "json", False):
+        print(json.dumps(out, indent=1, sort_keys=True))
+    if not all(r["status"] == "ok" for r in out):
+        raise SystemExit(1)
+
+
 def cmd_import_legacy(args):
     reads = os.path.join(store.root(), "local", "reads")
     logs = store.import_legacy_logs(sorted(glob.glob(os.path.join(reads, "*poll*.log")) + glob.glob(os.path.join(reads, "epb-status.log"))), args.date)
@@ -3752,6 +4257,11 @@ def main(argv=None):
     s.add_argument("--ranges", default="0000-FFFF")
     s.add_argument("--timeout", type=float, default=0.5)
     s.add_argument("--rescan", action="store_true", help="read DIDs again even if an earlier extended scan today recorded them")
+    s.add_argument("--snapshot-check", action="store_true",
+                   help="also read the module's known DIDs before and after; where its stored fault code list did not come "
+                        "before the scan (no service 19, list too long, no answer) that comparison is the check")
+    s.add_argument("--twin", type=hexint, metavar="MODULE",
+                   help="the same unit's other address: its fault code lists are read before and after as well")
     s.set_defaults(fn=cmd_xscan)
 
     s = sub.add_parser("sweep", help="run a scan plan unattended: slots from a YAML file, watch after each, progress for the web")
@@ -3884,6 +4394,19 @@ def main(argv=None):
                    help="experimental: one 0x22 with several DIDs (split needs docs/did-map.csv lengths)")
     add_json(s)
     s.set_defaults(fn=cmd_read)
+
+    s = sub.add_parser("scaling", help="ask one module how it scales some DIDs (service 24; parked only; never yet sent to a car)")
+    s.add_argument("target", type=hexint)
+    s.add_argument("dids", nargs="+", metavar="DID", help="DIDs, separate or comma-joined, e.g. D900 D901 or D900,D901")
+    s.add_argument("--timeout", type=float, default=1.0)
+    s.set_defaults(fn=cmd_scaling)
+
+    s = sub.add_parser("powermode", help="ask the gateway its DoIP power mode and entity status over UDP, with no diagnostic "
+                                         "connection (never yet sent to a car)")
+    s.add_argument("--only", choices=("power", "entity"), help="send one of the two requests")
+    s.add_argument("--timeout", type=float, default=1.0)
+    add_json(s)
+    s.set_defaults(fn=cmd_powermode)
 
     s = sub.add_parser("import-legacy", help="convert the sweeps and poll logs of 2026-11-10 in local/reads/ into runs/")
     s.add_argument("--date", default="2026-11-10")

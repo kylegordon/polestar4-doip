@@ -24,8 +24,10 @@ def sim():
     with SimGateway({t: dict(d) for t, d in CAR.items()}) as s:
         yield s
         # Suite-wide invariant: whatever a test did, only reads ever reached the gateway.
-        assert {uds[0] for _, uds in s.seen} <= {0x22, 0x19, 0x3E}, "a non-read UDS request was sent"
-        # ...and no blocked read reached the gateway, alone or inside a multi-DID 0x22.
+        assert {uds[0] for _, uds in s.seen} <= {0x22, 0x24, 0x19, 0x3E}, "a non-read UDS request was sent"
+        # ...over UDP nothing but DoIP's two status requests, each with no payload...
+        assert set(s.udp_seen) <= {(0x4001, b""), (0x4003, b"")}, "a UDP message other than a status request was sent"
+        # ...and no blocked read reached the gateway, alone, inside a multi-DID 0x22 or as a 0x24 scaling read.
         sent = [(tgt, did) for tgt, uds in s.seen for did in read_dids(uds)]
         assert not [x for x in sent if blocked_reason(*x)], "a blocked read was sent"
 

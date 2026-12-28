@@ -3,6 +3,18 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-28 - Scan ladder: scaling read, DoIP status requests, snapshot check for the extended-session scan
+
+Nothing here has been sent to a car yet.
+
+- `tool/p4doip/client.py`: service `24` (ReadScalingDataByIdentifier) joins the reads the guard allows, with exactly one DID a request. A hazard on a DID (block, caution, broadcast address) now covers a scaling read of it as it covers a `22` read; a reply about another DID is not taken as the answer.
+- New `./p4 scaling MODULE DID...`: parked only, the module's fault codes before and after, hazards, suspects and identifier DIDs left out, one request per DID, a suspect record if the module goes silent. Answers in `runs/<date>/scaling-<module>.jsonl`.
+- New `tool/p4doip/doipudp.py` and `./p4 powermode`: DoIP's power mode and entity status requests over UDP, with their own allowed list (those two, no payload, one address, never a broadcast). A vehicle announcement, which holds the VIN, is never asked for and is dropped unread if one arrives.
+- `./p4 xscan`: `--snapshot-check` reads the module's known DIDs before and after (identifier DIDs left out), and that comparison is the check where the stored fault code list did not come before the scan, so a module without a readable list can be scanned; a line `checks on leaving:` says what was compared, also when the scan was stopped; `--twin MODULE` reads the fault codes of the same unit's other address before and after. Without the options the checks are as before, except that a stored list missing after the scan is asked for twice more before it counts, and the `checks on leaving:` line is always printed.
+- `scripts/suite-choice.sh`: the stop rule of the slow driver assistance reads as `mobw_missed` and `mobw_answered` (the same four unanswered twice running ends them; one miss no longer does). Not yet deployed to the car.
+- `tool/p4doip/sim.py`: scaling answers, modules without fault code service, and the two UDP status requests.
+- `AGENTS.md`: neither new kind of request is run or suggested until the owner has seen it and its first result is written down.
+
 ## 2026-12-28 - Several DIDs in one request: reply matching, a test command and a watch flag
 
 - `tool/p4doip/client.py`: a reply to a request for several DIDs is taken when it opens with any DID of the request. Only the first was accepted, so a module that left a refused first DID out of its reply (as ISO 14229-1 has it) looked like a timeout. A single read still takes only its own DID. New `split_reply` cuts such a reply by known value lengths and gives nothing unless it fits exactly.

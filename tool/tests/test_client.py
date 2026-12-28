@@ -84,14 +84,14 @@ def test_tester_present(c):
 
 
 # -- read-only guarantee ----------------------------------------------------
-def test_allowed_services_are_exactly_the_three_reads():
-    assert set(client.ALLOWED_SIDS) == {0x22, 0x19, 0x3E}
+def test_allowed_services_are_exactly_the_four_reads():
+    assert set(client.ALLOWED_SIDS) == {0x22, 0x24, 0x19, 0x3E}
 
 
 @pytest.mark.parametrize("sid", range(256))
 def test_every_other_service_is_refused(sid):
     uds = bytes([sid, 0x00, 0x00])
-    if sid in (0x22, 0x19, 0x3E):
+    if sid in (0x22, 0x24, 0x19, 0x3E):
         check_read_only(uds)
     else:
         with pytest.raises(ReadOnlyViolation):
@@ -114,6 +114,10 @@ def test_every_other_service_is_refused(sid):
     "22",          # malformed read
     "22e3",
     "22e37b2b1a",  # multi-DID read: not handled, so not sent
+    "24",          # malformed scaling read
+    "24e3",
+    "24e37b2b1a",  # scaling of two DIDs: never, the hazard check and the reply match are per DID
+    "24e37b00",
     "19",          # DTC read without sub-function
 ])
 def test_refused_requests_never_reach_the_gateway(sim, c, uds):
@@ -125,17 +129,61 @@ def test_refused_requests_never_reach_the_gateway(sim, c, uds):
 
 
 def test_reads_are_allowed():
-    for uds in ("22e37b", "1902ff", "190a", "3e00"):
+    for uds in ("22e37b", "24e37b", "1902ff", "190a", "3e00"):
         check_read_only(bytes.fromhex(uds))
+
+
+def test_a_scaling_read_never_carries_several_dids_even_where_a_read_may():
+    with pytest.raises(ReadOnlyViolation, match="exactly one DID"):
+        check_read_only(bytes.fromhex("24e37b2b1a"), allow_multi=True)
+
+
+def test_scaling_read_answers_and_refusals(sim, c):
+    assert (c.read_scaling(0x1601, 0xE37B).status, c.read_scaling(0x1601, 0xE37B).code) == ("nrc", 0x11)  # no service 24 here
+    sim.scaling[(0x1601, 0xE37B)] = bytes.fromhex("01a130")
+    r = c.read_scaling(0x1601, 0xE37B)
+    assert (r.status, r.data.hex(), r.payload.hex()) == ("ok", "64e37b01a130", "01a130")
+    assert (c.read_scaling(0x1601, 0x2B15).status, c.read_scaling(0x1601, 0x2B15).code) == ("nrc", 0x31)
+    assert [u.hex() for _, u in sim.seen] == ["24e37b"] * 3 + ["242b15"] * 2
+
+
+def test_scaling_reply_about_another_did_is_not_ours():
+    assert DoIP._matches(bytes.fromhex("24e37b"), bytes.fromhex("64e37b01")) == "ok"
+    assert DoIP._matches(bytes.fromhex("24e37b"), bytes.fromhex("642b1501")) is None
+    assert DoIP._matches(bytes.fromhex("24e37b"), bytes.fromhex("62e37b03")) is None  # the value, from a read still on its way
+    assert DoIP._matches(bytes.fromhex("24e37b"), bytes.fromhex("7f2431")) == "nrc"
+    assert DoIP._matches(bytes.fromhex("22e37b"), bytes.fromhex("64e37b01")) is None
+
+
+@pytest.mark.parametrize("target", [0x1301, 0x1FFF, 0xE400])
+@pytest.mark.parametrize("did", ["ee13", "ee14"])
+def test_a_blocked_did_is_blocked_for_scaling_too(sim, c, target, did):
+    uds = bytes.fromhex("24" + did)
+    assert client.read_dids(uds) == [int(did, 16)]
+    with pytest.raises(ReadOnlyViolation):  # BlockedRead on the module; a broadcast address is refused either way
+        c.request(target, uds)
+    with pytest.raises(client.BlockedRead):
+        c.request_all(target, uds, window=0.1)
+    assert sim.seen == []
+
+
+def test_scaling_read_of_a_broadcast_address_is_refused(sim, c):
+    with pytest.raises(client.FunctionalTarget):
+        c.read_scaling(0x1FFF, 0xE37B)
+    assert sim.seen == []
 
 
 def test_only_the_client_module_sends_on_sockets():
     import os
     import p4doip
     pkg = os.path.dirname(p4doip.__file__)
-    offenders = [f for f in os.listdir(pkg) if f.endswith(".py") and f not in ("client.py", "sim.py")
+    # doipudp.py sends DoIP's two status requests over UDP under its own list (test_doipudp.py); nothing else may open a socket
+    offenders = [f for f in os.listdir(pkg) if f.endswith(".py") and f not in ("client.py", "sim.py", "doipudp.py")
                  and ("sendall" in open(os.path.join(pkg, f)).read() or "import socket" in open(os.path.join(pkg, f)).read())]
     assert offenders == []
+    udp = open(os.path.join(pkg, "doipudp.py")).read()
+    assert "sendall" not in udp and "sendto" not in udp and "setsockopt" not in udp and "SOCK_STREAM" not in udp
+    assert udp.count(".send(") == 1  # one place sends, and check_udp comes before it
 
 
 # -- connection handling ------------------------------------------------------

@@ -7,7 +7,8 @@ Behaviour copied from what the car did on 2026-11-10:
 - only one tester connection at a time: a second one is dropped
 
 Knobs (pending, stale, delay, ignore, silent, knockout, knockout_drop, drop_on, nack_dids, script, drop_after, activation_code,
-nack_code, alive_check_next, stored_silent, no_dtc_reply) let tests reproduce awkward timing a real gateway can show.
+nack_code, alive_check_next, stored_silent, no_dtc_reply, no_dtc_service, scaling, scaling_ignore, scaling_knockout)
+let tests reproduce awkward timing a real gateway can show.
 
 A 0x22 with several DIDs: what this car's modules do with one had not been measured when this was written
 (2026-12-28), so the simulator offers each answer ISO 14229-1 allows and one it does not. By default the first DID
@@ -20,6 +21,8 @@ request; multi_drop closes the connection at each one, and multi_mute makes the 
 few requests, then answer again; multi_delay makes its answer late. The per-DID knobs that silence a module or drop the reply
 (knockout, knockout_drop, ignore) act on a DID anywhere in the request; stale, pending, delay and nack_dids go by
 the first DID.
+
+It also answers DoIP's two status requests on UDP, on the same port number as its TCP port (udp_* knobs).
 """
 import socket
 import struct
@@ -42,6 +45,15 @@ class SimGateway:
         self.freeze: dict[tuple[int, int], bytes] = {}  # (module, DTC) -> 19 04 extra bytes
         self.extended_data: dict[tuple[int, int], dict[int, bytes]] = {}  # (module, DTC) -> 19 06 record number -> its bytes
         self.stored_silent: set[int] = set()         # modules that never answer 19 02
+        self.no_dtc_service: set[int] = set()        # modules that answer every 19 request "service not supported"
+        self.scaling: dict[tuple[int, int], bytes] = {}  # (module, DID) -> its 24 answer after the DID; a module with none: NRC 11
+        self.scaling_ignore: set[tuple[int, int]] = set()    # a 24 request for this DID is never answered
+        self.scaling_knockout: set[tuple[int, int]] = set()  # a 24 request for this DID silences its module
+        self.udp_seen: list[tuple[int, bytes]] = []  # every UDP message received: (payload type, payload)
+        self.udp_power: int | None = 0x01            # power mode answered to 4003 (None: no answer)
+        self.udp_entity: bytes | None = b"\x00\x01\x01"  # answered to 4001: node type, sockets allowed, sockets open
+        self.udp_nack: int | None = None             # answer every UDP message with this header NACK code instead
+        self.udp_announce_first = False              # send a vehicle announcement (0004) before the answer
         self.no_dtc_reply: set[tuple[int, int]] = set()  # (module, DTC): a 19 04 or 19 06 about it is never answered
         self.stale: set[tuple[int, int]] = set()     # send an unrelated positive reply first
         self.delay: dict[tuple[int, int], float] = {}  # final answer arrives this many seconds late
@@ -83,16 +95,20 @@ class SimGateway:
         self._stop = False
         self._thread = threading.Thread(target=self._accept, daemon=True)
         self._thread.start()
+        self._udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self._udp.bind(("127.0.0.1", self.port))     # the car's gateway uses one number, 13400, for both
+        threading.Thread(target=self._serve_udp, daemon=True).start()
 
     def set(self, target: int, did: int, value: str) -> None:
         self.modules[target][did] = bytes.fromhex(value)
 
     def close(self) -> None:
         self._stop = True
-        try:
-            self._srv.close()
-        except OSError:
-            pass
+        for sock in (self._srv, self._udp):
+            try:
+                sock.close()
+            except OSError:
+                pass
 
     def __enter__(self):
         return self
@@ -111,6 +127,31 @@ class SimGateway:
                 conn.close()  # one tester at a time
                 continue
             threading.Thread(target=self._serve, args=(conn,), daemon=True).start()
+
+    def _serve_udp(self):
+        while not self._stop:
+            try:
+                data, peer = self._udp.recvfrom(4096)
+            except OSError:
+                return
+            if len(data) < 8:
+                continue
+            ptype, ln = struct.unpack(">HI", data[2:8])
+            self.udp_seen.append((ptype, data[8:8 + ln]))
+            out = []
+            if self.udp_announce_first:  # 17 characters where the VIN would be, then the rest of an announcement
+                out.append(frame(0x0004, b"SIMVIN00000000000" + struct.pack(">H", self.gateway) + b"\x00" * 14))
+            if self.udp_nack is not None:
+                out.append(frame(0x0000, bytes([self.udp_nack])))
+            elif ptype == 0x4003 and self.udp_power is not None:
+                out.append(frame(0x4004, bytes([self.udp_power])))
+            elif ptype == 0x4001 and self.udp_entity is not None:
+                out.append(frame(0x4002, self.udp_entity))
+            for o in out:
+                try:
+                    self._udp.sendto(o, peer)
+                except OSError:
+                    return
 
     def _serve(self, conn):
         buf = b""
@@ -206,6 +247,13 @@ class SimGateway:
             return out
         if keys & self.ignore or (len(keys) > 1 and target in self.multi_silent):
             return out
+        if uds[:1] == b"\x24" and len(uds) == 3:
+            skey = (target, struct.unpack(">H", uds[1:3])[0])
+            if skey in self.scaling_knockout:
+                self.silent.add(target)
+                return out
+            if skey in self.scaling_ignore:
+                return out
         if uds[:1] == b"\x19" and (target, int.from_bytes(uds[2:5], "big")) in self.no_dtc_reply:
             return out
         if uds[:2] == b"\x19\x02" and target in self.stored_silent:
@@ -280,6 +328,11 @@ class SimGateway:
         if sid == 0x22 and len(uds) >= 3:
             val = self._did(addr, struct.unpack(">H", uds[1:3])[0])
             return b"\x7f\x22" + bytes([val]) if isinstance(val, int) else b"\x62" + uds[1:3] + val
+        if sid == 0x24 and len(uds) == 3 and any(m == addr for m, _ in self.scaling):
+            val = self.scaling.get((addr, struct.unpack(">H", uds[1:3])[0]))
+            return b"\x64" + uds[1:3] + val if val is not None else b"\x7f\x24\x31"
+        if sid == 0x19 and addr in self.no_dtc_service:
+            return b"\x7f\x19\x11"
         if sid == 0x19 and uds[1:2] == b"\x02":
             return b"\x59\x02\xff" + b"".join(self.stored.get(addr, [bytes.fromhex("d1234508")]))
         if sid == 0x19 and uds[1:2] == b"\x0a":

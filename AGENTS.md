@@ -16,6 +16,7 @@ These win over anything below them.
   step at the car.
 - Never use or suggest `--allow-caution` or `--paced`: both allow risky reads.
 - Never run or suggest `./p4 xscan`, and never add a module to `catalogue/sessions.yaml`: it changes a module's diagnostic session, which is not a read.
+- Never run or suggest `./p4 scaling` or `./p4 powermode`: neither kind of request has been sent to a car yet.
 - Never open, paste or share `runs/`, or any value read from a car. They can hold the VIN or location.
 - Never put serials or VIN-like values into a web search.
 - Work on a branch in a fork. Run `./p4 test` and `scripts/prepublish-check.sh`, then ask the person before opening a
@@ -33,6 +34,10 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   `./p4 xscan` may ask for the extended diagnostic session (owner 2026-12-26). A new module goes in only on the owner's
   word for that module, parked, after an earlier one showed no ill effect; the never-list is `BUILTIN_NEVER` in
   `tool/p4doip/sessions.py`.
+  Two kinds of request are built and tested but have never been sent to a car (owner 2026-12-27: "nothing is sent until I have
+  seen it"): the scaling read, service 24 (`./p4 scaling`), and DoIP's power mode and entity status requests over UDP
+  (`./p4 powermode`, allowed list in `tool/p4doip/doipudp.py`). The first of each is one request, parked, on the owner's
+  word, `1212` first for the scaling read; no runner, job or script calls either until its result is written here.
 - Hazards: never read `1301:EE13` or `1301:EE14` (blocked); `1251` (head-up display) `D110`, `D904`, `D905`, `D992`, `D993`, `D995`-`D998` are caution (needs `--allow-caution` or
   `--paced`). Add new hazards to `catalogue/hazards.yaml` with the evidence, not to code.
   A hazard covers the DID and the read rate that showed the problem, nothing wider (owner 2026-12-24): do not treat the rest of

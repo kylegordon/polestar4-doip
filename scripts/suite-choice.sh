@@ -191,6 +191,16 @@ mob_over() { (($1 && MOB_N >= 5)); }                              # mob_over PAR
 mobw_on() { [[ -e $MOBW_OK ]]; }
 mobw_over() { (($1 && MOBW_N >= 3)); }                            # the same after 3 full passes of the wide list
 mobw_cap() { mobw_on && ((SUITE_LEN > 120)) && SUITE_LEN=120; return 0; }  # watches between wide passes stay short
+# Stop rule of the wide list (owner 2026-12-27, scan ladder rung D): one missed answer no longer ends it. The four DIDs that
+# were not all answered are asked again once; the same four incomplete twice running ends the reads for good. (Parked, 1301
+# leaves about one read in 18 unanswered when it is read back to back.)
+MOBW_MISS=""
+mobw_missed() {  # mobw_missed "DID DID DID DID": 0 = ask these four again, 1 = the same four twice running: end
+  [[ -n ${1:-} ]] || return 0  # no DIDs named: nothing to compare, and nothing remembered
+  if [[ $MOBW_MISS == "$1" ]]; then MOBW_MISS=""; return 1; fi
+  MOBW_MISS=$1; return 0
+}
+mobw_answered() { MOBW_MISS=""; }  # a complete four, or the reads ended: the next miss is a first one again
 
 # --- each gate -------------------------------------------------------------------------------------
 # gate_update PARKED: starts and ends of drives, before next_step.

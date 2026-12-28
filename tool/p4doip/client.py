@@ -11,6 +11,12 @@ Only those two byte strings pass check_session_request, only to a module listed 
 catalogue/sessions.yaml (see sessions.py), never to a broadcast address, and only
 `./p4 xscan` calls it. The session unlocks nothing by itself: writes, routines and
 security access stay refused in every session.
+
+Service 24 (ReadScalingDataByIdentifier) is a read and is in ALLOWED_SIDS since 2026-12-28: exactly one DID a request,
+and every hazard on a DID applies to it as it does to a 22 read of that DID. Only `./p4 scaling` builds it.
+
+DoIP's own status requests (power mode, entity status) are not UDS and do not pass through here: see doipudp.py,
+which has its own list of what may be sent.
 """
 import socket
 import struct
@@ -23,7 +29,8 @@ from .hazards import blocked_reason as _hazard_blocked
 from .hazards import caution_reason as _hazard_caution
 from .sessions import refusal as _session_refusal
 
-ALLOWED_SIDS = {0x22: "ReadDataByIdentifier", 0x19: "ReadDTCInformation", 0x3E: "TesterPresent"}
+ALLOWED_SIDS = {0x22: "ReadDataByIdentifier", 0x24: "ReadScalingDataByIdentifier", 0x19: "ReadDTCInformation",
+                0x3E: "TesterPresent"}
 
 # The only non-read requests the tool can build, and only through DoIP.session(): see check_session_request.
 SESSION_REQUESTS = {b"\x10\x01": "default", b"\x10\x03": "extended"}
@@ -100,8 +107,9 @@ def caution_reason(target: int, did: int) -> str | None:
 
 
 def read_dids(uds: bytes) -> list[int]:
-    """The DIDs in a 0x22 request (one or many). Empty for any other service."""
-    if uds[:1] != b"\x22":
+    """The DIDs a request asks about: those of a 0x22 read (one or many) and the one of a 0x24 scaling read, so a
+    hazard on a DID covers both. Empty for any other service."""
+    if uds[:1] not in (b"\x22", b"\x24"):
         return []
     return [struct.unpack(">H", uds[i:i + 2])[0] for i in range(1, len(uds) - 1, 2)]
 
@@ -182,8 +190,8 @@ class Result:
 
     @property
     def payload(self) -> bytes:
-        """Positive 0x22 response without the 62 + DID echo."""
-        return self.data[3:] if self.data[:1] == b"\x62" else self.data[1:]
+        """Positive 0x22 or 0x24 response without the 62 or 64 + DID echo."""
+        return self.data[3:] if self.data[:1] in (b"\x62", b"\x64") else self.data[1:]
 
     def text(self) -> str:
         if self.status == "ok":
@@ -204,6 +212,8 @@ def check_read_only(uds: bytes, allow_multi: bool = False) -> None:
             raise ReadOnlyViolation("0x22 needs whole DIDs, got %s" % uds.hex())
         if not allow_multi and len(uds) != 3:
             raise ReadOnlyViolation("0x22 must carry exactly one DID, got %s" % uds.hex())
+    if uds[0] == 0x24 and len(uds) != 3:  # never several: the hazard check and the reply match are per DID
+        raise ReadOnlyViolation("0x24 must carry exactly one DID, got %s" % uds.hex())
     if uds[0] == 0x19 and len(uds) < 2:
         raise ReadOnlyViolation("0x19 needs a sub-function")
 
@@ -339,6 +349,8 @@ class DoIP:
             # 14229-1, so its reply may open with any of them: taking only the first made a refused first DID look
             # like a timeout.
             return None
+        if uds[0] == 0x24 and resp[1:3] != uds[1:3]:
+            return None  # scaling data of another DID
         if uds[0] in (0x19, 0x10) and resp[1:2] != uds[1:2]:
             return None  # reply for another sub-function
         if uds[0] == 0x19 and uds[1:2] in (b"\x04", b"\x06") and resp[2:5] != uds[2:5]:
@@ -419,6 +431,10 @@ class DoIP:
             raise ReadOnlyViolation("read_dids needs at least one DID")
         uds = b"\x22" + b"".join(struct.pack(">H", d) for d in dids)
         return self.request(target, uds, timeout, multi=True)
+
+    def read_scaling(self, target: int, did: int, timeout: float = 1.0) -> Result:
+        """Service 24: how the module says one DID's value is scaled (type, length, unit). One DID a request."""
+        return self.request(target, b"\x24" + struct.pack(">H", did), timeout)
 
     def tester_present(self, target: int, timeout: float = 0.5) -> Result:
         return self.request(target, b"\x3e\x00", timeout)
