@@ -3,6 +3,11 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-28 - Speed readings from two drives
+
+- `catalogue/signals.yaml`: six new Provisional signals (`speed_d960`, `speed_da2b`, `wheel_speed_1701_1` to `_4`). `lock_state_d960` lists the values the byte takes on a drive.
+- `catalogue/checks.yaml`: the checks for `1701:D941` and `1201:DA2B` name their new signals.
+
 ## 2026-12-28 - Tyre sensor radio message, bytes 6 to 8
 
 - `docs/findings.md`: what bytes 6 to 8 of the tyre sensors' radio message hold. The tyre pressure open question now says that four modules were read in full while driving on 2026-12-24.

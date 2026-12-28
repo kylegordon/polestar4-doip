@@ -10,9 +10,34 @@ New Provisional, Stronger, still Provisional, Corrections, Leads, Not found). Wi
 heading per module from catalogue/modules.yaml (a short group name when one heading covers several modules), in address order. Each signal is one bullet, "`MODULE:DID` plain name", in DID order,
 with the evidence as plain sub-bullets that name other signals in words, not codes. -->
 
-## 2026.12.28.2 - Tyre sensor status bytes; wiper button is on the lighting stalk
+## 2026.12.28.2 - Speed on three more modules; tyre sensor status bytes
 
-More of the tyre sensors' own radio message is decoded, and one correction to the gear stalk notes. No diagnostic reading or grade changes.
+Two drives give six new Provisional speed readings: four wheel speeds on the brake system, one on the infotainment and one that shares a reply with the key system's lock state. More of the tyre sensors' own radio message is decoded, and two notes are corrected.
+
+**New Provisional**
+
+#### 1023 Key system control module (BNCM)
+- `1023:D960` byte 1 (low half) to byte 3: vehicle speed, 20 bits, 9/20480 km/h per count
+  - 411 readings from 20 to 117 km/h against the confirmed vehicle speed: r 1.0000, median difference 0.01 km/h, largest 1.14.
+  - Followed two rises and three falls of 5 km/h or more. 0 in 38 parked snapshots.
+  - Rest of the reply: the high half of byte 1 is the lock state (Confirmed); byte 0 not decoded.
+
+#### 1201 Infotainment (IHU)
+- `1201:DA2B`: vehicle speed, whole km/h
+  - 1,132 changes in seven logs, 0 to 117 km/h, r 0.9996 against the confirmed vehicle speed.
+  - Reads 1 km/h above it below 20 km/h, and 4 above it at 100 km/h.
+  - 24 rises and 28 falls of 5 km/h or more. 0 in 74 parked snapshots.
+
+#### 1701 Brake system (BSCM)
+- `1701:D941`, `D942`, `D943`, `D944`: four wheel speeds
+  - 614 to 620 readings each, 0 to 69 km/h: r 0.9990 to 0.9997 and slope 0.997 to 1.001 against the mean of the four confirmed wheel speeds.
+  - Which wheel each one is, is not settled: 121 readings in turns did not separate them.
+
+**Stronger, still Provisional**
+
+#### 1344 Front radar (FLR4)
+- `1344:FD05`: vehicle speed, front radar copy
+  - 1,947 more pairs above 5 km/h with the confirmed vehicle speed: slope 0.9999.
 
 **Tyre pressure sensors, by radio**
 
@@ -25,9 +50,25 @@ More of the tyre sensors' own radio message is decoded, and one correction to th
 
 **Corrections**
 
+#### 1023 Key system control module (BNCM)
+- `1023:D960` byte 1 (high half): car locked, key system copy
+  - Only the first half of the byte is the lock state. The second half belongs to a speed, so the byte also reads `b1` to `b4` on a drive with the car locked.
+  - Rest of the reply: the low half of byte 1 to byte 3 is the vehicle speed (Provisional); byte 0 not decoded.
+
 #### 1633 Gear stalk (EGSM)
 - The wiper button is on the lighting stalk, not the gear stalk as the notes implied.
   - Single wipe and washer presses changed nothing on the gear stalk module. The wiper setting and washer request are on the central electronic module.
+
+**Leads**
+
+#### 1344 Front radar (FLR4)
+- Missed answers to single reads
+  - 1,450 in 109 of 116 logs; the next module has 129. Its watched readings were never all without an answer at once.
+  - After 12 requests of two DIDs it answered nothing for at least 2 min 53 s, and was answering again 11 minutes after the test.
+
+#### 1637 Rear inverter / e-machine (IEM)
+- `1637:EEB6`: falls as the rear motor speeds up
+  - About 716 at 3,000 rpm, 628 at 7,000 and 561 at 10,000: r -0.97 over 338 readings on four days.
 
 ## 2026.12.28 - Odometer, battery level, cell voltages and charge pilot confirmed
 

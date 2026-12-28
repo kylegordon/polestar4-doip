@@ -143,7 +143,7 @@
   note: A met bar shows the two addresses move one for one (r and slope). The bar does not test the intercept, so two readings a constant amount apart would still meet it; before calling them the same reading, check that the report's Intercept is near zero on every day and that the paired differences in the raw logs stay near zero. Even then it cannot tell one controller answering on two addresses from two parts of one controller or two controllers sharing the value, and it is one source, not a second measurement, so it adds nothing to the grade of 1601:E3E9. Passes where both sides read ffff would sit on the line and are not dropped by the evaluator, so look at the raw range before trusting a met bar.
 
 - id: wheel-1701-vs-1601
-  signal: lead:1701:D941
+  signal: wheel_speed_1701_1
   hypothesis: 1701:D941 follows the left front wheel speed 1601:E3E4 on the same scale, as 1675:D941 does.
   kind: linear
   a: {did: "1701:D941", signed: true}  # signed so a "not available" ffff reads as -1, not as a far outlier; it is still paired while moving. If it stays at ffff or 0000 through a drive the verdict is "one side constant" (no verdict, not a fail): read that as not a speed
@@ -164,7 +164,7 @@
   note: the reference 1635:EE07 is itself P and holds flat for long spells, so a met bar is not enough for P; a test with the right mirror heater on (1A12:4051) is the next step.
 
 - id: da2b-1201-road-speed
-  signal: lead:1201:DA2B
+  signal: speed_da2b
   hypothesis: 1201:DA2B is the road speed in whole km/h.
   kind: linear
   a: {did: "1201:DA2B"}

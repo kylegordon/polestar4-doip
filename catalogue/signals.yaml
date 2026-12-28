@@ -567,6 +567,16 @@
    examples: [{raw: "040a", value: 1034}, {raw: "fff8", value: -8}]}
 - {id: brake_pedal_sensor_b, module: "1701", did: "D906", name: "Brake pedal travel or force? sensor B", type: s, confidence: C,
    examples: [{raw: "0406", value: 1030}]}
+# 1701 D941-D944: four speeds at the scale of 1601 E3E4-E3E7. Two wheels logs on 2026-12-28, 0 to 69 km/h: 614 to 620 readings each against the mean of those four, r 0.9990 to 0.9997,
+# slope 0.997 to 1.001. 121 readings in turns did not settle which wheel is which: the reads are too far apart in a pass. From the logs only: P.
+- {id: wheel_speed_1701_1, module: "1701", did: "D941", name: "Wheel speed, one of four (which wheel is not known)", type: u, scale: 0.0140625, unit: " km/h", confidence: P,
+   examples: [{raw: "0662", value: 22.978125}, {raw: "0000", value: 0}]}
+- {id: wheel_speed_1701_2, module: "1701", did: "D942", name: "Wheel speed, one of four (which wheel is not known)", type: u, scale: 0.0140625, unit: " km/h", confidence: P,
+   examples: [{raw: "05be", value: 20.671875}, {raw: "0000", value: 0}]}
+- {id: wheel_speed_1701_3, module: "1701", did: "D943", name: "Wheel speed, one of four (which wheel is not known)", type: u, scale: 0.0140625, unit: " km/h", confidence: P,
+   examples: [{raw: "06ee", value: 24.946875}, {raw: "0000", value: 0}]}
+- {id: wheel_speed_1701_4, module: "1701", did: "D944", name: "Wheel speed, one of four (which wheel is not known)", type: u, scale: 0.0140625, unit: " km/h", confidence: P,
+   examples: [{raw: "069b", value: 23.7796875}, {raw: "0000", value: 0}]}
 # OBD-on-UDS on the brake system (F80A reads "BSCM-BrakeSystem"); same PIDs as a US car (issue #2).
 # F40D C: ratio 0.997 to 1631 D003 over 1,429 paired reads on five drive days (2026-11-13 to 2026-12-07), the basis used for vddm_speed.
 - {id: obd_speed_bscm, module: "1701", did: "F40D", name: "Vehicle speed (OBD PID 0D)", type: u, unit: " km/h", confidence: C,
@@ -1662,11 +1672,22 @@
    examples: [{raw: "20800000000000000000", value: key in range}, {raw: "00000000000000000000", value: no key in range}]}
 # D960 byte 1 follows the locks: b0 at six locks and 90 at six unlocks, each within 1 s of 1A13 4054 (watch-buttons-walkback.log, 2026-12-26). Byte 0 reads aa, and 6a with the driver's door open once.
 # Marked 2026-12-27 from Home Assistant, parked, nobody in the car: locks at 14:25:54, 14:31:58 and 14:34:21 (b0 in the same second as 4054) and unlocks at 14:31:39 and 14:34:10 (90): C.
-- {id: lock_state_d960, module: "1023", did: "D960", offset: 1, len: 1, name: "Car locked, key system copy", values: {"b0": locked, "90": unlocked}, confidence: C,
-   examples: [{raw: "aab00000", value: locked}, {raw: "aa900000", value: unlocked}]}
+# Corrected 2026-12-28: only the high half of byte 1 is the lock state (b locked, 9 unlocked). The low half is the top of a speed (speed_d960), so byte 1 reads b1 to b4 on a drive.
+# One count of it is 28.8 km/h: b1 to b7 are listed, b0 to b4 seen.
+- {id: lock_state_d960, module: "1023", did: "D960", offset: 1, len: 1, name: "Car locked, key system copy", values: {"b0": locked, "b1": locked, "b2": locked, "b3": locked, "b4": locked, "b5": locked, "b6": locked, "b7": locked, "90": unlocked}, confidence: C,
+   examples: [{raw: "aab00000", value: locked}, {raw: "aa900000", value: unlocked}, {raw: "aab2d7c0", value: locked}]}
+# First read on a drive on 2026-12-28 (watch-unattended-rain-214638.log): the last 20 bits are 1631 D003 x 32, 9/20480 km/h per count: 411 readings from 20 to 117 km/h, r 1.0000, median
+# difference 0.01 km/h, largest 1.14, two rises and three falls of 5 km/h or more followed. 0 in 38 parked snapshots; 62, 89 and 94 km/h in three taken on drives on 2026-12-24. From the logs only: P.
+# Raw, as the catalogue has no form for part of a byte.
+- {id: speed_d960, module: "1023", did: "D960", offset: 1, len: 3, name: "Vehicle speed, key system copy (last 20 bits, 9/20480 km/h per count; the first 4 bits are the lock state)", encoding: raw, confidence: P,
+   examples: [{raw: "aab2d7c0", value: "b2d7c0"}]}
+# DA2B: 1,132 changes beside 1631 D003 in seven logs on 2026-12-28, 0 to 117 km/h: r 0.9996, slope 1.028 with 1.2 added; median 1.0 km/h above it below 20 km/h, 2.0 at 20 to 40, 2.7 at 40 to 60,
+# 3.2 at 60 to 80, 3.7 at 80 to 100, 3.8 above. 24 rises and 28 falls of 5 km/h or more. 0 in 74 parked snapshots. Not compared with the display: P.
+- {id: speed_da2b, module: "1201", did: "DA2B", name: "Vehicle speed, infotainment copy (whole km/h, 1 to 4 above the wheel-based speed)", type: u, unit: " km/h", confidence: P,
+   examples: [{raw: "003e", value: 62}, {raw: "0000", value: 0}]}
 # FD05 is 0000 in every parked snapshot (33 of 33 answered) and moves only on drives. Summed over time between odometer steps it gives 0.0141 km/h per count
 # (79 km in 41 surround logs, 2026-11-15 to 2026-12-24; 95 % range 0.0140-0.0142), the scale of 1631:D003. Beside 1631 D003 in five surround logs on 2026-12-27:
-# 49 same-pass pairs, 36 over 5 km/h, up to 121 km/h, median difference 0, largest 0.63 km/h; 13 rises and 12 falls of over 5 km/h, all followed. From the logs only: P.
+# 49 same-pass pairs, 36 over 5 km/h, up to 121 km/h, median difference 0, largest 0.63 km/h; 13 rises and 12 falls of over 5 km/h, all followed. 2026-12-28: 1,947 more pairs over 5 km/h, slope 0.9999. From the logs only: P.
 # 480C on the four door modules: 61, 55, 38, 19 in the drive snapshot at 10:30 on 2026-12-27 and 103, 102, 108, 106 at 13:41, where the odometer copies (DD01) bound the speed at 84 to 129 km/h; 33 at
 # 33.7 km/h on 2026-11-12; 0 in 167 of 167 parked reads. Not yet watched beside a C speed: P.
 - {id: vehicle_speed_doors, module: "1A12,1A13,1A21,1A22", did: "480C", name: "Vehicle speed, door module copy (whole km/h)", type: u, unit: " km/h", confidence: P,
