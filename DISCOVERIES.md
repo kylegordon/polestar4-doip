@@ -12,7 +12,7 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 
 ## Unreleased - Odometer, battery level, cell voltages and charge pilot confirmed
 
-13 readings Confirmed from data already recorded: the app's own figures, noted charging and climate starts and stops, and steering to full lock. 12 new Provisional ones come from a census of every reading that is not in the catalogue.
+13 readings Confirmed from data already recorded: the app's own figures, noted charging and climate starts and stops, and steering to full lock. 12 new Provisional ones come from a census of every reading that is not in the catalogue. The battery's usable and whole capacity are worked out from the charges recorded so far.
 
 **Now Confirmed**
 
@@ -132,6 +132,20 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 - `1635:EE07`: outside air temperature
   - Against the app's outside temperature: 15 pairs on four days, 60 % of them more than 1.5 °C apart.
   - The app's figure also moves while the car sleeps, so it may be a weather figure.
+
+**Battery capacity, worked out from charges**
+
+- Worked out from readings that are all Confirmed: pack current and voltage, the battery module's level of the whole pack, the level the car shows, and the battery's charge and discharge counters.
+- Usable: 218.3 Ah, 91.7 kWh, per 100 % of the level the car shows.
+  - Pack current summed over 7 charges: 209.5 to 226.8 Ah from one charge to another. Each charge predicted from the others: 3.3 % off for Ah and 2.9 % for kWh (rms), 4.4 % and 6.1 % at worst.
+  - The battery's own counters over 7 charges: 217.8 Ah, 91.1 kWh, 3.4 % and 3.3 % off.
+- Whole pack: 242.1 Ah, 103.2 kWh, per 100 % of the battery module's level.
+  - Pack current summed over 10 charges: 235.1 to 245.3 Ah. Each predicted from the others: 1.2 % off for Ah and 3.6 % for kWh (rms), 3.0 % and 6.9 % at worst.
+  - The battery's own counters over 10 charges: 237.8 Ah, 100.8 kWh, 3.5 % off for both.
+  - The counters are low because in five breaks in the logs, 1 to 7 hours long and in four of the charges, the module's level rose 0.3 to 2.2 points more than the charge counted. Without the breaks where the two disagree or the car drew charge, they give 241.2 Ah over 277 points of level.
+- The charges ran between 7 and 79 % shown, 14 and 81 % of the whole pack. Nothing nearer empty or full is measured, so the figure for 100 % assumes the same rate there.
+- In the summed current, 26 to 54 % of the time was between two logs and was filled from the readings on either side. The one DC charge was logged throughout.
+- The level is the battery module's own reckoning, so this is not an independent test of the battery's health.
 
 **Leads**
 
