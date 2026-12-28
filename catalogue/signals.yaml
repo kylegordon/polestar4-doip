@@ -815,6 +815,12 @@
 - {id: cell_group_voltages, module: "1635", did: "DA31", name: "Cell-group voltages, groups 1-110", repeat: {count: 110, len: 2, type: u, scale: 0.001, unit: " V"}, confidence: P,
    examples: [{raw: "0f460f480f480f480f480f480f470f450f450f450f460f460f470f450f480f450f480f480f460f460f470f450f450f470f4a0f480f480f490f490f470f480f470f490f480f490f480f4a0f470f480f480f470f490f470f480f470f470f480f460f460f470f470f480f460f470f480f460f450f460f460f470f450f470f460f490f480f480f480f490f470f470f4b0f470f4a0f480f4a0f4a0f450f470f460f480f480f490f4b0f490f490f4a0f4b0f4a0f480f480f490f490f480f4a0f480f480f4b0f480f470f490f470f490f470f460f480f470f4a0f4a0f480f46ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
      value: [3.91, 3.912, 3.912, 3.912, 3.912, 3.912, 3.911, 3.909, 3.909, 3.909, 3.91, 3.91, 3.911, 3.909, 3.912, 3.909, 3.912, 3.912, 3.91, 3.91, 3.911, 3.909, 3.909, 3.911, 3.914, 3.912, 3.912, 3.913, 3.913, 3.911, 3.912, 3.911, 3.913, 3.912, 3.913, 3.912, 3.914, 3.911, 3.912, 3.912, 3.911, 3.913, 3.911, 3.912, 3.911, 3.911, 3.912, 3.91, 3.91, 3.911, 3.911, 3.912, 3.91, 3.911, 3.912, 3.91, 3.909, 3.91, 3.91, 3.911, 3.909, 3.911, 3.91, 3.913, 3.912, 3.912, 3.912, 3.913, 3.911, 3.911, 3.915, 3.911, 3.914, 3.912, 3.914, 3.914, 3.909, 3.911, 3.91, 3.912, 3.912, 3.913, 3.915, 3.913, 3.913, 3.914, 3.915, 3.914, 3.912, 3.912, 3.913, 3.913, 3.912, 3.914, 3.912, 3.912, 3.915, 3.912, 3.911, 3.913, 3.911, 3.913, 3.911, 3.91, 3.912, 3.911, 3.914, 3.914, 3.912, 3.91]}]}
+# EF63 (P, 2026-12-28 reference sweep of the cell voltages): 14 u16, 0.05 V each. Their sum is within 0.35 V of 497C in all 45 snapshots (14 days,
+# 386.8 to 457.0 V). Over the mean cell voltage DA1D the outer four hold 7.48 to 7.51 cells each and the middle ten 7.98 to 8.01, 110 in all.
+# From the logs only: C needs two charge starts and two stops noted with it polled.
+- {id: block_voltages_ef63, module: "1635", did: "EF63", name: "Voltages of 14 blocks of cells", repeat: {count: 14, len: 2, type: u, scale: 0.05, unit: " V"}, confidence: P,
+   examples: [{raw: "02610261028a028a0289028a02890289028a028a028a028a02610261",
+     value: [30.45, 30.45, 32.5, 32.5, 32.45, 32.5, 32.45, 32.45, 32.5, 32.5, 32.5, 32.5, 30.45, 30.45]}]}
 # EE83: 30 u16 slots, the first 28 = pack temperatures (EE20 = 28), 0.01 C with -50 (issue #2), 0xFFFF padding after.
 # 6.5-7.0 C on a November night here. Example: same snapshot.
 - {id: pack_temperatures, module: "1635", did: "EE83", name: "Pack temperature sensors 1-28", repeat: {count: 28, len: 2, type: u, scale: 0.01, add: -50, unit: " C"}, confidence: P,
@@ -1409,6 +1415,12 @@
 # From the logs only: C needs the DC-DC converter started and stopped twice with it polled.
 - {id: supply_v_d110_1a15, module: "1A15", did: "D110", name: "12 V supply at the tailgate module", type: u, scale: 0.01, unit: " V", confidence: P,
    examples: [{raw: "059d", value: 14.37}]}
+# D110 on the four doors and 1C01 D128 (P, 2026-12-28 reference sweep of the 12 V supply), 0.01 V a count: within 0.19 V of 1A01 402A in every snapshot that
+# read both: 42, 37, 40 and 40 on 1A12, 1A13, 1A21 and 1A22 (10 days), 37 on 1C01 (11 days), 12.1 to 15.2 V, r 0.997 to 0.998. C needs what 1A15 D110 needs.
+- {id: supply_v_d110_doors, module: "1A12,1A13,1A21,1A22", did: "D110", name: "12 V supply at the door modules", type: u, scale: 0.01, unit: " V", confidence: P,
+   examples: [{raw: "0592", value: 14.26}]}
+- {id: supply_v_d128_1c01, module: "1C01", did: "D128", name: "12 V supply at the airbag module", type: u, scale: 0.01, unit: " V", confidence: P,
+   examples: [{raw: "0587", value: 14.15}]}
 # 430F: nine 3-byte counters. Three went up one count a minute while the car stayed in one power mode (DD0A) and held while it was in the others:
 # bytes 3-5 in 01 (2026-12-16 22:43-23:22: 232 -> 272 in 39 min), bytes 12-14 in 02 (2026-11-14 13:20-14:14: 5 -> 59 in 54 min; 2026-12-18 16:59-17:31:
 # 3 -> 35 in 32 min), bytes 24-26 in 0d (2026-11-14 14:16-14:44: 13 -> 41 in 28 min; 2026-11-20 18:29-18:32: 22 -> 25). They do not count every minute:

@@ -10,9 +10,9 @@ New Provisional, Stronger, still Provisional, Corrections, Leads, Not found). Wi
 heading per module from catalogue/modules.yaml (a short group name when one heading covers several modules), in address order. Each signal is one bullet, "`MODULE:DID` plain name", in DID order,
 with the evidence as plain sub-bullets that name other signals in words, not codes. -->
 
-## Unreleased - Odometer, battery level, cell voltages and charge pilot confirmed
+## 2026.12.28 - Odometer, battery level, cell voltages and charge pilot confirmed
 
-13 readings Confirmed from data already recorded: the app's own figures, noted charging and climate starts and stops, and steering to full lock. 12 new Provisional ones come from a census of every reading that is not in the catalogue. The battery's usable and whole capacity are worked out from the charges recorded so far.
+13 readings Confirmed from data already recorded: the app's own figures, noted charging and climate starts and stops, and steering to full lock. 12 new Provisional ones come from a census of every reading that is not in the catalogue, and three more from comparing the newly Confirmed readings with everything recorded. The battery's usable and whole capacity are worked out from the charges recorded so far.
 
 **Now Confirmed**
 
@@ -104,6 +104,11 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 - `1601:E4AF`: time since the module started, tenths of a second
   - 10,581 readings fall on 30 starts, most within 1 to 6 s.
 
+#### 1635 HV battery (BECM)
+- `1635:EF63`: voltages of 14 blocks of cells
+  - Add up to the Confirmed pack voltage within 0.35 V in all 45 snapshots, 386.8 to 457.0 V.
+  - The outer four blocks read 7.5 times the mean cell voltage and the middle ten 8 times: 110 cells in series.
+
 #### 1650 Charger / charge inlet (CDD)
 - `1650:EE1A` bytes 0-1: high voltage at the charger, second reading
   - Follows the pack voltage in 11,380 paired readings, middle difference 0.1 V; about 26 V with the high-voltage system off.
@@ -122,9 +127,17 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 - `1A01:41CF`: seconds since the car left power mode 0d
   - 0 in all 28 readings in that mode. Counting in 154 of 169 readings in modes 01 and 02, and at its end, 65535, in the other 15.
 
+#### 1A12, 1A13, 1A21, 1A22 Doors (DDM, PDM, RLDM, RRDM)
+- `1A12:D110`, `1A13:D110`, `1A21:D110`, `1A22:D110`: 12 V supply (0.01 V steps)
+  - Within 0.19 V of the Confirmed supply reading in 42, 37, 40 and 40 snapshots, 12.1 to 15.2 V.
+
 #### 1A15 Tailgate (POT)
 - `1A15:D110`: 12 V supply (0.01 V steps)
   - 0.04 to 0.27 V above the Confirmed supply reading in 35 readings, 12.1 to 15.1 V.
+
+#### 1C01 Airbags (SRS)
+- `1C01:D128`: 12 V supply (0.01 V steps)
+  - Within 0.19 V of the Confirmed supply reading in 37 snapshots, 12.1 to 15.2 V.
 
 **Still Provisional**
 
@@ -152,6 +165,10 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 #### 1201 Infotainment (IHU)
 - `1201:D91C`, `1201:D91D`, `1201:D91E`, `1201:D91F`: follow the odometer, up to 20 km behind
   - All four the same in the snapshots compared, 0 to 20 km behind in 76.
+
+#### 1301 Mobileye SuperVision ECU (ADCU3)
+- `1301:D9FE`: perhaps a not-charging flag
+  - 00 in all 7 snapshots taken while the charger offered current, 01 in all 11 without, three of them with the cable in.
 
 #### 1635 HV battery (BECM)
 - `1635:4975`, `1635:497B`: perhaps copies of the two Confirmed readings next to them

@@ -503,11 +503,32 @@ def test_help_wanted_lists_open_work(site):
     sigs = decode.load(os.path.join(REPO, "catalogue/signals.yaml"))
     assert "%d signals are" % sum(1 for s in sigs if s["confidence"] == "P") in text
     checks = yaml.safe_load(open(os.path.join(REPO, "catalogue/checks.yaml")))
-    assert text.count("(queued ") == len(checks)
+    not_c = {s["id"] for s in sigs if s["confidence"] != "C"}
+    still_open = [c for c in checks if c["signal"].startswith("lead:") or c["signal"] in not_c]
+    assert still_open and text.count("(queued ") == len(still_open)
     assert 'href="findings.html#1001-gateway"' in text  # leads link to their findings section
     mods = yaml.safe_load(open(os.path.join(REPO, "catalogue/modules.yaml")))
     assert "%d of %d modules are not confirmed" % (
         sum(1 for m in mods if m.get("status") in ("unverified", "unknown")), len(mods)) in text
+
+
+def test_help_wanted_leaves_out_checks_of_confirmed_signals(tmp_path):
+    root = tmp_path / "repo"
+    for rel in INPUTS:
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(os.path.join(REPO, rel), root / rel)
+    sigs = decode.load(os.path.join(REPO, "catalogue/signals.yaml"))
+    not_c = {s["id"] for s in sigs if s["confidence"] != "C"}
+    c_id = next(s["id"] for s in sigs if s["id"] not in not_c)
+    base = yaml.safe_load((root / "catalogue/checks.yaml").read_text())[0]
+    kinds = {"Confirmed question.": c_id, "Provisional question.": min(not_c), "Lead question.": "lead:" + base["a"]["did"]}
+    (root / "catalogue/checks.yaml").write_text(yaml.safe_dump(
+        [dict(base, id="c%d" % i, signal=sig, hypothesis=text) for i, (text, sig) in enumerate(kinds.items())]))
+    out = tmp_path / "out"
+    site_build.build(Inputs(str(root), frozenset(INPUTS)), str(out))
+    help_text = (out / "help.html").read_text()
+    assert "Confirmed question." not in help_text
+    assert "Provisional question." in help_text and "Lead question." in help_text
 
 
 def test_help_wanted_fails_without_leads(tmp_path):

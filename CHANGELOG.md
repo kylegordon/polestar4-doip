@@ -3,6 +3,12 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-28 - Release 2026.12.28
+
+- Public site: the Help wanted page no longer lists a queued check whose signal is already Confirmed.
+- Catalogue: three new Provisional signals (`1635:EF63`, `D110` on the four doors, `1C01:D128`) from the reference sweep of the signals Confirmed on 2026-12-27.
+- `README.md`: the examples for several DIDs in one request name no module, and say not to use such requests on `1344`.
+
 ## 2026-12-28 - First scaling and DoIP status requests: results written down
 
 - `AGENTS.md`, `README.md`: `./p4 powermode` and `./p4 scaling` have each been sent to a car once; the results replace "never yet sent". No runner, job or script calls either.

@@ -865,8 +865,10 @@ r.hidden=!ok;if(ok)n++;});out.textContent=n+" of "+rows.length+" signals shown";
                 '<td data-label="DID"><code>%s</code></td></tr>' % (
                     t(self.signal_name(s)), e(", ".join(a.strip().upper() for a in s["module"].split(","))), e(str(s["did"]).upper()))
                 for s in sorted(self.signals, key=lambda s: (s["module"], s["did"], s["id"])) if s["confidence"] == "P"]
+        # A check whose signal is Confirmed only repeats it on new data: not an open question.
+        confirmed = {s["id"] for s in self.signals} - {s["id"] for s in self.signals if s["confidence"] != "C"}
         checks = ['<li>%s <span class="mut">(queued %s)</span></li>' % (t(c["hypothesis"]), t(c["opened"]))
-                  for c in self._checks()]
+                  for c in self._checks() if c["signal"] not in confirmed]
         leads_html, nf_html, n_leads, n_nf = [], [], 0, 0
         sections, open_qs = self._findings_sections()
         for head, anchor, leads, nf in sections:
