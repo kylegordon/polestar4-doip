@@ -4,7 +4,8 @@
 # tests the code that runs in the car. Nothing here talks to the car or holds a position.
 # The runner sets, before calling: HOME_LL and DEST_LL ("lat lon"), ROT_FAST, ROT_MID, DRIVE_REQUIRED, GATED, SCANS, TYRE_MODS
 # and the flag files MOVED_FILE, TYRE_PARKED_FILE, CEM_FLAG, KEYCARD_FLAG, MOB_OK, MOBW_OK; and a log function. A runner that reads
-# fault codes also sets FAULT_MODS and FAULTS_FILE. A runner with a job queue defines queue_due.
+# fault codes also sets FAULT_MODS and FAULTS_FILE. A runner with a job queue defines queue_due. A runner whose rotation goes on from one
+# drive to the next sets ROT_FILE (see pick_suite), and may set ROT_HEAD, ROT_HOME, ROT_SLOW and SUITE_LENS.
 # shellcheck disable=SC2034  # the runner reads the variables set here
 
 ARRIVE_M=${ARRIVE_M:-1500}  # arrival zone radius round DEST_LL
@@ -84,19 +85,61 @@ zone_cap() {  # zone_cap METRES_TO_CENTRE RADIUS KMH: seconds until the car reac
   ((t < MIN_SUITE)) && t=$MIN_SUITE
   echo "$t"
 }
-choose_suite() {  # sets SUITE_NAME and SUITE_LEN
+# Which suite of a list is next. Without ROT_FILE: the next slot, and every drive starts at the first (a drive reaches two or three slots,
+# so the later ones never ran). With it: the first ROT_HEAD slots of ROT_FAST or ROT_MID on every drive, then the suite not run for the
+# longest time, never run first, in the list's order where that is equal. ROT_HOME and ROT_SLOW each keep their own turns ("home.", "slow."):
+# a suite read in the driveway has still to come at speed. SUITE_AT holds the turn at which each last ran, a count and not a time (the
+# laptop's clock can be wrong); ROT_FILE keeps it over a restart.
+declare -gA SUITE_AT=()
+declare -gA SUITE_LENS=([doors]=120)  # seconds, for suites that need less than their place's usual length
+ROT_HEAD=${ROT_HEAD:-1}
+SUITE_KEY=""
+rotation_load() {
+  local name at bad=0
+  SUITE_AT=()
+  [[ -n ${ROT_FILE:-} && -e $ROT_FILE ]] || return 0
+  [[ -f $ROT_FILE && -r $ROT_FILE ]] || { log "rotation: cannot read $ROT_FILE; it starts again"; return 0; }
+  while read -r name at || [[ -n $name ]]; do
+    if [[ $name =~ ^[a-z0-9.]+$ && $at =~ ^[1-9][0-9]{0,14}$ ]]; then SUITE_AT[$name]=$at; else bad=$((bad + 1)); fi
+  done <"$ROT_FILE"
+  ((bad == 0 && ${#SUITE_AT[@]})) || log "rotation: ${#SUITE_AT[@]} suites remembered, $bad lines not understood"
+  return 0
+}
+rotation_ran() {  # rotation_ran SECONDS, after the watch: it has had its turn if it ran for two minutes or for half its length
+  [[ -n ${ROT_FILE:-} && -n $SUITE_KEY ]] && (($1 >= 120 || $1 * 2 >= SUITE_FULL)) || return 0
+  local s last=0
+  for s in "${SUITE_AT[@]}"; do ((s > last)) && last=$s; done
+  SUITE_AT[$SUITE_KEY]=$((last + 1)); log "rotation: $SUITE_KEY had its turn"  # scripts/suite-replay.py takes the turns from these
+  if ! { for s in "${!SUITE_AT[@]}"; do echo "$s ${SUITE_AT[$s]}"; done >"$ROT_FILE.tmp" && mv -T "$ROT_FILE.tmp" "$ROT_FILE"; }; then log "cannot write $ROT_FILE"; fi
+}
+longest_ago() {  # longest_ago PREFIX SUITE...: sets SUITE_NAME and SUITE_KEY
+  local s pre=$1 best=""; shift
+  for s in "$@"; do [[ -z $best || ${SUITE_AT[$pre$s]:-0} -lt $best ]] && { best=${SUITE_AT[$pre$s]:-0}; SUITE_NAME=$s; SUITE_KEY=$pre$s; }; done
+}
+pick_suite() {  # pick_suite SUITE...: sets SUITE_NAME and SUITE_KEY from a speed band's list
+  if [[ -z ${ROT_FILE:-} ]]; then SUITE_NAME=${*:$((ROT_N % $# + 1)):1}
+  elif ((ROT_N < ROT_HEAD && ROT_N < $#)); then SUITE_NAME=${*:$((ROT_N + 1)):1}
+  else longest_ago "" "$@"; fi
+  SUITE_KEY=$SUITE_NAME
+  ROT_N=$((ROT_N + 1))
+}
+choose_suite() {  # sets SUITE_NAME, SUITE_LEN and SUITE_FULL (the length before any cut)
   local kmh md mh cap why=""
   kmh=$(speed_kmh); md=$(m_from "$DEST_LL"); mh=$(m_from "$HOME_LL")
   # Arrival only on the way in; a drive that starts near the destination (DEPARTING) goes straight to the rotation, first the probe
   # whatever the speed (car park speed would pick surround and miss the first pulls).
-  if (( DEPARTING == 1 && ROT_N == 0 )); then SUITE_NAME=probe; SUITE_LEN=600; ROT_N=1  # 10 min: covers the first main road
-  elif (( DEPARTING != 1 && md < ARRIVE_M )); then SUITE_NAME=arrival; SUITE_LEN=300
-  elif (( mh < HOME_M )); then SUITE_NAME=fast; SUITE_LEN=90                         # driveway turns: wheel corners (short: leaving is seen sooner)
-  elif (( kmh < 25 )); then SUITE_NAME=surround; SUITE_LEN=180                       # towns, junctions, car parks
-  elif (( kmh >= 70 )); then SUITE_NAME=${ROT_FAST[ROT_N % ${#ROT_FAST[@]}]}; SUITE_LEN=300; ROT_N=$((ROT_N + 1))
-  else SUITE_NAME=${ROT_MID[ROT_N % ${#ROT_MID[@]}]}; SUITE_LEN=300; ROT_N=$((ROT_N + 1)); fi
-  [[ $SUITE_NAME == doors ]] && SUITE_LEN=120
-  if [[ $SUITE_NAME != arrival && $SUITE_NAME != fast ]]; then
+  # (With a rotation that goes on, its next suite takes the probe's place.)
+  if (( DEPARTING == 1 && ROT_N == 0 )); then
+    if [[ -n ${ROT_FILE:-} ]]; then pick_suite "${ROT_MID[@]}"; SUITE_LEN=300
+    else SUITE_NAME=probe; SUITE_LEN=600; ROT_N=1; fi  # 10 min: covers the first main road
+  elif (( DEPARTING != 1 && md < ARRIVE_M )); then SUITE_NAME=arrival; SUITE_KEY=""; SUITE_LEN=300
+  elif (( mh < HOME_M )); then longest_ago home. "${ROT_HOME[@]:-fast}"; SUITE_LEN=90      # driveway turns: wheel corners (short: leaving is seen sooner)
+  elif (( kmh < 25 )); then longest_ago slow. "${ROT_SLOW[@]:-surround}"; SUITE_LEN=180    # towns, junctions, car parks
+  elif (( kmh >= 70 )); then pick_suite "${ROT_FAST[@]}"; SUITE_LEN=300
+  else pick_suite "${ROT_MID[@]}"; SUITE_LEN=300; fi
+  cap=${SUITE_LENS[$SUITE_NAME]:-$SUITE_LEN}; ((cap < SUITE_LEN)) && SUITE_LEN=$cap
+  SUITE_FULL=$SUITE_LEN
+  if [[ $SUITE_NAME != arrival && $SUITE_NAME != fast ]] && (( mh >= HOME_M )); then
     if (( DEPARTING != 1 && md < PREV_MD - 200 )); then
       cap=$(zone_cap "$md" "$ARRIVE_M" "$kmh"); ((cap < SUITE_LEN)) && { SUITE_LEN=$cap; why=" (cut: nearing the destination)"; }
     fi
@@ -110,13 +153,14 @@ choose_suite() {  # sets SUITE_NAME and SUITE_LEN
 # drive_plan: choose_suite at 40 and 90 km/h away from both zones; returns 1 when a DRIVE_REQUIRED suite is not reached in one rotation,
 # or when a zone is not "lat lon" (every distance would be wrong). It names the zone, never its position.
 drive_plan() {
-  local saved_gps=$LAST_GPS saved_speed=$LAST_SPEED saved_n=$ROT_N out="" bad=0 kmh i req slots seen
+  local saved_gps=$LAST_GPS saved_speed=$LAST_SPEED saved_n=$ROT_N out="" bad=0 kmh i req slots seen s
+  local -A saved_at=(); for s in "${!SUITE_AT[@]}"; do saved_at[$s]=${SUITE_AT[$s]}; done
   LAST_GPS=""
   for kmh in 40 90; do
     printf -v LAST_SPEED '%04x' $(( (kmh * 10000000 + 140624) / 140625 ))
-    ROT_N=0; seen=(); slots=${#ROT_MID[@]}
+    ROT_N=0; SUITE_AT=(); seen=(); slots=${#ROT_MID[@]}
     ((kmh >= 70)) && slots=${#ROT_FAST[@]}
-    for ((i = 0; i < slots; i++)); do choose_suite >/dev/null 2>&1; seen+=("$SUITE_NAME"); done
+    for ((i = 0; i < slots; i++)); do choose_suite >/dev/null 2>&1; seen+=("$SUITE_NAME"); SUITE_AT[$SUITE_KEY]=$((i + 1)); done
     out+="${kmh} km/h: ${seen[*]}; "
     for req in "${DRIVE_REQUIRED[@]}"; do [[ " ${seen[*]} " == *" $req "* ]] || { out+="MISSING $req at ${kmh} km/h; "; bad=1; }; done
   done
@@ -124,6 +168,12 @@ drive_plan() {
     [[ ${!req:-} =~ ^-?[0-9]+(\.[0-9]+)?\ -?[0-9]+(\.[0-9]+)?$ ]] || { out+="BAD POSITION in $req; "; bad=1; }
   done
   LAST_GPS=$saved_gps; LAST_SPEED=$saved_speed; ROT_N=$saved_n
+  SUITE_AT=(); for s in "${!saved_at[@]}"; do SUITE_AT[$s]=${saved_at[$s]}; done
+  if [[ -n ${ROT_FILE:-} ]]; then  # scripts/suite-replay.py reads this part back
+    out+="goes on after the first ${ROT_HEAD}; home: ${ROT_HOME[*]:-fast}; below 25 km/h: ${ROT_SLOW[*]:-surround}; seconds:"
+    for s in $(printf '%s\n' "${!SUITE_LENS[@]}" | sort); do out+=" $s=${SUITE_LENS[$s]}"; done
+    out+="; "
+  fi
   echo "drive plan: $out"
   return $bad
 }

@@ -3,6 +3,14 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-28 - Watch suites from the open questions
+
+- New `scripts/suite-plan.py`: lists the queued checks, Provisional signals and leads with what the logs hold for each (no look yet, open, has its drives, still on drives, needs the owner's yes), packs the open ones into suites at 24 reads a second, and scores a runner's suites by the pairs each question would get on past drives.
+- `scripts/suite-choice.sh`: a runner can let its rotation go on from one drive to the next (`ROT_FILE`; the suite not run for the longest time is next, counted in turns and not by the clock; a watch stopped before two minutes and before half its length keeps its turn), give the home zone and low speed their own lists (`ROT_HOME`, `ROT_SLOW`) and set suite lengths (`SUITE_LENS`). Without them it chooses as before. Past drives reached a median of two places of the rotation, and each started it again.
+- `scripts/suite-replay.py`, `scripts/suite-replay.sh`: the replay follows such a rotation, from the drive plan in the log.
+- `scripts/announce/phrases.txt`: lines for three new watch groups.
+- Not yet deployed to the car.
+
 ## 2026-12-28 - Spoken lines for rare states
 
 - `scripts/announce/phrases.txt`: seven lines for recordings of states the car is seldom in (low battery, cold and hot weather, motorway speed, a fast charge, a key card unlock, new software).

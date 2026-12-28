@@ -1,5 +1,6 @@
 """scripts/suite-choice.sh: what the unattended runner does at each gate, on past drives (data/suite-drives) and at its limits."""
 import importlib.util
+import os
 import re
 import subprocess
 import sys
@@ -128,6 +129,101 @@ def test_each_band_has_its_own_rotation_and_they_share_the_place_in_it() -> None
 
 def test_rotation_starts_again_on_the_next_drive() -> None:
     assert watches(run(gate(0), gate(60, "80"), gate(400, "80"), gate(700), gate(800, "80"))) == ["probe 300", "brake 300", "probe 300"]
+
+
+GOES_ON = ["set ROT_FILE on", "set ROT_HEAD 0", f"start {T0}"]
+
+
+def test_a_rotation_that_goes_on_takes_up_where_the_last_drive_ended() -> None:
+    drives = [gate(0), gate(60, "80"), gate(400, "80"), gate(700), gate(800, "80"), gate(1200), gate(1300, "80")]
+    assert watches(run(*GOES_ON, *drives)) == ["probe 300", "brake 300", "leads 300", "probe 300"]
+    # the first slots on every drive, when it is asked to: probe, then the one not run for longest
+    assert watches(run("set ROT_FILE on", "set ROT_HEAD 1", *drives[:5], gate(1100, "80"))) == ["probe 300", "brake 300", "probe 300", "leads 300"]
+
+
+def test_a_rotation_that_goes_on_is_kept_over_a_restart_and_shared_by_the_bands() -> None:
+    got = run(*GOES_ON, gate(0), gate(60, "80"), gate(400, "80"), f"start {T0 + 700}", gate(710, "80"), gate(1100, "40"), gate(1500, "40"))
+    assert watches(got) == ["probe 300", "brake 300", "leads 300", "doors 120", "rain 300"]
+
+
+def test_a_watch_that_ended_early_keeps_its_turn() -> None:
+    assert watches(run(*GOES_ON, gate(0), gate(60, "80"), gate(100, "80"), gate(500, "80"))) == ["probe 300", "probe 300", "brake 300"]
+    # the supervisor stopped the runner 40 s into it
+    assert watches(run(*GOES_ON, gate(0), gate(60, "80"), f"start {T0 + 100}", gate(110, "80"))) == ["probe 300", "probe 300"]
+
+
+def test_a_suite_read_near_home_or_slowly_still_has_its_turn_at_speed() -> None:
+    lists = ["set ROT_FAST probe brake leads", "set ROT_HOME probe", "set ROT_SLOW brake"]
+    day = [(0, "0", "far"), (60, "10", "home"), (200, "10", "far"), (400, "80", "far"), (800, "0", "far")]
+    got = watches(run(*GOES_ON, *lists, *(gate(t + 1000 * d, k if k != "0" else P, w) for d in range(3) for t, k, w in day)))
+    assert got[2::3] == ["probe 300", "brake 300", "leads 300"] and got[:2] == ["probe 90", "brake 180"]
+
+
+def test_a_wrong_clock_does_not_change_whose_turn_it_is() -> None:
+    code = ("ROT_FILE=$(mktemp); SUITE_FULL=300; ROT_HEAD=0; ROT_N=0; for t in 900 100 500 50 700; do date() { echo $t; }; pick_suite a b c; echo $SUITE_NAME;"
+            " rotation_ran 300 >/dev/null; rotation_load; done")
+    assert bash(code).stdout.split() == ["a", "b", "c", "a", "b"]
+
+
+def test_a_rotation_file_that_cannot_be_used_is_said() -> None:
+    r = bash("ROT_FILE=$(mktemp -d); rotation_load; SUITE_KEY=a; SUITE_FULL=300; rotation_ran 300; ls $ROT_FILE")
+    assert "rotation: cannot read" in r.stdout and "a had its turn" in r.stdout and "cannot write" in r.stdout and r.stdout.count("\n") == 3, r.stdout
+    assert "0 suites remembered, 0 lines" in bash("ROT_FILE=$(mktemp); rotation_load").stdout
+    assert bash("ROT_FILE=/nonexistent/x; rotation_load").stdout == ""
+
+
+def test_home_and_low_speed_take_turns_only_when_told() -> None:
+    lists = ["set ROT_HOME fast wheels", "set ROT_SLOW surround look"]
+    gates = [gate(0), gate(60, "10", "home"), gate(200, "10", "home"), gate(300, "10"), gate(500, "10")]
+    assert watches(run(*GOES_ON, *lists, *gates)) == ["fast 90", "wheels 90", "surround 180", "look 180"]
+    assert watches(run(*lists, *gates)) == ["fast 90", "fast 90", "surround 180", "surround 180"]
+
+
+def test_a_suite_cut_to_less_than_half_and_two_minutes_keeps_its_turn() -> None:
+    def after(cut: str) -> list[str]:
+        return watches(run(*GOES_ON, gate(0), gate(60, "80"), gate(400, "80", cut), gate(700, "80")))
+    assert after("home-100") == ["probe 300", "brake 100", "brake 300"]
+    assert after("home-200") == ["probe 300", "brake 200", "leads 300"]
+
+
+def test_suite_lengths_only_shorten() -> None:
+    got = run("set SUITE_LENS probe=120 brake=999", f"start {T0}", gate(0), gate(60, "80"), gate(400, "80"))
+    assert watches(got) == ["probe 120", "brake 300"]
+
+
+def test_a_departure_starts_the_rotation_that_goes_on_whatever_the_speed() -> None:
+    got = run(*GOES_ON, gate(0, "80"), gate(400, where="dest"), gate(1700, "5", "dest"), gate(2100, "80"))
+    assert watches(got) == ["probe 300", "doors 120", "brake 300"]  # the low speed list's next one, not the probe
+
+
+def test_a_suite_cut_short_for_the_tyre_snapshot_keeps_its_turn() -> None:
+    got = run(*GOES_ON, TYRES, gate(0), gate(60, "80"), gate(180, "80"), gate(300, "80"), gate(400, "80"))
+    assert watches(got) == ["probe 180", "brake 60", "brake 300"], got
+
+
+def test_the_arrival_watch_gives_no_other_suite_a_turn() -> None:
+    got = run(*GOES_ON, gate(0), gate(60, "80"), gate(400, "80", "dest-100"), gate(510, "80", "dest"), gate(900), gate(1000, "80"))
+    assert watches(got) == ["probe 300", "brake 100", "arrival 300", "brake 300"]
+
+
+@pytest.mark.parametrize("ran,full,noted", [(119, 300, False), (120, 300, True), (89, 180, False), (90, 180, True)])
+def test_when_a_cut_suite_counts_as_run(ran: int, full: int, noted: bool) -> None:
+    r = bash(f"ROT_FILE=$(mktemp); SUITE_KEY=probe; SUITE_FULL={full}; rotation_ran {ran} >/dev/null; cut -d' ' -f1 $ROT_FILE")
+    assert r.stdout.split() == (["probe"] if noted else []), r.stderr
+
+
+def test_plan_of_a_rotation_that_goes_on_reaches_every_suite_and_changes_nothing() -> None:
+    code = ("ROT_FILE=$(mktemp); rm $ROT_FILE; ROT_HEAD=0; ROT_FAST=(a b c); ROT_MID=(b a); ROT_HOME=(w fast); DRIVE_REQUIRED=(a b); SUITE_LENS+=([a]=60);"
+            "SUITE_AT=([a]=5 [z]=7); drive_plan; echo \"${SUITE_AT[a]} ${SUITE_AT[z]} ${#SUITE_AT[@]}\"; [[ -e $ROT_FILE ]] || echo nofile")
+    r = bash(code)
+    assert r.stdout.splitlines() == ["drive plan: 40 km/h: b a; 90 km/h: a b c; goes on after the first 0; home: w fast; below 25 km/h: surround; "
+                                     "seconds: a=60 doors=120; ", "5 7 2", "nofile"], r.stderr
+    assert sr.GOES_ON.search(r.stdout).groups() == ("0", "w fast", "surround", " a=60 doors=120")
+
+
+def test_a_damaged_rotation_file_is_read_as_far_as_it_makes_sense() -> None:
+    r = bash("ROT_FILE=$(mktemp); printf 'probe 12\\nleads x\\n\\n../x 4\\nbrake 9\\n' >$ROT_FILE; rotation_load; longest_ago '' probe brake; echo $SUITE_NAME ${#SUITE_AT[@]}")
+    assert r.stdout.splitlines() == ["rotation: 2 suites remembered, 3 lines not understood", "brake 2"], r.stderr
 
 
 @pytest.mark.parametrize("where,want", [("home", "fast 90"), ("dest", "arrival 300"), ("-", "probe 300")])
@@ -570,6 +666,52 @@ def test_replay_of_a_day_reports_what_differs(tmp_path: Path) -> None:
     write_day(tmp_path / "b", choice="leads for 300s (speed 80 km/h)")
     bad = tool(tmp_path / "b")
     assert bad.returncode == 1 and "2 of 3 suite choices" in bad.stdout and "10:06:33 logged ['suite choice: leads" in bad.stdout
+
+
+def test_replay_follows_the_home_and_low_speed_lists(tmp_path: Path) -> None:
+    write_logs(tmp_path, [("10:00:01", "00", "0000", "home"), ("10:01:00", "01", "0100", "home"), ("10:03:00", "01", "0100", "home"),
+                          ("10:05:00", "01", "0100", "far"), ("10:09:00", "01", "0100", "far")],
+               """10:01:00 suite choice: fast for 90s (speed 3 km/h)
+10:02:31 rotation: home.fast had its turn
+10:03:00 suite choice: wheels for 90s (speed 3 km/h)
+10:04:31 rotation: home.wheels had its turn
+10:05:00 suite choice: surround for 180s (speed 3 km/h)
+10:08:01 rotation: slow.surround had its turn
+10:09:00 suite choice: look for 180s (speed 3 km/h)""")
+    log = tmp_path / "runs/2026-12-20/unattended.log"
+    log.write_text(log.read_text().replace("leads; \n", "leads; goes on after the first 0; home: fast wheels; below 25 km/h: surround look; seconds: doors=120; \n"))
+    r = tool(tmp_path)
+    assert "4 of 4 suite choices" in r.stdout, r.stdout + r.stderr
+
+
+def test_replay_runs_a_library_from_before_the_rotation(tmp_path: Path) -> None:
+    old = tmp_path / "old.sh"
+    text = (ROOT / "scripts/suite-choice.sh").read_text()
+    a, b = text.index("declare -gA SUITE_AT"), text.index("longest_ago() {")
+    old.write_text(text[:a] + "declare -A SUITE_AT=(); SUITE_KEY=\"\"; ROT_HEAD=1\n" + text[b:])
+    r = subprocess.run(["bash", str(ROOT / "scripts/suite-replay.sh")], input="\n".join([*SETUP, f"start {T0}", gate(0), gate(60, "80")]) + "\n",
+                       env={**os.environ, "SUITE_CHOICE": str(old)}, capture_output=True, text=True)
+    assert "watch probe 300" in r.stdout and not r.stderr, r.stderr
+
+
+def test_replay_follows_a_rotation_that_goes_on(tmp_path: Path) -> None:
+    write_logs(tmp_path, [("10:00:01", "00", "0000", "far"), ("10:01:00", "01", "1639", "far"), ("10:06:03", "00", "0000", "far"), ("10:10:00", "01", "1639", "far")],
+               """10:01:00 suite choice: probe for 120s (speed 80 km/h)
+10:03:01 rotation: probe had its turn
+10:10:00 suite choice: leads for 300s (speed 80 km/h)""")
+    log = tmp_path / "runs/2026-12-20/unattended.log"
+    log.write_text(log.read_text().replace("leads; \n", "leads; goes on after the first 0; home: fast; below 25 km/h: surround; seconds: doors=120 probe=120; \n"))
+    r = tool(tmp_path)
+    assert "2 of 2 suite choices" in r.stdout, r.stdout + r.stderr
+    whole = log.read_text()
+    log.write_text(whole.replace("10:03:01 rotation: probe had its turn", "10:03:01 watch probe: interrupted by stop"))
+    r = tool(tmp_path)  # stopped early, though the next gate is minutes later: the replay follows the log and picks probe again
+    assert "1 of 2 suite choices" in r.stdout and "replayed ['suite choice: probe" in r.stdout, r.stdout
+    log.write_text(whole.replace("goes on after", "went on after"))
+    assert "0 of 2 suite choices" in tool(tmp_path).stdout
+    (tmp_path / "out").mkdir()
+    log.write_text(log.read_text().replace("went on after", "goes on after"))
+    assert "a fixture starts with an empty one" in tool(tmp_path, "--fixtures", str(tmp_path / "out"), "2026-12-20/10:01=x").stderr
 
 
 def test_replay_of_a_wide_1301_pass_and_what_ends_the_slow_reads(tmp_path: Path) -> None:

@@ -25,6 +25,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 GATE_DIDS = ("1201:D938", "1631:D003", "1635:4802", "1011:FD50")
 PLAN = re.compile(r"drive plan: 40 km/h: ([a-z0-9 ]+); 90 km/h: ([a-z0-9 ]+);")
+GOES_ON = re.compile(r"goes on after the first (\d+); home: ([a-z0-9 ]+); below 25 km/h: ([a-z0-9 ]+); seconds:([a-z0-9= ]*);")
 DECIDED = re.compile(r"suite choice: |suite cut to |car is charging: |scan \S+: start$|tyre snapshot \((?:drive|parked)\): start |"
                      r"CEM scan while moving: start|key card test: |tyre snapshot: due in |drive starts near |tyre snapshot \(drive\): not complete|"
                      r"1301 drive read \d|1301 drive reads: ended|fault codes: (?:start|giving up)|watch (?!charge|keycard)\w+: start |queue: start ")
@@ -42,6 +43,7 @@ class Gate:
     missed: str = ""
     nofault: str = ""  # modules the fault code read missed, or "stop": it was stopped, which is not a try
     queue: str = ""  # the job queue's unit at this gate: the runner did it and read the gate again
+    turn: str = "none"  # the turn of a rotation that goes on which the watch chosen here had
     moved: bool = False  # the runner made its last-moved file here, whatever drives came before
     then: str = ""  # wide 1301 pass at this gate: SPEED:POSITION of the last gate read inside it
     then_secs: int = 0  # and how long after this gate the suite was chosen
@@ -69,6 +71,7 @@ class Session:
     t: datetime
     fast: str = ""
     mid: str = ""
+    goes_on: tuple[str, ...] = ()  # a rotation that goes on from drive to drive: its head, home list, low speed list and suite lengths
     tyre_after: str = ""
     tyre_mods: str = ""
     tyres: bool = False
@@ -120,6 +123,7 @@ def read_sessions(days: list[Path]) -> list[Session]:
     gates = read_gates(f for d in days if (f := d / "watch-gate.log").exists())
     sessions: list[Session] = []
     plan = ("", "")
+    goes_on: tuple[str, ...] = ()
     used = 0
     in_pass = False  # inside a wide 1301 pass the runner reads the gate after every four DIDs, only for speed and position
     tyres = faults = False  # the tyre snapshots and the fault code reads exist from their first line in a log
@@ -129,6 +133,7 @@ def read_sessions(days: list[Path]) -> list[Session]:
         for ln in (d / "unattended.log").read_text(errors="replace").splitlines():
             if m := PLAN.search(ln):
                 plan = (m[1], m[2])
+                goes_on = m.groups() if (m := GOES_ON.search(ln)) else ()
                 continue
             m = re.match(r"(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) (.*)", ln)
             if not m:
@@ -142,8 +147,8 @@ def read_sessions(days: list[Path]) -> list[Session]:
                 if in_pass:
                     sessions[-1].gates[-1].no_suite = True
                 in_pass = False
-                sessions.append(Session(t, mid=plan[0], fast=plan[1], tyres=tyres, faults=faults))
-                plan = ("", "")  # every start writes its own
+                sessions.append(Session(t, mid=plan[0], fast=plan[1], goes_on=goes_on, tyres=tyres, faults=faults))
+                plan, goes_on = ("", ""), ()  # every start writes its own
                 continue
             if not sessions:
                 continue
@@ -174,6 +179,8 @@ def read_sessions(days: list[Path]) -> list[Session]:
                         s.gates[-1].then = "-:-"  # that gate answered nothing at all, so it is not in the gate log
             if "no record of the last drive" in text and used < len(gates):
                 gates[used].moved = True
+            if s.gates and (m := re.match(r"rotation: ([a-z0-9.]+) had its turn$", text)):
+                s.gates[-1].turn = m[1]
             if m := re.match(r"tyre snapshot \((?:drive|parked)\): incomplete, missing (.*)", text):
                 if s.gates:
                     s.gates[-1].missed = m[1].replace(" ", ",")
@@ -234,7 +241,15 @@ def epoch(t: datetime) -> int:
 
 def session_lines(s: Session) -> list[str]:
     after = [f"set TYRE_AFTER {s.tyre_after}"] if s.tyre_after else []
-    return [f"set ROT_FAST {s.fast}", f"set ROT_MID {s.mid}", f"set TYRE_MODS {s.tyre_mods}", *after, f"start {epoch(s.t)}"]
+    return [*rotation_lines(s), f"set TYRE_MODS {s.tyre_mods}", *after, f"start {epoch(s.t)}"]
+
+
+def rotation_lines(s: Session) -> list[str]:
+    out = [f"set ROT_FAST {s.fast}", f"set ROT_MID {s.mid}"]
+    if not s.goes_on:
+        return [*out, "set ROT_FILE off", "set ROT_HOME fast", "set ROT_SLOW surround", "set SUITE_LENS doors=120"]
+    head, home, slow, lens = s.goes_on
+    return [*out, "set ROT_FILE on", f"set ROT_HEAD {head}", f"set ROT_HOME {home}", f"set ROT_SLOW {slow}", f"set SUITE_LENS {lens.strip()}"]
 
 
 def full_replay(sessions: list[Session], zone: dict[str, str]) -> list[tuple[Gate, list[str]]]:
@@ -269,7 +284,7 @@ def full_replay(sessions: list[Session], zone: dict[str, str]) -> list[tuple[Gat
                 mob = False
             if g.then:
                 lines.append("flag mobw on")
-            lines.append(g.line(t))
+            lines.append(g.line(t) + (f" turn={g.turn}" if s.goes_on else ""))
             if g.then:
                 lines.append("flag mobw off")
             if g.mob_off:
@@ -415,6 +430,8 @@ def fixture(d: Drive, zone: dict[str, str], part: slice) -> str:
     every = d.words(zone) + (Drive(d.session, None, [d.parked]).words(zone) if d.parked else [])
     if len({w.split("-")[0] for w in every} & set(STAND_IN)) > 1:
         raise SystemExit("refusing a drive with both zones in it")
+    if d.session.goes_on:
+        raise SystemExit("refusing a drive whose rotation goes on from the drive before: a fixture starts with an empty one")
     if any(g.then for g in gates):
         raise SystemExit("refusing a drive with wide 1301 passes: a fixture cannot hold the gates inside them")
     out = [HEADER + f"set ROT_FAST {d.session.fast}", f"set ROT_MID {d.session.mid}"]

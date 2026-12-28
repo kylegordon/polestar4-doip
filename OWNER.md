@@ -86,7 +86,8 @@ When they do apply, they replace the contributor rules. The shared rules in `AGE
   that needs no action is one ordinary notification.
 - Laptop suites (owner 2026-12-27, replaces the 2026-12-26 rule to wait for a yes): update the monitoring groups on the
   in-car laptop as you see fit, without asking, and report the changes at the end of each analysis: what was added, moved
-  or dropped, why, and what it displaces. This covers which known DIDs are watched and when; the gated modules (`GATED` in
+  or dropped, why, and what it displaces. Start from `scripts/suite-plan.py` (README): it lists the open questions with
+  the suites that hold them, proposes suites for all of them and scores a changed `run.sh` against the one in use (`--than`). This covers which known DIDs are watched and when; the gated modules (`GATED` in
   `run.sh`), hazards, `1301`, session changes and the battery floor keep their own rules.
   Drive recordings start when the driver sits down or picks a gear (`1A01:20A8`, `1601:E4A9`; `wait_in` in
   `powerlim.sh`), never at a clock time.
