@@ -1612,11 +1612,16 @@ def test_paced_scan_reports_recovery_time(p4, root, sim):
     import time
     sim.knockout.add((0x1601, 0xE37B))
 
-    def revive():  # bring the module back a little after the knockout
-        deadline = time.monotonic() + 5
-        while 0x1601 not in sim.silent and time.monotonic() < deadline:
+    def recorded():
+        return any('"hazard"' in f.read_text() for f in root.glob("runs/*/scan-1601.jsonl"))
+
+    def revive():  # bring the module back a good second after the scan has recorded the hazard and begun to time the recovery
+        deadline = time.monotonic() + 30
+        while not recorded() and time.monotonic() < deadline:
             time.sleep(0.01)
-        time.sleep(2.5)  # longer than the three TesterPresent attempts that notice the silence
+        # Counted from the record, not from the knockout: how long the scan takes to notice the silence (a timeout,
+        # three TesterPresent attempts, a pause before each) is not this test's business, and it varies with the machine.
+        time.sleep(1.5)
         sim.silent.discard(0x1601)
     t = threading.Thread(target=revive)
     t.start()
