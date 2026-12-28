@@ -3,6 +3,10 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-28 - Wiper button is on the lighting stalk
+
+- `docs/findings.md`: the `1633` note no longer puts the wiper button on the gear stalk.
+
 ## 2026-12-28 - Open questions holds only what is open
 
 - `docs/findings.md`: answered items are out of Open questions (wheel speeds, yaw rate, wiper setting and washer, charge port cover, Steering Feel, drive mode, door locks); each is under its module.

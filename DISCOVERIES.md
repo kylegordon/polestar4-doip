@@ -10,6 +10,16 @@ New Provisional, Stronger, still Provisional, Corrections, Leads, Not found). Wi
 heading per module from catalogue/modules.yaml (a short group name when one heading covers several modules), in address order. Each signal is one bullet, "`MODULE:DID` plain name", in DID order,
 with the evidence as plain sub-bullets that name other signals in words, not codes. -->
 
+## 2026.12.28.2 - Wiper button is on the lighting stalk
+
+One correction to the gear stalk notes. No reading or grade changes.
+
+**Corrections**
+
+#### 1633 Gear stalk (EGSM)
+- The wiper button is on the lighting stalk, not the gear stalk as the notes implied.
+  - Single wipe and washer presses changed nothing on the gear stalk module. The wiper setting and washer request are on the central electronic module.
+
 ## 2026.12.28 - Odometer, battery level, cell voltages and charge pilot confirmed
 
 13 readings Confirmed from data already recorded: the app's own figures, noted charging and climate starts and stops, and steering to full lock. 12 new Provisional ones come from a census of every reading that is not in the catalogue, and three more from comparing the newly Confirmed readings with everything recorded. The battery's usable and whole capacity are worked out from the charges recorded so far.

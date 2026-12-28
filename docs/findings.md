@@ -224,7 +224,7 @@ What has been learned about one car, module by module, including leads that are 
 
 - **What it is**: the column gear stalk (EGSM label). 51 DIDs. One physical unit with `1672` (see there). Reports stalk movement only, not the selected gear (that is `1601:E4A9`).
 - **Signals (2026-12-22)**: `stalk_push_d914`, `stalk_push_d915`, `stalk_push_d919` (`D914`, `D915`, `D919`) and `stalk_hold_da03` (`DA03`) (all C: `02` at each push towards R, `04` (`DA03`: `03`) at each push towards N or D, `01` between; two marked rounds of R, N, D, P). The other two, `D920` and `DA02`, were not watched then and stay P from the 2026-11-11 test: `D920` read `04` with `D915` and `D919` at both pushes caught, `DA02` `03` with `DA03` at the push from R to N. `DA00`/`DA01` jitter by a count or two (raw positions?).
-- **Not found**: the wiper button on the stalk (single wipe, washer) moved nothing here.
+- **Not found**: the wiper button (single wipe, washer) moved nothing here. It is on the lighting stalk, not this one; its readings are on `1A01` (`4218`, `420A`, `41E9`).
 
 ## 1635 HV battery (BECM)
 
