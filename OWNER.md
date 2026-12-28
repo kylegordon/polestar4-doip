@@ -17,7 +17,7 @@ When they do apply, they replace the contributor rules. The shared rules in `AGE
   marked remote step from Home Assistant (wallbox, climate load) counts, and so does the wallbox meter as an outside
   measure. Untested borrowed names stay in `local/`. For another owner's marked tests, note what this car's `runs/` show.
 - A grade change, here: test asks in `NEXT.md` drop the signal if no test is needed any more. Grep the DID in `NEXT.md`
-  too before committing.
+  and `local/next/` too before committing.
 - Releases: one release covers every unreleased entry; merge them into one `## <version>` entry before
   `scripts/release.sh` rather than publishing two. If the notes change after the tag (a fix or an answered caveat),
   move the tag to the new HEAD and edit the release so the tagged code matches its notes. Before releasing, apply the
@@ -57,7 +57,15 @@ When they do apply, they replace the contributor rules. The shared rules in `AGE
   - Session ends (owner 2026-12-27, after asking "can I clear?" seven times in four days and sessions of 1,375 and 739
     turns): at every job boundary say, without being asked, whether the session can be cleared and name anything that
     lives only in it (scheduled checks, monitors, background jobs). A job handed to a new session gets
-    `local/handover-<day>.md`, which names the memories and `NEXT.md` blocks to read first.
+    `local/handover-<day>.md`, which names the memories and `NEXT.md` items to read first.
+- NEXT.md and the board (owner 2026-12-27):
+  - `NEXT.md` is an index: one line per open item with its number, what it is, the missing action and who, naming the DID as
+    `MODULE:DID`. The detail is in `local/next/`, in the file its heading names. Never add prose, results or status to the index.
+  - An item that is done leaves the index and its detail file, and gets one line with the evidence under "Closed since" in
+    `local/next/closed.md`. Run `local/next/check.sh` after any edit.
+  - `local/board.md` is where sessions tell each other things. Read it before anything contacts the car or the in-car laptop. Say
+    you have either with `local/board.sh hold`, give it back with `free`, and `post` a result another session needs in a line or two
+    with the path of the rest. The board stops nothing: the `p4-live` container and any lock on the laptop still decide.
 - Whole job (owner 2026-12-23): do all of what was asked, including the obvious next step, and report after. Never end a
   reply with an offer to do that step. Ask only for an owner decision or an action at the car.
 - Reminders (owner 2026-12-26): a reminder is the task in one line, with no preamble about permissions, times or context.
