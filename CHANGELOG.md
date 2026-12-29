@@ -3,6 +3,12 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-29 - What the last byte of a fault code means
+
+- `catalogue/dtc-failure-types.yaml` (new): the meaning of a fault code's last byte, per SAE J2012, for 103 of the 105 endings this car uses, with the sources listed in the file.
+- `./p4 dtc --names` shows the five-character code, its description (or that none is known, and whether the code is the standard's or the maker's own) and the failure type. With `--json` it adds `sae_code`, `range`, `name` and `failure_type` to each code; plain `--json` and the saved files are unchanged.
+- `./p4 doctor` checks the new file, and now fails if it or `catalogue/dtc.yaml` is missing or empty.
+
 ## 2026-12-29 - Scan two modules at the same time
 
 - New `./p4 scan A --beside B`: two modules scanned over one connection, each with one read open at a time. Its files are the ones two single scans would have written, plus the other module's name in the run header (`beside`) and its reads in the text of a suspect record. First run on the car the same day, on the two front seats (`docs/findings.md`); follow it with each module's own scan, which reads again the timeouts no earlier scan has settled.

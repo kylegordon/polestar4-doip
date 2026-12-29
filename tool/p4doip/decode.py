@@ -85,8 +85,85 @@ def load_dtcs(path: str | None = None) -> dict[int, dict]:
     for e in entries:
         if not isinstance(e.get("dtc"), str) or not re.fullmatch(r"[0-9a-fA-F]{6}", e["dtc"]):
             raise ValueError("dtc.yaml: dtc must be a quoted 6-hex-digit string, got %r" % e.get("dtc"))
+        if not isinstance(e.get("name"), str) or not e["name"].strip():
+            raise ValueError("dtc.yaml: %s has no name" % e["dtc"])
+        if int(e["dtc"], 16) in out:
+            raise ValueError("dtc.yaml: %s appears twice" % e["dtc"])
         out[int(e["dtc"], 16)] = e
     return out
+
+
+def load_failure_types(path: str | None = None) -> dict[int, str]:
+    """catalogue/dtc-failure-types.yaml: failure type byte (a DTC's last byte) -> its meaning. Missing or empty is fine."""
+    path = path or os.path.join(store.root(), "catalogue", "dtc-failure-types.yaml")
+    if not os.path.exists(path):
+        return {}
+    with open(path) as f:
+        entries = yaml.safe_load(f) or []
+    out: dict[int, str] = {}
+    for e in entries:
+        # Unquoted, YAML reads 11 as a number, so only text is accepted.
+        if not isinstance(e.get("ftb"), str) or not re.fullmatch(r"[0-9a-fA-F]{2}", e["ftb"]):
+            raise ValueError("dtc-failure-types.yaml: ftb must be a quoted 2-hex-digit string, got %r" % e.get("ftb"))
+        if not isinstance(e.get("name"), str) or not e["name"].strip():
+            raise ValueError("dtc-failure-types.yaml: %s has no name" % e["ftb"])
+        if int(e["ftb"], 16) in out:
+            raise ValueError("dtc-failure-types.yaml: %s appears twice" % e["ftb"])
+        out[int(e["ftb"], 16)] = e["name"]
+    return out
+
+
+def dtc_code(dtc: int) -> str:
+    """The standard five-character code and the failure type byte: 0x9B4835 -> "B1B48-35"."""
+    if not 0 <= dtc <= 0xFFFFFF:
+        raise ValueError("a DTC is 3 bytes, got %#x" % dtc)
+    return "%s%d%03X-%02X" % ("PCBU"[dtc >> 22], dtc >> 20 & 3, dtc >> 8 & 0xFFF, dtc & 0xFF)
+
+
+def dtc_range(dtc: int) -> str:
+    """Who defines the code, from its first two characters (ISO 15031-6): "standard", "maker", or "mixed" where those do
+    not settle it: P3 and U3 can hold standard codes (U3000 is one) as well as the maker's own, B3 and C3 are reserved."""
+    code = dtc_code(dtc)
+    system, digit = code[0], code[1]
+    if digit == "3":
+        return "mixed"
+    return "maker" if digit == "1" or (digit == "2" and system != "P") else "standard"
+
+
+NO_NAME = {"standard": "standard code, no description found", "maker": "maker's own code, meaning not known",
+           "mixed": "standard or maker's own not settled, meaning not known"}
+SAE_SOURCE = "per SAE J2012"
+
+
+def _dtc_name(dtc: int, names: dict[int, dict]) -> str | None:
+    """The catalogue name. A generic SAE description covers the code whatever its ending, so it also serves an ending the
+    catalogue does not list; a bulletin's text belongs to its one ending."""
+    if dtc in names:
+        return names[dtc]["name"]
+    if dtc_range(dtc) != "maker":
+        for other, e in names.items():
+            if other >> 8 == dtc >> 8 and e.get("source") == SAE_SOURCE:
+                return "%s %s" % (dtc_code(dtc), _without_code(other, e["name"]))
+    return None
+
+
+def _without_code(dtc: int, name: str) -> str:
+    """Catalogue names open with the code; drop it."""
+    return re.sub("^%s-?%s[ ,]+" % tuple(dtc_code(dtc).split("-")), "", name)
+
+
+def describe_dtc(dtc: int, names: dict[int, dict], failure_types: dict[int, str]) -> dict:
+    """Extra fields for one DTC; name and failure_type are None when the catalogue does not have them."""
+    return {"sae_code": dtc_code(dtc), "range": dtc_range(dtc), "name": _dtc_name(dtc, names),
+            "failure_type": failure_types.get(dtc & 0xFF)}
+
+
+def dtc_label(dtc: int, names: dict[int, dict], failure_types: dict[int, str]) -> str:
+    """One line for `p4 dtc --names`: five-character code, description if known, failure type."""
+    d = describe_dtc(dtc, names, failure_types)
+    code = d["sae_code"]
+    name = _without_code(dtc, d["name"]) if d["name"] else NO_NAME[d["range"]]
+    return "%s %s; failure type %s: %s" % (code, name, code[-2:], d["failure_type"] or "meaning not known")
 
 
 def index(sigs: list[dict]) -> dict[tuple[int, int], list[dict]]:

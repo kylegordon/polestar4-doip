@@ -204,6 +204,16 @@ What has been learned about one car, module by module, including leads that are 
 - **Most are not faults**: status `40` or `50` means the check has not run.
 - **Confirmed**: `1015` 9B4835, 503448; `1301` E65992, E65A92; `1344` E62786, E62800, E73000, E73002; `1A01` D32401; `1A12` 90EB15; `1A13` 90EC15; `1A21` 910C15; `1A22` 909154, 910D15.
 - **Confirmed and failing at the time**: `1301` 948500, 939600, 92BE00, 92BD00, 92BF00, 50C000, 500101. 92BE00 was already failing and 50C000 and 500101 already confirmed on 2026-11-14; the other four had not been tested then. The car was locked and empty, so this is not evidence of a real fault.
+- **What the endings say (2026-12-25)**: the last byte is the failure type, per SAE J2012 (`catalogue/dtc-failure-types.yaml`). All the codes in these two lists are the maker's own, so what each one checks is not known, only the kind of failure:
+  - `00`, no failure type information: E62800, E73000, 948500, 939600, 92BE00, 92BD00, 92BF00, 50C000.
+  - `01`, general electrical failure: D32401, 500101. `02`, general signal failure: E73002.
+  - `15`, circuit short to battery or open: 90EB15, 90EC15, 910C15, 910D15.
+  - `35`, signal high time above maximum: 9B4835. `48`, supervision software failure: 503448. `54`, missing calibration: 909154.
+  - `86`, signal invalid: E62786. `92`, performance or incorrect operation: E65992, E65A92.
+- **Newly confirmed in the read of 2026-12-25**: three more of the maker's own codes, none of them failing when read. None was confirmed in the full read on 2026-12-22 and 2026-12-23. What set them is not known.
+  - `1301` E72083: `83`, value of signal protection calculation incorrect. Also pending. Set on 2026-12-24; no longer confirmed on 2026-12-28.
+  - `1344` 97FB29: `29`, signal invalid. Set again on 2026-12-27; cleared by 2026-12-29.
+  - `1675` E65587: `87`, missing message. Set on 2026-12-24; cleared by 2026-12-29.
 - **Dating a code (2026-12-25)**: a code's freeze frame holds `DD00` (the car's clock, 0.1 s) and `DD01` (the odometer), so the moment it was set can be worked out. On 2026-12-25 and 2026-12-26 three codes were set by our own test steps: `1650` 0D9000 (charger input frequency incorrect, per SAE J2012) at a charge stop and again at a climate stop, `1650` 0E9800 (DC/DC converter voltage sensor C circuit low, per SAE J2012; pending) and `1601` E81593 (confirmed, not failing at the read) with climate on and the cable in but not charging.
   - **The clock against real time (2026-12-27)**: `DD00` ran within 5 s of the laptop's clock from 2026-11-11 to 2026-11-22 and within 10 s from 2026-11-22 to 2026-12-27. In between it lost 20 min 38 s, during the software update of 2026-11-22. `./p4 dtclog` allows for it.
   - **Codes dated (2026-12-27)**: `1015` 503448 on 2026-11-23, in the second the car pulled away, and 9B4835 on 2026-12-11 and again on 2026-12-22, both on drives; `1A13` 90EC15 on 2026-11-24; `1A01` D32401 on 2026-12-06, parked at night; `1A22` 910D15 on 2026-12-10 and 909154 on 2026-12-11, `1A12` 90EB15 on 2026-12-11 and `1A21` 910C15 on 2026-12-17, each parked or within a minute of it; `1344` E73002 on 2026-12-22, parked and unlocked; `1675` E65587 on 2026-12-24, parked and unlocked, a minute before the drive.

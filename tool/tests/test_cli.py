@@ -1,6 +1,7 @@
 import datetime
 import json
 import os
+import shutil
 import re
 import signal
 
@@ -2203,6 +2204,59 @@ def test_dtc_json(p4, sim):
     assert recs[0]["dtcs"] == [{"dtc": "D12345", "status": "08"}]
 
 
+def test_dtc_names_adds_code_and_failure_type(p4, sim, root):
+    sim.supported[0x1601] = [bytes.fromhex(h) for h in ("0aa80050", "9b483528", "00018c40")]
+    out = p4("dtc", "1601", "--names")
+    assert "D12345 status 08 (confirmedDTC)  U1123-45 maker's own code, meaning not known; failure type 45:" in out  # stored
+    assert "P0AA8-00 Hybrid/EV" in out and "failure type 00: No failure type information" in out
+    assert "9B4835 status 28 (confirmedDTC, testFailedSinceLastClear)  B1B48-35 maker's own code, meaning not known" in out
+    assert "failure type 8C: meaning not known" in out
+    assert "failure type" not in p4("dtc", "1601")
+    recs = json.loads(p4("dtc", "1601", "--names", "--json"))
+    assert recs[0]["dtcs"][0]["sae_code"] == "U1123-45" and recs[0]["dtcs"][0]["failure_type"]
+    assert recs[1]["dtcs"][1] == {"dtc": "9B4835", "status": "28", "sae_code": "B1B48-35", "range": "maker", "name": None,
+                                  "failure_type": "Signal high time above maximum"}
+    assert recs[1]["dtcs"][2]["failure_type"] is None
+    saved = store.read_jsonl(str(next(root.glob("runs/*/dtc-1601.jsonl"))))
+    assert all(set(d) == {"dtc", "status"} for r in saved for d in r["dtcs"])
+
+
+def test_dtc_names_does_not_label_freeze_bytes_as_codes(p4, sim):
+    sim.freeze[(0x1601, 0xD12345)] = bytes.fromhex("deadbeef")
+    out = p4("dtc", "1601", "--freeze", "D12345", "--names")
+    assert "5904d12345" in out and "failure type" not in out
+
+
+def _own_catalogue(root):
+    """Swap the root fixture's link to the real catalogue for a copy, so a test can change it."""
+    real = os.path.realpath(root / "catalogue")
+    (root / "catalogue").unlink()
+    shutil.copytree(real, root / "catalogue")
+    return root / "catalogue"
+
+
+def test_dtc_names_warns_when_a_table_is_missing(sim, root, capsys):
+    from p4doip.cli import main
+    argv = ["--host", "127.0.0.1", "--port", str(sim.port), "dtc", "1601", "--names", "--json"]
+    main(argv)
+    assert "missing or empty" not in capsys.readouterr().err
+    (_own_catalogue(root) / "dtc-failure-types.yaml").unlink()
+    main(argv)
+    got = capsys.readouterr()
+    assert "warning: catalogue/dtc-failure-types.yaml is missing or empty" in got.err
+    assert json.loads(got.out)[0]["dtcs"][0]["failure_type"] is None  # stdout stays valid JSON
+
+
+@pytest.mark.parametrize("fname,check", [("dtc.yaml", "dtc registry"), ("dtc-failure-types.yaml", "dtc failure types")])
+def test_doctor_fails_on_an_empty_fault_code_table(root, capsys, fname, check):
+    from p4doip.cli import main
+    (_own_catalogue(root) / fname).write_text("")
+    with pytest.raises(SystemExit):
+        main(["doctor", "--offline"])
+    line = next(x for x in capsys.readouterr().out.splitlines() if check in x)
+    assert "FAIL" in line and "missing or empty" in line
+
+
 # -- read / did / names / dids-file / JSON -----------------------------------
 def test_read_one_or_more_dids(p4, sim):
     out = p4("read", "1601:E37B,2B15")
@@ -2299,6 +2353,7 @@ def test_doctor_offline_checks_the_project(p4, root):
     (root / "docs" / "did-map.csv").write_text("module,did,status,length_bytes,nrc\n")
     out = p4("doctor", "--offline")
     assert "OK" in out and "hazards" in out and "signals decode" in out
+    assert "dtc failure types" in out and "112 described" in out
 
 
 def test_export_json_and_csv_mask_identifiers(p4, root):

@@ -217,6 +217,101 @@ def test_dtc_registry_rejects_bad_code(tmp_path):
         decode.load_dtcs(str(p))
 
 
+FAILURE_TYPES = decode.load_failure_types(os.path.join(REPO, "catalogue", "dtc-failure-types.yaml"))
+
+
+def test_failure_types_catalogue():
+    assert FAILURE_TYPES[0x00] == "No failure type information"
+    assert FAILURE_TYPES[0x87] == "Missing message" and FAILURE_TYPES[0x4B] == "Over temperature"
+    assert [FAILURE_TYPES[b] for b in (0x11, 0x12, 0x13, 0x16, 0x17)] == [
+        "Circuit short to ground", "Circuit short to battery", "Circuit open",
+        "Circuit voltage below threshold", "Circuit voltage above threshold"]
+    assert FAILURE_TYPES[0x9D] == "Component or system under temperature" and FAILURE_TYPES[0xA1] == "System voltage"
+    assert not {0x0A, 0x8C} & set(FAILURE_TYPES)  # left out: the file header says so
+    with open(os.path.join(REPO, "catalogue", "dtc-failure-types.yaml")) as f:
+        for e in yaml.safe_load(f):
+            tags = set(e["sources"].split(", "))
+            assert tags <= {"mack", "penta", "ford", "d13", "lists", "article"}, e
+            if e["ftb"] in ("7C", "99", "9D", "A1"):  # fewer than two separate sources; the file header says so
+                assert tags <= {"penta", "d13"}, e
+                continue
+            assert len({"volvo group" if t in ("mack", "penta", "d13") else t for t in tags}) >= 2, e
+
+
+@pytest.mark.parametrize("text,match", [
+    ("- {ftb: 11, name: x}", "2-hex"), ('- {ftb: "111", name: x}', "2-hex"), ('- {ftb: "G1", name: x}', "2-hex"),
+    ("- {name: x}", "2-hex"), ('- {ftb: "11"}', "no name"), ('- {ftb: "11", name: " "}', "no name"),
+    ('- {ftb: "1a", name: x}\n- {ftb: "1A", name: y}', "twice")])
+def test_failure_types_loader_rejects_bad_entries(tmp_path, text, match):
+    p = tmp_path / "ft.yaml"
+    p.write_text(text + "\n")
+    with pytest.raises(ValueError, match=match):
+        decode.load_failure_types(str(p))
+
+
+def test_failure_types_missing_or_empty_file_is_fine(tmp_path):
+    assert decode.load_failure_types(str(tmp_path / "none.yaml")) == {}
+    (tmp_path / "empty.yaml").write_text("")
+    assert decode.load_failure_types(str(tmp_path / "empty.yaml")) == {}
+
+
+@pytest.mark.parametrize("dtc,code,rng", [
+    (0x000000, "P0000-00", "standard"), (0x0FFFFF, "P0FFF-FF", "standard"), (0x100000, "P1000-00", "maker"),
+    (0x1FFFFF, "P1FFF-FF", "maker"), (0x200000, "P2000-00", "standard"), (0x2FFFFF, "P2FFF-FF", "standard"),
+    (0x300000, "P3000-00", "mixed"), (0x3FFFFF, "P3FFF-FF", "mixed"),
+    (0x400000, "C0000-00", "standard"), (0x500000, "C1000-00", "maker"), (0x6FFFFF, "C2FFF-FF", "maker"),
+    (0x7FFFFF, "C3FFF-FF", "mixed"), (0x800000, "B0000-00", "standard"), (0x9B4835, "B1B48-35", "maker"),
+    (0xAFFFFF, "B2FFF-FF", "maker"), (0xBFFFFF, "B3FFF-FF", "mixed"), (0xC00000, "U0000-00", "standard"),
+    (0xD00000, "U1000-00", "maker"), (0xEFFFFF, "U2FFF-FF", "maker"), (0xF00000, "U3000-00", "mixed"),
+    (0xFFFFFF, "U3FFF-FF", "mixed")])
+def test_dtc_code_and_range(dtc, code, rng):
+    assert (decode.dtc_code(dtc), decode.dtc_range(dtc)) == (code, rng)
+
+
+@pytest.mark.parametrize("bad", [-1, 0x1000000])
+def test_dtc_code_rejects_more_than_three_bytes(bad):
+    with pytest.raises(ValueError, match="3 bytes"):
+        decode.dtc_code(bad)
+
+
+def test_dtc_label():
+    names = {0x0AA800: {"name": "P0AA8-00 Isolation sensor"}, 0x127900: {"name": "P127900, a bulletin code"}}
+    ft = {0x00: "No failure type information", 0x35: "Signal high time above maximum"}
+    assert decode.dtc_label(0x0AA800, names, ft) == "P0AA8-00 Isolation sensor; failure type 00: No failure type information"
+    assert decode.dtc_label(0x127900, names, ft) == "P1279-00 a bulletin code; failure type 00: No failure type information"
+    assert decode.dtc_label(0x9B4835, names, ft) == (
+        "B1B48-35 maker's own code, meaning not known; failure type 35: Signal high time above maximum")
+    assert decode.dtc_label(0x00018C, names, ft) == (
+        "P0001-8C standard code, no description found; failure type 8C: meaning not known")
+    assert "standard or maker's own not settled, meaning not known" in decode.dtc_label(0xF5DB00, names, ft)
+
+
+def test_dtc_label_uses_the_sae_description_for_an_unlisted_ending():
+    names = {0x056200: {"name": "P0562-00 System voltage low", "source": decode.SAE_SOURCE},
+             0x0AA800: {"name": "P0AA8-00 Bulletin text", "source": "https://example.invalid/tj"}}
+    ft = {0x16: "Circuit voltage below threshold"}
+    assert decode.dtc_label(0x056216, names, ft) == (
+        "P0562-16 System voltage low; failure type 16: Circuit voltage below threshold")
+    assert decode.describe_dtc(0x056216, names, ft)["name"] == "P0562-16 System voltage low"
+    assert decode.describe_dtc(0x0AA816, names, ft)["name"] is None  # a bulletin speaks for its own ending only
+
+
+@pytest.mark.parametrize("text,match", [
+    ('- {dtc: "D12345"}', "no name"), ('- {dtc: "D12345", name: 12}', "no name"),
+    ('- {dtc: "D12345", name: x}\n- {dtc: "d12345", name: y}', "twice")])
+def test_dtc_registry_rejects_bad_names_and_duplicates(tmp_path, text, match):
+    p = tmp_path / "dtc.yaml"
+    p.write_text(text + "\n")
+    with pytest.raises(ValueError, match=match):
+        decode.load_dtcs(str(p))
+
+
+def test_every_named_dtc_opens_with_its_own_code():
+    for dtc, e in decode.load_dtcs(os.path.join(REPO, "catalogue", "dtc.yaml")).items():
+        assert e["name"].replace("-", "", 1).startswith(decode.dtc_code(dtc).replace("-", "")), e
+        assert decode._without_code(dtc, e["name"]) not in ("", e["name"]), e  # else --names prints the code twice
+
+
 with open(os.path.join(REPO, "catalogue", "hardware.yaml")) as f:
     HARDWARE = yaml.safe_load(f)
 

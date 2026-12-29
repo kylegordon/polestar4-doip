@@ -3,8 +3,9 @@
 # An empty or missing file is fine: `p4 dtc` still prints the code and the UDS status bits.
 #
 # Entries with source "per SAE J2012" give the standard's generic description of the five-character code, then the car's failure type byte
-# undecoded (P0AA1-00). Modules are those that list the code as supported (2026-12-22 and earlier reads). A listed code is a check the module
-# can run, not a fault, and the maker may use a code more narrowly than the generic text. Added 2026-12-25.
+# (P0AA1-00), whose meaning is in catalogue/dtc-failure-types.yaml. Modules are those that list the code as supported (2026-12-22 and
+# earlier reads). A listed code is a check the module can run, not a fault, and the maker may use a code more narrowly than the generic
+# text. Added 2026-12-25.
 #
 # - {dtc: "D12345", name: "example", module: "1601", source: "DISCOVERIES.md 2026-11-13"}
 - {dtc: "0AA800", name: "P0AA8-00 Hybrid/EV Battery Voltage Isolation Sensor Circuit Range/Performance (per SAE J2012); one of the two battery module codes in Polestar bulletin TJ 37772 (CDD replacement); supported, not set on 2026-12-22", module: "1635", source: "https://static.nhtsa.gov/odi/tsbs/2026/MC-11037949-0001.pdf"}

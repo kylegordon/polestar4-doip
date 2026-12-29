@@ -1738,9 +1738,14 @@ def dtc_codes(text: str, option: str) -> list[bytes]:
 
 
 def cmd_dtc(args):
-    """Stored (19 02 FF) and supported (19 0A) DTCs; or one code's freeze frame (19 04) or extended data records (19 06); names from
-    catalogue/dtc.yaml. What a module monitors hints at what it is."""
-    names = decode.load_dtcs() if getattr(args, "names", False) else {}
+    """Stored (19 02 FF) and supported (19 0A) DTCs; or one code's freeze frame (19 04) or extended data records (19 06).
+    --names adds the five-character code, the name from catalogue/dtc.yaml and the failure type from catalogue/dtc-failure-types.yaml.
+    What a module monitors hints at what it is."""
+    label = getattr(args, "names", False)
+    names, failure_types = (decode.load_dtcs(), decode.load_failure_types()) if label else ({}, {})
+    for table, fname in ((names, "dtc.yaml"), (failure_types, "dtc-failure-types.yaml")):
+        if label and not table:  # otherwise every code would just read "not known"
+            print("warning: catalogue/%s is missing or empty, so its meanings are left out" % fname, file=sys.stderr)
     if sum(bool(x) for x in (args.freeze, args.extended, args.frames, args.survey)) > 1:
         raise SystemExit("--freeze, --extended, --frames and --survey are separate reads: give one of them")
     if args.record is not None and not args.extended:
@@ -1785,12 +1790,14 @@ def cmd_dtc(args):
                 rec["dtcs"] = [{"dtc": d[:3].hex().upper(), "status": "%02X" % d[3]} for d in recs]
                 say("%04X %s: %d DTCs" % (tgt, what, len(recs)))
                 for d in recs:
-                    label = names.get(int.from_bytes(d[:3], "big"), {}).get("name", "")
-                    say("  %s status %02X (%s)%s" % (d[:3].hex().upper(), d[3], dtc_status(d[3]), "  " + label if label else ""))
+                    text = "  " + decode.dtc_label(int.from_bytes(d[:3], "big"), names, failure_types) if label else ""
+                    say("  %s status %02X (%s)%s" % (d[:3].hex().upper(), d[3], dtc_status(d[3]), text))
         else:
             say("%04X %s: %s" % (tgt, what, r.text()))
             rec["code"] = None if r.code is None else "%02X" % r.code
         store.append_jsonl(os.path.join(store.run_dir(), "dtc-%04X.jsonl" % tgt), rec)
+        if label and "dtcs" in rec:  # printed only: runs/ keeps what the car sent
+            rec = {**rec, "dtcs": [{**d, **decode.describe_dtc(int(d["dtc"], 16), names, failure_types)} for d in rec["dtcs"]]}
         out.append(rec)
         return codes
 
@@ -4471,9 +4478,14 @@ def cmd_doctor(args):
         add("hazards", False, str(e))
     try:
         n = len(decode.load_dtcs())
-        add("dtc registry", True, "%d named" % n)
+        add("dtc registry", n > 0, "%d named" % n if n else "catalogue/dtc.yaml is missing or empty")
     except Exception as e:  # noqa: BLE001
         add("dtc registry", False, str(e))
+    try:
+        n = len(decode.load_failure_types())
+        add("dtc failure types", n > 0, "%d described" % n if n else "catalogue/dtc-failure-types.yaml is missing or empty")
+    except Exception as e:  # noqa: BLE001
+        add("dtc failure types", False, str(e))
     didmap = os.path.join(root, "docs", "did-map.csv")
     add("docs/did-map.csv", os.path.exists(didmap),
         "present" if os.path.exists(didmap) else "missing; run ./p4 didmap")
@@ -4757,7 +4769,7 @@ def main(argv=None):
 
     s = sub.add_parser("dtc", help="read stored and supported DTCs")
     s.add_argument("targets", nargs="+", help="module addresses, or 'all'")
-    s.add_argument("--names", action="store_true", help="label codes from catalogue/dtc.yaml")
+    s.add_argument("--names", action="store_true", help="add the five-character code, its description and the failure type")
     s.add_argument("--freeze", metavar="DTC[,DTC]", help="read only the freeze frame of these 3-byte DTCs (19 04)")
     s.add_argument("--extended", metavar="DTC[,DTC]", help="read only the extended data records of these 3-byte DTCs (19 06)")
     s.add_argument("--record", type=hexint, metavar="NN", help="with --extended: one record number, hex (default FF, every record)")

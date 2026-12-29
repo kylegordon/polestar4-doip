@@ -1,0 +1,137 @@
+# Failure type byte: the last byte of a 3-byte fault code -> what kind of failure the check looks for (87 = missing message).
+# One entry per ending (some are not used by this car); the text is not repeated in catalogue/dtc.yaml. Used by `./p4 dtc --names`.
+#
+# Meanings are per SAE J2012, shortened to plain words. Most were read in at least two sources published separately. 7C and 99 rest
+# on penta and d13 only, 9D and A1 on d13 alone, so they are less sure than the rest. Tags in `sources`:
+#   mack      Mack Trucks service information, Group 28, "OBD2013 Code Definition" (Volvo Group, January 2013): the full list up to 93
+#             https://www.auroramack.com/sites/default/files/2024-09/Fault%20Codes%20MACK%202014-2017.pdf
+#   penta     Volvo Penta workshop manual 47712292, Group 30, April 2022: failure type names beside each fault code
+#             https://www.atlascopco.com/content/dam/atlas-copco/local-countries/france/documents/power-technique-france/powerandlight/training/twinpower/CODE%20VOLVO%20-%20ATLAS%20COPCO%20-%20QAS+660%20-%20QAC1350.pdf
+#   ford      Ford workshop manual diagnostic code charts (Escape, Explorer, Fusion) and a Ford supplier's steering control specification
+#             in NHTSA files INRD-PE12017-56148P and INRD-EA17004-10126
+#             https://static.nhtsa.gov/odi/inv/2012/INRD-PE12017-56148P.pdf
+#             https://static.nhtsa.gov/odi/inv/2017/INRD-EA17004-10126.pdf
+#   d13       a published fault code list for the Volvo Trucks D13 engine (2021 to 2025)
+#   lists     one or both of two published lists of the whole table (neither names every newer ending)
+#   article   a trade magazine article on seven-digit fault codes (Gears Magazine, January 2020)
+#             https://gearsmagazine.com/magazine/where-did-those-extra-numbers-come-from-a-look-at-7-digit-dtc-diagnosis/
+# lists and d13 are published by third parties, not by a manufacturer; 2B rests on lists and article alone.
+# mack, penta and d13 all concern Volvo Group engines and trucks, so they count as one source between them.
+# The 2013 list calls 2A, 2B, 56, 7F and 8F reserved; the newer sources above give them a meaning.
+# 9E: one row of the penta manual prints another text for it; ford, d13 and article agree.
+#
+# Left out, endings this car uses: 0A and 8C.
+#
+# The maker decides what a check does, so the text is the kind of failure, not a diagnosis. Added 2026-12-25.
+- {ftb: "00", name: "No failure type information", sources: "mack, penta, ford, lists"}
+- {ftb: "01", name: "General electrical failure", sources: "mack, penta, ford, lists"}
+- {ftb: "02", name: "General signal failure", sources: "mack, ford, lists"}
+- {ftb: "03", name: "FM (frequency modulated) or PWM (pulse width modulated) failure", sources: "mack, lists"}
+- {ftb: "04", name: "System internal failure", sources: "mack, ford, lists"}
+- {ftb: "05", name: "System programming failure", sources: "mack, lists"}
+- {ftb: "06", name: "Algorithm based failure", sources: "mack, lists"}
+- {ftb: "07", name: "Mechanical failure", sources: "mack, penta, ford, lists"}
+- {ftb: "08", name: "Bus signal or message failure", sources: "mack, ford, lists"}
+- {ftb: "09", name: "Component failure", sources: "mack, penta, ford, lists"}
+- {ftb: "11", name: "Circuit short to ground", sources: "mack, penta, ford, lists"}
+- {ftb: "12", name: "Circuit short to battery", sources: "mack, penta, ford, lists"}
+- {ftb: "13", name: "Circuit open", sources: "mack, penta, ford, lists"}
+- {ftb: "14", name: "Circuit short to ground or open", sources: "mack, penta, ford, lists"}
+- {ftb: "15", name: "Circuit short to battery or open", sources: "mack, ford, lists"}
+- {ftb: "16", name: "Circuit voltage below threshold", sources: "mack, penta, ford, lists"}
+- {ftb: "17", name: "Circuit voltage above threshold", sources: "mack, penta, ford, lists"}
+- {ftb: "18", name: "Circuit current below threshold", sources: "mack, lists"}
+- {ftb: "19", name: "Circuit current above threshold", sources: "mack, penta, lists"}
+- {ftb: "1A", name: "Circuit resistance below threshold", sources: "mack, lists"}
+- {ftb: "1B", name: "Circuit resistance above threshold", sources: "mack, lists"}
+- {ftb: "1C", name: "Circuit voltage out of range", sources: "mack, penta, ford, lists"}
+- {ftb: "1D", name: "Circuit current out of range", sources: "mack, lists"}
+- {ftb: "1E", name: "Circuit resistance out of range", sources: "mack, lists"}
+- {ftb: "1F", name: "Circuit intermittent", sources: "mack, penta, lists"}
+- {ftb: "21", name: "Signal amplitude below minimum", sources: "mack, lists"}
+- {ftb: "22", name: "Signal amplitude above maximum", sources: "mack, ford, lists"}
+- {ftb: "23", name: "Signal stuck low", sources: "mack, lists"}
+- {ftb: "24", name: "Signal stuck high", sources: "mack, ford, lists"}
+- {ftb: "25", name: "Signal shape or waveform failure", sources: "mack, lists"}
+- {ftb: "26", name: "Signal rate of change below threshold", sources: "mack, lists"}
+- {ftb: "27", name: "Signal rate of change above threshold", sources: "mack, lists"}
+- {ftb: "28", name: "Signal bias level out of range or zero adjustment failure", sources: "mack, lists"}
+- {ftb: "29", name: "Signal invalid", sources: "mack, ford, lists"}
+- {ftb: "2A", name: "Signal stuck in range", sources: "penta, lists"}
+- {ftb: "2B", name: "Signal cross coupled", sources: "lists, article"}
+- {ftb: "2F", name: "Signal erratic", sources: "mack, ford, lists"}
+- {ftb: "31", name: "No signal", sources: "mack, penta, lists"}
+- {ftb: "32", name: "Signal low time below minimum", sources: "mack, lists"}
+- {ftb: "33", name: "Signal low time above maximum", sources: "mack, lists"}
+- {ftb: "34", name: "Signal high time below minimum", sources: "mack, lists"}
+- {ftb: "35", name: "Signal high time above maximum", sources: "mack, lists"}
+- {ftb: "36", name: "Signal frequency too low", sources: "mack, lists"}
+- {ftb: "37", name: "Signal frequency too high", sources: "mack, lists"}
+- {ftb: "38", name: "Signal frequency incorrect", sources: "mack, penta, lists"}
+- {ftb: "39", name: "Signal has too few pulses", sources: "mack, lists"}
+- {ftb: "3A", name: "Signal has too many pulses", sources: "mack, lists"}
+- {ftb: "41", name: "General checksum failure", sources: "mack, penta, ford, lists"}
+- {ftb: "42", name: "General memory failure", sources: "mack, ford, lists"}
+- {ftb: "43", name: "Special memory failure", sources: "mack, lists"}
+- {ftb: "44", name: "Data memory failure", sources: "mack, ford, lists"}
+- {ftb: "45", name: "Program memory failure", sources: "mack, penta, ford, lists"}
+- {ftb: "46", name: "Calibration or parameter memory failure", sources: "mack, ford, lists"}
+- {ftb: "47", name: "Watchdog or safety microcontroller failure", sources: "mack, lists"}
+- {ftb: "48", name: "Supervision software failure", sources: "mack, lists"}
+- {ftb: "49", name: "Internal electronic failure", sources: "mack, penta, ford, lists"}
+- {ftb: "4A", name: "Incorrect component installed", sources: "mack, ford, lists"}
+- {ftb: "4B", name: "Over temperature", sources: "mack, ford, lists"}
+- {ftb: "51", name: "Not programmed", sources: "mack, ford, lists"}
+- {ftb: "52", name: "Not activated", sources: "mack, ford, lists"}
+- {ftb: "53", name: "Deactivated", sources: "mack, lists"}
+- {ftb: "54", name: "Missing calibration", sources: "mack, penta, ford, lists"}
+- {ftb: "55", name: "Not configured", sources: "mack, ford, lists"}
+- {ftb: "56", name: "Invalid or incompatible configuration", sources: "ford, lists"}
+- {ftb: "57", name: "Invalid or incompatible software component", sources: "ford, lists"}
+- {ftb: "61", name: "Signal calculation failure", sources: "mack, ford, lists"}
+- {ftb: "62", name: "Signal compare failure", sources: "mack, penta, ford, lists"}
+- {ftb: "63", name: "Circuit or component protection time-out", sources: "mack, ford, lists"}
+- {ftb: "64", name: "Signal plausibility failure", sources: "mack, penta, ford, lists"}
+- {ftb: "65", name: "Signal has too few transitions or events", sources: "mack, lists"}
+- {ftb: "66", name: "Signal has too many transitions or events", sources: "mack, lists"}
+- {ftb: "67", name: "Signal incorrect after event", sources: "mack, lists"}
+- {ftb: "68", name: "Event information", sources: "mack, penta, ford, lists"}
+- {ftb: "71", name: "Actuator stuck", sources: "mack, penta, lists"}
+- {ftb: "72", name: "Actuator stuck open", sources: "mack, penta, ford, lists"}
+- {ftb: "73", name: "Actuator stuck closed", sources: "mack, penta, lists"}
+- {ftb: "74", name: "Actuator slipping", sources: "mack, lists"}
+- {ftb: "75", name: "Emergency position not reachable", sources: "mack, lists"}
+- {ftb: "76", name: "Wrong mounting position", sources: "mack, penta, lists"}
+- {ftb: "77", name: "Commanded position not reachable", sources: "mack, penta, lists"}
+- {ftb: "78", name: "Alignment or adjustment incorrect", sources: "mack, lists"}
+- {ftb: "79", name: "Mechanical linkage failure", sources: "mack, lists"}
+- {ftb: "7A", name: "Fluid leak or seal failure", sources: "mack, lists"}
+- {ftb: "7B", name: "Low fluid level", sources: "mack, lists"}
+- {ftb: "7C", name: "Slow response", sources: "penta, d13"}
+- {ftb: "7E", name: "Actuator stuck on", sources: "penta, d13, article"}
+- {ftb: "7F", name: "Actuator stuck off", sources: "penta, d13, article"}
+- {ftb: "81", name: "Invalid serial data received", sources: "mack, ford, lists"}
+- {ftb: "82", name: "Alive or sequence counter incorrect or not updated", sources: "mack, penta, ford, lists"}
+- {ftb: "83", name: "Value of signal protection calculation incorrect", sources: "mack, penta, ford, lists"}
+- {ftb: "84", name: "Signal below allowable range", sources: "mack, penta, lists"}
+- {ftb: "85", name: "Signal above allowable range", sources: "mack, penta, lists"}
+- {ftb: "86", name: "Signal invalid", sources: "mack, penta, ford, lists"}
+- {ftb: "87", name: "Missing message", sources: "mack, ford, lists"}
+- {ftb: "88", name: "Bus off", sources: "mack, penta, ford, lists"}
+- {ftb: "8F", name: "Erratic", sources: "ford, lists"}
+- {ftb: "91", name: "Parametric", sources: "mack, lists"}
+- {ftb: "92", name: "Performance or incorrect operation", sources: "mack, penta, ford, lists"}
+- {ftb: "93", name: "No operation", sources: "mack, penta, lists"}
+- {ftb: "94", name: "Unexpected operation", sources: "ford, lists"}
+- {ftb: "95", name: "Incorrect assembly", sources: "ford, lists"}
+- {ftb: "96", name: "Component internal failure", sources: "penta, ford, lists"}
+- {ftb: "97", name: "Component or system operation obstructed or blocked", sources: "penta, lists"}
+- {ftb: "98", name: "Component or system over temperature", sources: "penta, lists"}
+- {ftb: "99", name: "Exceeded learning limit", sources: "penta, d13"}
+- {ftb: "9A", name: "Component or system operating conditions", sources: "penta, lists"}
+- {ftb: "9C", name: "Low or insufficient flow", sources: "penta, d13, article"}
+- {ftb: "9D", name: "Component or system under temperature", sources: "d13"}
+- {ftb: "9E", name: "Stuck on", sources: "ford, d13, article"}
+- {ftb: "A1", name: "System voltage", sources: "d13"}
+- {ftb: "A2", name: "System voltage low", sources: "ford, d13"}
+- {ftb: "A3", name: "System voltage high", sources: "ford, d13"}

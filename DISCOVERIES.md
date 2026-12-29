@@ -87,6 +87,16 @@ Two drives give six new Provisional speed readings: four wheel speeds on the bra
 - `1637:EEB6`: falls as the rear motor speeds up
   - About 716 at 3,000 rpm, 628 at 7,000 and 561 at 10,000: r -0.97 over 338 readings on four days.
 
+**Fault codes**
+
+- The last byte of each code says what kind of failure the check looks for, per SAE J2012. 4,738 of the 4,741 codes listed on 2026-12-25 now have that in plain text (`catalogue/dtc-failure-types.yaml`). The most common are short to ground (352), short to battery (297), missing message (261), a message protection value that does not add up (259) and open circuit (213); 396 give no failure type.
+- Two endings (`0A`, 1 code on `1601`; `8C`, 2 codes on `1656`) are left without a meaning.
+- About four in five of the codes are the maker's own, so their failure type is known but not the part they check.
+- Three more codes were found confirmed in the read of 2026-12-25 that were not confirmed in the first full read, none of them failing when read. All three are the maker's own codes, and what set them is not known.
+  - `1301` E72083 (value of signal protection calculation incorrect): set on 2026-12-24, no longer confirmed on 2026-12-28.
+  - `1344` 97FB29 (signal invalid): set again on 2026-12-27, cleared by 2026-12-29.
+  - `1675` E65587 (missing message): set on 2026-12-24, cleared by 2026-12-29.
+
 ## 2026.12.28 - Odometer, battery level, cell voltages and charge pilot confirmed
 
 13 readings Confirmed from data already recorded: the app's own figures, noted charging and climate starts and stops, and steering to full lock. 12 new Provisional ones come from a census of every reading that is not in the catalogue, and three more from comparing the newly Confirmed readings with everything recorded. The battery's usable and whole capacity are worked out from the charges recorded so far.
