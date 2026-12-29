@@ -12,6 +12,7 @@ import math
 import os
 import re
 import signal
+import statistics
 import struct
 import sys
 import time
@@ -3032,6 +3033,160 @@ def cmd_multitest(args):
         raise SystemExit(fatal)
 
 
+def cmd_pairtest(args):
+    """Can two modules be read at the same time? Each gets its own single-DID read, both sent without waiting in between.
+
+    Each module has two DIDs in the test: one that answers and one it refuses. A round holds four pairs (both
+    answer, both refused, one of each, both ways round), the module asked first changing every round, and each pair
+    has the same two reads one at a time straight before it, which give the comparison. A pair is ok when both
+    modules answer as they did alone; a value that differs is read alone once more, and is right when it equals that.
+    When all three differ the value was changing and could not be checked: the pair counts as "moved", not as ok. The
+    test stops at the first answer that is missing, refused otherwise or of another length, or a value that differs
+    from two single reads that agree. It passes only if each module's value was right in a pair at least once.
+    One line per run goes to runs/<date>/pairtest-<MODULE>-<MODULE>.jsonl."""
+    if args.rounds < 1:
+        raise SystemExit("--rounds must be 1 or more")
+    specs = args.modules
+    want: dict[int, tuple[int, int]] = {}  # module -> the DID that answers, the DID it refuses
+    for spec in specs:
+        if spec.partition(":")[2].count(",") != 1:
+            raise SystemExit("%s: give MODULE:ANSWERS,REFUSED, e.g. 1A27:40A3,40A0" % spec)
+        pairs = parse_watch_specs([spec], hint="a caution DID is never part of a pairtest")  # never one here, whatever --allow-caution says
+        if len(set(pairs)) != 2:
+            raise SystemExit("%s: two different DIDs that may be read are needed" % spec)
+        tgt = pairs[0][0]
+        private = [did for _, did in pairs if hides_text(did) or private_key("%04X:%04X" % (tgt, did))]
+        if private:
+            raise SystemExit("%04X:%04X holds an identifier or is private: choose another DID" % (tgt, private[0]))
+        want[tgt] = (pairs[0][1], pairs[1][1])
+    if len(want) != 2:
+        raise SystemExit("two different modules are needed")
+    a, b = want
+    say = (lambda *x, **k: None) if getattr(args, "json", False) else print
+    kinds = {"both answer": (0, 0), "both refused": (1, 1), "%04X answers" % a: (0, 1), "%04X answers" % b: (1, 0)}
+    doc: dict = {"t": store.stamp(), "modules": ["%04X" % a, "%04X" % b], "dids": {"%04X" % t: ["%04X" % d for d in want[t]] for t in want},
+                 "rounds": args.rounds, "kinds": [], "stopped": None, "fatal": None}
+    rows: dict[str, dict] = {k: {"kind": k, "pairs": 0, "ok": 0, "moved": 0} for k in kinds}
+    ms: dict[str, dict[str, list[float]]] = {k: {"alone": [], "pair": []} for k in kinds}
+    doc["kinds"] = list(rows.values())
+    right = dict.fromkeys(want, 0)  # pairs in which the module's value was checked and right
+    at = "the start"  # what was being asked when the connection went
+    c = connect(args)
+
+    def stop(why: str) -> None:
+        """Into the record at once, so that nothing seen is lost if the connection goes next."""
+        doc["stopped"] = "%s; %s" % (doc["stopped"], why) if doc["stopped"] else why
+
+    def is_fatal(why: str) -> None:
+        doc["fatal"] = "%s. %s" % (doc["fatal"], why) if doc["fatal"] else why
+
+    def show(r: Result, tgt: int, did: int) -> str:
+        return "%04X:%04X %s" % (tgt, did, "OK " + stored_value(did, r.payload) if r.status == "ok" else r.text())
+
+    def alone(tgt: int, did: int) -> tuple[Result, float]:
+        t0 = time.monotonic()
+        return c.read_did(tgt, did), time.monotonic() - t0
+
+    def one_pair(kind: str, order: list[int]) -> None:
+        """One pair and its single reads. What ends the test goes to stop()."""
+        nonlocal at
+        row, dids = rows[kind], {t: want[t][kinds[kind][[a, b].index(t)]] for t in order}
+        name = "a pair (%s, %04X asked first)" % (kind, order[0])
+        before: dict[int, Result] = {}
+        spent = 0.0
+        at = "the single reads before " + name
+        for t in order:
+            before[t], dt = alone(t, dids[t])
+            spent += dt
+            if before[t].status != ("ok" if dids[t] == want[t][0] else "nrc") or is_transient(before[t].code):  # busy is no refusal
+                return stop("alone before a pair: %s" % show(before[t], t, dids[t]))
+        row["pairs"] += 1
+        at = name
+        got = c.read_each({t: dids[t] for t in order})
+        differs = []
+        for t in order:
+            r, was = got[t][0], before[t]
+            if r == was:
+                right[t] += r.status == "ok"
+            elif r.status == was.status == "ok" and len(r.payload) == len(was.payload):
+                differs.append(t)
+            else:
+                stop("in a pair: %s; alone just before: %s" % (show(r, t, dids[t]), show(was, t, dids[t])))
+        at = "a single read after " + name
+        moved = False
+        for t in differs:
+            said = "in a pair: %s; alone just before: %s" % (show(got[t][0], t, dids[t]), show(before[t], t, dids[t]))
+            try:
+                again, _ = alone(t, dids[t])
+            except BaseException:
+                stop(said)
+                for u in differs[differs.index(t) + 1:]:
+                    stop("in a pair: %s; alone just before: %s" % (show(got[u][0], u, dids[u]), show(before[u], u, dids[u])))
+                raise
+            if again == got[t][0]:
+                right[t] += 1
+            elif again.status == "ok" and again.payload != before[t].payload and len(again.payload) == len(before[t].payload):
+                moved = True
+            else:
+                stop("%s; alone just after: %s" % (said, show(again, t, dids[t])))
+        if doc["stopped"]:
+            return None
+        row["moved" if moved else "ok"] += 1
+        ms[kind]["alone"].append(spent * 1000)
+        ms[kind]["pair"].append(max(dt for _, dt in got.values()) * 1000)
+        return None
+
+    def stop_on_signal(*_):
+        raise KeyboardInterrupt  # docker stop (SIGTERM) or a closed terminal: the record below is still written
+    handlers = {sig: signal.signal(sig, stop_on_signal) for sig in (signal.SIGTERM, signal.SIGHUP)}
+    try:
+        for n in range(args.rounds):
+            for kind in kinds:
+                one_pair(kind, [a, b] if n % 2 == 0 else [b, a])
+                if doc["stopped"]:
+                    break
+            if doc["stopped"]:
+                break
+        for t in (a, b):  # does each still answer?
+            at = "the closing read of %04X" % t
+            r, _ = alone(t, want[t][0])
+            if r.status != "ok":
+                stop("alone at the end: " + show(r, t, want[t][0]))
+                if c.tester_present(t).status not in ("ok", "nrc"):  # a refusal is an answer
+                    is_fatal("%04X answers neither a read nor TesterPresent. Leave it alone; try `./p4 read %04X:%04X` in a few minutes" % (t, t, want[t][0]))
+        if not doc["stopped"]:
+            for t in (a, b):
+                if not right[t]:
+                    stop("%04X:%04X was changing in every pair, so its value could not be checked" % (t, want[t][0]))
+    except ConnectionLost as e:
+        is_fatal("the gateway dropped the connection at %s (%s)" % (at, e))
+        stop("connection lost at " + at)
+    except BaseException:  # Ctrl-C or a fault of the tool: the record must not read as a test that ended clean
+        stop("interrupted at " + at)
+        raise
+    finally:
+        c.close()
+        for sig, handler in handlers.items():
+            signal.signal(sig, handler)
+        for k, row in rows.items():
+            for name, v in ms[k].items():
+                row[name + "_ms"] = round(statistics.median(v), 1) if v else None
+                row[name + "_max_ms"] = round(max(v), 1) if v else None  # one stall in many pairs would not show in the median
+            row["gain"] = round(row["alone_ms"] / row["pair_ms"], 2) if row["alone_ms"] and row["pair_ms"] else None
+        store.append_jsonl(os.path.join(store.run_dir(), "pairtest-%04X-%04X.jsonl" % (a, b)), doc)
+    say("%-14s %6s %5s %6s %18s %15s %6s   %s" % ("pair", "pairs", "ok", "moved", "one at a time, ms", "together, ms", "gain", "slowest, ms: one at a time, together"))
+    for row in rows.values():
+        say("%-14s %6d %5d %6d %18s %15s %6s   %s, %s" % (row["kind"], row["pairs"], row["ok"], row["moved"], row["alone_ms"] or "-", row["pair_ms"] or "-",
+                                             "%.2fx" % row["gain"] if row["gain"] else "-", row["alone_max_ms"] or "-", row["pair_max_ms"] or "-"))
+    moved = sum(row["moved"] for row in rows.values())
+    say("stopped: %s" % doc["stopped"] if doc["stopped"] else "every pair answered as the single reads did" if not moved else
+        "every pair that could be checked answered as the single reads did; in %d a value was changing" % moved)
+    if getattr(args, "json", False):
+        print(json.dumps(doc, indent=1, sort_keys=True))
+    if doc["fatal"] or doc["stopped"]:
+        raise SystemExit(doc["fatal"] or 1)
+
+
 def cmd_didmap(args):
     """Regenerate docs/did-map.csv and docs/coverage.csv from runs/. did-map: every DID that answered OK plus
     DIDs that exist but refuse with NRC 22/33. coverage: per module, counts only (DIDs tried, answering, refused),
@@ -4335,6 +4490,12 @@ def main(argv=None):
     s.add_argument("--max-dids", type=int, default=32, help="most DIDs taken from a module given without DIDs (default %(default)s)")
     s.add_argument("--json", action="store_true")
     s.set_defaults(fn=cmd_multitest)
+
+    s = sub.add_parser("pairtest", help="can two modules be read at the same time: a single read to each, sent together, checked against the same reads alone")
+    s.add_argument("modules", nargs=2, metavar="MODULE:ANSWERS,REFUSED", help="a DID that answers and one the module refuses, e.g. 1A27:40A3,40A0")
+    s.add_argument("--rounds", type=int, default=25, help="rounds of four pairs (default %(default)s)")
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(fn=cmd_pairtest)
 
     s = sub.add_parser("mark", help="add a timestamped line to local/session-log.md and runs/<date>/marks.jsonl")
     s.add_argument("text", nargs="+")

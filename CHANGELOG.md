@@ -3,6 +3,10 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-29 - Test of reading two modules at the same time
+
+- New `./p4 pairtest MODULE:ANSWERS,REFUSED MODULE:ANSWERS,REFUSED` (car-facing, parked): a single-DID read to each of two modules without waiting in between, checked and timed against the same reads one at a time. No scan or watch uses it.
+
 ## 2026-12-28 - Speed readings from two drives
 
 - `catalogue/signals.yaml`: six new Provisional signals (`speed_d960`, `speed_da2b`, `wheel_speed_1701_1` to `_4`). `lock_state_d960` lists the values the byte takes on a drive.

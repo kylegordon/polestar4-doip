@@ -391,6 +391,60 @@ class DoIP:
                     return Result("ok", data=p[4:])
             # 0x8002 positive ACKs and anything else: keep waiting
 
+    def read_each(self, reads: dict[int, int], timeout: float = 1.0) -> dict[int, tuple[Result, float]]:
+        """One single-DID read to each of several modules, sent without waiting in between; {module: (result, seconds
+        from the first send to its answer)}. No module has more than one request open, and an answer is taken by the
+        address it came from, so a refusal (which names no DID) cannot be credited to another module. Every read is
+        checked before the first is sent."""
+        reqs = {tgt: b"\x22" + struct.pack(">H", did) for tgt, did in reads.items()}
+        for tgt, uds in reqs.items():
+            if is_functional(tgt):
+                raise FunctionalTarget("refusing %04X: a broadcast address reaches every module at once; name one module" % tgt)
+            check_read_only(uds)
+            check_not_blocked(tgt, uds)
+            if not self.allow_caution:
+                check_not_cautioned(tgt, uds)
+        if self.sock is not None:  # or the second small send waits for the gateway's TCP ACK of the first (Nagle)
+            self.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        if self._desync:
+            self._drain()  # before the clock starts
+        t0 = time.monotonic()
+        for tgt, uds in reqs.items():
+            self._send_diag(tgt, uds)
+        out: dict[int, tuple[Result, float]] = {}
+        deadline = dict.fromkeys(reqs, time.monotonic() + timeout)
+        pending = dict.fromkeys(reqs, 0)
+
+        def done(tgt: int, r: Result) -> None:
+            out[tgt] = (r, time.monotonic() - t0)
+            del deadline[tgt]
+            if r.status == "timeout":
+                self._desync = True
+        while deadline:
+            got = self._recv(min(deadline.values()))
+            if got is None:
+                for tgt in [t for t, end in deadline.items() if end <= time.monotonic()]:
+                    done(tgt, Result("timeout"))
+                continue
+            ptype, p = got
+            src = struct.unpack(">H", p[:2])[0] if len(p) >= 5 else None
+            if src not in deadline:
+                continue  # an ACK, or an answer nobody is waiting for
+            if ptype == 0x8003:
+                done(src, Result("nack", code=p[4]))
+            elif ptype == 0x8001:
+                kind = self._matches(reqs[src], p[4:])
+                if kind == "pending":
+                    pending[src] += 1
+                    deadline[src] = time.monotonic() + 5.0
+                    if pending[src] > MAX_PENDING:
+                        done(src, Result("timeout", note="%d response-pending replies (limit %d)" % (pending[src] - 1, MAX_PENDING)))
+                elif kind == "nrc":
+                    done(src, Result("nrc", code=p[6]))
+                elif kind == "ok":
+                    done(src, Result("ok", data=p[4:]))
+        return out
+
     def request_all(self, target: int, uds: bytes, window: float = 3.0) -> dict[int, Result]:
         """Functional request (e.g. target 0x1FFF): collect every module's answer."""
         self._send_diag(target, uds)

@@ -452,3 +452,59 @@ def test_split_reply_refuses_whatever_does_not_fit(reply):
     lengths = {0xE37B: 1, 0x2B1A: 4, 0x2B15: 1}
     got = client.split_reply(bytes.fromhex(reply), lengths)
     assert got == ({0xE37B: b"\x03", 0x2B1A: bytes.fromhex("00000100")} if reply == "62e37b032b1a00000100" else None)
+
+
+# -- read_each: one read to each of several modules, sent together ------------------------------------------------
+def test_read_each_credits_every_answer_to_its_own_module(sim, c):
+    sim.delay[(0x1601, 0x1234)] = 0.4  # asked first, refused last: the refusal names no DID, only its address tells whose it is
+    got = c.read_each({0x1601: 0x1234, 0x1635: 0x4801})
+    assert (got[0x1601][0].status, got[0x1601][0].code) == ("nrc", 0x31) and got[0x1635][0].payload.hex() == "77a7"
+    assert got[0x1635][1] < 0.4 <= got[0x1601][1] + 0.01
+    assert sim.seen == [(0x1601, bytes.fromhex("221234")), (0x1635, bytes.fromhex("224801"))]
+
+
+def test_read_each_credits_a_refusal_while_the_other_module_is_still_to_answer(sim, c):
+    sim.delay[(0x1601, 0xE37B)] = 0.3
+    got = c.read_each({0x1601: 0xE37B, 0x1635: 0x1234})
+    assert got[0x1601][0].payload.hex() == "03" and (got[0x1635][0].status, got[0x1635][0].code) == ("nrc", 0x31)
+
+
+def test_read_each_passes_over_an_answer_about_another_did(sim, c):
+    sim.stale.add((0x1635, 0x4801))
+    assert c.read_each({0x1601: 0xE37B, 0x1635: 0x4801})[0x1635][0].payload.hex() == "77a7"
+
+
+def test_read_each_keeps_the_answer_of_one_module_when_the_other_is_silent(sim, c):
+    sim.silent.add(0x1601)
+    got = c.read_each({0x1601: 0xE37B, 0x1635: 0x4801}, timeout=0.2)
+    assert got[0x1601][0].status == "timeout" and got[0x1635][0].payload.hex() == "77a7"
+    assert c._desync
+
+
+def test_read_each_does_not_take_a_late_answer_for_the_next_one(sim, c):
+    sim.delay[(0x1601, 0x1234)] = 0.3
+    assert c.read_each({0x1601: 0x1234, 0x1635: 0x4801}, timeout=0.2)[0x1601][0].status == "timeout"
+    got = c.read_each({0x1601: 0xE37B, 0x1635: 0x4801}, timeout=0.2)
+    assert got[0x1601][0].payload.hex() == "03" and got[0x1635][0].payload.hex() == "77a7"
+
+
+def test_read_each_waits_for_a_pending_module_and_reports_a_nack(sim, c):
+    sim.pending.add((0x1601, 0xE37B))
+    sim.delay[(0x1601, 0xE37B)] = 0.3
+    got = c.read_each({0x1601: 0xE37B, 0x4444: 0x4801}, timeout=0.2)
+    assert got[0x1601][0].payload.hex() == "03" and (got[0x4444][0].status, got[0x4444][0].code) == ("nack", 3)
+
+
+def test_read_each_gives_up_on_a_module_that_only_says_pending(sim, c):
+    sim.pending.add((0x1601, 0xE37B))
+    sim.pending_count[(0x1601, 0xE37B)] = 50
+    got = c.read_each({0x1601: 0xE37B, 0x1635: 0x4801}, timeout=0.2)
+    assert got[0x1601][0].status == "timeout" and "pending" in got[0x1601][0].note and got[0x1635][0].status == "ok"
+
+
+@pytest.mark.parametrize("reads", [{0x1601: 0xE37B, 0x1301: 0xEE13}, {0x1601: 0xE37B, 0x1FFF: 0xE37B}, {0x1601: 0xE37B, 0x1251: 0xD110}])
+def test_read_each_sends_nothing_when_any_of_its_reads_is_not_allowed(sim, c, reads):
+    with pytest.raises(ReadOnlyViolation):
+        c.read_each(reads)
+    c.read_did(0x1635, 0x4801)  # on the same connection: anything sent before it would have arrived first
+    assert sim.seen == [(0x1635, bytes.fromhex("224801"))]

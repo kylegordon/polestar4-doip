@@ -2,12 +2,13 @@ import datetime
 import json
 import os
 import re
+import signal
 
 import pytest
 
 from p4doip import analysis, store
 from p4doip.cli import diff_snapshots, main, parse_ranges
-from p4doip.client import DoIP, read_dids
+from p4doip.client import DoIP, Result, read_dids
 
 
 def scan_records(root, tgt):
@@ -2598,3 +2599,225 @@ def test_unsplit_multi_read_withholds_a_masked_did_too(p4, root, id_sim):
     id_sim.set(0x1601, 0xF18C, ID_SERIAL)
     out = p4("read", "1601:F18C,E37B", "--multi")
     assert no_identifier(out) and "raw not shown" in out
+
+
+# -- pairtest: a single read to each of two modules at the same time, checked against the same reads alone ---------
+PAIR = ("1601:E37B,1234", "1635:4801,1234")
+
+
+def pairtest_record(root):
+    return [json.loads(ln) for ln in next(root.glob("runs/*/pairtest-1601-1635.jsonl")).read_text().splitlines()][-1]
+
+
+def test_pairtest_measures_pairs_against_the_same_reads_alone(p4, sim, root):
+    for tgt, did in ((0x1601, 0xE37B), (0x1601, 0x1234), (0x1635, 0x4801), (0x1635, 0x1234)):
+        sim.delay[(tgt, did)] = 0.3 if tgt == 0x1601 else 0.15  # both modules work at the same time in the simulator
+    out = p4("pairtest", *PAIR, "--rounds", "2")
+    assert "every pair answered as the single reads did" in out
+    rec = pairtest_record(root)
+    assert [(k["kind"], k["pairs"], k["ok"], k["moved"]) for k in rec["kinds"]] == [
+        ("both answer", 2, 2, 0), ("both refused", 2, 2, 0), ("1601 answers", 2, 2, 0), ("1635 answers", 2, 2, 0)]
+    assert all(k["pair_max_ms"] >= k["pair_ms"] >= 295 and k["alone_max_ms"] >= k["alone_ms"] >= 445 and k["gain"] > 1.1 for k in rec["kinds"]) and rec["stopped"] is None and rec["fatal"] is None
+    # a round: two reads alone, then the same two as a pair, for each kind; the next round asks the other module first
+    first = [("1601", ["E37B"]), ("1635", ["4801"])]
+    assert reads_sent(sim)[:4] == first * 2 and reads_sent(sim)[16:20] == first[::-1] * 2
+    assert len(reads_sent(sim)) == 2 * 4 * 4 + 2 and all(len(dids) == 1 for _, dids in reads_sent(sim))
+
+
+def pair_answers(monkeypatch, change):
+    """What read_each returns, changed by the test."""
+    real = DoIP.read_each
+
+    def read_each(self, reads, timeout=1.0):
+        got = real(self, reads, timeout)
+        change(got)
+        return got
+    monkeypatch.setattr(DoIP, "read_each", read_each)
+
+
+@pytest.mark.parametrize("result, says", [
+    (Result("ok", data=bytes.fromhex("62480177a8")), "in a pair: 1635:4801 OK 77a8; alone just before: 1635:4801 OK 77a7; alone just after: 1635:4801 OK 77a7"),
+    (Result("ok", data=bytes.fromhex("62480177")), "in a pair: 1635:4801 OK 77; alone just before: 1635:4801 OK 77a7"),
+    (Result("nrc", code=0x31), "in a pair: 1635:4801 NRC 31; alone just before: 1635:4801 OK 77a7"),
+    (Result("timeout"), "in a pair: 1635:4801 no response; alone just before: 1635:4801 OK 77a7"),
+])
+def test_pairtest_stops_at_the_first_answer_that_is_not_the_one_alone(p4, sim, root, monkeypatch, result, says):
+    pair_answers(monkeypatch, lambda got: got.update({0x1635: (result, 0.01)}))
+    with pytest.raises(SystemExit) as e:
+        p4("pairtest", *PAIR)
+    rec = pairtest_record(root)
+    assert e.value.code == 1 and rec["stopped"] == says and rec["fatal"] is None
+    assert rec["kinds"][0]["pairs"] == 1 and rec["kinds"][0]["ok"] == 0 and rec["kinds"][1]["pairs"] == 0
+
+
+def test_pairtest_stops_when_a_refused_did_is_answered_in_a_pair(p4, sim, root, monkeypatch):
+    def change(got):
+        if got[0x1601][0].status == "nrc":
+            got[0x1601] = (Result("ok", data=bytes.fromhex("62123400")), 0.01)
+    pair_answers(monkeypatch, change)
+    with pytest.raises(SystemExit):
+        p4("pairtest", *PAIR)
+    assert pairtest_record(root)["stopped"] == "in a pair: 1601:1234 OK 00; alone just before: 1601:1234 NRC 31"
+
+
+def test_pairtest_stops_when_a_refusal_has_another_code_in_a_pair(p4, sim, root, monkeypatch):
+    pair_answers(monkeypatch, lambda got: got.update({0x1635: (Result("nrc", code=0x21), 0.01)}) if got[0x1635][0].status == "nrc" else None)
+    with pytest.raises(SystemExit):
+        p4("pairtest", *PAIR)
+    assert pairtest_record(root)["stopped"] == "in a pair: 1635:1234 NRC 21; alone just before: 1635:1234 NRC 31"
+
+
+def test_pairtest_takes_a_value_that_changed_before_the_pair_as_right(p4, sim, root):
+    sim.script[(0x1635, 0x4801)] = ["0001", "0002"]  # alone, then 0002 in the pair and ever after
+    assert "every pair answered as the single reads did" in p4("pairtest", *PAIR, "--rounds", "1")
+    assert [(k["ok"], k["moved"]) for k in pairtest_record(root)["kinds"]] == [(1, 0)] * 4
+
+
+def test_pairtest_does_not_count_a_changing_value_as_right(p4, sim, root):
+    sim.script[(0x1635, 0x4801)] = ["0001", "0002", "0003", "0004"]  # the first pair cannot be checked, the last one can
+    assert "every pair that could be checked answered as the single reads did; in 1 a value was changing" in p4("pairtest", *PAIR, "--rounds", "1")
+    assert [(k["ok"], k["moved"]) for k in pairtest_record(root)["kinds"]] == [(0, 1), (1, 0), (1, 0), (1, 0)]
+
+
+def test_pairtest_does_not_pass_when_a_value_could_never_be_checked(p4, sim, root):
+    sim.script[(0x1635, 0x4801)] = ["%04x" % n for n in range(40)]
+    with pytest.raises(SystemExit):
+        p4("pairtest", *PAIR, "--rounds", "1")
+    assert pairtest_record(root)["stopped"] == "1635:4801 was changing in every pair, so its value could not be checked"
+
+
+def test_pairtest_a_reread_of_another_length_is_not_a_changing_value(p4, sim, root):
+    sim.script[(0x1635, 0x4801)] = ["77a7", "77a8", "77"]
+    with pytest.raises(SystemExit):
+        p4("pairtest", *PAIR)
+    assert "alone just after: 1635:4801 OK 77" in pairtest_record(root)["stopped"]
+
+
+def test_pairtest_shows_one_slow_pair_the_median_would_hide(p4, sim, root, monkeypatch):
+    seen = [0]
+
+    def change(got):
+        seen[0] += 1
+        if seen[0] == 1:
+            got[0x1635] = (got[0x1635][0], 4.0)
+    pair_answers(monkeypatch, change)
+    assert "4000.0" in p4("pairtest", *PAIR, "--rounds", "3")
+    kind = pairtest_record(root)["kinds"][0]
+    assert kind["pair_max_ms"] == 4000 and kind["pair_ms"] < 2000
+
+
+def test_pairtest_a_reread_that_fails_is_not_a_changing_value(p4, sim, root, monkeypatch):
+    def change(got):
+        got[0x1635] = (Result("ok", data=bytes.fromhex("62480177a8")), 0.01)
+        sim.nrc_script[(0x1635, 0x4801)] = [0x22]
+    pair_answers(monkeypatch, change)
+    with pytest.raises(SystemExit):
+        p4("pairtest", *PAIR)
+    assert pairtest_record(root)["stopped"].endswith("alone just after: 1635:4801 NRC 22")
+
+
+def test_pairtest_keeps_what_a_pair_showed_when_the_connection_goes_next(p4, sim, root, monkeypatch):
+    def change(got):
+        got[0x1601] = (Result("ok", data=bytes.fromhex("62e37b04")), 0.01)
+        got[0x1635] = (Result("ok", data=bytes.fromhex("62480177a8")), 0.01)
+        sim.drop_after = 0
+    pair_answers(monkeypatch, change)
+    with pytest.raises(SystemExit, match="dropped the connection at a single read after a pair"):
+        p4("pairtest", *PAIR)
+    said = pairtest_record(root)["stopped"]
+    assert "1601:E37B OK 04" in said and "1635:4801 OK 77a8" in said and "connection lost at a single read after a pair" in said
+
+
+@pytest.mark.parametrize("tgt, key", [(0x1601, 0xE37B), (0x1635, 0x4801)])
+def test_pairtest_checks_both_modules_after_a_clean_run(p4, sim, root, monkeypatch, tgt, key):
+    seen = [0]
+
+    def change(got):
+        seen[0] += 1
+        if seen[0] == 4:
+            sim.nrc_script[(tgt, key)] = [0x22]  # refused once at the closing read; TesterPresent answers, so not fatal
+    pair_answers(monkeypatch, change)
+    with pytest.raises(SystemExit):
+        p4("pairtest", *PAIR, "--rounds", "1")
+    rec = pairtest_record(root)
+    assert rec["stopped"] == "alone at the end: %04X:%04X NRC 22" % (tgt, key) and rec["fatal"] is None
+
+
+def test_pairtest_names_both_modules_when_both_are_silent(p4, sim, root, monkeypatch):
+    def change(got):
+        sim.silent.update({0x1601, 0x1635})
+        got.update({t: (Result("timeout"), 1.0) for t in got})
+    pair_answers(monkeypatch, change)
+    with pytest.raises(SystemExit, match="1601 answers neither.*1635 answers neither"):
+        p4("pairtest", *PAIR)
+
+
+def test_pairtest_writes_its_record_when_docker_stops_it(p4, sim, root, monkeypatch):
+    was = signal.getsignal(signal.SIGTERM)
+    pair_answers(monkeypatch, lambda got: os.kill(os.getpid(), signal.SIGTERM))
+    with pytest.raises(KeyboardInterrupt):
+        p4("pairtest", *PAIR)
+    assert pairtest_record(root)["stopped"].startswith("interrupted at a pair") and signal.getsignal(signal.SIGTERM) is was
+
+
+def test_pairtest_says_when_a_module_is_silent_afterwards(p4, sim, root, monkeypatch):
+    def change(got):
+        sim.silent.add(0x1635)
+        got[0x1635] = (Result("timeout"), 1.0)
+    pair_answers(monkeypatch, change)
+    with pytest.raises(SystemExit, match="1635 answers neither a read nor TesterPresent"):
+        p4("pairtest", *PAIR)
+    rec = pairtest_record(root)
+    assert rec["fatal"] and "in a pair: 1635:4801 no response" in rec["stopped"] and "alone at the end: 1635:4801 no response" in rec["stopped"]
+
+
+def test_pairtest_records_a_lost_connection_and_an_interruption(p4, sim, root, monkeypatch):
+    sim.drop_after = 2  # both single reads, then the gateway closes at the pair
+    with pytest.raises(SystemExit, match="the gateway dropped the connection"):
+        p4("pairtest", *PAIR)
+    rec = pairtest_record(root)
+    assert rec["stopped"] == "connection lost at a pair (both answer, 1601 asked first)" and (rec["kinds"][0]["pairs"], rec["kinds"][0]["ok"]) == (1, 0)
+
+    def stop(got):
+        raise KeyboardInterrupt
+    pair_answers(monkeypatch, stop)
+    with pytest.raises(KeyboardInterrupt):
+        p4("pairtest", *PAIR)
+    assert pairtest_record(root)["stopped"] == "interrupted at a pair (both answer, 1601 asked first)"
+
+
+@pytest.mark.parametrize("argv, why", [
+    ((PAIR[0], "1635:4801"), "give MODULE:ANSWERS,REFUSED"),
+    ((PAIR[0], "1601:2B15,1234"), "two different modules"),
+    ((PAIR[0], "1635:4801,4801"), "two different DIDs"),
+    ((PAIR[0], "1635:4801,F18C"), "identifier or is private"),
+    ((PAIR[0], "1635:4801,ED20"), "identifier or is private"),
+    (("1601:E37B,F802", PAIR[1]), "identifier or is private"),
+    ((PAIR[0], "1251:F186,D110"), "two different DIDs"),  # caution, also with --allow-caution
+    ((PAIR[0], "1301:EE12,EE13"), "two different DIDs"),  # blocked
+    ((PAIR[0], "1FFF:E37B,1234"), "broadcast"),
+    ((*PAIR, "--rounds", "0"), "--rounds"),
+])
+def test_pairtest_refuses_settings_that_make_no_test(p4, sim, argv, why):
+    with pytest.raises(SystemExit, match=why):
+        p4("--allow-caution", "pairtest", *argv)
+    assert sim.seen == []
+
+
+def test_pairtest_stops_when_the_did_that_should_be_refused_answers_alone(p4, sim, root):
+    with pytest.raises(SystemExit):
+        p4("pairtest", "1601:E37B,2B15", PAIR[1])
+    assert pairtest_record(root)["stopped"] == "alone before a pair: 1601:2B15 OK 00"
+
+
+def test_pairtest_stops_when_the_did_that_should_answer_is_refused_alone(p4, sim, root):
+    with pytest.raises(SystemExit):
+        p4("pairtest", "1601:1235,1234", PAIR[1])
+    assert pairtest_record(root)["stopped"] == "alone before a pair: 1601:1235 NRC 31; alone at the end: 1601:1235 NRC 31"
+
+
+def test_pairtest_does_not_take_a_busy_module_for_one_that_refuses(p4, sim, root):
+    sim.nrc_script[(0x1635, 0x1234)] = [0x21]
+    with pytest.raises(SystemExit):
+        p4("pairtest", *PAIR)
+    assert pairtest_record(root)["stopped"] == "alone before a pair: 1635:1234 NRC 21"
