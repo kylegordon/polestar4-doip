@@ -137,6 +137,7 @@ def test_a_scan_stopped_with_unanswered_reads_pending_still_settles_them(p4, roo
 
     def cut(self, target, did, timeout=1.0):
         if did == 0xE374:
+            real(self, target, did, timeout)  # sent, then the stop lands
             raise stop
         return real(self, target, did, timeout)
     monkeypatch.setattr(DoIP, "read_did", cut)
@@ -145,6 +146,36 @@ def test_a_scan_stopped_with_unanswered_reads_pending_still_settles_them(p4, roo
     # E374 was in flight when the scan stopped: it may be the one that did it, so it is marked with the rest
     assert [(r["did"], r["status"]) for r in scan_records(root, "1601") if r["status"] not in ("ok", "nrc")] == \
         [("E372", "suspect"), ("E373", "suspect"), ("E374", "suspect")]
+
+
+def test_a_scan_stopped_before_the_next_read_goes_out_does_not_mark_that_read(p4, root, sim, monkeypatch):
+    """After a timeout the client waits for late answers before it sends; a stop there leaves the next DID unsent."""
+    from p4doip.client import DoIP
+    sim.knockout.add((0x1601, 0xE372))
+    real, fired = DoIP._drain, []
+
+    def drain(self, *a):
+        if not fired:
+            fired.append(1)
+            raise KeyboardInterrupt
+        real(self, *a)
+    monkeypatch.setattr(DoIP, "_drain", drain)
+    with pytest.raises(KeyboardInterrupt):
+        p4("scan", "1601", "--ranges", "E370-E37F", "--timeout", "0.05")
+    assert [r["did"] for r in scan_records(root, "1601") if r["status"] == "suspect"] == ["E372"]
+    assert "22e372" in reads_seen(sim) and "22e373" not in reads_seen(sim)
+
+
+def test_a_scan_stopped_before_a_second_try_marks_the_read_that_was_sent_once(p4, root, sim, monkeypatch):
+    sim.nrc_script[(0x1601, 0xE372)] = [0x21]
+
+    def sleep(_):
+        sim.silent.add(0x1601)
+        raise KeyboardInterrupt
+    monkeypatch.setattr("p4doip.cli.time.sleep", sleep)
+    with pytest.raises(KeyboardInterrupt):
+        p4("scan", "1601", "--ranges", "E370-E37F", "--timeout", "0.05")
+    assert [r["did"] for r in scan_records(root, "1601") if r["status"] == "suspect"] == ["E372"]
 
 
 def test_a_scan_stopped_during_the_read_that_silenced_the_module_marks_that_read(p4, root, sim, monkeypatch):

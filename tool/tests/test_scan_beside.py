@@ -134,6 +134,14 @@ def test_a_late_refusal_is_dropped_and_only_its_module_waits(p4, sim, root, monk
     assert by_status(root, B, "timeout") == []
 
 
+class Once(set):
+    """Requests that make the gateway drop the connection the first time only."""
+    def __contains__(self, x):
+        found = super().__contains__(x)
+        self.discard(x)
+        return found
+
+
 LONG = "E370-E3EF"  # with a 0.05 s delay on every answer of a module: 6 s of scanning
 
 
@@ -179,7 +187,6 @@ def test_a_fault_in_one_leaves_the_other_to_finish_settling_its_own(p4, sim, roo
 @pytest.mark.parametrize("presses", [1, 2])
 def test_ctrl_c_while_a_failed_module_is_settled(p4, sim, root, monkeypatch, capsys, presses):
     b_fails_then_a(sim, monkeypatch)
-    on_read(sim, monkeypatch, lambda tgt, uds: None)
     real, left = Lanes.next, [presses]
 
     def stop(self, until=None):
@@ -196,12 +203,15 @@ def test_ctrl_c_while_a_failed_module_is_settled(p4, sim, root, monkeypatch, cap
 
 def test_two_silent_modules_both_leave_suspects(p4, sim, root, capsys):
     sim.knockout = {(A, 0xE372), (B, 0xE374)}
-    with pytest.raises(SystemExit, match="recorded as suspect"):
+    with pytest.raises(SystemExit, match="recorded as suspect") as e:
         p4("scan", "1601", "--beside", "1635", "--ranges", "E370-E37F", "--timeout", "0.3")
     a, b = by_status(root, A, "suspect"), by_status(root, B, "suspect")
     assert a == ["E37%X" % n for n in range(2, 2 + len(a))] and b == ["E37%X" % n for n in range(4, 4 + len(b))]
     assert len(a) >= 4 and len(b) >= 4 and not by_status(root, A, "timeout") + by_status(root, B, "timeout")
-    assert "1635" in capsys.readouterr().err.split("recorded as suspect")[0]
+    said = capsys.readouterr().err + str(e.value)
+    for tgt, other, dids in ((A, B, a), (B, A, b)):
+        assert ("%04X stopped answering near DID %s. The last %d reads (%s) are recorded as suspect: a re-run skips them and only "
+                "--paced reads them again; %04X was read at the same time (" % (tgt, dids[-1], len(dids), " ".join(dids), other)) in said
 
 
 def a_fails_while_b_holds_two(sim, monkeypatch):
@@ -218,6 +228,62 @@ def test_after_a_fault_the_held_reads_of_the_other_are_written(p4, sim, root, mo
     assert by_status(root, B, "timeout") == ["E370", "E371"] and not by_status(root, B, "suspect")
     assert sent(sim, B) == ["DD0A", "E370", "E371", "E372"]
     assert "1635: stopped because 1601 failed; re-run to resume" in capsys.readouterr().err
+
+
+def test_a_module_that_passes_its_check_stops_after_it_when_the_other_failed(p4, sim, root, monkeypatch, capsys):
+    """B leaves five reads unanswered; A fails while B is being checked, and B then answers the check."""
+    state = {"failed": False, "answered": False}
+
+    def act(tgt, uds):
+        if (tgt, uds) == (B, read("E374")):
+            sim.silent.add(B)
+        elif tgt == A and uds[0] == 0x22 and (B, b"\x3e\x00") in sim.seen:
+            state["failed"] = True
+            sim.silent.discard(B)
+            return "nack"
+        elif (tgt, uds) == (B, b"\x3e\x00") and state["failed"]:
+            if state["answered"]:  # a further check would find it silent, and a read that was never sent must not take the blame
+                sim.silent.add(B)
+            state["answered"] = True
+    sim.ignore = {(B, d) for d in range(0xE370, 0xE375)}
+    slow(sim, A)
+    on_read(sim, monkeypatch, act)
+    with pytest.raises(SystemExit, match="NACK 02 for 1601"):
+        p4("scan", "1601", "--beside", "1635", "--ranges", LONG, "--timeout", "0.3")
+    assert state["answered"] and by_status(root, B, "timeout") == ["E37%d" % n for n in range(5)] == sent(sim, B)[1:]
+    assert not by_status(root, B, "suspect") and "1635: stopped because 1601 failed" in capsys.readouterr().err
+
+
+def test_a_stop_while_a_read_waits_its_turn_does_not_mark_that_read(p4, sim, root, monkeypatch):
+    sim.knockout = {(A, 0xE372)}
+    real, fired = Lanes.next, []
+
+    def stop(self, until=None):
+        if not fired and any(a.uds == read("E373") and a.target == A for a in self._queue) and "E372" in sent(sim, A):
+            fired.append(1)
+            raise KeyboardInterrupt
+        return real(self, until)
+    monkeypatch.setattr(Lanes, "next", stop)
+    with pytest.raises(KeyboardInterrupt):
+        p4("scan", "1601", "--beside", "1635", "--ranges", "E370-E37F", "--timeout", "0.3")
+    assert by_status(root, A, "suspect") == ["E372"] and "E373" not in sent(sim, A)
+    assert not by_status(root, B, "suspect")
+
+
+def test_a_second_ctrl_c_ends_the_settling_that_the_first_one_began(p4, sim, root, monkeypatch, capsys):
+    sim.knockout = {(A, 0xE372)}
+    real, presses = Lanes.next, []
+
+    def stop(self, until=None):
+        if (not presses and "E373" in sent(sim, A)) or (len(presses) == 1 and (A, b"\x3e\x00") in sim.seen):
+            presses.append(1)
+            raise KeyboardInterrupt
+        return real(self, until)
+    monkeypatch.setattr(Lanes, "next", stop)
+    with pytest.raises(KeyboardInterrupt):
+        p4("scan", "1601", "--beside", "1635", "--ranges", "E370-E37F", "--timeout", "0.5")
+    assert len(presses) == 2 and not by_status(root, A, "suspect")
+    assert "1601: 2 unanswered reads were not recorded" in capsys.readouterr().err
 
 
 def test_a_second_fault_of_another_kind_is_printed(p4, sim, root, monkeypatch, capsys):
@@ -255,6 +321,34 @@ def test_a_read_that_silences_the_other_module_is_on_record(p4, sim, root, monke
     assert len([1 for _ in Archive().scans()]) > 0
 
 
+def test_the_last_read_sent_before_an_answer_is_still_named(p4, sim, root, monkeypatch):
+    """A's read of E375 stays open while B answers once more and then goes silent: E375 can still be the cause."""
+    after = []
+
+    def act(tgt, uds):
+        if (A, read("E375")) in sim.seen and tgt == B and uds[0] == 0x22:
+            after.append(uds)
+            if len(after) == 2:
+                sim.silent.add(B)
+    slow(sim, B)
+    sim.pending, sim.delay[(A, 0xE375)] = {(A, 0xE375)}, 30
+    on_read(sim, monkeypatch, act)
+    with pytest.raises(SystemExit) as e:
+        p4("scan", "1601", "--beside", "1635", "--ranges", LONG, "--timeout", "0.15")
+    assert "1635 stopped answering" in str(e.value) and "1601 was read at the same time (E375" in str(e.value)
+
+
+def test_a_read_repeated_after_a_dropped_connection_is_named_once(p4, sim, root, monkeypatch):
+    sim.knockout = {(B, 0xE371)}  # B is soon silent, while A has its slow reads ahead
+    slow(sim, A)
+    sim.drop_on = Once([read("E374")])
+    sim.pending, sim.delay[(A, 0xE375)] = {(A, 0xE375)}, 30  # A stays there, so the list is short
+    with pytest.raises(SystemExit) as e:
+        p4("scan", "1601", "--beside", "1635", "--ranges", LONG, "--timeout", "0.15")
+    named = str(e.value).split("1601 was read at the same time (")[1].split(")")[0].split()
+    assert sent(sim, A).count("E374") == 2 and named[-4:] == ["E372", "E373", "E374", "E375"] and len(set(named)) == len(named)
+
+
 def test_a_scan_that_had_ended_is_not_named_as_the_cause(p4, sim, root):
     slow(sim, B)
     sim.knockout = {(B, 0xE37E)}
@@ -275,11 +369,15 @@ def test_a_module_that_does_not_exist_stops_both(p4, sim, root):
     assert "E37F" not in sent(sim, A) and not list(root.glob("runs/*/scan-16A1.jsonl"))
 
 
-def test_a_module_waiting_to_retry_stops_with_the_other(p4, sim, root):
+def test_a_module_waiting_to_retry_stops_with_the_other(p4, sim, root, monkeypatch, capsys):
     sim.nrc_script = {(A, 0xE370): [0x21] * 3}
-    with pytest.raises(SystemExit, match="does not exist"):
-        p4("scan", "1601", "--beside", "16A1", "--ranges", "E370-E37F")
-    assert "E371" not in sent(sim, A)
+    slow(sim, B)
+    # after its second busy answer A waits 0.4 s; B reads every 0.05 s and is refused in that time
+    on_read(sim, monkeypatch, lambda tgt, uds: "nack" if tgt == B and sent(sim, A).count("E370") == 2 else None)
+    with pytest.raises(SystemExit, match="NACK 02 for 1635"):
+        p4("scan", "1601", "--beside", "1635", "--ranges", LONG)
+    assert sent(sim, A) == ["DD0A", "E370", "E370"]
+    assert "1601: stopped because 1635 failed" in capsys.readouterr().err
 
 
 def test_both_carry_on_after_the_gateway_drops_the_connection(p4, sim, root, tmp_path, monkeypatch):
@@ -302,14 +400,6 @@ def test_a_connection_that_keeps_dropping_stops_both_after_three_tries(p4, sim, 
         p4("scan", "1601", "--beside", "1635", "--ranges", "E370-E37F", "--timeout", "2")
     assert max(sent(sim, t).count("E372") for t in (A, B)) == 3 and "E373" not in sent(sim, A) + sent(sim, B)
     assert by_status(root, A, "nrc") == ["E370", "E371"]
-
-
-class Once(set):
-    """Requests that make the gateway drop the connection the first time only."""
-    def __contains__(self, x):
-        found = super().__contains__(x)
-        self.discard(x)
-        return found
 
 
 def test_drops_on_different_requests_do_not_add_up(p4, sim, root, tmp_path, monkeypatch):
@@ -400,7 +490,8 @@ def test_a_stop_settles_the_open_reads_of_both(p4, sim, root, monkeypatch, silen
         p4("scan", "1601", "--beside", "1635", "--ranges", "E370-E37F", "--timeout", "0.3")
     for tgt in (A, B):
         # the read cut short had no time to answer: never a timeout, but a suspect with the rest if the module is silent
-        dids = ["%04X" % d for d in range(0xE372, stopped[tgt] + silent)]
+        # and nothing at all if it was still waiting its turn to be sent
+        dids = [d for d in ("%04X" % n for n in range(0xE372, stopped[tgt] + silent)) if d in sent(sim, tgt)]
         assert len(dids) >= 2
         assert [(r["did"], r["status"]) for r in records(root, tgt) if r.get("status") in ("timeout", "suspect")] == \
             [(d, "suspect" if silent else "timeout") for d in dids]
@@ -492,6 +583,17 @@ def test_how_long_a_module_is_left_after_a_timeout(monkeypatch, frames, at):
     lanes.read_did(1, A, 0xE371, 1)
     lanes.next()
     assert [t for t, _ in wire.sent] == [0.0, at]
+
+
+def test_a_late_reply_to_a_dropped_request_is_not_taken_for_the_next(monkeypatch):
+    wire = Wire(monkeypatch, [(0.1, LATE), (0.5, b"\x62\xe3\x71\x07")])
+    lanes = Lanes(wire)
+    lanes.read_did(1, A, 0xE370, 1)
+    assert lanes.next(0.05) is None
+    lanes.drop(1)
+    lanes.read_did(1, A, 0xE371, 1)
+    assert lanes.next() == (1, Result("ok", data=b"\x62\xe3\x71\x07"))
+    assert [uds for _, uds in wire.sent] == [read("E370"), read("E371")]
 
 
 def test_a_dropped_request_leaves_nothing_to_wait_for(monkeypatch):

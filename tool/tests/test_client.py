@@ -508,3 +508,16 @@ def test_read_each_sends_nothing_when_any_of_its_reads_is_not_allowed(sim, c, re
         c.read_each(reads)
     c.read_did(0x1635, 0x4801)  # on the same connection: anything sent before it would have arrived first
     assert sim.seen == [(0x1635, bytes.fromhex("224801"))]
+
+
+def test_a_stop_while_connecting_gives_the_tester_slot_back(sim, monkeypatch):
+    c = DoIP("127.0.0.1", sim.port)
+    socks = []
+
+    def stop(self, deadline):
+        socks.append(self.sock)
+        raise KeyboardInterrupt
+    monkeypatch.setattr(DoIP, "_recv", stop)
+    with pytest.raises(KeyboardInterrupt):
+        c.connect()
+    assert c.sock is None and socks[0].fileno() == -1

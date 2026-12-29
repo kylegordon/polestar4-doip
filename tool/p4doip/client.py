@@ -243,6 +243,7 @@ class DoIP:
         self.sock: socket.socket | None = None
         self.buf = b""
         self.gateway = None
+        self.on_send: Callable[[int, bytes], None] | None = None  # told of each request (module, bytes) as it goes out
         self._desync = False  # a request timed out: its answer may still arrive
 
     # -- connection -------------------------------------------------------
@@ -253,18 +254,20 @@ class DoIP:
         except OSError as e:
             self.sock = None
             raise ConnectionLost("connect failed: %s" % e) from e
-        self.buf = b""
-        self._desync = False
-        self._send(frame(0x0005, struct.pack(">HB", self.tester, 0x00) + b"\x00" * 4))
-        got = self._recv(time.monotonic() + self.connect_timeout)
-        if got is None:
+        try:
+            self.buf = b""
+            self._desync = False
+            self._send(frame(0x0005, struct.pack(">HB", self.tester, 0x00) + b"\x00" * 4))
+            got = self._recv(time.monotonic() + self.connect_timeout)
+            if got is None:
+                raise ConnectionLost("no routing activation response")
+            ptype, p = got
+            if ptype != 0x0006 or len(p) < 5 or p[4] != 0x10:
+                raise ActivationRefused("routing activation refused: type %04X payload %s" % (ptype, p.hex()))
+            self.gateway = struct.unpack(">H", p[2:4])[0]
+        except BaseException:  # Ctrl-C too: a connection left open keeps the gateway's one tester slot
             self.close()
-            raise ConnectionLost("no routing activation response")
-        ptype, p = got
-        if ptype != 0x0006 or len(p) < 5 or p[4] != 0x10:
-            self.close()
-            raise ActivationRefused("routing activation refused: type %04X payload %s" % (ptype, p.hex()))
-        self.gateway = struct.unpack(">H", p[2:4])[0]
+            raise
         return self
 
     def close(self) -> None:
@@ -344,6 +347,8 @@ class DoIP:
             self._drain()
         if session and uds == b"\x10\x03":
             _ASKED_IN.add(target)
+        if self.on_send is not None:  # just before: a stop that lands during the send must not leave it unnoted
+            self.on_send(target, uds)
         self._send(frame(0x8001, struct.pack(">HH", self.tester, target) + uds))
 
     @staticmethod
@@ -498,10 +503,8 @@ class Lanes:
     answered, only that module waits until its late answers have stopped, as DoIP._drain does for a whole connection;
     requests to the others go on. A lost connection ends the object: make a new one and ask again."""
 
-    def __init__(self, conn: "DoIP", on_send: Callable[[int, bytes], None] | None = None):
-        """on_send(who, request) is called for each request as it goes out."""
+    def __init__(self, conn: "DoIP"):
         self.conn = conn
-        self._on_send = on_send
         self._queue: list[_Ask] = []
         self._open: dict[int, _Ask] = {}
         self._late: set[int] = set()  # modules that may still answer a request nobody waits for any more
@@ -544,8 +547,6 @@ class Lanes:
             self.conn._send_diag(tgt, ask.uds)
             ask.deadline = time.monotonic() + ask.timeout
             self._open[tgt] = ask
-            if self._on_send is not None:
-                self._on_send(ask.who, ask.uds)
 
     def next(self, until: float | None = None) -> tuple[int, Result] | None:
         """The next result as (who, result), or None at `until` (a time.monotonic() value) or when nothing is asked."""

@@ -151,10 +151,12 @@ def connect(args, forever: bool = False, once: Callable[[], bool] = lambda: Fals
 class Link:
     """A connection that reconnects and repeats the request if the gateway drops it."""
 
-    def __init__(self, args):
+    def __init__(self, args, on_send: Callable[[int, bytes], None] | None = None):
         self.args = args
+        self.on_send = on_send  # DoIP.on_send, on every connection
         self.hurry = False  # being stopped: one try to reconnect, so the caller can finish within the stop time
         self.c = connect(args)
+        self.c.on_send = on_send
 
     def do(self, method: str, *a, **kw):
         for _ in range(3):
@@ -163,6 +165,7 @@ class Link:
             except ConnectionLost as e:
                 print("%s connection lost (%s); reconnecting" % (store.now(), e), file=sys.stderr, flush=True)
                 self.c = connect(self.args, once=lambda: self.hurry)
+                self.c.on_send = self.on_send
         raise SystemExit("the connection keeps dropping; giving up. Results so far are saved.")
 
     def close(self):
@@ -400,11 +403,22 @@ def scan_core(args, target: int, dids: list[int], paced: float | None, timeout: 
     todo, path = scan_todo(args, target, dids, paced)
     if not todo:
         return 0
-    link = Link(args)
     if paced is not None:
+        link = Link(args)
         drive(link, scan_open(args, target, path, paced, timeout))
         return paced_scan(args, target, link, todo, path, paced, timeout)
-    ok = drive(link, scan_steps(args, target, todo, path, timeout))
+    return scan_alone(args, target, todo, path, timeout)
+
+
+def scan_alone(args, target: int, todo: list[int], path: str, timeout: float) -> int:
+    """The normal scan of one module on a connection of its own."""
+    sent: set[int] = set()
+
+    def on_send(tgt: int, uds: bytes) -> None:
+        if tgt == target and uds[0] == 0x22:
+            sent.add(int.from_bytes(uds[1:3], "big"))
+    link = Link(args, on_send)
+    ok = drive(link, scan_steps(args, target, todo, path, timeout, sent))
     link.close()
     return ok
 
@@ -437,8 +451,10 @@ def scan_open(args, target: int, path: str, paced: float | None, timeout: float,
     return mode
 
 
-def scan_steps(args, target: int, todo: list[int], path: str, timeout: float, beside: Beside | None = None) -> Steps:
-    """The normal (not paced) scan of one module, as steps for drive or drive_pair. Returns how many DIDs answered OK."""
+def scan_steps(args, target: int, todo: list[int], path: str, timeout: float, sent: set[int],
+               beside: Beside | None = None) -> Steps:
+    """The normal (not paced) scan of one module, as steps for drive or drive_pair. Returns how many DIDs answered OK.
+    Whoever runs it adds each DID to `sent` as its read goes out."""
     names = decode.load_dids() if getattr(args, "names", False) else {}
     mode = yield from scan_open(args, target, path, None, timeout, beside)
     adapt = AdaptiveTimeout(timeout) if getattr(args, "adaptive_timeout", False) else None
@@ -495,6 +511,7 @@ def scan_steps(args, target: int, todo: list[int], path: str, timeout: float, be
     try:
         for i, did in enumerate(todo, 1):
             tmo = adapt.next() if adapt else timeout
+            sent.clear()
             cut = {"t": store.stamp(), "tgt": "%04X" % target, "did": "%04X" % did, "status": "timeout"}  # if stopped mid-read
             r = yield from read_with_retry(target, did, tmo)
             cut = None
@@ -531,7 +548,7 @@ def scan_steps(args, target: int, todo: list[int], path: str, timeout: float, be
     except (KeyboardInterrupt, SystemExit) as why:
         # Stopped (Ctrl-C, docker stop, a gateway refusal, the link giving up) with unanswered reads still held: settle
         # them now, as real timeouts or as suspects, rather than drop them and send the same reads again next run.
-        if cut is not None:
+        if cut is not None and int(cut["did"], 16) in sent:  # a read still waiting its turn cannot have silenced the module
             held.append(cut)
         if held:
             signal.signal(signal.SIGTERM, signal.SIG_IGN)
@@ -564,6 +581,7 @@ class Lane:
     """One module's scan in drive_pair."""
     target: int
     steps: Steps
+    sent: set[int]               # what scan_steps reads as `sent`
     beside: Beside
     ask: tuple | None = None     # the request it is waiting for (None: it sleeps, or has ended)
     losses: int = 0              # times the connection went while waiting for that request
@@ -573,7 +591,7 @@ class Lane:
     ended: bool = False
 
 
-def drive_pair(args, scans: list[tuple[int, Steps, Beside]]) -> None:
+def drive_pair(args, scans: list[tuple[int, Steps, set[int], Beside]]) -> None:
     """Run the scans of several modules at the same time over one connection, each with one request open at most and
     going on as soon as its own answer is there.
 
@@ -590,10 +608,17 @@ def drive_pair(args, scans: list[tuple[int, Steps, Beside]]) -> None:
     def say(text: str) -> None:
         print(text, file=sys.stderr, flush=True)
 
-    def on_send(who: int, uds: bytes) -> None:
+    def on_send(tgt: int, uds: bytes) -> None:
+        if uds[0] != 0x22:
+            return
+        did = int.from_bytes(uds[1:3], "big")
         for lane in lanes_:
-            if lane.beside.target == who and uds[0] == 0x22:
-                lane.beside.dids.append(int.from_bytes(uds[1:3], "big"))
+            if lane.target == tgt:
+                lane.sent.add(did)
+            elif lane.beside.target == tgt:
+                if did in lane.beside.dids:  # sent again: a retry, or after a dropped connection
+                    lane.beside.dids.remove(did)
+                lane.beside.dids.append(did)
 
     def answered(lane: Lane) -> None:
         """The module works, so of the other's reads only the last one sent can still silence it, and none once that scan ended."""
@@ -674,14 +699,16 @@ def drive_pair(args, scans: list[tuple[int, Steps, Beside]]) -> None:
             lane.losses += 1
         conn.close()  # an interrupt may have cut an earlier try short; the gateway takes one tester
         conn = connect(args)
-        wire = Lanes(conn, on_send)
+        conn.on_send = on_send
+        wire = Lanes(conn)
         if any(x.losses >= 3 for x in waiting):
             raise SystemExit("the connection keeps dropping; giving up. Results so far are saved.")
         for lane in waiting:
             assert lane.ask is not None
             getattr(wire, lane.ask[0])(lane.target, *lane.ask[1:])
 
-    wire = Lanes(conn, on_send)
+    conn.on_send = on_send
+    wire = Lanes(conn)
     begun = 0
     lost: ConnectionLost | None = None
     interrupt: KeyboardInterrupt | None = None
@@ -768,14 +795,13 @@ def cmd_scan(args):
     left = [x for x in left if x[1]]
     if len(left) == 1:  # nothing to read on the other: an ordinary scan
         tgt, todo, path = left[0]
-        link = Link(args)
-        drive(link, scan_steps(args, tgt, todo, path, args.timeout))
-        link.close()
+        scan_alone(args, tgt, todo, path, args.timeout)
     elif left:
         scans = []
         for (tgt, todo, path), other in zip(left, (left[1][0], left[0][0]), strict=True):
+            sent: set[int] = set()
             beside = Beside(other)
-            scans.append((tgt, scan_steps(args, tgt, todo, path, args.timeout, beside), beside))
+            scans.append((tgt, scan_steps(args, tgt, todo, path, args.timeout, sent, beside), sent, beside))
         drive_pair(args, scans)
 
 
