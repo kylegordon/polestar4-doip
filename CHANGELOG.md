@@ -3,6 +3,10 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-29 - Extended session results written up
+
+- `docs/findings.md`, `DISCOVERIES.md`: what each module answered in the extended diagnostic session, 36 modules read in full since 2026-12-26.
+
 ## 2026-12-29 - What the last byte of a fault code means
 
 - `catalogue/dtc-failure-types.yaml` (new): the meaning of a fault code's last byte, per SAE J2012, for 103 of the 105 endings this car uses, with the sources listed in the file.

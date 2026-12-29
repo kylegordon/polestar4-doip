@@ -59,11 +59,45 @@ Two drives give six new Provisional speed readings: four wheel speeds on the bra
   - Fault code lists of both seats the same before and after.
   - Tried on these two modules only.
 
+- Extended diagnostic session, 36 modules read across 0000-FFFF, parked
+  - 11 codes on five modules answer only there, listed below. Asked again in the default session, all 11 were refused as before.
+  - 155 more codes on 12 modules change from "out of range" to "security access denied": they exist, but the module wants security access before it will answer.
+  - On the gateway, five codes that answer in the default session are refused there: `1001:D08B`, `1001:D08C`, `1001:D08F`, `1001:D091`, `1001:D092`.
+
+#### 1011 Telematics (TEM)
+- `1011:D922`, `1011:D925`: answer only in the extended diagnostic session
+  - 1 byte reading 00, and 2 bytes reading 80 c0, in one read each.
+
+#### 1023 Key system control module (BNCM)
+- `1023:EF01`, `1023:FDB0`: answer only in the extended diagnostic session
+  - 1 byte reading 80, and 24 bytes that end in text shaped like a version, in one read each.
+
+#### 1201 Infotainment (IHU)
+- `1201:FD05`, `1201:FD80`, `1201:FD81`, `1201:FD82`: answer only in the extended diagnostic session
+  - 20, 16, 24 and 24 bytes of text, in one read each. The first is shaped like a version; the other three are treated as private.
+  - Two codes that answer in the default session are refused there: `1201:FEF9` and `1201:FEFC`.
+
+#### 1650 Charger and charge inlet (CDD)
+- Extended diagnostic session: entered once, nothing read
+  - It reports the change of session late, both ways. Fault code list the same before and after.
+
 #### 1675 Second brake unit (?)
 - Extended diagnostic session: the module left it by itself after about 5 seconds and stored two faults
   - Fault codes `505553` and `F00104` went to failed and confirmed; neither had failed in any earlier read.
   - After a sleep both were still confirmed and neither was failing.
   - No other module of 40 had a new failed or confirmed code.
+
+#### 1691 Second address of the vehicle dynamics module (?)
+- Extended diagnostic session: stopped after 100 of 65,535 codes
+  - While it was in that session, the vehicle dynamics module (`1601`, the same unit) did not answer one read. Both answered normally afterwards.
+
+#### 1A01 Central electronics (CEM)
+- `1A01:428C`, `1A01:42E9`: answer only in the extended diagnostic session
+  - 4 bytes reading 00 00 46 50, and 1 byte reading 00, in one read each.
+
+#### 1A11 Climate (CCM)
+- `1A11:D94F`: answers only in the extended diagnostic session
+  - 1 byte reading 00, in one read. The driver door answers the same code in the default session.
 
 **Corrections**
 
@@ -86,6 +120,18 @@ Two drives give six new Provisional speed readings: four wheel speeds on the bra
 #### 1637 Rear inverter / e-machine (IEM)
 - `1637:EEB6`: falls as the rear motor speeds up
   - About 716 at 3,000 rpm, 628 at 7,000 and 561 at 10,000: r -0.97 over 338 readings on four days.
+
+**Not found**
+
+#### 1015, 1202, 1251, 1316, 1317, 1601, 1614, 1615, 1631, 1633, 1635, 1637, 1656, 1672, 1A13, 1A15, 1A21, 1A22, 1B61, 1BB4, 1C01 Twenty-one modules (WAM, TVM, HUD, ?, ?, VDDM, SUM, SCL, BCM, EGSM, BECM, IEM, ?, SAS, PDM, POT, RLDM, RRDM, ?, HCMR, SRS)
+- Extra readings in the extended diagnostic session: none.
+  - All of 0000-FFFF read there on each, apart from nine codes on the head-up display and three on the charging controller.
+  - No new failed or confirmed fault code on the 18 that give a fault code list. On the right headlamp and the airbags, 44 and 114 stored codes at status 40 (test not completed) went off the list.
+
+#### 1A30 Interior lighting (ILCM)
+- Extra readings in the extended diagnostic session: none, now across all of 0000-FFFF.
+  - The same 29 codes answer as in the default session.
+  - 27 of its 28 fault codes went from status 40 to 00, as in the first try on 2026-12-26. None failed or confirmed.
 
 **Fault codes**
 

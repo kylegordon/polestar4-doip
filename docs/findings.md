@@ -4,6 +4,7 @@ What has been learned about one car, module by module, including leads that are 
 
 - **Car**: Polestar 4 Coupe (no rear window; camera rear-view mirror), UK, right-hand drive, customer software release 4.3.0 (EMEA) since 2026-11-22, 4.2.11 before (timeline in [`catalogue/software.yaml`](../catalogue/software.yaml)).
 - **Method**: read-only UDS `0x22` ReadDataByIdentifier over DoIP in the default session, through the OBD port, with the `./p4` tool. No security access, no writes. No session change either, apart from the extended-session scans of single listed modules from 2026-12-26 (`./p4 xscan`, README). Meanings come from watching values change while doing something to the car (opening a door, pressing the brake, driving), not from names on other cars.
+- **Extended diagnostic session, overview (2026-12-26 to 2026-12-29)**: 36 modules read across 0000-FFFF there, parked, one at a time. 11 DIDs on five modules (`1011`, `1023`, `1201`, `1A01`, `1A11`) answer only there; asked again in the default session on 2026-12-29, all 11 were refused as before (NRC 31). Each was read once there, so what they mean is not known. 155 more DIDs on 12 modules change their refusal from NRC 31 (request out of range) to NRC 33, `securityAccessDenied`: the DID exists, but the module wants security access before it will answer. The second brake unit (`1675`) stored two faults and is not asked again; `1650` and `1691` were stopped early. Not entered: `1012`, `1344`, `1670`, `1676`, `1701`, and `1301`, which never is.
 - **Confidence**: as in [`catalogue/signals.yaml`](../catalogue/signals.yaml). **C** = the same change seen at least twice in both directions; **P** = anything less. Signals are referred to by their catalogue `id`.
 - **Lead** = an observation that is not in the catalogue: something moved once, or moved at a plausible time, or fits a plausible encoding. Each lead says how strong it is.
 - The [DID map](did-map.csv) lists 5,312 answering DIDs across 45 modules as of 2026-12-16. See [scan coverage](coverage.csv) for the ranges read, [modules](modules.md) for identification evidence and [the discovery log](../DISCOVERIES.md) for the history.
@@ -24,12 +25,14 @@ What has been learned about one car, module by module, including leads that are 
 - **Two modules at once (2026-12-29, parked, awake)**: the gateway passes on a read for a second module while the first is still answering. 100 pairs of single reads to the two front seats (`1A27`, `1A28`), sent without waiting in between, all gave the answers of the same reads one at a time. Median time for both answers against one after the other: both refused 30.9 against 64.5 ms, both answering 54.6 against 98.9 ms, one of each 49.7 against about 80 ms. The slowest pair took 60.1 ms. Other modules and more than two at once have not been tried.
 - **Two full scans at once (2026-12-29, parked)**: all of 0000-FFFF on both front seats, twice, each time in 36 minutes (2,164 and 2,136 s) against 71 minutes for the same two scans one after the other on 2026-11-25. The same 80 DIDs answered on each seat with the same lengths. `1A28` gave the same result on all 65,536 DIDs both times. `1A27` left 10 DIDs unanswered in the first run and 4 others in the second, all refused (NRC 31) in the scan of 2026-11-25, whichever seat was named first. The 10, read again alone, were refused as before. Its earlier full scans had at most one timeout each. Why it misses some is not known. Fault codes unchanged on both.
 - **Name (2026-11-22)**: Polestar's own bulletins call the Polestar 4 gateway VGM, Vehicle Gateway Module (TJ 37280, replaced for key-fob and NFC unlock faults), and on the Polestar 2/3 use VCM for a Vehicle Connectivity Module (TJ 36628). No bulletin gives the VGM's address. Links in [modules](modules.md#label-sources-manufacturer-bulletins). This address's own `FD03` build string starts `GEA2VGMP` (version 25.66 on 4.2.11, 25.67 on 4.3.0), so the label is now VGM (2026-12-07; was VCM).
+- **Extended diagnostic session** (2026-12-29, parked): all of 0000-FFFF read there; 82 DIDs answer, none only there. `D08B`, `D08C`, `D08F`, `D091` and `D092` are refused there (NRC 31) and answered in the default session the same evening. 12 DIDs refused with NRC 31 in the default session get NRC 33 there. Fault codes unchanged.
 
 ## 1011 Telematics
 
 - **What it is**: the car's mobile connection (TEM). Confirmed 2026-12-27: a used unit labelled Telematics Module has its supplier code and the next part number ([siblings](siblings.md#part-numbers-matched-to-used-parts)). 119 DIDs. Holds SIM and modem identifiers, two assistance phone numbers, a current date-time, a release string (`P417_4.2.11_…`) and server names. Identifiers are masked by `./p4 strings` and not published.
 - **Leads (2026-11-22)**: `FD4A` names the latest update package (`P417_4.3.0_Market_EMEA_Customer_…`; installed since 2026-11-22, still named after the install). `D9AE`-`D9B7` read like the update campaign log (`ASSIGNMENT-WITHDRAWN`, `DOWNLOAD-STARTED`, `DOWNLOAD-COMPLETED`, `CONFIGURATION-OK`, each with a time); `FD4D`-`FD4F` hold download attempts; reasons seen include `TIMEOUT`, `NO-AVAILABLE-ASSIGNMENT-FROM-SERVER` and `SIGNATURE-VERIFICATION-FAILED`.
 - **Leads**: `FD50` (10 bytes) holds the car's position: two signed 32-bit big-endian values in milliarcseconds (degrees x 3,600,000), longitude then latitude. One parked read matched where the car stood within about 100 m (P; values never published). A configured GB/T 32960 (Chinese national EV remote-monitoring standard) server entry, on a UK car. Whether it ever sends anything is not known. The phone app shows tyre pressures; none found here after a full-range scan.
+- **Extended diagnostic session** (2026-12-27, parked): all of 0000-FFFF read there; 120 DIDs answer, two only there: `D922` (1 byte, `00`) and `D925` (2 bytes, `80c0`). 7 DIDs refused with NRC 31 in the default session get NRC 33 there. Fault codes unchanged.
 
 ## 1012 Driver monitoring
 
@@ -42,6 +45,7 @@ What has been learned about one car, module by module, including leads that are 
 
 - **Parking distances**: `B112`-`B121` read in cm (511 = nothing seen), matching the screen to within about 3 cm. Even DIDs are left, odd are right: rear corners `B112`/`B113`, rear inner `B114`/`B115`, front corners `B116`/`B117`, front inner `B118`/`B119`. The right rear and right front corners (`B113` and `B117`) are Confirmed from marked obstacle passes on 2026-11-14 and 2026-11-20. The rest are Provisional. `B120` and `B121` always read 511. The distances were active only in R or D.
 - **Bulletins (2026-11-22)**: Polestar 4 TJ 37493 (WAM software download) and TJ 37940 ("Software Download Fails due to WAM") file the WAM under driver support / parking assistance and say a WAM fault can make a full software update fail until the WAM gets its own fix. Whether that explains the download timeouts this car logged on `1011` (`FD4D`-`FD4F`) is not known.
+- **Extended diagnostic session** (2026-12-27, parked): all of 0000-FFFF read there; 161 DIDs answer, none only there. 9 DIDs refused with NRC 31 in the default session get NRC 33 there. Fault codes unchanged.
 
 ## 1023 Key system control module (BNCM)
 
@@ -51,6 +55,7 @@ What has been learned about one car, module by module, including leads that are 
 - **Signals (2026-12-26)**: `key_in_range_d965` (`D965`: `fc00` no key in range, `2000` then `2400` within 2 to 3 s when it arrives; C) and `key_in_range_d976` (`D976`: zeros, or `2080`... with the key in range; C): the owner walked off with the key three times and back three times (2026-12-26 and 2026-12-27); in all logs eleven arrivals, eight of them followed by an unlock 3 to 38 s later, and eleven departures, the last one 9 to 75 s after the lock. `D965` goes from `2400` to `2000` within 2 s of the gear leaving P and back within 1 s of the first door opening after the drive (4 of 4 each, 2026-12-26 and 2026-12-27). That split between `2000` and `2400` is from the logs only. They held through a lock and unlock with the key near, and all 38 snapshots fit. With the key left inside and the car locked from the app (3 of 3, 2026-12-27) both stayed in range, once for 5 min 45 s; `D965` went to `2400` 31 s after each lock, for 8 or 9 s. `lock_state_d960` (`D960` byte 1: `b0` locked, `90` unlocked; C): three locks and two unlocks from the app on 2026-12-27, and six of each in the logs before, all within 1 s of `1A13:4054`.
 - **Signals (2026-12-28, census; P)**: `clock_unix_bncm` (`D974`) is the date and time in seconds since 1970 (UTC), within 2 s of our clock in seven of eight watch logs. It can stand still: at the start of one log it was 33 hours old.
 - **Signals (2026-12-28, drive)**: `speed_d960` (`D960`, last 20 bits; P) is the vehicle speed: `1631:D003` x 32, 411 readings from 20 to 117 km/h, r 1.0000, median difference 0.01 km/h. The 4 bits before it are the lock state (`lock_state_d960`, C), so byte 1 reads `b1` to `b4` on a drive with the car locked.
+- **Extended diagnostic session** (2026-12-27, parked): all of 0000-FFFF read there; 182 DIDs answer, two only there: `EF01` (1 byte, `80`) and `FDB0` (24 bytes: 8 binary, then text shaped like a version, mostly zeros). 16 DIDs refused with NRC 31 in the default session get NRC 33 there. Fault codes unchanged.
 
 ## 1201 Infotainment
 
@@ -61,11 +66,13 @@ What has been learned about one car, module by module, including leads that are 
 - **Signals (2026-12-28, census)**: `odometer_da1e` (`DA1E`, C) is a second odometer: equal to the app's at 12 of 12 paired readings with six rises, and to `DD01` in all 76 snapshots. `odometer_d91b` (`D91B`, P) equals `DD01` in 73 of the 76, is 3 or 4 km behind in the others, and moves in steps of 4 km on drives. `D91C`-`D91F` lag the odometer by up to 20 km (lead).
 - **Signals (2026-12-28, drive; P)**: `speed_da2b` (`DA2B`) is the speed in whole km/h, 1 km/h above `1631:D003` below 20 km/h and 4 above it at 100 (1.0276 x + 1.2, r 0.9996, 1,132 changes in seven logs). Not compared with the display.
 - **Not found**: the displayed SoC and range (no value matching 59 % or 161 mi when shown); three distance-to-empty-like DIDs read `00`. `D931` reads `02` at each new connection then `00` (connection artefact).
+- **Extended diagnostic session** (2026-12-27, parked): all of 0000-FFFF read there; 134 DIDs answer, four only there: `FD05` (20 bytes, text shaped like a version) and `FD80`, `FD81`, `FD82` (16, 24 and 24 bytes, letters and digits, treated as private). `FEF9` and `FEFC` are refused there (NRC 31) and answered in the default session on 2026-12-29. 28 DIDs refused with NRC 31 in the default session get NRC 33 there. Fault codes unchanged.
 
 ## 1202 Camera / vision
 
 - **What it is**: label guess; not checked. 26 DIDs (25 before 4.3.0). A second diagnostic address on the infotainment unit (`1201`): same core and delivery part numbers and the same ECU serial, with its own seven-entry software list (2026-11-15, from the 2026-11-10/2026-11-11 scans).
 - **4.3.0 (2026-11-22)**: gains `FD55`, a JSON record whose `build_fingerprint` names an Android 15 build (`Polestar/chameleon_gas/jalapeno:15/AAG5.251031.001/…`). The infotainment's Android recovery screen showed Android 12 (`SAG3.230621.002`) before the update. The rest of the record holds device identifiers and is not published.
+- **Extended diagnostic session** (2026-12-29, parked): all of 0000-FFFF read there; 25 DIDs answer, none only there. It gives no fault code list; the DIDs read before and after were the same.
 
 ## 1212 Audio amplifier
 
@@ -85,6 +92,7 @@ What has been learned about one car, module by module, including leads that are 
 - **What it is**: label guess. A used head-up display from a left-hand-drive car has its supplier code (`F18A` 512035) but another part number ([siblings](siblings.md#part-numbers-matched-to-used-parts)). 23 DIDs. Answers physical addressing only, not the `1FFF` broadcast.
 - **Hazards**: continuous polling of `D110`, `D904`, `D905`, `D992`, `D993`, `D995`-`D998` while driving makes the car show Pilot Assist as unavailable, again and again until the reads stop (2026-11-15, three passes; the owner judged it not unsafe). Single reads, five quick reads of `D110` and one pass of all nine did nothing; a 10-second continuous loop was enough. Not yet tried parked. The nine are **caution** in `catalogue/hazards.yaml`.
 - **Not found**: the speed limit shown in the car (40 and 50 mph called out during a watch): none of the nine follows it.
+- **Extended diagnostic session** (2026-12-29, parked): all of 0000-FFFF read there; 13 DIDs answer, none only there. Its nine caution DIDs were skipped. It gives no fault code list; the DIDs read before and after were the same.
 
 ## 1301 Mobileye SuperVision ECU
 
@@ -110,11 +118,13 @@ What has been learned about one car, module by module, including leads that are 
 
 - **What it is**: unknown. Same hardware and delivery part numbers as `1317` but different software parts (`F1AE` part numbers ending `39` rev D vs `37` rev C), serials 7 apart (a few other part-number DIDs differ), same 36 DIDs. Sits next to the front radar in the driver-assistance address range. Guesses: a left/right sensor pair (the manual certifies only one radar), or an in-cabin radar. A used part with the same hardware and delivery part numbers is a Polestar-branded box with CE, RCM and FCC marks but no FCC ID; its housing matches another Polestar unit whose maker sells that model as an in-cabin radar ([siblings](siblings.md)). A dismantler lists it as an electric tailgate control unit, but the tailgate controller here is `1A15`. **Correction (2026-12-27)**: it has no wire antenna; the wire in the photo is the dismantler's tag. It does not match the key system's UWB anchors in their FCC filing (white Marquardt box, antenna on the board).
 - **Leads**: very few live values (fewer than `1317`). `2000`-`2D2B` is empty. `D112` is module supply voltage (x 0.08 V), as on `1C01`.
+- **Extended diagnostic session** (2026-12-27, parked): all of 0000-FFFF read there; 34 DIDs answer, none only there. 338 reads went unanswered; only `F1AE` of those answers in the default session. Fault codes unchanged.
 
 ## 1317 Unknown (right of a pair)
 
 - **What it is**: pair of `1316` (see above). 36 DIDs.
 - **Leads**: `D237` (on both `1316` and `1317`) is a 10-entry log of 5-byte records: a type byte, then the `DD00` clock little-endian. Types `05` and `06` come every 305 s, 5 s apart, all day: a heartbeat, not sensor events (2026-11-16, 366 and 333 entries decoded). Types `07`, `02`, `04` cluster at stops and wake-ups: power-state changes. So its changes on drives say nothing about traffic. `D005` and `E103` also change. `D112` is module supply voltage. A move-closer-to-a-wall test on 2026-11-13 showed no distance values on either side.
+- **Extended diagnostic session** (2026-12-27, parked): all of 0000-FFFF read there; 35 DIDs answer, none only there. 371 reads went unanswered; none of those answers in the default session. Fault codes unchanged.
 
 ## 1344 Front radar
 
@@ -185,6 +195,7 @@ What has been learned about one car, module by module, including leads that are 
 - **Both directions (2026-12-11)**: on the evening drive `E4A1` fell to 12 and 9 % within 1 s of the app (15 % within 12 s); on the overnight AC charge it reached nine whole percents between 8 and 22 % each within 7 s of the app. The app's figure comes from the car, so this ties `E4A1` to the app's battery level. `displayed_soc` is C.
 - **Creep byte in D (2026-12-12 sweep)**: `E3B5` follows the parking brake within 1 s at a standstill in D (03 released, 02 applied; 2026-11-20 settings watch, two releases and one apply). While driving it reads 03 in 61 of 70 samples below 60 km/h and 02 in 170 of 195 above 80 km/h (75 s passes, too slow for switch points). Meaning while driving not known; queued for a fast drive watch.
 - **Leads (2026-12-20 reference sweep)**: `EE2C` follows `4A33` (rank correlation 0.84 to 0.89 with four climate values now Confirmed, 11 days).
+- **Extended diagnostic session** (2026-12-29, parked): all of 0000-FFFF read there; 701 DIDs answer, none only there. 12 DIDs refused with NRC 31 in the default session get NRC 33 there. Fault codes unchanged.
 
 ## 1614 Suspension
 
@@ -193,10 +204,12 @@ What has been learned about one car, module by module, including leads that are 
 - **Leads**: `D901` behaves like `D93A`; `D903` moves constantly like `D902`. In Nimble (one interval, 2026-11-11) `D93A` read mostly `0x2e`-`0x3b`, front and rear equal (one read `56 56 52 52`); in Firm the front reads 3-5 counts above the rear.
 - **Not found here**: drive mode is on `1601` (`E450`, see `1601`); one-pedal level not found anywhere yet.
 - **`D92D` (2026-12-16 review)**: byte 0 follows `1631:D003` in m/s (8,319 pairs on 14 days, slope 0.996, r 0.9994). Signed byte 1 follows longitudinal acceleration, positive when speeding up: r 0.824 against `1601:2B11` (6,832 pairs) and 0.80 against acceleration from `1675:D941` at zero lag (3,517 reads on seven days, about 7-7.6 counts per m/s²). Both remain P.
+- **Extended diagnostic session** (2026-12-28, parked): all of 0000-FFFF read there; 51 DIDs answer, none only there. Fault codes unchanged.
 
 ## 1615 Steering column lock
 
 - **What it is**: the electric steering column lock (SCL). Confirmed 2026-12-27: a used lock box with a locking bolt is sold under its part number ([siblings](siblings.md#part-numbers-matched-to-used-parts)). 28 DIDs. No wiper or washer DIDs answer here.
+- **Extended diagnostic session** (2026-12-29, parked): all of 0000-FFFF read there; 27 DIDs answer, none only there. 2 DIDs refused with NRC 31 in the default session get NRC 33 there. Fault codes unchanged.
 
 ## Fault codes, first full read (2026-12-22)
 
@@ -235,12 +248,14 @@ What has been learned about one car, module by module, including leads that are 
 - **Leads**: `E335`-`E338` are four near-equal values (~`0x332c` parked), per-wheel guess; weak correlation with braking. `E319` went `01` -> `00` four times and back four times on the 2026-11-11 drives, seven of eight at the same second as an `E307` change (one 18 s later) (`00` only while `E307` = `02`), so it may mean "front unit inactive" rather than regen; no pack current was read in those logs.
 - **`E312` (2026-12-12 sweep)**: a fixed 0.863 x the rear motor speed `1601:E3E9` at every speed band, in Range and Performance, and with the front drive on or off; not the front motor speed. Unit not known.
 - **`E301`** (P, 2026-12-13): the front unit's counterpart of `1637:E301`. About `0x2000` at rest; away from it in about 13 % of drive reads, and in the probe watches only while the front motor `1601:E3E8` turned (434 of 437 such reads, the rest during change-over). Pack current fits 0.100 A per count of `1637:E301` plus 0.097 A per count of this one (R2 0.99 over 3818 reads in the 2026-12-13 probe watches, against 0.90 with the rear alone); on five earlier drive days its coefficient was near the rear one, 0.08-0.12 A per count. Catalogued as `pack_current_follow_1631`.
+- **Extended diagnostic session** (2026-12-29, parked): all of 0000-FFFF read there; 103 DIDs answer, none only there. 2 DIDs refused with NRC 31 in the default session get NRC 33 there. Fault codes unchanged.
 
 ## 1633 Gear selector stalk
 
 - **What it is**: the column gear stalk (EGSM label). 51 DIDs. One physical unit with `1672` (see there). Reports stalk movement only, not the selected gear (that is `1601:E4A9`).
 - **Signals (2026-12-22)**: `stalk_push_d914`, `stalk_push_d915`, `stalk_push_d919` (`D914`, `D915`, `D919`) and `stalk_hold_da03` (`DA03`) (all C: `02` at each push towards R, `04` (`DA03`: `03`) at each push towards N or D, `01` between; two marked rounds of R, N, D, P). The other two, `D920` and `DA02`, were not watched then and stay P from the 2026-11-11 test: `D920` read `04` with `D915` and `D919` at both pushes caught, `DA02` `03` with `DA03` at the push from R to N. `DA00`/`DA01` jitter by a count or two (raw positions?).
 - **Not found**: the wiper button (single wipe, washer) moved nothing here. It is on the lighting stalk, not this one; its readings are on `1A01` (`4218`, `420A`, `41E9`).
+- **Extended diagnostic session** (2026-12-29, parked): all of 0000-FFFF read there; 50 DIDs answer, none only there. Fault codes unchanged.
 
 ## 1635 HV battery (BECM)
 
@@ -289,6 +304,7 @@ What has been learned about one car, module by module, including leads that are 
 - **Not found**: `F45B` is a constant `FF` here (SoC on the US car); `F4B2` (battery health), `F49A` and `F80A` are not supported.
 - **`49DD` (2026-12-12 sweep)**: set within one pass of each AC charge start: 79-88 at 14-22 % state of charge, 66 at 29 %, 50 at 54 %, 36 at 60-68 %, 23 at 81 %; it changed mid-charge twice, at read gaps. It fits about 100 minus the state of charge at the start. Not read on a DC charge. The fit is P; a charge-limit change would test it.
 - **Second pack voltage (2026-12-20 reference sweep; C since 2026-12-21)**: `4803` x 0.01 V read 0.2 to 0.6 V above `pack_voltage` (`497C`) in all 37 snapshots that read both (9 days, 388 to 457 V), and matched the drive units' `EEB8` reading in 3618 watch reads over 10 days (median ratio 0.9999). On 2026-12-21 it fell about 0.9-1.0 V at each of three marked wallbox stops and rose about 1.0 V at each of two marked starts, with `497C`. Catalogued as `pack_voltage_2`.
+- **Extended diagnostic session** (2026-12-29, parked): all of 0000-FFFF read there; 206 DIDs answer, none only there. `4982` and `4983` went unanswered. 1 DID refused with NRC 31 in the default session gets NRC 33 there. Fault codes unchanged.
 
 ## 1637 Rear inverter / e-machine
 
@@ -309,6 +325,7 @@ What has been learned about one car, module by module, including leads that are 
 - An earlier release gave a gear decode from `D938`/`E319`/`E307`. It only holds parked: while regenerating in D it would give R. Use `1601:E4A9` (`selected_gear`, C).
 - **`E312` and `E301`**: `E312` is 0.887 x `1601:E3E9` after offsets, a factor of 1.027 above `1631:E312`. With the front motor stopped on 2026-12-12, `E301` gave 0.089-0.096 A per count across speed bands from 30 to 110 km/h (1,052 reads), unlike torque. The 2026-12-13 power comparison used modelled voltage.
 - **Measured voltage (2026-12-15 and 2026-12-16)**: fit pack current and, separately, current times measured `1635:497C` to the combined counts plus an intercept each day. Divide predicted power by that pass's voltage to compare errors in amps. The current slopes were 0.0981 and 0.0988 A per count over 4,249 and 2,202 probe passes with a fresh rear reading. Above 200 A the median absolute error was 5.5 versus 8.1 A and 4.9 versus 6.0 A respectively (174 and 41 passes). Both days favour current, without proving the unit.
+- **Extended diagnostic session** (2026-12-29, parked): all of 0000-FFFF read there; 92 DIDs answer, none only there. 2 DIDs refused with NRC 31 in the default session get NRC 33 there. Fault codes unchanged.
 
 ## 1650 Charger / charge inlet
 
@@ -353,6 +370,7 @@ What has been learned about one car, module by module, including leads that are 
 - **Charge start and stop count (C, 2026-12-21)**: `EE50` (3 bytes) rose by one 1 s after each of three marked wallbox stops and 8 s after each of three marked starts on the evening of 2026-12-21, and at nothing else in that 39-minute watch. In all watches it rose at all 6 charge starts and 14 of the 18 charge ends read, 2026-11-21 to 2026-12-21. Four ends did not move it: two with the cable left in (2026-11-21 and 2026-12-19) and two where the cable came out (2026-12-11 and 2026-12-20); no other 1650 value read at the ends separates them, so it is not an exact count of charges. Catalogued as `ac_charge_start_stop_count`.
 - **Length of the last charge (C, 2026-12-21)**: `EE73` is set in the same second as `EE72` and `EE74` at a charge end. Three marked wallbox stops after charges of 119.7, 13.8 and 20.4 minutes gave 19, 2 and 3: whole 6-minute steps, rounded down. At all 15 ends that set it (2026-12-11 to 2026-12-21) it equals `EE74` / `EE72` in those steps, up to 64 for 390 minutes; two charges under 2 minutes left it at 0. It holds through the next charge while the car is being read, and reads 0 after a longer time with no reads. Catalogued as `last_charge_duration`.
 - **Leads (2026-12-20)**: `D211` changed 1 to 2 s before the cable lock (`EE24`) at 8 of 9 lock changes (4 days), and at other times; its layout (`05`/`04` markers around a rising 4-byte number) looks like the event logs on `1A01` and `1A11`. `inlet_leds` (`EE32`) reads as one on/off light per byte: byte 1 green and byte 2 blue in every reading (2,968 green and 371 blue reads, no contradiction), teal is green and blue plus byte 0, which is lit only while the lid is open; byte 3 has never been set and no byte has read anything but `00` or `01`, so flashing shows only as the value switching about once a second. Whether byte 0 is a third colour, a separate light or a lid flag is not settled: a test at the car in the dark (lid open, no cable, twice) would.
+- **Extended diagnostic session** (2026-12-28, parked): entered once, nothing read. The session DID `F186` still read `01` just after the request was accepted, and `03` once after the return request, then `01`: it changes session late. Fault codes unchanged.
 
 ## 1656 Charging controller
 
@@ -360,6 +378,7 @@ What has been learned about one car, module by module, including leads that are 
 - **4.3.0 (2026-11-22)**: the `F4xx`/`F8xx` DIDs that refused before the update now answer.
 - **`D110` (C, `supply_v_d110_1656`; 2026-12-18 12 V step test)**: a second 12 V reading in mV. It follows `4947` (r 0.983 over 13,657 paired passes through 2026-12-16), typically about 0.1 V higher at both rail levels. Within one level it is steadier. Against pack current, r was only 0.37 overall and -0.08 on 2026-11-20. It sat about 30 counts higher while AC charging (two stops and two resumes, 2026-12-05). `1635` also answers `4947`, so the rail alone does not identify this module.
 - **Leads (issue #2, 2026-12-21 check)**: `EE30` bytes 0-1 read 2457 to 2505 over 9460 watch reads on 10 days, with the same spread with no cable, at plug-in and while charging at each pilot duty (byte 2 `00`); the US car reads 2485 to 2502 and finds it follows neither the 12 V rail nor AC. `EE13`'s states agree with the US car's (`000a000000` with no cable, byte 0 `64` just after plug-in, byte 0 the pilot duty while connected). `CF46` reads 15 bytes of text here, where the US car reads `FF`.
+- **Extended diagnostic session** (2026-12-29, parked): all of 0000-FFFF read there; 51 DIDs answer, none only there. On 2026-12-28 it had left the session by itself after about 49,500 reads, at `C160`; `C15F`, `C160` and `C1BF` were skipped the second time. Fault codes unchanged.
 
 ## 1670 Power steering
 
@@ -376,6 +395,7 @@ What has been learned about one car, module by module, including leads that are 
 - **Signals**: `steering_angle` (`3019`, signed, left positive, ~0.0554 °/unit by eye, locks about ±430 ° parked and up to about ±440 ° while driving, ~2.4 turns; C: five marked turns on 2026-11-15, each away from centre and back, both directions; the scale is still approximate). `1670:3019` suggests 0.0561 °/unit (see `1670`). Against yaw on the 2026-11-15 turns watch: r 0.77, peak at zero lag.
 - **Leads**: `301A` moves while steering (meaning not established). `D112` is module supply voltage (x 0.08 V), as on `1C01`.
 - **Signals (2026-12-28, census; P)**: `awake_seconds_sas` (`301F`) counts the seconds the module has been awake, in total: one a second in all five watch logs, less than the time passed between snapshots with a sleep between them.
+- **Extended diagnostic session** (2026-12-29, parked): all of 0000-FFFF read there; 41 DIDs answer, none only there. Fault codes unchanged.
 
 ## 1675 Second brake unit
 
@@ -391,6 +411,11 @@ What has been learned about one car, module by module, including leads that are 
 - **What it is**: the second channel of a dual-channel power steering: same DID set (50) as `1670`, and part numbers one step apart from `1670`'s (e.g. software part numbers ending `05`-`07` vs `08`-`10`), so related but not identical.
 - **Steering angle on `3019` (C)**: in 11 snapshots (2026-11-11 and 2026-11-14) `3019` and `D900` read within 1 count of `1670`'s across the wheel travel seen (0-2, up to 4 while turning, on the 2026-11-21 drive); on both modules `D900` + `3019` = `0x707F`, a second, mirrored angle track (`steering_angle_mirrored_psc`, C). Lock-to-lock holds and a drive followed on 2026-11-20/2026-11-21 (below).
 - **Signals (2026-12-07)**: `steering_angle_raw_psc` and `steer_load_psc` as on `1670` (C): `D901` rises at right lock and falls at left lock on both channels (2026-11-20, two rounds each way, parked). On the 2026-11-21 drive `3019` stayed within 0-2 counts of `1670`'s (up to 4 while turning), through wheel travel of about 400°.
+
+## 1691 Second address of the vehicle dynamics module
+
+- **What it is**: a second address for `1601`: it answers the same DIDs.
+- **Extended diagnostic session** (2026-12-29, parked): stopped after 100 DIDs (`0000` to `0063`, all refused) because `1601`, the same unit, did not answer the Park check. Both were normal afterwards and the fault codes of `1601` unchanged.
 
 ## 1701 Brake system (BSCM)
 
@@ -433,6 +458,7 @@ What has been learned about one car, module by module, including leads that are 
   - `40CD` follows the 12 V supply `402A` in a straight line, about 40 counts per volt (r 0.997, 116 snapshots on 12 days, 12.1 to 15.1 V). `411D` steps with the same supply (120 at 12.1 to 12.6 V, 144 at 14.1 V, 177 to 184 at 14.9 to 15.1 V), but not in proportion, so it is not the voltage in 0.1 V steps.
 - **Signals (2026-12-22)**: `wiper_setting` (`4218`, C; two rounds through every setting and back). The washer request is `wiper_420a` (`420A`) and `wiper_41e9` (`41E9`) (C): both pulse while the washer runs and not on plain wipes.
 - **`42EF` and `EFAD` flicker (2026-12-20)**: in three 5-minute drive slots with no wipe (`4218` steady), `42EF` pulsed 15-19 times and `EFAD` 12-18 times, under wet and dry forecasts and from a standstill to 113 km/h with no link to speed; parked and dry on 2026-12-19 `42EF` pulsed at about the same rate. The two pulse at times no closer than chance. Not rain, not speed.
+- **Extended diagnostic session** (2026-12-27, parked): all of 0000-FFFF read there; 338 DIDs answer, two only there: `428C` (4 bytes, `00004650`) and `42E9` (1 byte, `00`). 42 DIDs refused with NRC 31 in the default session get NRC 33 there. Fault codes unchanged.
 
 ## 1A11 Climate
 
@@ -457,6 +483,7 @@ What has been learned about one car, module by module, including leads that are 
 - **Not possible remotely (2026-12-05)**: window control; the app service answers that remote window control is not supported by this car.
 - **`D214` remote start (C, 2026-12-16)**: four unplugged starts put `05` at the head of the log 8, 4, 5 and 4 seconds before the running flag. After each stop `04` and `06` headed the log with equal timestamps. Slow polling on 2026-11-22 also produced those pairs while climate was off. They do not uniquely identify a stop.
 - **Remote seat heat (2026-12-16)**: rear left and right settings of 1 and 2, then 2 and 1, repeated in reverse order, gave `1A29:983E` values `28`, `44`, `44`, `28`. Two stops briefly showed `6c` before zero. Both output bytes reached 100 at every start but could fall independently. Driver output reached 100 on the first two starts with level 3, briefly passing through 68 or 72 to zero before returning to 100. It stayed at zero with driver heat off on the last two starts.
+- **Extended diagnostic session** (2026-12-27, parked): all of 0000-FFFF read there; 138 DIDs answer, one only there: `D94F` (1 byte, `00`; the driver door answers the same DID in the default session). Fault codes unchanged.
 
 ## 1A12 Driver door (right front)
 
@@ -474,6 +501,7 @@ What has been learned about one car, module by module, including leads that are 
 - **What it is**: passenger door module (PDM). 187 DIDs. Issue #2's `F80A` gives a gateway name for this address on the US car; the door behaviour here does not fit that.
 - **Signals**: `front_window`, `front_window_stops`, `window_direction` (`D008`), the lock `4054`, `blind_spot_light_left` (`4003`), `mirror_fold_left`, `mirror_fold_motor_left` (directions mirrored from the right side), `mirror_heat_left`, `mirror_fold_current_left` (`FE0D`, a burst at each of two folds and two unfolds, 2026-11-12), `window_switch_own` (`4036`; the up codes seen twice each way, 2026-11-14) (C); `door_handle` (P).
 - **Leads**: as `1A12` (`D008`, `4096`, `D909`). `400E` `07` -> `08` while the window switch is held; it is the same level as `4019` on the rear doors, see `1A21`.
+- **Extended diagnostic session** (2026-12-27, parked): all of 0000-FFFF read there; 186 DIDs answer, none only there. `D960` went unanswered. Fault codes unchanged.
 
 ## 1A15 Tailgate
 
@@ -482,6 +510,7 @@ What has been learned about one car, module by module, including leads that are 
 - **Leads**: `D907` reads about `0x0877` while moving and near 0 at rest: it moves only while the tailgate moves.
 - **Signals (2026-12-28, census; P)**: `supply_v_d110_1a15` (`D110`) is the 12 V supply in 0.01 V steps: r 0.9988 with `1A01:402A` over 35 snapshots and scans, 12.1 to 15.1 V.
 - **Leads (2026-11-21)**: `2000` and `2100` (20 bytes) each hold a small list of DID/value pairs: `DD00` (clock, still ticking between reads), `DD01` (odometer, km), `DD02`, `DD0A` (power mode), `DD0C`. The layout of a fault-snapshot header; no other module's recorded reads start this way.
+- **Extended diagnostic session** (2026-12-27, parked): all of 0000-FFFF read there; 46 DIDs answer, none only there. Fault codes unchanged.
 
 ## 1A21 Left rear door
 
@@ -492,11 +521,13 @@ What has been learned about one car, module by module, including leads that are 
 - **Signals (2026-12-27; P)**: `vehicle_speed_doors` (`480C` on all four doors, whole km/h): 19 to 61 and 102 to 108 in two drive snapshots, the second inside the 84 to 129 km/h the odometer allows; 33 at 33.7 km/h once before; 0 in 167 of 167 parked readings.
 - **Leads (2026-12-27)**: `4019`, and `400E` on the front doors, hold one level shared by all four doors (the same in every snapshot that read them). Published before as the rear door lock, which was wrong: it read `07` and `22` on drives with the doors locked, and `00` in seven snapshots with them unlocked. It goes with bytes 0-1 of `1A01:41E5` in 40 of 40 snapshots (`0000` with `00`, `001e` with `07` or `08`, `003d` with `13`) and read `00` to `08` after dark and `07`, `13` or `22` by day, so perhaps the brightness of the door switches.
 - **Leads**: 51 DIDs answer on both rear doors and return NRC 31 on both front doors (rear-only functions). None watched yet.
+- **Extended diagnostic session** (2026-12-27, parked): all of 0000-FFFF read there; 154 DIDs answer, none only there. Six reads went unanswered; none of those answers in the default session. Fault codes unchanged.
 
 ## 1A22 Right rear door
 
 - **What it is**: rear door module (RRDM). 155 DIDs.
 - **Signals**: as `1A21`: `rear_window`, `rear_window_stops` and the lock `4056` (C), `door_handle` (P).
+- **Extended diagnostic session** (2026-12-27, parked): all of 0000-FFFF read there; 154 DIDs answer, none only there. Six reads went unanswered, the same six as on `1A21`. Fault codes unchanged.
 
 ## 1A27 Driver seat
 
@@ -527,6 +558,12 @@ What has been learned about one car, module by module, including leads that are 
 
 - **What it is**: the interior lighting module. Confirmed 2026-12-27: the label on a used unit carries its part number and the name ILCM ([siblings](siblings.md#part-numbers-matched-to-used-parts)). 30 DIDs.
 - **Extended diagnostic session** (2026-12-26, parked): default ranges only (8,191 DIDs); the same 29 DIDs answer as in the default session, none only there. 27 of its 28 supported fault codes read status 40 before, 00 on leaving the session and 40 again 6 seconds later; none failed or confirmed. Taken off the list for that session.
+- **Extended diagnostic session** (2026-12-29, parked): all of 0000-FFFF read there; 29 DIDs answer, none only there. As on 2026-12-26, 27 of its 28 fault codes went from status 40 (test not completed) to 00; none failed.
+
+## 1B61 Unknown
+
+- **What it is**: unknown. First seen on 2026-11-22; it does not answer the broadcast address.
+- **Extended diagnostic session** (2026-12-29, parked): all of 0000-FFFF read there; 28 DIDs answer, none only there. It gives no fault code list; the DIDs read before and after were the same.
 
 ## 1BB3 Left headlamp
 
@@ -546,6 +583,7 @@ What has been learned about one car, module by module, including leads that are 
 - **What it is**: right matrix headlamp module (HCMR). 63 DIDs.
 - **Signals**: as `1BB3` (C); the indicator channels mirror the left side.
 - **Leads**: as `1BB3`.
+- **Extended diagnostic session** (2026-12-27, parked): all of 0000-FFFF read there; 62 DIDs answer, none only there. The stored fault code list went from 75 to 31; the 44 that went all read `40` (test not completed), and none was new.
 
 ## 1C01 Airbags
 
@@ -559,6 +597,7 @@ What has been learned about one car, module by module, including leads that are 
 - **Signals (2026-12-28, reference sweep; P)**: `supply_v_d128_1c01` (`D128`) is the 12 V supply in 0.01 V steps: within 0.19 V of `1A01:402A` in 37 snapshots on 11 days, 12.1 to 15.2 V.
 - **Full scan (2026-11-20)**: whole `0000`-`FFFF` range read while parked: 114 DIDs (57 before). The belt and seat DIDs are among the new ones, which is why the test on 2026-11-13 found nothing.
 - **4.3.0 (2026-11-23)**: gains `F18A` = `512013` (the same value as on the front radar `1344`); `EE11`, `EE21` and `EE31` (all `FF` before) now refuse. The three record sets change size: `EE15`/`EE25`/`EE35` 1188 → 1009 bytes and `EE17`/`EE27`/`EE37` 726 → 991 bytes; `5B27` 4 → 1 byte. The did-map keeps every DID that ever answered, so it still lists the three that now refuse.
+- **Extended diagnostic session** (2026-12-29, parked): all of 0000-FFFF read there; 111 DIDs answer, none only there. The stored fault code list went from 209 to 95; the 114 that went all read `40` (test not completed), and none was new. 22 DIDs refused with NRC 31 in the default session get NRC 33 there.
 
 ## Tyre pressure sensors by radio (2026-12-23)
 
