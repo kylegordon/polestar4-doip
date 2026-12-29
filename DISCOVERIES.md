@@ -57,6 +57,12 @@ Two drives give six new Provisional speed readings: four wheel speeds on the bra
   - Fault code lists of both seats the same before and after.
   - Tried on these two modules only.
 
+#### 1675 Second brake unit (?)
+- Extended diagnostic session: the module left it by itself after about 5 seconds and stored two faults
+  - Fault codes `505553` and `F00104` went to failed and confirmed; neither had failed in any earlier read.
+  - After a sleep both were still confirmed and neither was failing.
+  - No other module of 40 had a new failed or confirmed code.
+
 **Corrections**
 
 #### 1023 Key system control module (BNCM)

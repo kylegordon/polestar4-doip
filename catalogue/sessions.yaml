@@ -106,8 +106,6 @@
    why: "1656: parked, on the owner's word for the remaining modules after twelve came back with nothing new and no ill effect"}
 - {module: "1691", approved: "owner 2026-12-27",
    why: "1691: parked, approved by name with the other thirteen safety-related modules after twelve modules came back with nothing new and no ill effect"}
-- {module: "1675", approved: "owner 2026-12-27",
-   why: "1675: parked, approved by name with the other thirteen safety-related modules after twelve modules came back with nothing new and no ill effect"}
 - {module: "1676", approved: "owner 2026-12-27",
    why: "1676: parked, approved by name with the other thirteen safety-related modules after twelve modules came back with nothing new and no ill effect"}
 - {module: "1672", approved: "owner 2026-12-27",
@@ -139,3 +137,8 @@
 # before the scan, 00 at the leave, and 40 again 6 s later, with one read unanswered in between. In 81 reads over
 # 24 minutes awake later that day, with no session change, they stayed at 40. No code failed or confirmed. Not to be
 # listed again without the owner's word.
+# 1675 (second brake unit), approved by the owner and tried 2026-12-29: 10 03 accepted, then 0054, 0055 and 0063 went
+# unanswered and F186 read 01 five seconds later: it had left the session by itself. Two stored fault codes went to
+# status 2F (failed and confirmed): 505553 (50 before) and F00104 (not stored before); neither had failed in any earlier
+# read. After a sleep, in the default session, F00104 read 2C and 505553 read 68: confirmed, not failing. Taken off by the
+# owner the same day. Not to be listed again without the owner's word.

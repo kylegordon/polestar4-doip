@@ -8,6 +8,10 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 - New `./p4 pairtest MODULE:ANSWERS,REFUSED MODULE:ANSWERS,REFUSED` (car-facing, parked): a single-DID read to each of two modules without waiting in between, checked and timed against the same reads one at a time. No scan or watch uses it.
 - `docs/findings.md`, `DISCOVERIES.md`: its first result, on the two front seats.
 
+## 2026-12-29 - The second brake unit is off the extended session list
+
+- `catalogue/sessions.yaml`: `1675` removed. It left the extended session by itself and stored two confirmed fault codes; the evidence is in the file, `docs/findings.md` and `DISCOVERIES.md`.
+
 ## 2026-12-28 - Speed readings from two drives
 
 - `catalogue/signals.yaml`: six new Provisional signals (`speed_d960`, `speed_da2b`, `wheel_speed_1701_1` to `_4`). `lock_state_d960` lists the values the byte takes on a drive.
