@@ -3,6 +3,7 @@ import argparse
 import collections
 import contextlib
 import csv
+import dataclasses
 import datetime
 import functools
 import glob
@@ -16,13 +17,13 @@ import statistics
 import struct
 import sys
 import time
-from typing import Callable, NoReturn
+from typing import Any, Callable, Generator, NoReturn
 
 import yaml
 
 from . import __version__, analysis, census, decode, doipudp, faults, hazards, identity, relate, sessions, store, survey
 from .client import (NACK_UNKNOWN_TARGET, ActivationRefused, BlockedRead, CautionedRead, ConnectionLost, DoIP, FunctionalTarget,
-                     Result, blocked_reason, caution_reason, is_functional, is_transient, nrc_name, split_reply)
+                     Lanes, Result, blocked_reason, caution_reason, is_functional, is_transient, nrc_name, split_reply)
 from .privacy import MASKED_DIDS  # noqa: F401 - re-exported (see below)
 from .privacy import KEY_FILE, PRIVATE_KEYS, decodes_to_identifier, export_value, hides_text, identifier_key, mask, private_key, readable_runs, readable_text, stand_in_key, stored_value
 
@@ -318,21 +319,52 @@ class AdaptiveTimeout:
 RETRY_ATTEMPTS = 3
 
 
-def read_with_retry(link: "Link", target: int, did: int, timeout: float) -> "Result":
+# A scan is written as a generator that yields what it needs and is sent the answer, so that one scan (drive) and two at
+# the same time (drive_pair) run the same code. It yields ("read_did", module, DID[, timeout]) or ("tester_present", module),
+# sent back a Result; ("sleep", seconds), sent back nothing; ("gateway",), sent back the gateway's address.
+Steps = Generator[tuple, Any, Any]
+
+
+def drive(link: "Link", steps: Steps) -> Any:
+    """Run one scan on its own connection. What the link raises, and a stop, is raised inside the scan at that step."""
+    value: Any = None
+    error: BaseException | None = None
+    while True:
+        try:
+            if error is not None:
+                e, error = error, None
+                ask = steps.throw(e)
+            else:
+                ask = steps.send(value)
+            value = None
+            if ask[0] == "sleep":
+                time.sleep(ask[1])
+            elif ask[0] == "gateway":
+                value = link.c.gateway or GATEWAY
+            else:
+                value = link.do(*ask)
+        except StopIteration as e:
+            return e.value
+        except BaseException as e:
+            if steps.gi_frame is None:  # the scan itself ended with this
+                raise
+            error = e
+
+
+def read_with_retry(target: int, did: int, timeout: float) -> Steps:
     """Read one DID, retrying a transient NRC (busy / sequence error) a couple of times before recording it."""
-    r = link.do("read_did", target, did, timeout)
+    r = yield "read_did", target, did, timeout
     tries = 1
     while r.status == "nrc" and is_transient(r.code) and tries < RETRY_ATTEMPTS:
-        time.sleep(0.2 * tries)
-        r = link.do("read_did", target, did, timeout)
+        yield "sleep", 0.2 * tries
+        r = yield "read_did", target, did, timeout
         tries += 1
     return r
 
 
-def scan_core(args, target: int, dids: list[int], paced: float | None, timeout: float) -> int:
-    """The scan proper, shared by cmd_scan and cmd_sweep: skip DIDs already answered in any earlier run (and
-    blocked ones, recorded hazards and, with --skip-silent-after, recently silent ones), then read the rest
-    into runs/<date>/scan-<TGT>.jsonl. Transient NRCs are retried in-process and never settle a DID."""
+def scan_todo(args, target: int, dids: list[int], paced: float | None) -> tuple[list[int], str]:
+    """Which of `dids` a scan reads, and the file it writes: skips DIDs already answered in any earlier run, blocked and
+    caution ones, recorded hazards and suspects and, with --skip-silent-after, recently silent ones."""
     scans = store.load_scans(target)
     hazards = {d for d, r in scans.items() if r["status"] == "hazard"}  # never read again, even with --rescan
     done = store.done_dids(scans, rescan=getattr(args, "rescan", False),
@@ -351,7 +383,7 @@ def scan_core(args, target: int, dids: list[int], paced: float | None, timeout: 
     print("%04X: %d DIDs to try (%d already answered in earlier runs) -> %s" % (target, len(todo), len(dids) - len(todo), path),
           file=sys.stderr, flush=True)
     if not todo:
-        return 0
+        return todo, path
     if paced is not None:
         args.allow_caution = True  # careful mode is the designed way to test a caution DID one at a time
     elif not getattr(args, "allow_caution", False):
@@ -359,11 +391,27 @@ def scan_core(args, target: int, dids: list[int], paced: float | None, timeout: 
             print("skipping %s (use --allow-caution or a paced scan to try it)" % caution_reason(target, d),
                   file=sys.stderr, flush=True)
             todo.remove(d)
+    return todo, path
+
+
+def scan_core(args, target: int, dids: list[int], paced: float | None, timeout: float) -> int:
+    """The scan proper, shared by cmd_scan and cmd_sweep: read what scan_todo leaves into runs/<date>/scan-<TGT>.jsonl.
+    Transient NRCs are retried in-process and never settle a DID."""
+    todo, path = scan_todo(args, target, dids, paced)
     if not todo:
         return 0
-    names = decode.load_dids() if getattr(args, "names", False) else {}
     link = Link(args)
-    mode = link.do("read_did", target, USAGE_MODE_DID)
+    if paced is not None:
+        drive(link, scan_open(args, target, path, paced, timeout))
+        return paced_scan(args, target, link, todo, path, paced, timeout)
+    ok = drive(link, scan_steps(args, target, todo, path, timeout))
+    link.close()
+    return ok
+
+
+def scan_open(args, target: int, path: str, paced: float | None, timeout: float) -> Steps:
+    """The start of every scan: the usage mode, and the run's header line."""
+    mode = yield "read_did", target, USAGE_MODE_DID
     if mode.status == "nack":
         raise SystemExit(explain_nack(mode.code, target))
     store.append_jsonl(path, {"v": 2, "tool": __version__, "commit": os.environ.get("P4_COMMIT", ""),
@@ -371,36 +419,44 @@ def scan_core(args, target: int, dids: list[int], paced: float | None, timeout: 
                               "timeout": timeout, "skip_silent_after": getattr(args, "skip_silent_after", None),
                               "paced": paced, "rescan": bool(getattr(args, "rescan", False)),
                               "adaptive_timeout": bool(getattr(args, "adaptive_timeout", False))})
-    if paced is not None:
-        return paced_scan(args, target, link, todo, path, paced, timeout)
+    return mode
+
+
+def scan_steps(args, target: int, todo: list[int], path: str, timeout: float, label: str = "") -> Steps:
+    """The normal (not paced) scan of one module, as steps for drive or drive_pair. Returns how many DIDs answered OK."""
+    names = decode.load_dids() if getattr(args, "names", False) else {}
+    mode = yield from scan_open(args, target, path, None, timeout)
     adapt = AdaptiveTimeout(timeout) if getattr(args, "adaptive_timeout", False) else None
     ok = 0
     held: list[dict] = []  # timeouts not yet proven to come from a live module
     answered = mode.status in ("ok", "nrc")  # the module has answered something in this run
 
-    def module_alive() -> bool:  # three tries, as in the careful scan: one lost reply must not decide it
-        return any(link.do("tester_present", target).status in ("ok", "nrc") for _ in range(3))
+    def alive(addr: int) -> Steps:  # three tries, as in the careful scan: one lost reply must not decide it
+        for _ in range(3):
+            if (yield "tester_present", addr).status in ("ok", "nrc"):
+                return True
+        return False
 
-    def gateway_alive() -> bool:
+    def gateway_alive() -> Steps:
         try:
-            return any(link.do("tester_present", link.c.gateway or GATEWAY).status in ("ok", "nrc") for _ in range(3))
-        except SystemExit:  # Link.do gave up reconnecting: the car is gone, not just the module
+            return (yield from alive((yield ("gateway",))))
+        except SystemExit:  # no reconnecting any more: the car is gone, not just the module
             return False
 
-    def settle_held(at_did: int, inflight: dict | None = None):
+    def settle_held(at_did: int, inflight: dict | None = None) -> Steps:
         """inflight: a read cut short by a stop. Never a timeout (it had no time to answer), but a suspect with the
         rest if the module is found silent."""
         if inflight is not None:
             held.append(inflight)
         if not held:
             return
-        if module_alive():
+        if (yield from alive(target)):
             for rec in held:
                 if rec is not inflight:
                     store.append_jsonl(path, rec)
             held.clear()
             return
-        if answered and gateway_alive():
+        if answered and (yield from gateway_alive()):
             # The module answered earlier in this run and the gateway is still there, so the car did not just go to
             # sleep: one of the reads it failed to answer may be what silenced it (the first, or a later one if the
             # first was merely ignored). Mark them all, so a re-run sends none of them again (1301:EE13 was read
@@ -423,7 +479,7 @@ def scan_core(args, target: int, dids: list[int], paced: float | None, timeout: 
         for i, did in enumerate(todo, 1):
             tmo = adapt.next() if adapt else timeout
             cut = {"t": store.stamp(), "tgt": "%04X" % target, "did": "%04X" % did, "status": "timeout"}  # if stopped mid-read
-            r = read_with_retry(link, target, did, tmo)
+            r = yield from read_with_retry(target, did, tmo)
             cut = None
             rec: dict = {"t": store.stamp(), "tgt": "%04X" % target, "did": "%04X" % did, "status": r.status}
             if adapt:
@@ -433,7 +489,7 @@ def scan_core(args, target: int, dids: list[int], paced: float | None, timeout: 
             if r.status == "timeout":
                 held.append(rec)
                 if len(held) >= 5:
-                    settle_held(did)
+                    yield from settle_held(did)
             else:
                 answered = True
                 for h in held:  # an answer proves the module was alive, so the timeouts before it are real
@@ -452,27 +508,148 @@ def scan_core(args, target: int, dids: list[int], paced: float | None, timeout: 
                 store.append_jsonl(path, rec)
             if i % 500 == 0:
                 rate = i / (time.monotonic() - start)
-                print("  %d/%d, %d OK, %.0f/s, ~%.0f min left" % (i, len(todo), ok, rate, (len(todo) - i) / rate / 60),
+                print("  %d/%d, %d OK, %.0f/s, ~%.0f min left%s" % (i, len(todo), ok, rate, (len(todo) - i) / rate / 60, label),
                       file=sys.stderr, flush=True)
-        settle_held(todo[-1])
+        yield from settle_held(todo[-1])
     except (KeyboardInterrupt, SystemExit):
         # Stopped (Ctrl-C, docker stop, a gateway refusal, the link giving up) with unanswered reads still held: settle
         # them now, as real timeouts or as suspects, rather than drop them and send the same reads again next run.
         if held or cut is not None:
             signal.signal(signal.SIGTERM, signal.SIG_IGN)
             try:
-                settle_held(int((cut or held[-1])["did"], 16), cut)
+                yield from settle_held(int((cut or held[-1])["did"], 16), cut)
             except (KeyboardInterrupt, SystemExit) as e:
                 if isinstance(e, SystemExit) and e.code:
                     print(e.code, file=sys.stderr, flush=True)
         raise
-    link.close()
     print("%04X: %d new OK; %d known OK in total" % (target, ok, len(store.known_ok(target))))
     return ok
 
 
+@dataclasses.dataclass
+class Lane:
+    """One module's scan in drive_pair."""
+    target: int
+    steps: Steps
+    ask: tuple | None = None     # the request it is waiting for (None: it sleeps, or has ended)
+    losses: int = 0              # times the connection went while waiting for that request
+    wake: float | None = None    # when its sleep ends
+    stopped: bool = False        # told to stop: it only settles what it had open
+    ended: bool = False
+
+
+def drive_pair(args, scans: dict[int, Steps]) -> None:
+    """Run the scans of several modules at the same time over one connection, each with one request open at most and
+    going on as soon as its own answer is there.
+
+    When one scan ends on a fault (its module or the connection gave up) or the run is stopped, every scan is told to
+    stop, settles the reads it had open as a scan on its own does, and the first fault is raised. A dropped connection
+    is made again and the open requests are repeated, as Link does: at the third drop of one request the run gives up."""
+    lanes_ = [Lane(tgt, steps) for tgt, steps in scans.items()]
+    conn = connect(args)
+    wire = Lanes(conn)
+    fault: BaseException | None = None
+
+    def step(lane: Lane, value: Any = None, error: BaseException | None = None) -> None:
+        """Give a scan its answer (or raise `error` in it) and take its next request."""
+        nonlocal fault
+        lane.ask = lane.wake = None
+        lane.losses = 0
+        while True:
+            try:
+                ask = lane.steps.throw(error) if error is not None else lane.steps.send(value)
+            except StopIteration:
+                lane.ended = True
+                return
+            except BaseException as e:
+                lane.ended = True
+                fault = fault or e
+                return
+            value = error = None
+            if ask[0] == "sleep":
+                lane.wake = time.monotonic() + ask[1]
+                return
+            if ask[0] == "gateway":
+                value = conn.gateway or GATEWAY
+                continue
+            try:
+                getattr(wire, ask[0])(lane.target, *ask[1:])
+            except Exception as e:  # the guard refuses it: nothing was sent
+                error = e
+                continue
+            lane.ask = ask
+            return
+
+    def stop(why: BaseException, again: bool = False) -> None:
+        """Raise `why` in every scan still running; once each, unless the person stops the run `again`."""
+        todo = [x for x in lanes_ if not x.ended and (again or not x.stopped)]
+        for lane in todo:
+            lane.stopped = True
+        for lane in todo:
+            wire.drop(lane.target)
+            step(lane, error=why)
+
+    try:
+        for lane in lanes_:
+            step(lane)
+        while not all(lane.ended for lane in lanes_):
+            try:
+                if fault is not None:
+                    stop(KeyboardInterrupt())
+                    if all(lane.ended for lane in lanes_):
+                        break
+                got = wire.next(min((x.wake for x in lanes_ if x.wake is not None), default=None))
+                if got is not None:
+                    step(next(x for x in lanes_ if x.target == got[0]), got[1])
+                for lane in lanes_:
+                    if lane.wake is not None and lane.wake <= time.monotonic():
+                        step(lane)
+            except KeyboardInterrupt as e:
+                stop(e, again=True)
+            except ConnectionLost as e:
+                print("%s connection lost (%s); reconnecting" % (store.now(), e), file=sys.stderr, flush=True)
+                waiting = [x for x in lanes_ if x.ask is not None]
+                for lane in waiting:
+                    lane.losses += 1
+                try:
+                    conn = connect(args)
+                    if any(x.losses >= 3 for x in waiting):
+                        raise SystemExit("the connection keeps dropping; giving up. Results so far are saved.")
+                except SystemExit as gone:
+                    # Every scan hears of it, also one that is settling its last reads: it can no longer ask.
+                    wire = Lanes(conn)
+                    stop(gone, again=True)
+                    continue
+                except KeyboardInterrupt as e:
+                    stop(e, again=True)
+                    continue
+                wire = Lanes(conn)
+                for lane in waiting:
+                    getattr(wire, lane.ask[0])(lane.target, *lane.ask[1:])  # type: ignore[index]
+    finally:
+        conn.close()
+    if fault is not None:
+        raise fault
+
+
+PAIR_SCAN_NEVER = {0x1301: "a read can knock it off the network", 0x1344: "it drops reads and went silent after a request test",
+                   0x1251: "it has caution DIDs"}  # not scanned beside another module
+
+
 def cmd_scan(args):
-    """Try a list of DIDs on one module. DIDs with a definite answer (OK or NRC) in any earlier run are skipped."""
+    """Try a list of DIDs on one module, or on two at the same time with --beside. DIDs with a definite answer (OK or
+    NRC) in any earlier run are skipped."""
+    if args.beside is not None:
+        for on, flag in ((args.paced is not None, "--paced"), (args.adaptive_timeout, "--adaptive-timeout"),
+                         (getattr(args, "allow_caution", False), "--allow-caution")):
+            if on:
+                raise SystemExit("--beside is for the normal scan only: not with %s" % flag)
+        refuse_broadcast([args.target, args.beside])
+        if args.beside == args.target:
+            raise SystemExit("--beside needs a second module, not %04X again" % args.target)
+        for tgt in (args.target, args.beside):
+            if tgt in PAIR_SCAN_NEVER:
+                raise SystemExit("%04X is not scanned beside another module: %s" % (tgt, PAIR_SCAN_NEVER[tgt]))
     if args.adaptive_timeout and args.paced is not None:
         raise SystemExit("--adaptive-timeout only applies to the normal scan; paced scans never adapt")
     if args.dids_file and args.like is not None:
@@ -489,7 +666,16 @@ def cmd_scan(args):
     def stop_on_term(*_):
         raise KeyboardInterrupt  # docker stop: let the scan settle the reads it has not yet accounted for
     signal.signal(signal.SIGTERM, stop_on_term)
-    scan_core(args, args.target, dids, args.paced, args.timeout)
+    if args.beside is None:
+        scan_core(args, args.target, dids, args.paced, args.timeout)
+        return
+    scans: dict[int, Steps] = {}
+    for tgt in (args.target, args.beside):
+        todo, path = scan_todo(args, tgt, dids, None)
+        if todo:
+            scans[tgt] = scan_steps(args, tgt, todo, path, args.timeout, label=" (%04X)" % tgt)
+    if scans:
+        drive_pair(args, scans)
 
 
 INTERRUPT_WAIT = 1.5  # s of a careful scan's pause still sat out after an interrupt, before the module check
@@ -4394,6 +4580,7 @@ def main(argv=None):
 
     s = sub.add_parser("scan", help="find which DIDs a module answers")
     s.add_argument("target", type=hexint)
+    s.add_argument("--beside", type=hexint, metavar="MODULE", help="scan this module too, at the same time (normal scan only; not run on the car yet)")
     s.add_argument("--ranges", default=DEFAULT_RANGES)
     s.add_argument("--like", type=hexint, help="try the DIDs that answered on this other module")
     s.add_argument("--dids-file", metavar="FILE", help="read DIDs from a file (hex, spaces/commas, # comments, ranges)")

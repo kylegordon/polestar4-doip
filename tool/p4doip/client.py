@@ -52,7 +52,10 @@ def nrc_name(code: int) -> str:
 # A test module that keeps saying "response pending" must not hold the tool forever: cap the replies
 # per request and turn the cap into an ordinary timeout (the DID stays retryable for the next run).
 MAX_PENDING = 8
-DRAIN_LIMIT_S = 2.0  # longest the client swallows late answers after a timed-out read (_drain)
+# After a timed-out read, late answers are swallowed until none has come for the first time below, at most for the second
+# (_drain for the whole connection, Lanes for one module).
+DRAIN_QUIET_S = 0.25
+DRAIN_LIMIT_S = 2.0
 
 # NRCs that mean "ask again", not "this DID does not exist": busyRepeatRequest and requestSequenceError
 # (the latter after a dropped reply). They must never become a permanent answer in runs/.
@@ -218,6 +221,16 @@ def check_read_only(uds: bytes, allow_multi: bool = False) -> None:
         raise ReadOnlyViolation("0x19 needs a sub-function")
 
 
+def check_single_read(target: int, uds: bytes, allow_caution: bool) -> None:
+    """Every rule for one request to one module, for the callers that must know before anything is sent."""
+    if is_functional(target):
+        raise FunctionalTarget("refusing %04X: a broadcast address reaches every module at once; name one module" % target)
+    check_read_only(uds)
+    check_not_blocked(target, uds)
+    if not allow_caution:
+        check_not_cautioned(target, uds)
+
+
 def frame(ptype: int, payload: bytes) -> bytes:
     return struct.pack(">BBHI", 0x02, 0xFD, ptype, len(payload)) + payload
 
@@ -310,7 +323,7 @@ class DoIP:
                 self._lost("gateway closed the connection")
             self.buf += chunk
 
-    def _drain(self, quiet: float = 0.25, limit: float = DRAIN_LIMIT_S) -> None:
+    def _drain(self, quiet: float = DRAIN_QUIET_S, limit: float = DRAIN_LIMIT_S) -> None:
         """After a timeout, swallow late answers so they are not mistaken for the next request's."""
         end = time.monotonic() + limit
         while time.monotonic() < end and self._recv(min(end, time.monotonic() + quiet)) is not None:
@@ -398,51 +411,20 @@ class DoIP:
         checked before the first is sent."""
         reqs = {tgt: b"\x22" + struct.pack(">H", did) for tgt, did in reads.items()}
         for tgt, uds in reqs.items():
-            if is_functional(tgt):
-                raise FunctionalTarget("refusing %04X: a broadcast address reaches every module at once; name one module" % tgt)
-            check_read_only(uds)
-            check_not_blocked(tgt, uds)
-            if not self.allow_caution:
-                check_not_cautioned(tgt, uds)
-        if self.sock is not None:  # or the second small send waits for the gateway's TCP ACK of the first (Nagle)
-            self.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            check_single_read(tgt, uds, self.allow_caution)
         if self._desync:
             self._drain()  # before the clock starts
+        lanes = Lanes(self)
         t0 = time.monotonic()
-        for tgt, uds in reqs.items():
-            self._send_diag(tgt, uds)
+        for tgt, did in reads.items():
+            lanes.read_did(tgt, tgt, did, timeout)
         out: dict[int, tuple[Result, float]] = {}
-        deadline = dict.fromkeys(reqs, time.monotonic() + timeout)
-        pending = dict.fromkeys(reqs, 0)
-
-        def done(tgt: int, r: Result) -> None:
-            out[tgt] = (r, time.monotonic() - t0)
-            del deadline[tgt]
-            if r.status == "timeout":
+        while len(out) < len(reads):
+            got = lanes.next()
+            assert got is not None  # something is open until every module has a result
+            out[got[0]] = (got[1], time.monotonic() - t0)
+            if got[1].status == "timeout":
                 self._desync = True
-        while deadline:
-            got = self._recv(min(deadline.values()))
-            if got is None:
-                for tgt in [t for t, end in deadline.items() if end <= time.monotonic()]:
-                    done(tgt, Result("timeout"))
-                continue
-            ptype, p = got
-            src = struct.unpack(">H", p[:2])[0] if len(p) >= 5 else None
-            if src not in deadline:
-                continue  # an ACK, or an answer nobody is waiting for
-            if ptype == 0x8003:
-                done(src, Result("nack", code=p[4]))
-            elif ptype == 0x8001:
-                kind = self._matches(reqs[src], p[4:])
-                if kind == "pending":
-                    pending[src] += 1
-                    deadline[src] = time.monotonic() + 5.0
-                    if pending[src] > MAX_PENDING:
-                        done(src, Result("timeout", note="%d response-pending replies (limit %d)" % (pending[src] - 1, MAX_PENDING)))
-                elif kind == "nrc":
-                    done(src, Result("nrc", code=p[6]))
-                elif kind == "ok":
-                    done(src, Result("ok", data=p[4:]))
         return out
 
     def request_all(self, target: int, uds: bytes, window: float = 3.0) -> dict[int, Result]:
@@ -496,3 +478,111 @@ class DoIP:
     def session(self, target: int, extended: bool, timeout: float = 2.0) -> Result:
         """Ask one listed module for the extended session (10 03) or back to the default one (10 01)."""
         return self.request(target, b"\x10\x03" if extended else b"\x10\x01", timeout, session=True)
+
+
+@dataclass
+class _Ask:
+    who: int            # the caller's own name for this request
+    target: int
+    uds: bytes
+    timeout: float
+    deadline: float = 0.0
+    pending: int = 0
+
+
+class Lanes:
+    """Reads open to several modules at once over one connection, never more than one to the same address.
+
+    Queue a request with read_did or tester_present, then take results from next(). An answer is taken by the address it
+    came from, so a refusal (which names no DID) cannot be credited to another module. After a request that was not
+    answered, only that module waits until its late answers have stopped, as DoIP._drain does for a whole connection;
+    requests to the others go on. A lost connection ends the object: make a new one and ask again."""
+
+    def __init__(self, conn: "DoIP"):
+        self.conn = conn
+        self._queue: list[_Ask] = []
+        self._open: dict[int, _Ask] = {}
+        self._late: set[int] = set()  # modules that may still answer a request nobody waits for any more
+        self._quiet: dict[int, list[float]] = {}  # ...and are asked again at the earlier of: quiet for long enough, the limit
+        if conn.sock is not None:  # or a second small send waits for the gateway's TCP ACK of the first (Nagle)
+            conn.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+
+    def read_did(self, who: int, target: int, did: int, timeout: float = 1.0) -> None:
+        self._ask(_Ask(who, target, b"\x22" + struct.pack(">H", did), timeout))
+
+    def tester_present(self, who: int, target: int, timeout: float = 0.5) -> None:
+        self._ask(_Ask(who, target, b"\x3e\x00", timeout))
+
+    def _ask(self, ask: _Ask) -> None:
+        check_single_read(ask.target, ask.uds, self.conn.allow_caution)  # _send_diag checks again as it is sent
+        self._queue.append(ask)
+
+    def drop(self, who: int) -> None:
+        """Stop waiting for `who`'s request."""
+        self._queue = [a for a in self._queue if a.who != who]
+        for tgt in [t for t, a in self._open.items() if a.who == who]:
+            del self._open[tgt]
+            self._late.add(tgt)
+
+    def _start(self) -> None:
+        """Send every queued request whose module is free."""
+        for ask in list(self._queue):
+            tgt = ask.target
+            if tgt in self._open:
+                continue
+            if tgt in self._late:
+                now = time.monotonic()
+                if now < min(self._quiet.setdefault(tgt, [now + DRAIN_QUIET_S, now + DRAIN_LIMIT_S])):
+                    continue
+                self._late.discard(tgt)
+                del self._quiet[tgt]
+            self._queue.remove(ask)
+            self.conn._send_diag(tgt, ask.uds)
+            ask.deadline = time.monotonic() + ask.timeout
+            self._open[tgt] = ask
+
+    def next(self, until: float | None = None) -> tuple[int, Result] | None:
+        """The next result as (who, result), or None at `until` (a time.monotonic() value) or when nothing is asked."""
+        while True:
+            self._start()
+            waits = [a.deadline for a in self._open.values()] + [min(q) for q in self._quiet.values()]
+            if until is not None:
+                waits.append(until)
+            if not waits:
+                return None
+            # Always a look at the socket first: an answer that came while the caller was busy is not a timeout.
+            got = self.conn._recv(max(min(waits), time.monotonic() + 0.002))
+            now = time.monotonic()
+            if got is None:
+                for tgt, a in self._open.items():
+                    if a.deadline <= now:
+                        return self._end(tgt, Result("timeout"))
+                if until is not None and until <= now:
+                    return None
+                continue
+            ptype, p = got
+            src = struct.unpack(">H", p[:2])[0] if len(p) >= 5 else -1
+            if src in self._quiet:
+                self._quiet[src][0] = now + DRAIN_QUIET_S
+            ask = self._open.get(src)
+            if ask is None:
+                continue  # nobody is waiting for this address
+            if ptype == 0x8003:
+                return self._end(src, Result("nack", code=p[4]))
+            if ptype != 0x8001:
+                continue
+            kind = DoIP._matches(ask.uds, p[4:])
+            if kind == "pending":
+                ask.pending += 1
+                ask.deadline = now + 5.0
+                if ask.pending > MAX_PENDING:
+                    return self._end(src, Result("timeout", note="%d response-pending replies (limit %d)" % (ask.pending - 1, MAX_PENDING)))
+            elif kind == "nrc":
+                return self._end(src, Result("nrc", code=p[6]))
+            elif kind == "ok":
+                return self._end(src, Result("ok", data=p[4:]))
+
+    def _end(self, target: int, r: Result) -> tuple[int, Result]:
+        if r.status == "timeout":
+            self._late.add(target)
+        return self._open.pop(target).who, r

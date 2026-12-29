@@ -3,6 +3,11 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-29 - Scan two modules at the same time
+
+- New `./p4 scan A --beside B`: two modules scanned over one connection, each with one read open at a time. Its files are the ones two single scans would have written. Not run on the car yet.
+- The scan is now written as steps that the single and the two-module scan both run. `./p4 pairtest` uses the same new code to read two modules (`Lanes` in `tool/p4doip/client.py`); what it sends is unchanged.
+
 ## 2026-12-29 - Test of reading two modules at the same time
 
 - New `./p4 pairtest MODULE:ANSWERS,REFUSED MODULE:ANSWERS,REFUSED` (car-facing, parked): a single-DID read to each of two modules without waiting in between, checked and timed against the same reads one at a time. No scan or watch uses it.
