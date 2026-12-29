@@ -22,7 +22,7 @@ import socket
 import struct
 import time
 from dataclasses import dataclass
-from typing import NoReturn
+from typing import Callable, NoReturn
 
 from .hazards import BUILTIN_BLOCKED as BLOCKED_READS  # noqa: F401  (re-exported for docs/back-compat)
 from .hazards import blocked_reason as _hazard_blocked
@@ -498,8 +498,10 @@ class Lanes:
     answered, only that module waits until its late answers have stopped, as DoIP._drain does for a whole connection;
     requests to the others go on. A lost connection ends the object: make a new one and ask again."""
 
-    def __init__(self, conn: "DoIP"):
+    def __init__(self, conn: "DoIP", on_send: Callable[[int, bytes], None] | None = None):
+        """on_send(who, request) is called for each request as it goes out."""
         self.conn = conn
+        self._on_send = on_send
         self._queue: list[_Ask] = []
         self._open: dict[int, _Ask] = {}
         self._late: set[int] = set()  # modules that may still answer a request nobody waits for any more
@@ -523,6 +525,8 @@ class Lanes:
         for tgt in [t for t, a in self._open.items() if a.who == who]:
             del self._open[tgt]
             self._late.add(tgt)
+        for tgt in set(self._quiet) - {a.target for a in self._queue}:
+            del self._quiet[tgt]  # nobody waits for that module now: its quiet time starts again with the next request
 
     def _start(self) -> None:
         """Send every queued request whose module is free."""
@@ -540,6 +544,8 @@ class Lanes:
             self.conn._send_diag(tgt, ask.uds)
             ask.deadline = time.monotonic() + ask.timeout
             self._open[tgt] = ask
+            if self._on_send is not None:
+                self._on_send(ask.who, ask.uds)
 
     def next(self, until: float | None = None) -> tuple[int, Result] | None:
         """The next result as (who, result), or None at `until` (a time.monotonic() value) or when nothing is asked."""

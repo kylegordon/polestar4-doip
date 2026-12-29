@@ -409,23 +409,38 @@ def scan_core(args, target: int, dids: list[int], paced: float | None, timeout: 
     return ok
 
 
-def scan_open(args, target: int, path: str, paced: float | None, timeout: float) -> Steps:
+@dataclasses.dataclass
+class Beside:
+    """The module scanned at the same time: when this one goes silent, one of the other's reads may be the cause."""
+    target: int
+    dids: list[int] = dataclasses.field(default_factory=list)  # sent to it since this module's last answer, and the one before
+
+    def note(self) -> str:
+        if not self.dids:
+            return ""
+        names = ["%04X" % d for d in self.dids]
+        said = " ".join(names) if len(names) <= 8 else "%s to %s, %d reads" % (names[0], names[-1], len(names))
+        return "; %04X was read at the same time (%s), which may be the cause" % (self.target, said)
+
+
+def scan_open(args, target: int, path: str, paced: float | None, timeout: float, beside: Beside | None = None) -> Steps:
     """The start of every scan: the usage mode, and the run's header line."""
     mode = yield "read_did", target, USAGE_MODE_DID
     if mode.status == "nack":
         raise SystemExit(explain_nack(mode.code, target))
     store.append_jsonl(path, {"v": 2, "tool": __version__, "commit": os.environ.get("P4_COMMIT", ""),
                               "run": store.stamp(), "usage_mode": mode.payload.hex() if mode.status == "ok" else mode.text(),
+                              **({"beside": "%04X" % beside.target} if beside else {}),
                               "timeout": timeout, "skip_silent_after": getattr(args, "skip_silent_after", None),
                               "paced": paced, "rescan": bool(getattr(args, "rescan", False)),
                               "adaptive_timeout": bool(getattr(args, "adaptive_timeout", False))})
     return mode
 
 
-def scan_steps(args, target: int, todo: list[int], path: str, timeout: float, label: str = "") -> Steps:
+def scan_steps(args, target: int, todo: list[int], path: str, timeout: float, beside: Beside | None = None) -> Steps:
     """The normal (not paced) scan of one module, as steps for drive or drive_pair. Returns how many DIDs answered OK."""
     names = decode.load_dids() if getattr(args, "names", False) else {}
-    mode = yield from scan_open(args, target, path, None, timeout)
+    mode = yield from scan_open(args, target, path, None, timeout, beside)
     adapt = AdaptiveTimeout(timeout) if getattr(args, "adaptive_timeout", False) else None
     ok = 0
     held: list[dict] = []  # timeouts not yet proven to come from a live module
@@ -444,34 +459,36 @@ def scan_steps(args, target: int, todo: list[int], path: str, timeout: float, la
             return False
 
     def settle_held(at_did: int, inflight: dict | None = None) -> Steps:
-        """inflight: a read cut short by a stop. Never a timeout (it had no time to answer), but a suspect with the
-        rest if the module is found silent."""
-        if inflight is not None:
-            held.append(inflight)
+        """inflight: the held read that was cut short by a stop. Never a timeout (it had no time to answer), but a
+        suspect with the rest if the module is found silent. A read leaves `held` once it is written, so a settling
+        that was interrupted can be done again."""
         if not held:
             return
         if (yield from alive(target)):
-            for rec in held:
-                if rec is not inflight:
-                    store.append_jsonl(path, rec)
-            held.clear()
+            while held:
+                if held[0] is not inflight:
+                    store.append_jsonl(path, held[0])
+                del held[0]
             return
+        other = beside.note() if beside else ""
         if answered and (yield from gateway_alive()):
             # The module answered earlier in this run and the gateway is still there, so the car did not just go to
             # sleep: one of the reads it failed to answer may be what silenced it (the first, or a later one if the
             # first was merely ignored). Mark them all, so a re-run sends none of them again (1301:EE13 was read
             # twice this way on 2026-11-11); a careful scan sorts the innocent ones out.
-            for rec in held:
-                store.append_jsonl(path, {"t": rec["t"], "tgt": rec["tgt"], "did": rec["did"], "status": "suspect",
-                                          "why": "%04X stopped answering at or just after this read; the gateway still answered" % target})
             n, dids_ = len(held), " ".join(h["did"] for h in held)
-            held.clear()
+            while held:
+                rec = held[0]
+                store.append_jsonl(path, {"t": rec["t"], "tgt": rec["tgt"], "did": rec["did"], "status": "suspect",
+                                          "why": "%04X stopped answering at or just after this read; the gateway still answered%s"
+                                                 % (target, other)})
+                del held[0]
             raise SystemExit("%04X stopped answering near DID %04X. The last %d reads (%s) are recorded as suspect: a re-run "
-                             "skips them and only --paced reads them again." % (target, at_did, n, dids_))
+                             "skips them and only --paced reads them again%s." % (target, at_did, n, dids_, other))
         n = len(held)
         held.clear()
-        raise SystemExit("%04X stopped answering near DID %04X; the last %d timeouts were not recorded. Re-run to resume."
-                         % (target, at_did, n))
+        raise SystemExit("%04X stopped answering near DID %04X; the last %d timeouts were not recorded%s. Re-run to resume."
+                         % (target, at_did, n, other))
 
     start = time.monotonic()
     cut: dict | None = None
@@ -508,22 +525,38 @@ def scan_steps(args, target: int, todo: list[int], path: str, timeout: float, la
                 store.append_jsonl(path, rec)
             if i % 500 == 0:
                 rate = i / (time.monotonic() - start)
-                print("  %d/%d, %d OK, %.0f/s, ~%.0f min left%s" % (i, len(todo), ok, rate, (len(todo) - i) / rate / 60, label),
+                print("  %d/%d, %d OK, %.0f/s, ~%.0f min left%s" % (i, len(todo), ok, rate, (len(todo) - i) / rate / 60, " (%04X)" % target if beside else ""),
                       file=sys.stderr, flush=True)
         yield from settle_held(todo[-1])
-    except (KeyboardInterrupt, SystemExit):
+    except (KeyboardInterrupt, SystemExit) as why:
         # Stopped (Ctrl-C, docker stop, a gateway refusal, the link giving up) with unanswered reads still held: settle
         # them now, as real timeouts or as suspects, rather than drop them and send the same reads again next run.
-        if held or cut is not None:
+        if cut is not None:
+            held.append(cut)
+        if held:
             signal.signal(signal.SIGTERM, signal.SIG_IGN)
-            try:
-                yield from settle_held(int((cut or held[-1])["did"], 16), cut)
-            except (KeyboardInterrupt, SystemExit) as e:
-                if isinstance(e, SystemExit) and e.code:
-                    print(e.code, file=sys.stderr, flush=True)
+            at_did = int(held[-1]["did"], 16)
+            again = not isinstance(why, KeyboardInterrupt)  # the first Ctrl-C does not end the settling, a second does
+            while True:
+                try:
+                    yield from settle_held(at_did, cut)
+                except KeyboardInterrupt:
+                    if again:
+                        again = False
+                        continue
+                except SystemExit as e:
+                    if e.code:
+                        print(e.code, file=sys.stderr, flush=True)
+                break
+            if held:
+                print("%04X: %d unanswered reads were not recorded; re-run to resume" % (target, len(held)), file=sys.stderr, flush=True)
         raise
     print("%04X: %d new OK; %d known OK in total" % (target, ok, len(store.known_ok(target))))
     return ok
+
+
+class OtherFailed(SystemExit):
+    """Raised in a scan that has to stop because the scan beside it failed."""
 
 
 @dataclasses.dataclass
@@ -531,101 +564,163 @@ class Lane:
     """One module's scan in drive_pair."""
     target: int
     steps: Steps
+    beside: Beside
     ask: tuple | None = None     # the request it is waiting for (None: it sleeps, or has ended)
     losses: int = 0              # times the connection went while waiting for that request
     wake: float | None = None    # when its sleep ends
-    stopped: bool = False        # told to stop: it only settles what it had open
+    stop: BaseException | None = None  # it has to stop, for this reason...
+    told: bool = False           # ...and that has been raised in it
     ended: bool = False
 
 
-def drive_pair(args, scans: dict[int, Steps]) -> None:
+def drive_pair(args, scans: list[tuple[int, Steps, Beside]]) -> None:
     """Run the scans of several modules at the same time over one connection, each with one request open at most and
     going on as soon as its own answer is there.
 
-    When one scan ends on a fault (its module or the connection gave up) or the run is stopped, every scan is told to
-    stop, settles the reads it had open as a scan on its own does, and the first fault is raised. A dropped connection
-    is made again and the open requests are repeated, as Link does: at the third drop of one request the run gives up."""
-    lanes_ = [Lane(tgt, steps) for tgt, steps in scans.items()]
-    conn = connect(args)
-    wire = Lanes(conn)
+    When one scan ends on a fault (its module or the connection gave up) or the run is stopped, every scan stops and
+    settles the reads it had open as a scan on its own does; one that is checking its module at that moment finishes the
+    check first. The first fault is raised, any other is printed. A dropped connection is made again and the open requests
+    are repeated, as Link does: at the third drop of one request the run gives up."""
+    lanes_ = [Lane(*scan) for scan in scans]
     fault: BaseException | None = None
+    failed = 0  # the module whose scan ended with it
+    conn = connect(args)
+    wire: Lanes
+
+    def say(text: str) -> None:
+        print(text, file=sys.stderr, flush=True)
+
+    def on_send(who: int, uds: bytes) -> None:
+        for lane in lanes_:
+            if lane.beside.target == who and uds[0] == 0x22:
+                lane.beside.dids.append(int.from_bytes(uds[1:3], "big"))
+
+    def answered(lane: Lane) -> None:
+        """The module works, so of the other's reads only the last one sent can still silence it, and none once that scan ended."""
+        other = [x for x in lanes_ if x.target == lane.beside.target and not x.ended]
+        del lane.beside.dids[:-1 if other else None]
+
+    def ended(lane: Lane, e: BaseException | None) -> None:
+        nonlocal fault, failed
+        lane.ended = True
+        if e is None or e is fault:
+            return
+        if fault is None:
+            fault, failed = e, lane.target
+        elif isinstance(e, OtherFailed):
+            say("%04X: stopped because %04X failed; re-run to resume" % (lane.target, failed))
+        elif isinstance(e, KeyboardInterrupt):
+            say("%04X: stopped; re-run to resume" % lane.target)
+        else:
+            say("%04X: %s" % (lane.target, e if str(e) else repr(e)))
 
     def step(lane: Lane, value: Any = None, error: BaseException | None = None) -> None:
         """Give a scan its answer (or raise `error` in it) and take its next request."""
-        nonlocal fault
         lane.ask = lane.wake = None
         lane.losses = 0
         while True:
             try:
-                ask = lane.steps.throw(error) if error is not None else lane.steps.send(value)
+                if error is not None:
+                    e, error = error, None
+                    ask = lane.steps.throw(e)
+                else:
+                    ask = lane.steps.send(value)
+                value = None
+                if lane.stop is not None and not lane.told and ask[0] in ("read_did", "sleep"):
+                    lane.told, error = True, lane.stop  # its check is done
+                elif ask[0] == "sleep":
+                    lane.wake = time.monotonic() + ask[1]
+                    return
+                elif ask[0] == "gateway":
+                    value = conn.gateway or GATEWAY
+                else:
+                    lane.ask = ask
+                    getattr(wire, ask[0])(lane.target, *ask[1:])  # the guard may refuse it: nothing is sent then
+                    return
             except StopIteration:
-                lane.ended = True
+                ended(lane, None)
                 return
             except BaseException as e:
-                lane.ended = True
-                fault = fault or e
-                return
-            value = error = None
-            if ask[0] == "sleep":
-                lane.wake = time.monotonic() + ask[1]
-                return
-            if ask[0] == "gateway":
-                value = conn.gateway or GATEWAY
-                continue
-            try:
-                getattr(wire, ask[0])(lane.target, *ask[1:])
-            except Exception as e:  # the guard refuses it: nothing was sent
+                if lane.steps.gi_frame is None:  # the scan itself ended with this
+                    ended(lane, e)
+                    return
+                wire.drop(lane.target)
+                lane.ask = lane.wake = None
                 error = e
-                continue
-            lane.ask = ask
-            return
 
-    def stop(why: BaseException, again: bool = False) -> None:
-        """Raise `why` in every scan still running; once each, unless the person stops the run `again`."""
-        todo = [x for x in lanes_ if not x.ended and (again or not x.stopped)]
-        for lane in todo:
-            lane.stopped = True
-        for lane in todo:
-            wire.drop(lane.target)
-            step(lane, error=why)
-
-    try:
+    def stop(why: BaseException) -> None:
+        """Raise `why` in every scan still running."""
         for lane in lanes_:
-            step(lane)
-        while not all(lane.ended for lane in lanes_):
-            try:
+            if not lane.ended:
+                lane.stop, lane.told = why, True
+                wire.drop(lane.target)
+                step(lane, error=why)
+
+    def stop_others() -> None:
+        """One scan has failed: the rest stop, but a module that is being checked (TesterPresent) is left to finish that."""
+        for lane in lanes_:
+            if not lane.ended and lane.stop is None:
+                lane.stop = fault if isinstance(fault, KeyboardInterrupt) else OtherFailed()
+                if lane.ask is None or lane.ask[0] != "tester_present":
+                    lane.told = True
+                    wire.drop(lane.target)
+                    step(lane, error=lane.stop)
+
+    def reconnect(lost: ConnectionLost) -> None:
+        nonlocal conn, wire
+        say("%s connection lost (%s); reconnecting" % (store.now(), lost))
+        waiting = [x for x in lanes_ if x.ask is not None]
+        for lane in waiting:
+            lane.losses += 1
+        conn.close()  # an interrupt may have cut an earlier try short; the gateway takes one tester
+        conn = connect(args)
+        wire = Lanes(conn, on_send)
+        if any(x.losses >= 3 for x in waiting):
+            raise SystemExit("the connection keeps dropping; giving up. Results so far are saved.")
+        for lane in waiting:
+            assert lane.ask is not None
+            getattr(wire, lane.ask[0])(lane.target, *lane.ask[1:])
+
+    wire = Lanes(conn, on_send)
+    begun = 0
+    lost: ConnectionLost | None = None
+    interrupt: KeyboardInterrupt | None = None
+    try:
+        while begun < len(lanes_) or not all(lane.ended for lane in lanes_):
+            try:  # an interrupt may land on any of these lines: each can be run again
+                if interrupt is not None:
+                    why, interrupt = interrupt, None
+                    stop(why)
+                    continue
                 if fault is not None:
-                    stop(KeyboardInterrupt())
-                    if all(lane.ended for lane in lanes_):
-                        break
+                    stop_others()
+                if lost is not None:
+                    try:
+                        reconnect(lost)
+                    except SystemExit as gone:  # every scan hears of it, also one that is settling: it can no longer ask
+                        lost = None
+                        stop(gone)
+                        continue
+                    lost = None
+                if begun < len(lanes_):
+                    begun += 1
+                    step(lanes_[begun - 1])
+                    continue
+                if all(lane.ended for lane in lanes_):
+                    break
                 got = wire.next(min((x.wake for x in lanes_ if x.wake is not None), default=None))
                 if got is not None:
-                    step(next(x for x in lanes_ if x.target == got[0]), got[1])
+                    lane = next(x for x in lanes_ if x.target == got[0])
+                    if got[1].status in ("ok", "nrc") and lane.ask is not None and lane.ask[1] == lane.target:
+                        answered(lane)
+                    step(lane, got[1])
                 for lane in lanes_:
                     if lane.wake is not None and lane.wake <= time.monotonic():
                         step(lane)
             except KeyboardInterrupt as e:
-                stop(e, again=True)
+                interrupt = e
             except ConnectionLost as e:
-                print("%s connection lost (%s); reconnecting" % (store.now(), e), file=sys.stderr, flush=True)
-                waiting = [x for x in lanes_ if x.ask is not None]
-                for lane in waiting:
-                    lane.losses += 1
-                try:
-                    conn = connect(args)
-                    if any(x.losses >= 3 for x in waiting):
-                        raise SystemExit("the connection keeps dropping; giving up. Results so far are saved.")
-                except SystemExit as gone:
-                    # Every scan hears of it, also one that is settling its last reads: it can no longer ask.
-                    wire = Lanes(conn)
-                    stop(gone, again=True)
-                    continue
-                except KeyboardInterrupt as e:
-                    stop(e, again=True)
-                    continue
-                wire = Lanes(conn)
-                for lane in waiting:
-                    getattr(wire, lane.ask[0])(lane.target, *lane.ask[1:])  # type: ignore[index]
+                lost = e
     finally:
         conn.close()
     if fault is not None:
@@ -669,12 +764,18 @@ def cmd_scan(args):
     if args.beside is None:
         scan_core(args, args.target, dids, args.paced, args.timeout)
         return
-    scans: dict[int, Steps] = {}
-    for tgt in (args.target, args.beside):
-        todo, path = scan_todo(args, tgt, dids, None)
-        if todo:
-            scans[tgt] = scan_steps(args, tgt, todo, path, args.timeout, label=" (%04X)" % tgt)
-    if scans:
+    left = [(tgt, *scan_todo(args, tgt, dids, None)) for tgt in (args.target, args.beside)]
+    left = [x for x in left if x[1]]
+    if len(left) == 1:  # nothing to read on the other: an ordinary scan
+        tgt, todo, path = left[0]
+        link = Link(args)
+        drive(link, scan_steps(args, tgt, todo, path, args.timeout))
+        link.close()
+    elif left:
+        scans = []
+        for (tgt, todo, path), other in zip(left, (left[1][0], left[0][0]), strict=True):
+            beside = Beside(other)
+            scans.append((tgt, scan_steps(args, tgt, todo, path, args.timeout, beside), beside))
         drive_pair(args, scans)
 
 

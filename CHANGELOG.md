@@ -5,8 +5,9 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 
 ## 2026-12-29 - Scan two modules at the same time
 
-- New `./p4 scan A --beside B`: two modules scanned over one connection, each with one read open at a time. Its files are the ones two single scans would have written. Not run on the car yet.
+- New `./p4 scan A --beside B`: two modules scanned over one connection, each with one read open at a time. Its files are the ones two single scans would have written, plus the other module's name in the run header (`beside`) and its reads in the text of a suspect record. Not run on the car yet.
 - The scan is now written as steps that the single and the two-module scan both run. `./p4 pairtest` uses the same new code to read two modules (`Lanes` in `tool/p4doip/client.py`); what it sends is unchanged.
+- A single scan stopped with Ctrl-C while it checks a module after a fault now finishes the check, and says how many reads it could not record.
 
 ## 2026-12-29 - Test of reading two modules at the same time
 
