@@ -48,6 +48,15 @@ Two drives give six new Provisional speed readings: four wheel speeds on the bra
   - The number is the same in every copy of a send and has no link to the next. It also changes while parked, so it is not the wheel's angle.
   - From 394 sends, nearly all from two of the four sensors. The table is in the findings.
 
+**Reading the car**
+
+#### 1001 Gateway (VGM)
+- Two modules can be read at the same time
+  - 100 pairs of single reads to the two front seats: every answer was the one the same read gave alone.
+  - Both answers came in 30.9 ms against 64.5 ms one after the other when both were refused, and 54.6 against 98.9 ms when both answered (medians of 25).
+  - Fault code lists of both seats the same before and after.
+  - Tried on these two modules only.
+
 **Corrections**
 
 #### 1023 Key system control module (BNCM)

@@ -6,6 +6,7 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 ## 2026-12-29 - Test of reading two modules at the same time
 
 - New `./p4 pairtest MODULE:ANSWERS,REFUSED MODULE:ANSWERS,REFUSED` (car-facing, parked): a single-DID read to each of two modules without waiting in between, checked and timed against the same reads one at a time. No scan or watch uses it.
+- `docs/findings.md`, `DISCOVERIES.md`: its first result, on the two front seats.
 
 ## 2026-12-28 - Speed readings from two drives
 
