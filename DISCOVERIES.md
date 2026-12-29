@@ -54,6 +54,8 @@ Two drives give six new Provisional speed readings: four wheel speeds on the bra
 - Two modules can be read at the same time
   - 100 pairs of single reads to the two front seats: every answer was the one the same read gave alone.
   - Both answers came in 30.9 ms against 64.5 ms one after the other when both were refused, and 54.6 against 98.9 ms when both answered (medians of 25).
+  - Two full scans of both seats at once: 36 minutes each time, against 71 minutes one after the other. The same 80 readings answered on each seat.
+  - The driver's seat left 10 refused codes unanswered in the first run and 4 others in the second. The 10, read again alone, were refused as before. The passenger's seat missed none.
   - Fault code lists of both seats the same before and after.
   - Tried on these two modules only.
 

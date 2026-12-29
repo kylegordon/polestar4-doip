@@ -4707,7 +4707,7 @@ def main(argv=None):
 
     s = sub.add_parser("scan", help="find which DIDs a module answers")
     s.add_argument("target", type=hexint)
-    s.add_argument("--beside", type=hexint, metavar="MODULE", help="scan this module too, at the same time (normal scan only; not run on the car yet)")
+    s.add_argument("--beside", type=hexint, metavar="MODULE", help="scan this module too, at the same time (normal scan only); then scan each module alone to read again what timed out")
     s.add_argument("--ranges", default=DEFAULT_RANGES)
     s.add_argument("--like", type=hexint, help="try the DIDs that answered on this other module")
     s.add_argument("--dids-file", metavar="FILE", help="read DIDs from a file (hex, spaces/commas, # comments, ranges)")
