@@ -79,6 +79,11 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
 - Analysis scripts read `runs/` through `p4doip.loader` (`loader.Archive`: `watches()`, `snapshots()`, `scans()`, `marks()`, `outside()`; how
   to use it is at the top of `tool/p4doip/loader.py`), never with a parser or a list of private DIDs of their own. For two readings against each other,
   copies, a series in the snapshots or a reference sweep, first use `./p4 pair`, `copies`, `findseries` and `refsweep`. `./p4 census` lists what is left to decode and the car states each module still lacks.
+- Searches state their coverage (owner 2026-12-29: tyre pressure scripts stopped at byte 40 or 64 of each reply without saying so, and "no match" was
+  reported for 256 DIDs that were only partly checked). A search covers every byte of every reply, or prints what it skipped (bytes, reads, files, DIDs,
+  encodings) and the report repeats it. Before reusing a script, look for caps such as `min(..., 64)` and `[:40]`. Before writing that something is not there, plant
+  a known value, one past byte 64 too, and check that the script finds it. "No match" always comes with how much was searched.
+- Pair two DIDs of a watch by pass (`./p4 pair`, `Watch.pairs`), not by looking up a one-second timestamp. A better fit from one more column is not evidence.
 - A grade change touches every record of the signal (owner 2026-12-21): when a lead enters the catalogue or a signal's grade
   changes, move or reword it in the same commit everywhere it is written: its `docs/findings.md` bullet leaves the module's
   `**Leads**` list for a `**Signals (<date>)**` line (the site marks every Leads item Unconfirmed and lists it on Help

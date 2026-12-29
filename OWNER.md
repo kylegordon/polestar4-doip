@@ -194,3 +194,24 @@ When they do apply, they replace the contributor rules. The shared rules in `AGE
   (if present; leads only, see Evidence). If a module's full scan is missing, scan it first (gated modules in Park only). The 2026-11-20 airbag module
   scan found new DIDs in 5000-5FFF that the default ranges missed (not yet tested against belts); three belt tests
   had watched only the default ranges.
+- Working habits (gathered 2026-12-29 from the owner's corrections; rules already above are not repeated):
+  - Check, do not flag: if a value, log line or fact can be checked with what is at hand, check it before replying. Only what needs the car, the
+    owner or access you lack stays open, and say which. The same goes for the facts behind a decision put to the owner.
+  - Approval for a car-facing first is by risk, not by code: show the bytes sent, to which module, how many, and every possible result, then ask. Never ask the
+    owner to read code. Each new kind of request needs its own yes.
+  - Nothing is barred as a precaution, only when shown to be dangerous or unreliable. Modules on a gated or approval list still need the owner's word.
+  - Take scanning as far as the evidence allows, and automate the project's repeated small tasks: no design leaves the owner a step to start or repeat. Use
+    a connector the session already has before asking for a new credential. Show delegated sessions' questions word for word.
+  - Work in parallel on the PC: while a car job runs or waits, start the next build, analysis or write-up. Car jobs stay one at a time, and nothing is
+    deployed to the laptop while one runs.
+  - A scan started from a session gets a watch for "waiting for the gateway" at the moment it starts, renewed until the scan ends.
+  - An ad hoc watch outside the laptop's own runner goes under `systemd-inhibit`, or the laptop can suspend in the middle. Anchor `pgrep` patterns, and
+    never `pkill -f` a pattern that is in your own command line.
+  - Give the owner speeds in mph. Data, code and the catalogue stay in km/h.
+  - When naming a DID, say if it is only in `docs/did-map.csv` (it answers, nothing more is known) and not in the catalogue. Keep working through those.
+  - After work here, refresh the project's Obsidian page (status, counts, last release, next steps).
+  - Makers and part numbers: start with the manual's certification pages and FCC IDs, then dismantlers' label photos (`F12B` and `F1AB` are the
+    numbers on the label). Supplier-code searches have found nothing.
+  - A test that fails only on GitHub: run the suite in an image that has git, and print the measured numbers on the runner, before changing a limit.
+  - Large builds go on disk, not in `/tmp` or the scratchpad (both are RAM here). In zsh write `"${H}:path"` for rsync and scp: `$H:s` is a modifier
+    and copies to a local file without an error.
