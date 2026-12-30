@@ -57,6 +57,7 @@ Axle group A. Acceleration.
 Axle group B. Steering and turning.
 Rear motor group.
 Front motor group.
+Road sign group. Infotainment and speed.
 Door group. Speed and light level.
 Steering lock group. Lock, gear and doors.
 Speed group. Wheels, motors and voltage.
