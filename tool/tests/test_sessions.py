@@ -5,7 +5,7 @@ import signal
 import pytest
 import yaml
 
-from p4doip import client, sessions, store
+from p4doip import cli, client, sessions, store
 from p4doip.client import DoIP, ReadOnlyViolation, SessionRefused, blocked_reason, check_session_request, read_dids
 from p4doip.sim import SimGateway
 
@@ -456,6 +456,90 @@ def test_xscan_stops_if_the_module_accepts_but_stays_in_the_default_session(p4, 
         p4("xscan", "1212", "--ranges", "D900-D905")
     assert not [r for r in ext_records(root) if "did" in r]
     assert session_requests(sim)[-1] == (0x1212, "1001")
+
+
+def test_xscan_waits_for_a_module_that_changes_session_late(p4, root, sim, capsys):
+    """1650 on 2026-12-28: F186 read 01 just after 10 03 was accepted, and 03 just after 10 01."""
+    sim.session_slow[0x1212] = 0.5
+    p4("xscan", "1212", "--ranges", "D900-D905", "--timeout", "0.05")
+    got = {r["did"]: r["status"] for r in ext_records(root) if "did" in r}
+    assert got["D901"] == "ok" and len(got) == 6   # D901 answers only in the extended session
+    assert [r["session"] for r in ext_records(root) if r.get("event") == "leave"] == ["01"]
+    assert "WARNING" not in capsys.readouterr().err
+    assert session_requests(sim) == [(0x1212, "1003"), (0x1212, "1001")]   # each asked once, however long it takes
+
+
+def test_xscan_gives_up_on_a_module_that_changes_session_too_late(p4, root, sim, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "XSCAN_LATE_S", 0.3)
+    sim.session_slow[0x1212] = 60
+    with pytest.raises(SystemExit, match="accepted 10 03 but"):
+        p4("xscan", "1212", "--ranges", "D900-D905", "--timeout", "0.05")
+    assert not [r for r in ext_records(root) if "did" in r]
+    assert session_requests(sim) == [(0x1212, "1003"), (0x1212, "1001")]
+    assert "WARNING: 1212 never read session 03" in capsys.readouterr().err
+
+
+def test_xscan_stopped_while_the_module_is_still_entering_leaves_it_in_the_default_session(p4, root, sim, monkeypatch):
+    """The stop comes at the first F186 read after 10 03. A 10 01 and a check straight away would read 01 and miss the late entry."""
+    monkeypatch.setattr(cli, "XSCAN_LATE_S", 1.0)
+    sim.session_slow[0x1212] = 0.5
+    real, asked = cli.time.sleep, []
+
+    def stop(s):
+        if not asked and session_requests(sim):
+            asked.append(1)
+            raise KeyboardInterrupt
+        real(s)
+    monkeypatch.setattr(cli.time, "sleep", stop)
+    with pytest.raises((KeyboardInterrupt, SystemExit)):
+        p4("xscan", "1212", "--ranges", "D900-D905", "--timeout", "0.05")
+    assert asked
+    leave = [r for r in ext_records(root) if r.get("event") == "leave"]
+    assert leave[-1]["session"] == "01"
+    assert not sim._changing[0x1212]   # nothing was still to come when the check read 01
+    assert session_requests(sim) == [(0x1212, "1003"), (0x1212, "1001")]
+
+
+def test_xscan_waits_out_a_request_to_enter_whose_answer_was_lost(p4, root, sim, monkeypatch):
+    """The module got 10 03 and acts on it late; its answer never came. Leaving must not check before it has acted."""
+    monkeypatch.setattr(cli, "XSCAN_LATE_S", 1.0)
+    sim.session_slow[0x1212] = 0.5
+    real = DoIP.session
+
+    def lost(self, target, extended, *a, **kw):
+        r = real(self, target, extended, *a, **kw)
+        return client.Result("timeout") if extended else r
+    monkeypatch.setattr(DoIP, "session", lost)
+    with pytest.raises(SystemExit, match="did not enter the extended session"):
+        p4("xscan", "1212", "--ranges", "D900-D905", "--timeout", "0.05")
+    assert [r["session"] for r in ext_records(root) if r.get("event") == "leave"] == ["01"]
+    assert not sim._changing[0x1212]
+
+
+def test_xscan_counts_the_wait_from_the_answer_to_the_request_to_enter(p4, root, sim, monkeypatch):
+    """The answer itself took longer than the whole wait; the scan is then stopped before 03 was read."""
+    monkeypatch.setattr(cli, "XSCAN_LATE_S", 1.0)
+    sim.session_slow[0x1212] = 1.7
+    real, sleep, asked = DoIP.session, cli.time.sleep, []
+
+    def slow(self, target, extended, *a, **kw):
+        r = real(self, target, extended, *a, **kw)
+        if extended:
+            sleep(1.2)
+        return r
+
+    def stop(s):
+        if not asked and session_requests(sim):
+            asked.append(1)
+            raise KeyboardInterrupt
+        sleep(s)
+    monkeypatch.setattr(DoIP, "session", slow)
+    monkeypatch.setattr(cli.time, "sleep", stop)
+    with pytest.raises((KeyboardInterrupt, SystemExit)):
+        p4("xscan", "1212", "--ranges", "D900-D905", "--timeout", "0.05")
+    assert asked
+    # in the session by the time 10 01 went out, so the check waited for the module to leave it
+    assert [new for _, new in sim._changing[0x1212]] in ([], [1])
 
 
 def test_xscan_never_stores_a_serial(p4, root, sim):

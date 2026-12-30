@@ -27,6 +27,7 @@ It also answers DoIP's two status requests on UDP, on the same port number as it
 import socket
 import struct
 import threading
+import time
 
 from .client import frame, read_dids
 
@@ -78,6 +79,8 @@ class SimGateway:
         self.session: dict[int, int] = {}            # module -> active diagnostic session (default 1)
         self.extended: dict[int, dict[int, bytes]] = {}  # DIDs a module answers only in session 03
         self.session_nrc: dict[int, int] = {}        # module refuses 10 03 with this NRC
+        self.session_slow: dict[int, float] = {}     # module accepts 10 03 and 10 01 at once but changes session this many
+        self._changing: dict[int, list[tuple[float, int]]] = {}  # seconds later
         self.drop_on: set[bytes] = set()             # requests that close the tester's connection instead of being answered
         self.session_drops: dict[int, int] = {}      # module falls back to session 01 after this many more reads, once
         self.frames: list[int] = []                  # every DoIP payload type received
@@ -229,6 +232,8 @@ class SimGateway:
         out.append((0, frame(0x8002, struct.pack(">HHB", target, tester, 0))))
         if target in self.silent:
             return out
+        while self._changing.get(target) and time.monotonic() >= self._changing[target][0][0]:
+            self.session[target] = self._changing[target].pop(0)[1]
         key = (target, struct.unpack(">H", uds[1:3])[0]) if uds[:1] == b"\x22" and len(uds) >= 3 else None
         keys = {(target, did) for did in read_dids(uds)}  # every DID of a read; one for an ordinary read
         if key in self.nack_dids:
@@ -323,7 +328,10 @@ class SimGateway:
                 return b"\x7f\x10\x12"
             if uds[1] == 3 and addr in self.session_nrc:
                 return b"\x7f\x10" + bytes([self.session_nrc[addr]])
-            self.session[addr] = uds[1]
+            if addr in self.session_slow:
+                self._changing.setdefault(addr, []).append((time.monotonic() + self.session_slow[addr], uds[1]))
+            else:
+                self.session[addr] = uds[1]
             return b"\x50" + uds[1:2] + b"\x00\x32\x01\xf4"
         if sid == 0x22 and len(uds) >= 3:
             val = self._did(addr, struct.unpack(">H", uds[1:3])[0])

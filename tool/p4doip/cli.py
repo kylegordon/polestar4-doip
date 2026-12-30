@@ -814,6 +814,7 @@ XSCAN_BLOCK = 100           # DIDs read between checks that the module is still 
 XSCAN_MAX_LOSSES = 3        # times the session may be found lost and entered again before the scan gives up
 XSCAN_SILENT = 5            # unanswered reads in a row before the module is checked
 XSCAN_PARK_S = 10.0         # longest the scan reads on without checking that the car is still in Park
+XSCAN_LATE_S = 5.0          # longest wait for F186 to show a change of session the module accepted (1650 shows it late, 2026-12-28)
 XSCAN_STOPS = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)  # docker stop, Ctrl-C, a closed terminal
 XSCAN_SNAP_MIN = 3          # --snapshot-check: fewer answered DIDs than this cannot stand in for the fault code list
 XSCAN_SNAP_HURRY = 100      # --snapshot-check: DIDs read after a scan that was stopped (the container has 30 s to end)
@@ -902,6 +903,16 @@ def cmd_xscan(args):
         r = read_twice(target, SESSION_DID, direct)
         return r.payload.hex() if r.status == "ok" else r.text()
 
+    def settled_session(old: str) -> str:
+        """The active session after an accepted request to leave session `old`. Asked again while the module still
+        reads `old`; any other answer, or none, is returned as it is."""
+        until = time.monotonic() + XSCAN_LATE_S
+        now = session_byte()
+        while now == old and time.monotonic() < until:
+            time.sleep(0.2)
+            now = session_byte()
+        return now
+
     def dtcs(addr: int = target) -> dict[str, str]:
         out = {}
         for kind, req in (("stored", b"\x19\x02\xff"), ("supported", b"\x19\x0a")):
@@ -978,6 +989,8 @@ def cmd_xscan(args):
         head.update(twin="%04X" % twin, twin_dtc_before=twin_before)
     store.append_jsonl(path, head)
     entered = False
+    pending = 0.0  # until then a 10 03 whose effect has not been seen may still take the module into the session
+    unseen = False  # 10 03 was not refused, and 03 has not been read since
     ok = losses = busy = i = 0
     lost_at = -1
     problems: list[str] = []
@@ -986,20 +999,27 @@ def cmd_xscan(args):
     start = time.monotonic()
 
     def enter() -> None:
-        nonlocal entered
+        nonlocal entered, pending, unseen
         need_park()  # again before every re-entry: a lost session can mean the car is in use
-        entered = True  # from here the request may have reached the module, whatever happens to the answer
+        entered = unseen = True  # from here the request may have reached the module, whatever happens to the answer
+        pending = time.monotonic() + XSCAN_LATE_S
         try:
             r = link.c.session(target, True)  # sent once: a reconnect would send it again without a new Park check
         except ConnectionLost as e:
+            pending = time.monotonic() + XSCAN_LATE_S
             raise SystemExit("the connection dropped while asking %04X for the extended session (%s)" % (target, e))
+        pending = time.monotonic() + XSCAN_LATE_S  # again: the answer can take seconds itself ("response pending")
+        if r.status == "nrc":
+            pending, unseen = 0.0, False
         detail = {"data": r.data.hex()} if r.status == "ok" else {"code": "%02X" % r.code} if r.code is not None else {}
         event("enter", status=r.status, **detail)
         if r.status != "ok":
             name = " (%s)" % nrc_name(r.code) if r.status == "nrc" and r.code is not None else ""
             raise SystemExit("%04X did not enter the extended session: %s%s" % (target, r.text(), name))
-        now = session_byte()
-        if now != "03":
+        now = settled_session("01")
+        if now == "03":
+            pending, unseen = 0.0, False
+        else:
             event("not-extended", session=now)
             raise SystemExit("%04X accepted 10 03 but %04X reads %s, not 03" % (target, SESSION_DID, now))
 
@@ -1160,9 +1180,15 @@ def cmd_xscan(args):
                 ignore_stops()  # finish leaving: the container is given 30 s to stop
                 back = "not read"
                 try:
+                    # A module that has not yet acted on 10 03 would read 01 now and enter the session after the check.
+                    if (wait := pending - time.monotonic()) > 0:
+                        time.sleep(wait)
                     r = link.do("session", target, False)
-                    back = session_byte()
+                    back = settled_session("03") if r.status == "ok" else session_byte()
                     event("leave", status=r.status, session=back)
+                    if unseen and back == "01":
+                        problems.append("%04X never read session 03 after 10 03, so 01 now does not show that it cannot still "
+                                        "enter; read %04X:%04X again" % (target, target, SESSION_DID))
                     if back != "01":
                         problems.append("%04X reads session %s after 10 01 (%s)" % (target, back, r.text()))
                         print("WARNING: %04X is not confirmed back in the default session (%04X reads %s after 10 01: %s). "

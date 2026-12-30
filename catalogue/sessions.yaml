@@ -57,10 +57,18 @@
 # 1BB4 and the six after it were not reached and keep their approval.
 - {module: "1BB4", approved: "owner 2026-12-26",
    why: "right headlamp: parked, after 1212 came back clean"}
+# 1BB4, first try 2026-12-27: 10 03 accepted, back to session 01 on 10 01. All of 0000-FFFF read there: 62 DIDs
+# answer, none only there. The stored fault code list went from 75 to 31; the 44 that went all read 40 (test not
+# completed), and none was new.
 - {module: "1A11", approved: "owner 2026-12-26",
    why: "climate: parked, after 1212 came back clean"}
+# 1A11, first try 2026-12-27: 10 03 accepted, back to session 01 on 10 01. All of 0000-FFFF read there: 138 DIDs
+# answer, one only there: D94F (1 byte, 00; the driver door answers the same DID in the default session). Fault codes
+# unchanged.
 - {module: "1A15", approved: "owner 2026-12-26",
    why: "tailgate: parked, after 1212 came back clean"}
+# 1A15, first try 2026-12-27: 10 03 accepted, back to session 01 on 10 01. All of 0000-FFFF read there: 46 DIDs
+# answer, none only there. Fault codes unchanged.
 - {module: "1A12", approved: "owner 2026-12-26",
    why: "driver door: parked, after 1212 came back clean"}
 # 1A12, first try 2026-12-27: 10 03 accepted, back to session 01 on 10 01. All of 0000-FFFF read in the extended
@@ -68,75 +76,150 @@
 # before and 38 after: the 56 that went all read status 40 (test not completed) before; none new, none changed.
 - {module: "1A13", approved: "owner 2026-12-26",
    why: "passenger door: parked, after 1212 came back clean"}
+# 1A13, first try 2026-12-27: 10 03 accepted, back to session 01 on 10 01. All of 0000-FFFF read there: 186 DIDs
+# answer, none only there. D960 went unanswered. Fault codes unchanged.
 - {module: "1A21", approved: "owner 2026-12-26",
    why: "left rear door: parked, after 1212 came back clean"}
+# 1A21, first try 2026-12-27: 10 03 accepted, back to session 01 on 10 01. All of 0000-FFFF read there: 154 DIDs
+# answer, none only there. Six reads went unanswered; none of those answers in the default session. Fault codes
+# unchanged.
 - {module: "1A22", approved: "owner 2026-12-26",
    why: "right rear door: parked, after 1212 came back clean"}
+# 1A22, first try 2026-12-27: 10 03 accepted, back to session 01 on 10 01. All of 0000-FFFF read there: 154 DIDs
+# answer, none only there. Six reads went unanswered, the same six as on 1A21. Fault codes unchanged.
 - {module: "1A01", approved: "owner 2026-12-27",
    why: "central electronics: parked, on the owner's word for the remaining modules after twelve came back with nothing new and no ill effect"}
+# 1A01, first try 2026-12-27: 10 03 accepted, back to session 01 on 10 01. All of 0000-FFFF read there: 338 DIDs
+# answer, two only there: 428C (4 bytes, 00004650) and 42E9 (1 byte, 00). 42 DIDs refused with NRC 31 in the default
+# session get NRC 33 there. Fault codes unchanged.
 - {module: "1201", approved: "owner 2026-12-27",
    why: "infotainment head unit: parked, on the owner's word for the remaining modules after twelve came back with nothing new and no ill effect"}
+# 1201, first try 2026-12-27: 10 03 accepted, back to session 01 on 10 01. All of 0000-FFFF read there: 134 DIDs
+# answer, four only there: FD05 (20 bytes, text shaped like a version) and FD80, FD81, FD82 (16, 24 and 24 bytes,
+# letters and digits, treated as private). FEF9 and FEFC are refused there (NRC 31) and answered in the default
+# session on 2026-12-29. 28 DIDs refused with NRC 31 in the default session get NRC 33 there. Fault codes unchanged.
 - {module: "1202", approved: "owner 2026-12-27",
    why: "TVM: parked, on the owner's word for the remaining modules after twelve came back with nothing new and no ill effect"}
+# 1202, first try 2026-12-29: 10 03 accepted, back to session 01 on 10 01. All of 0000-FFFF read there: 25 DIDs
+# answer, none only there. It gives no fault code list; the DIDs read before and after were the same.
 - {module: "1A30", approved: "owner 2026-12-27",
    why: "interior lighting: listed again, this time for the full range: parked, on the owner's word for the remaining modules after twelve came back with nothing new and no ill effect"}
+# 1A30, full range 2026-12-29: 10 03 accepted, back to session 01 on 10 01. All of 0000-FFFF read there: 29 DIDs
+# answer, none only there. As on 2026-12-26, 27 of its 28 fault codes went from status 40 (test not completed) to 00;
+# none failed.
 - {module: "1023", approved: "owner 2026-12-27",
    why: "key system: parked, on the owner's word for the remaining modules after twelve came back with nothing new and no ill effect"}
+# 1023, first try 2026-12-27: 10 03 accepted, back to session 01 on 10 01. All of 0000-FFFF read there: 182 DIDs
+# answer, two only there: EF01 (1 byte, 80) and FDB0 (24 bytes: 8 binary, then text shaped like a version, mostly
+# zeros). 16 DIDs refused with NRC 31 in the default session get NRC 33 there. Fault codes unchanged.
 - {module: "1011", approved: "owner 2026-12-27",
    why: "telematics: parked, on the owner's word for the remaining modules after twelve came back with nothing new and no ill effect"}
+# 1011, first try 2026-12-27: 10 03 accepted, back to session 01 on 10 01. All of 0000-FFFF read there: 120 DIDs
+# answer, two only there: D922 (1 byte, 00) and D925 (2 bytes, 80c0). 7 DIDs refused with NRC 31 in the default
+# session get NRC 33 there. Fault codes unchanged.
 - {module: "1012", approved: "owner 2026-12-27",
    why: "driver monitoring: parked, on the owner's word for the remaining modules after twelve came back with nothing new and no ill effect"}
+# 1012, not tried yet as of 2026-12-29: its session could not be read (gateway NACK 06); no session request sent.
 - {module: "1015", approved: "owner 2026-12-27",
    why: "park assist and surround view: parked, on the owner's word for the remaining modules after twelve came back with nothing new and no ill effect"}
+# 1015, first try 2026-12-27: 10 03 accepted, back to session 01 on 10 01. All of 0000-FFFF read there: 161 DIDs
+# answer, none only there. 9 DIDs refused with NRC 31 in the default session get NRC 33 there. Fault codes unchanged.
 - {module: "1B61", approved: "owner 2026-12-27",
    why: "1B61: parked, on the owner's word for the remaining modules after twelve came back with nothing new and no ill effect"}
+# 1B61, first try 2026-12-29: 10 03 accepted, back to session 01 on 10 01. All of 0000-FFFF read there: 28 DIDs
+# answer, none only there. It gives no fault code list; the DIDs read before and after were the same.
 - {module: "1251", approved: "owner 2026-12-27",
    why: "head-up display: its caution DIDs stay skipped: parked, on the owner's word for the remaining modules after twelve came back with nothing new and no ill effect"}
+# 1251, first try 2026-12-29: 10 03 accepted, back to session 01 on 10 01. All of 0000-FFFF read there: 13 DIDs
+# answer, none only there. Its nine caution DIDs were skipped. It gives no fault code list; the DIDs read before and
+# after were the same.
 - {module: "1316", approved: "owner 2026-12-27",
    why: "1316: parked, on the owner's word for the remaining modules after twelve came back with nothing new and no ill effect"}
+# 1316, first try 2026-12-27: 10 03 accepted, back to session 01 on 10 01. All of 0000-FFFF read there: 34 DIDs
+# answer, none only there. 338 reads went unanswered; only F1AE of those answers in the default session. Fault codes
+# unchanged.
 - {module: "1317", approved: "owner 2026-12-27",
    why: "1317: parked, on the owner's word for the remaining modules after twelve came back with nothing new and no ill effect"}
+# 1317, first try 2026-12-27: 10 03 accepted, back to session 01 on 10 01. All of 0000-FFFF read there: 35 DIDs
+# answer, none only there. 371 reads went unanswered; none of those answers in the default session. Fault codes
+# unchanged.
 - {module: "1344", approved: "owner 2026-12-27",
    why: "front radar: parked, on the owner's word for the remaining modules after twelve came back with nothing new and no ill effect"}
+# 1344, not tried yet as of 2026-12-29: left out of the night queue since 2026-12-28; no session request sent.
 - {module: "1614", approved: "owner 2026-12-27",
    why: "suspension: parked, on the owner's word for the remaining modules after twelve came back with nothing new and no ill effect"}
+# 1614, first try 2026-12-28: 10 03 accepted, back to session 01 on 10 01. All of 0000-FFFF read there: 51 DIDs
+# answer, none only there. Fault codes unchanged.
 - {module: "1650", approved: "owner 2026-12-27",
    why: "charger and charge inlet: parked, on the owner's word for the remaining modules after twelve came back with nothing new and no ill effect"}
+# 1650, first try 2026-12-28: entered once, nothing read. The session DID F186 still read 01 just after the request
+# was accepted, and 03 once after the return request, then 01: it changes session late. Fault codes unchanged.
 - {module: "1656", approved: "owner 2026-12-27",
    why: "1656: parked, on the owner's word for the remaining modules after twelve came back with nothing new and no ill effect"}
+# 1656, first full try 2026-12-29: 10 03 accepted, back to session 01 on 10 01. All of 0000-FFFF read there: 51 DIDs
+# answer, none only there. On 2026-12-28 it had left the session by itself after about 49,500 reads, at C160; C15F,
+# C160 and C1BF were skipped the second time. Fault codes unchanged.
 - {module: "1691", approved: "owner 2026-12-27",
    why: "1691: parked, approved by name with the other thirteen safety-related modules after twelve modules came back with nothing new and no ill effect"}
+# 1691, first try 2026-12-29: stopped after 100 DIDs (0000 to 0063, all refused) because 1601, the same unit, did not
+# answer the Park check. Both were normal afterwards and the fault codes of 1601 unchanged.
 - {module: "1676", approved: "owner 2026-12-27",
    why: "1676: parked, approved by name with the other thirteen safety-related modules after twelve modules came back with nothing new and no ill effect"}
+# 1676, not tried yet as of 2026-12-29: no fault code list came; no session request sent.
 - {module: "1672", approved: "owner 2026-12-27",
    why: "steering angle: parked, approved by name with the other thirteen safety-related modules after twelve modules came back with nothing new and no ill effect"}
+# 1672, first try 2026-12-29: 10 03 accepted, back to session 01 on 10 01. All of 0000-FFFF read there: 41 DIDs
+# answer, none only there. Fault codes unchanged.
 - {module: "1633", approved: "owner 2026-12-27",
    why: "gear stalk: parked, approved by name with the other thirteen safety-related modules after twelve modules came back with nothing new and no ill effect"}
+# 1633, first try 2026-12-29: 10 03 accepted, back to session 01 on 10 01. All of 0000-FFFF read there: 50 DIDs
+# answer, none only there. Fault codes unchanged.
 - {module: "1615", approved: "owner 2026-12-27",
    why: "steering column lock: parked, approved by name with the other thirteen safety-related modules after twelve modules came back with nothing new and no ill effect"}
+# 1615, first try 2026-12-29: 10 03 accepted, back to session 01 on 10 01. All of 0000-FFFF read there: 27 DIDs
+# answer, none only there. 2 DIDs refused with NRC 31 in the default session get NRC 33 there. Fault codes unchanged.
 - {module: "1670", approved: "owner 2026-12-27",
    why: "power steering: parked, approved by name with the other thirteen safety-related modules after twelve modules came back with nothing new and no ill effect"}
+# 1670, not tried yet as of 2026-12-29: no fault code list came; no session request sent.
 - {module: "1601", approved: "owner 2026-12-27",
    why: "vehicle dynamics / parking brake: parked, approved by name with the other thirteen safety-related modules after twelve modules came back with nothing new and no ill effect"}
+# 1601, first try 2026-12-29: 10 03 accepted, back to session 01 on 10 01. All of 0000-FFFF read there: 701 DIDs
+# answer, none only there. 12 DIDs refused with NRC 31 in the default session get NRC 33 there. Fault codes unchanged.
 - {module: "1701", approved: "owner 2026-12-27",
    why: "brake system: parked, approved by name with the other thirteen safety-related modules after twelve modules came back with nothing new and no ill effect"}
+# 1701, not tried yet as of 2026-12-29: held on the owner's word until the fault codes of 1675 are read after a drive;
+# no session request sent.
 - {module: "1631", approved: "owner 2026-12-27",
    why: "front drive motor controller: parked, approved by name with the other thirteen safety-related modules after twelve modules came back with nothing new and no ill effect"}
+# 1631, first try 2026-12-29: 10 03 accepted, back to session 01 on 10 01. All of 0000-FFFF read there: 103 DIDs
+# answer, none only there. 2 DIDs refused with NRC 31 in the default session get NRC 33 there. Fault codes unchanged.
 - {module: "1637", approved: "owner 2026-12-27",
    why: "rear inverter: parked, approved by name with the other thirteen safety-related modules after twelve modules came back with nothing new and no ill effect"}
+# 1637, first try 2026-12-29: 10 03 accepted, back to session 01 on 10 01. All of 0000-FFFF read there: 92 DIDs
+# answer, none only there. 2 DIDs refused with NRC 31 in the default session get NRC 33 there. Fault codes unchanged.
 - {module: "1635", approved: "owner 2026-12-27",
    why: "HV battery: parked, approved by name with the other thirteen safety-related modules after twelve modules came back with nothing new and no ill effect"}
+# 1635, first try 2026-12-29: 10 03 accepted, back to session 01 on 10 01. All of 0000-FFFF read there: 206 DIDs
+# answer, none only there. 4982 and 4983 went unanswered. 1 DID refused with NRC 31 in the default session gets NRC 33
+# there. Fault codes unchanged.
 - {module: "1C01", approved: "owner 2026-12-27",
    why: "airbags: parked, approved by name with the other thirteen safety-related modules after twelve modules came back with nothing new and no ill effect"}
+# 1C01, first try 2026-12-29: 10 03 accepted, back to session 01 on 10 01. All of 0000-FFFF read there: 111 DIDs
+# answer, none only there. The stored fault code list went from 209 to 95; the 114 that went all read 40 (test not
+# completed), and none was new. 22 DIDs refused with NRC 31 in the default session get NRC 33 there.
 - {module: "1001", approved: "owner 2026-12-27",
    why: "gateway: parked, approved by name with the other thirteen safety-related modules after twelve modules came back with nothing new and no ill effect"}
+# 1001, first try 2026-12-29: 10 03 accepted, back to session 01 on 10 01. All of 0000-FFFF read there: 82 DIDs
+# answer, none only there. D08B, D08C, D08F, D091 and D092 are refused there (NRC 31) and answered in the default
+# session the same evening. 12 DIDs refused with NRC 31 in the default session get NRC 33 there. Fault codes
+# unchanged.
 #
 # Taken off the list:
 # 1A30 (interior lighting), approved by the owner and tried 2026-12-26, default ranges only: 10 03 accepted, back
 # to session 01 on 10 01, the same 29 DIDs answer, none only there. 27 of its 28 supported fault codes read status 40
 # before the scan, 00 at the leave, and 40 again 6 s later, with one read unanswered in between. In 81 reads over
-# 24 minutes awake later that day, with no session change, they stayed at 40. No code failed or confirmed. Not to be
-# listed again without the owner's word.
+# 24 minutes awake later that day, with no session change, they stayed at 40. No code failed or confirmed.
+# Listed again on the owner's word of 2026-12-27; the full range result is next to its entry.
 # 1675 (second brake unit), approved by the owner and tried 2026-12-29: 10 03 accepted, then 0054, 0055 and 0063 went
 # unanswered and F186 read 01 five seconds later: it had left the session by itself. Two stored fault codes went to
 # status 2F (failed and confirmed): 505553 (50 before) and F00104 (not stored before); neither had failed in any earlier
