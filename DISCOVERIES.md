@@ -131,6 +131,12 @@ Two drives give six new Provisional speed readings: four wheel speeds on the bra
 - `1601:988D`: motor and battery cooling loops, 100 separate and 0 joined
   - 100 to 0 and back to 100 with that join, within 2 s of the motor loop level each time.
 
+#### 1650 Charger and charge inlet (CDD)
+- `1650:EE12`: not a voltage, probably the resistance that codes the plug
+  - 6,143 one-minute readings while AC charging: the inlet voltage ran from about 224 to 244 V, this kept a mean of 231.8 to 232.9 in every 2 V band (r -0.19).
+  - About 232 with a 32 A cable and 1530 on a DC plug; the standard resistances are 220 and 1500 ohm.
+  - No cable of another rating has been read.
+
 **Tyre pressure sensors, by radio**
 
 - Radio message byte 6: moving or stopped (Provisional)

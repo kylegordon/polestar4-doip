@@ -1103,7 +1103,11 @@
 # 1-2 s spikes (381-19724) at each V2L start and stop, the unplug and the re-plug, and at other times. Not the line voltage: renamed (id kept), unit dropped.
 # Still P (2026-12-27): it stayed within 2 counts at five noted wallbox starts and six stops. Climate while charging: up 1 to 3 at two starts and
 # down 2 to 3 at two stops on 2026-12-11, as small as its own jitter; with the seat and wheel heaters on as well (2026-12-12), up 6 to 8 at
-# one start and down 7 at two stops. One more start under that load is needed, and what it measures is not known.
+# one start and down 7 at two stops.
+# Not a voltage (2026-12-30): over 6,143 one-minute readings while AC charging the inlet voltage (EE18) ran from about 224 to 244 V and this kept a mean of
+# 231.8 to 232.9 in every 2 V band (r -0.19, slope -0.08 per volt); the r 0.74 above was one night. It falls slightly as the charger warms (233.5
+# at 10-14 C, 231.8 at 30-34 C). The plateaus are near the standard resistances that code a plug (220 ohm for a 32 A cable, 1500 ohm for a DC plug); still P: no
+# cable of another rating has been read, which would show 1500, 680 or 100 if that is what it is.
 - {id: ac_supply_voltage, module: "1650", did: "EE12", len: 2, name: "Inlet reading that depends on what is plugged in (about 232 AC charging, 1530 DC, 362 V2L adaptor; ffff with nothing plugged in; unit not known)", type: u, unavailable: ["ffff"], confidence: P,
    examples: [{raw: "00e8", value: 232}, {raw: "016b", value: 363}, {raw: "ffff", value: "not available"}]}
 # Climate on/off via the app (2026-11-22 10:43-10:53, two on and two off, nobody in the car; later starts in the setpoint and seat tests agree): 9804 byte 3 and 980E byte 3 go

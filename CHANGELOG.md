@@ -3,6 +3,10 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-30 - The charge inlet reading is not a voltage
+
+- `catalogue/signals.yaml`, `docs/findings.md`, `DISCOVERIES.md`: `1650:EE12` compared with the inlet voltage over all AC charges; still Provisional.
+
 ## 2026-12-30 - Findings by subject instead of by date
 
 - `docs/findings.md`: each module section now says once what is known, by subject, instead of adding a dated bullet per session. It opens with "What it is", then one bullet per subject with each DID's meaning, grade, scale and the evidence for the grade, then Leads, Not found, Hazards, Bulletins and Extended diagnostic session where they exist. Where two statements disagreed, the newer one with better evidence stays, and the grades are those of `catalogue/signals.yaml`. Run-by-run detail that `DISCOVERIES.md` or a catalogue comment already holds was left out; the dated history is in `DISCOVERIES.md`. No grade changed and nothing new is claimed. The sections that are not about one module (fault codes, tyre pressure sensors by radio, Open questions) are unchanged.
