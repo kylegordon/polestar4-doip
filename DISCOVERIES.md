@@ -126,6 +126,10 @@ Two drives give six new Provisional speed readings: four wheel speeds on the bra
 
 **Stronger, still Provisional**
 
+#### 1301 Mobileye SuperVision ECU (ADCU3)
+- `1301:EE04`: time since the unit started
+  - 1 h 57 min on 2026-11-11 before the drop-out caused by the blocked read `EE13`. The four readings after it (17 to 30 min) all count from the drop-out, within the accuracy of the snapshot times: the unit restarted, it did not only lose its connection.
+
 #### 1344 Front radar (FLR4)
 - `1344:FD05`: vehicle speed, front radar copy
   - 1,947 more pairs above 5 km/h with the confirmed vehicle speed: slope 0.9999.
