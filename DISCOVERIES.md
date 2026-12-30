@@ -245,6 +245,11 @@ What these codes hold is now named on each module's page. Values that identify t
   - `F120`, `F121`, `F125`, `F12A` and `F12B` each hold a part number of 8 digits and revision letters, and `F12E` a list of them.
   - `F1A0`, `F1A1`, `F1A5`, `F1AA` and `F1AB` each hold a part number of 10 digits and a revision letter, and `F1AE` a list of them.
   - Every reply fits its format: 45 of 45 modules for eight of the codes, 33 of 33 for `F121`, `F125`, `F1A1` and `F1A5`.
+  - The numbers for every module are in `catalogue/hardware.yaml` and on the module pages: 492 readings.
+- Records holding part numbers: 24 on 12 modules
+  - `1015:FE84`, `1023:D958`, `1023:F1BB`, `1023:FD62`, `1631:F1AF`, `1637:F1AF`, `1691:ED30`, `1A12:ED30`, and `F1BB` on `1601`, `1691`, `1A01`, `1A11` and `1A12`.
+  - The seats: `F1FA` on `1A27`, `1A28` and `1A29`, and `FD21` to `FD24` on `1A27` and `1A28`.
+  - The same in every read. Their other bytes are not decoded.
 
 #### 1011 Telematics (TEM)
 - `1011:41AE`: SIM card number (ICCID)

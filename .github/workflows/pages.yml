@@ -44,7 +44,7 @@ jobs:
           PYTHONPATH="$src/tool" python -m p4doip.site build --root "$src" --manifest "$RUNNER_TEMP/manifest" \
             --out "$RUNNER_TEMP/_site" --commit "$GITHUB_SHA"
       - name: Output scan
-        run: PYTHONPATH="$RUNNER_TEMP/src/tool" python -m p4doip.site scan "$RUNNER_TEMP/_site" --patterns "$RUNNER_TEMP/src/scripts/patterns.txt"
+        run: PYTHONPATH="$RUNNER_TEMP/src/tool" python -m p4doip.site scan "$RUNNER_TEMP/_site" --patterns "$RUNNER_TEMP/src/scripts/patterns.txt" --parts "$RUNNER_TEMP/src/catalogue/hardware.yaml"
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: ${{ runner.temp }}/_site

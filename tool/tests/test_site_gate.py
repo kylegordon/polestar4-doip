@@ -212,3 +212,33 @@ def test_identifiers_split_by_markdown_marks_are_found(text, patterns):
 @pytest.mark.parametrize("text", ["| 1001 | 65536 | 12345 |", "`123456` `789012`", "- **306** signals\n- **221** more"])
 def test_ordinary_markdown_numbers_pass(text, patterns):
     assert gate.scan_text(text + "\n", patterns) == []
+
+
+PARTS = {"1011": {"F1AA": ["6608141149 A"], "F12A": ["80016544 AA"]}}
+
+
+@pytest.mark.parametrize("name, text, ok", [
+    ("module-1011.html", "<code>6608141149 A</code>, <code>80016544 AA</code>", True),
+    ("module-1011.md", "`6608141149 A`", True),
+    ("module-1012.html", "<code>6608141149 A</code>", False),  # another module's page
+    ("findings.html", "<code>6608141149 A</code>", False),
+    ("module-1011.html", "<code>6608141149 B</code>", False),
+    ("module-1011.html", "<code>6608141148 A</code>", False),
+    ("module-1011.html", "<code>6608141149</code>", False),
+    ("module-1011.html", "12 6608141149 A", False),
+    ("module-1011.html", "16608141149 A", False),
+    ("module-1011.html", "<code>6608141149 A</code> %s" % FAKE_VIN, False)])
+def test_only_a_modules_own_part_numbers_pass_the_scan(tmp_path, patterns, name, text, ok):
+    (tmp_path / name).write_text("<p>%s</p>\n" % text)
+    assert (gate.scan_dir(str(tmp_path), patterns, PARTS) == []) is ok
+    if "66" in text:
+        assert gate.scan_dir(str(tmp_path), patterns)  # without the list, none passes
+
+
+@pytest.mark.parametrize("did, value", [("F120", '"12345678"'), ("F120", "8001654412"), ("F120", "[]"), ("F120", '"123456789012 A"'),
+                                        ("F18C", '"80016544 AA"'), ("ED20", '"80016544 AA"'), ("D917", '"6608141149 A"'), ("F1AA", '"6608141149 A"')])
+def test_the_part_list_takes_nothing_but_part_numbers(did, value):
+    text = 'modules:\n  - {addr: "1011", core: "6608141149 A"}\npart_numbers:\n  "1011": {%s: %s}\n'
+    assert gate.load_parts(text % ("F120", '"80016544 AA"')) == {"1011": {"F1AA": ["6608141149 A"], "F120": ["80016544 AA"]}}
+    with pytest.raises(ValueError):
+        gate.load_parts(text % (did, value))

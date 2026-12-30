@@ -324,6 +324,7 @@ class Site:
         self.mentions: dict[str, dict[str, list[tuple[int, str, bool]]]] = {}
         self.elsewhere: dict[str, dict[str, tuple[str, str]]] = {}  # module -> DID -> (link, words)
         self.did_entries = decode.load_did_entries(inputs.input_path("catalogue/dids.yaml"))
+        self.parts = gate.load_parts(inputs.read_input("catalogue/hardware.yaml"))
         self.signals = decode.load(inputs.input_path("catalogue/signals.yaml"))
         hazards.clear_cache()
         self.hazards = hazards.load(inputs.input_path("catalogue/hazards.yaml"))
@@ -626,7 +627,8 @@ The numbers are counts only; they are regenerated from the project's scan record
                     parts.append('<p class="mut">Signals read only on another car are listed but not counted above.</p>')
                 if named or leads:
                     parts.append('<p class="mut">Decoded signals first, then %s items (the reply itself, or the ISO standard, says what it is), '
-                                 'then %s leads. Values that identify the car, or show where it is, are withheld.</p>' % (KNOWN_BADGE, unconfirmed()))
+                                 'then %s leads. Values that identify the car, or show where it is, are withheld. '
+                                 'Part numbers are the ones on this car; they are the same on every car of the same build.</p>' % (KNOWN_BADGE, unconfirmed()))
                 parts.append('<div class="table"><table class="cards"><thead><tr><th>DID</th><th>Signal or data</th><th>Unit</th><th>How sure</th>'
                              '</tr></thead><tbody>\n%s\n</tbody></table></div>' % "\n".join([
                                  '<tr><td data-label="DID"><code>%s</code></td><td data-label="Signal">%s<br><code class="mut">%s</code></td>'
@@ -669,7 +671,7 @@ The numbers are counts only; they are regenerated from the project's scan record
                              '<th>DID</th><th>Bytes</th><th>What we know</th></tr></thead><tbody>\n%s\n</tbody></table></div></details>'
                              % (len(dids), "\n".join(rows)))
             self.write(name, title, "\n".join(parts), ["catalogue/modules.yaml", "catalogue/signals.yaml", "catalogue/hazards.yaml",
-                                                       "catalogue/dids.yaml", "docs/findings.md", "docs/coverage.csv",
+                                                       "catalogue/dids.yaml", "catalogue/hardware.yaml", "docs/findings.md", "docs/coverage.csv",
                                                        "docs/did-map.csv"] + [p for p, _ in NOTES], menu="modules.html")
 
     @staticmethod
@@ -969,8 +971,10 @@ r.hidden=!ok;if(ok)n++;});out.textContent=n+" of "+rows.length+" signals shown";
                     sure = '%s <a href="#%s">Read the lead</a>' % (unconfirmed(), lead)
                 else:
                     sure = KNOWN_BADGE + (" per ISO 14229-1" if entry.get("basis") == "standard" else "")
+                numbers = [] if private else self.parts.get(addr, {}).get(did, [])
                 named.append(row % (did_runs([did]), t(entry["name"]) + (
-                    '<br><span class="mut">%s</span>' % WITHHELD[private] if private else ""), sure))
+                    '<br><span class="mut">%s</span>' % WITHHELD[private] if private else "") + (
+                    "<br>" + ", ".join("<code>%s</code>" % e(v) for v in numbers) if numbers else ""), sure))
             elif lead:
                 leads.setdefault((lead, lead_extract(learned, lead, did)), []).append(did)
         return named, [row % (did_runs(ds), '%s <a href="#%s">Read the lead</a>' % (e(text), lead), unconfirmed())

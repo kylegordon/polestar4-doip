@@ -115,3 +115,15 @@
 - {did: "FD80", module: "1201", name: "text shaped like a serial number (extended session only)", private: possible, note: privacy.PRIVATE_KEYS}
 - {did: "FD81", module: "1201", name: "text shaped like a serial number (extended session only)", private: possible, note: privacy.PRIVATE_KEYS}
 - {did: "FD82", module: "1201", name: "text shaped like a serial number (extended session only)", private: possible, note: privacy.PRIVATE_KEYS}
+- {did: "D901", module: "1675", name: "a part number as text (10 digits)", basis: known, note: "checked 2026-12-30: the same in every read; numbers in catalogue/hardware.yaml"}
+- {did: "D958", module: "1023", name: "a record holding part numbers", basis: known, note: "checked 2026-12-30: the same in every read; numbers in catalogue/hardware.yaml"}
+- {did: "ED30", module: "1691,1A12", name: "a record holding part numbers", basis: known, note: "checked 2026-12-30: the same in every read; numbers in catalogue/hardware.yaml"}
+- {did: "F1AF", module: "1631,1637", name: "a record holding part numbers", basis: known, note: "checked 2026-12-30: the same in every read; numbers in catalogue/hardware.yaml"}
+- {did: "F1BB", module: "1023,1601,1691,1A01,1A11,1A12", name: "a record holding part numbers", basis: known, note: "checked 2026-12-30: the same in every read; numbers in catalogue/hardware.yaml"}
+- {did: "F1FA", module: "1A27,1A28,1A29", name: "a record holding part numbers", basis: known, note: "checked 2026-12-30: the same in every read; numbers in catalogue/hardware.yaml"}
+- {did: "FD21", module: "1A27,1A28", name: "a record holding part numbers", basis: known, note: "checked 2026-12-30: the same in every read; numbers in catalogue/hardware.yaml"}
+- {did: "FD22", module: "1A27,1A28", name: "a record holding part numbers", basis: known, note: "checked 2026-12-30: the same in every read; numbers in catalogue/hardware.yaml"}
+- {did: "FD23", module: "1A27,1A28", name: "a record holding part numbers", basis: known, note: "checked 2026-12-30: the same in every read; numbers in catalogue/hardware.yaml"}
+- {did: "FD24", module: "1A27,1A28", name: "a record holding part numbers", basis: known, note: "checked 2026-12-30: the same in every read; numbers in catalogue/hardware.yaml"}
+- {did: "FD62", module: "1023", name: "a record holding part numbers", basis: known, note: "checked 2026-12-30: the same in every read; numbers in catalogue/hardware.yaml"}
+- {did: "FE84", module: "1015", name: "a record holding part numbers", basis: known, note: "checked 2026-12-30: the same in every read; numbers in catalogue/hardware.yaml"}

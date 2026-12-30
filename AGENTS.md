@@ -142,7 +142,8 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   - write every date in tracked text in full (`2026-11-23, 2026-12-07 and 2026-12-08`, never `2026-11-23, 12-07 and 12-08`,
     `2026-11-12/13` or "the 11-20 log"): the builder reduces only full dates. The build fails on a short form straight after a full date, but a short date standing alone is not detected;
   - the build fails if any rendered string would be changed by `privacy.mask`, or matches the shared
-    pattern file used by `scripts/prepublish-check.sh`;
+    pattern file used by `scripts/prepublish-check.sh`; the one exception is a part number in `catalogue/hardware.yaml`, on its own
+    module's page (owner 2026-12-30: part numbers are the same on every car of a build);
   - every page also gets a Markdown copy (`<page>.md`) and a line in `llms.txt`, under the same privacy rules and output
     scan; a new page needs a `PAGE_NOTES` entry in `build.py` (module pages, `module-<address>.html`, are made from the catalogue and need none), and an HTML tag the site has not used before needs a rule
     in `to_markdown.py` (the build fails without either);

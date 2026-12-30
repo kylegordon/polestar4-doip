@@ -19,12 +19,14 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("scan", help="fail if any file under DIR holds private content")
     s.add_argument("dir")
     s.add_argument("--patterns", default="scripts/patterns.txt", help="shared pattern file")
+    s.add_argument("--parts", default="catalogue/hardware.yaml", help="the part numbers the module pages may show")
     args = ap.parse_args(argv)
 
     try:
         if args.cmd == "build":
             inputs = Inputs(args.root, tracked_files(args.root, args.manifest))
             patterns = gate.load_patterns(inputs.read_input("scripts/patterns.txt", newline=""))
+            parts = gate.load_parts(inputs.read_input("catalogue/hardware.yaml"))
             pages = build(inputs, args.out, args.commit)
             for name in pages:
                 print("%-18s %7d bytes" % (name, os.path.getsize(os.path.join(args.out, name))))
@@ -32,11 +34,13 @@ def main(argv: list[str] | None = None) -> int:
         else:
             with open(args.patterns, encoding="utf-8", newline="") as f:
                 patterns = gate.load_patterns(f.read())
+            with open(args.parts, encoding="utf-8") as f:
+                parts = gate.load_parts(f.read())
             target = args.dir
     except (InputError, ValueError, OSError) as e:
         print("site: %s" % e, file=sys.stderr)
         return 2
-    problems = gate.scan_dir(target, patterns)
+    problems = gate.scan_dir(target, patterns, parts)
     if problems:
         print("site: FAIL, private or exact-date content in the output (values not shown):", file=sys.stderr)
         for p in problems:

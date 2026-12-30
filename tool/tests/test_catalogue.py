@@ -334,6 +334,29 @@ def test_hardware_fields_are_part_numbers_only():
         assert set(c) == {"name", "detail", "conf", "source"}, c["name"]
 
 
+def test_hardware_part_numbers_fit_every_reply_length():
+    """Every part number DID that answers is listed, and the listed numbers fill the reply (docs/did-map.csv) exactly."""
+    from p4doip import decode
+    from p4doip.site import gate
+    with open(os.path.join(REPO, "catalogue", "hardware.yaml")) as f:
+        parts = gate.load_parts(f.read())
+    entries = decode.load_did_entries(os.path.join(REPO, "catalogue", "dids.yaml"))
+    want = {}
+    with open(os.path.join(REPO, "docs", "did-map.csv")) as f:
+        for r in csv.DictReader(f):
+            entry = decode.did_entry(entries, r["module"], r["did"]) or {}
+            if r["status"] == "ok" and "part number" in entry.get("name", "") and not entry.get("private"):
+                want[r["module"], r["did"]] = (int(r["length_bytes"]), entry["name"])
+    assert {(a, d) for a, dids in parts.items() for d in dids} == set(want) and len(want) == 525
+    for (addr, did), (length, name) in want.items():
+        values = parts[addr][did]
+        size = sum(len(v.split()[0]) // 2 + 3 for v in values) + name.startswith("list of")
+        if "record" in name or "as text" in name:
+            assert size <= length + 3 and len(values) == len(set(values)), (addr, did)
+            continue
+        assert size == length and len({len(v.split()[0]) for v in values}) == 1, (addr, did)
+
+
 def test_hardware_has_no_bare_eight_digit_numbers():
     # ECU serials (F18C) are 8 digits; the only 8-digit numbers allowed are core_80 parts ("80012345 AA") and the
     # placeholder serials named in the header comment.

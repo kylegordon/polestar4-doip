@@ -12,11 +12,14 @@ Out: `scan_dir()` fails the build if any written file
   `p4 strings` uses),
 - holds a VIN, email, unbroken 10+ digit run, shared pattern, date or time split by markup or by Markdown marks
   (the .md copies and llms.txt), or a VIN split across lines.
+One exception: a module page may show that module's own part numbers, each written exactly as in catalogue/hardware.yaml.
 Findings name the file, line and kind, never the matched value: the CI log is public.
 """
 import html
 import os
 import re
+
+import yaml
 
 from .. import privacy
 
@@ -82,6 +85,40 @@ def load_patterns(text: str) -> list[re.Pattern]:
     if not pats:
         raise ValueError("no patterns in the shared pattern file")
     return pats
+
+
+PART_NUMBER = re.compile(r"(?:(?:\d{8}|\d{10}) [A-Z]{1,3}|(?:66|88)\d{8})")  # the last: 1675:D901 gives no revision
+PART_FIELDS = {"core": "F1AA", "delivery": "F1AB", "core_80": "F12A"}  # catalogue/hardware.yaml, modules
+MODULE_FILE = re.compile(r"module-([0-9A-F]{4})\.(?:html|md)")
+
+
+def load_parts(text: str) -> dict[str, dict[str, list[str]]]:
+    """catalogue/hardware.yaml: module address -> DID -> its part numbers. Anything that is not exactly a part number, or
+    sits under a DID whose value is private, is an error, so the exception to the scan can hold nothing else."""
+    data = yaml.safe_load(text)
+    parts: dict[str, dict[str, list[str]]] = {
+        str(m["addr"]): {did: [m[k]] for k, did in PART_FIELDS.items() if k in m} for m in data["modules"]}
+    for addr, dids in data["part_numbers"].items():
+        if addr not in parts:
+            raise ValueError("catalogue/hardware.yaml: part_numbers for %s, which is not under modules" % addr)
+        for did, value in dids.items():
+            if did in parts[addr]:
+                raise ValueError("catalogue/hardware.yaml: %s:%s is listed twice" % (addr, did))
+            parts[addr][did] = value if isinstance(value, list) else [value]
+    for addr, dids in parts.items():
+        for did, values in dids.items():
+            if privacy.identifier_key("%s:%s" % (addr, did)):
+                raise ValueError("catalogue/hardware.yaml: %s:%s is a private reading" % (addr, did))
+            if not values or not all(isinstance(v, str) and PART_NUMBER.fullmatch(v) for v in values):
+                raise ValueError("catalogue/hardware.yaml: %s:%s holds something that is not a part number" % (addr, did))
+    return parts
+
+
+def without_parts(text: str, parts: dict[str, list[str]]) -> str:
+    """Text with the listed part numbers taken out; one that touches another letter or digit stays, and is scanned."""
+    known = {v for values in parts.values() for v in values}
+    return re.sub(r"(?<![0-9A-Za-z])(?<!\d[ .-])%s(?![0-9A-Za-z])" % PART_NUMBER.pattern,
+                  lambda m: "part" if m.group() in known else m.group(), text)
 
 
 def _decoded_variants(text: str) -> list[str]:
@@ -170,7 +207,7 @@ def read_output(path: str) -> str:
     return text
 
 
-def scan_dir(out_dir: str, patterns: list[re.Pattern]) -> list[str]:
+def scan_dir(out_dir: str, patterns: list[re.Pattern], parts: dict[str, dict[str, list[str]]] | None = None) -> list[str]:
     """'path:line: kind' for every problem in every file under out_dir. Empty means the output may ship."""
     problems: list[str] = []
     files = 0
@@ -186,7 +223,10 @@ def scan_dir(out_dir: str, patterns: list[re.Pattern]) -> list[str]:
                 continue
             files += 1
             rel = os.path.relpath(path, out_dir)
-            problems.extend("%s:%d: %s" % (rel, n, kind) for n, kind in scan_text(read_output(path), patterns))
+            text = read_output(path)
+            if parts and (page := MODULE_FILE.fullmatch(rel)):
+                text = without_parts(text, parts.get(page.group(1), {}))
+            problems.extend("%s:%d: %s" % (rel, n, kind) for n, kind in scan_text(text, patterns))
     if files == 0:
         problems.append("%s: no files to scan" % out_dir)
     return problems

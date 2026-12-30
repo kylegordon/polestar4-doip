@@ -19,7 +19,7 @@ from p4doip.site.inputs import Inputs  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # What the builder reads; a tree holding only these (plus poisoned private dirs) must build.
-INPUTS = ["catalogue/signals.yaml", "catalogue/hazards.yaml", "catalogue/dids.yaml", "catalogue/modules.yaml", "catalogue/software.yaml", "catalogue/checks.yaml", "docs/coverage.csv", "docs/did-map.csv", "docs/findings.md",
+INPUTS = ["catalogue/signals.yaml", "catalogue/hazards.yaml", "catalogue/dids.yaml", "catalogue/hardware.yaml", "catalogue/modules.yaml", "catalogue/software.yaml", "catalogue/checks.yaml", "docs/coverage.csv", "docs/did-map.csv", "docs/findings.md",
           "DISCOVERIES.md", "docs/did-entries.md", "docs/did-sessions.md", "scripts/patterns.txt"]
 
 
@@ -482,6 +482,12 @@ def test_first_table_names_private_data_and_leads(site):
     assert "Known" not in rows["D134"][1]
 
 
+def test_first_table_shows_part_numbers(site):
+    rows = top_table(site, "1011")
+    assert "<code>6608141149 A</code>" in rows["F1AA"][0] and rows["F1AE"][0].count("<code>") > 1
+    assert "`6608141149 A`" in page(site, "module-1011.md")
+
+
 def test_lead_extract_keeps_what_a_sentence_leans_on():
     item = '<li id="x" class="lead"><b>Leads</b>: `A`. <code>988D</code> is the valve. E34E agrees with it. ee_sig (EE32) is a light.</li>'
     item = item.replace("`A`. ", "")
@@ -638,7 +644,9 @@ def test_output_has_month_and_year_only(site):
 
 def test_output_scan_is_clean(site):
     with open(os.path.join(REPO, "scripts", "patterns.txt")) as f:
-        assert gate.scan_dir(str(site[0]), gate.load_patterns(f.read())) == []
+        patterns = gate.load_patterns(f.read())
+    with open(os.path.join(REPO, "catalogue", "hardware.yaml")) as f:
+        assert gate.scan_dir(str(site[0]), patterns, gate.load_parts(f.read())) == []
 
 
 def test_every_page_links_its_source_and_the_footer_is_there(site):
@@ -709,9 +717,9 @@ def test_cli_build_and_scan(tmp_path, capsys):
     assert main(["build", "--root", REPO, "--manifest", str(manifest), "--out", str(out), "--commit", "abc1234"]) == 0
     assert "output scan OK" in capsys.readouterr().out
     patterns = os.path.join(REPO, "scripts", "patterns.txt")
-    assert main(["scan", str(out), "--patterns", patterns]) == 0
+    assert main(["scan", str(out), "--patterns", patterns, "--parts", os.path.join(REPO, "catalogue", "hardware.yaml")]) == 0
     (out / "planted.html").write_text("serial 1234" + "5678" + "9012\n")
-    assert main(["scan", str(out), "--patterns", patterns]) == 1
+    assert main(["scan", str(out), "--patterns", patterns, "--parts", os.path.join(REPO, "catalogue", "hardware.yaml")]) == 1
     assert "planted.html:1:" in capsys.readouterr().err
 
 
@@ -1338,7 +1346,7 @@ def test_scan_finds_a_split_vin_in_the_ai_files(site, tmp_path, name):
     out = tmp_path / "out"
     shutil.copytree(site[0], out)
     patterns = os.path.join(REPO, "scripts", "patterns.txt")
-    assert main(["scan", str(out), "--patterns", patterns]) == 0
+    assert main(["scan", str(out), "--patterns", patterns, "--parts", os.path.join(REPO, "catalogue", "hardware.yaml")]) == 0
     with open(out / name, "a") as f:
         f.write("vin YSM4ZP**" + "AA0TF000000**\n")
-    assert main(["scan", str(out), "--patterns", patterns]) == 1
+    assert main(["scan", str(out), "--patterns", patterns, "--parts", os.path.join(REPO, "catalogue", "hardware.yaml")]) == 1
