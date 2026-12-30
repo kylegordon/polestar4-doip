@@ -122,6 +122,15 @@ Two drives give six new Provisional speed readings: four wheel speeds on the bra
 - `1344:FD05`: vehicle speed, front radar copy
   - 1,947 more pairs above 5 km/h with the confirmed vehicle speed: slope 0.9999.
 
+#### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:413A`: motor loop level, 700 with the battery loop joined to the motor loop
+  - One more join on a drive, 61 s long, with the heat pump off: battery loop 7 to 17 °C, drive unit loop 18 to 12 °C.
+- `1601:988A`: probably a coolant pump speed (tenths of a percent)
+  - Fell from 710 to 310 within 1.3 s of climate going off on a drive, one marked change.
+  - Rose to 550 while the two loops were joined, and went back to 310 after.
+- `1601:988D`: motor and battery cooling loops, 100 separate and 0 joined
+  - 100 to 0 and back to 100 with that join, within 2 s of the motor loop level each time.
+
 **Tyre pressure sensors, by radio**
 
 - Radio message byte 6: moving or stopped (Provisional)

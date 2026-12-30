@@ -1686,7 +1686,9 @@
 - {id: rear_door_lock_fe11, module: "1A21,1A22", did: "FE11", name: "Rear door lock state, second copy", values: {"48": unlocked, "0a": locked, "08": "lock moving (under 1 s)"}, confidence: C,
    examples: [{raw: "48", value: "unlocked"}, {raw: "0a", value: "locked"}, {raw: "08", value: "lock moving (under 1 s)"}]}
 # 1601 988A P: three 30 s bursts from 310 to 870 on 2026-12-25 at 13:43:17, 14:13:47 and 14:44:17 (30.5 min apart, charging, nothing switched). The 12 V converter output (1650 EE06) rose 5.4 A, about 75 W,
-# in the two with climate off and about 7 A in the third, and fell back each time. The same bursts are in drive logs of 2026-11-12 and 2026-11-15. No marked step moves it.
+# in the two with climate off and about 7 A in the third, and fell back each time. The same bursts are in drive logs of 2026-11-12 and 2026-11-15.
+# 2026-12-30 (watch-unattended-therm-141956.log, climate switched off on a drive, marked 14:20:21): 710 -> 310 in 1.3 s as E39D went 882 -> 0; later 310 -> 550 while 988D read 0 and back to
+# 310 after it, climate off throughout. One marked change, one way: P.
 - {id: pump_level_988a, module: "1601", did: "988A", name: "Probably a coolant pump speed (tenths of a percent; 310 at rest, 30 s bursts to 870)", type: u, confidence: P,
    examples: [{raw: "00000136", value: 310}, {raw: "00000366", value: 870}]}
 # 1023 key system. D965 and D976, key in range or not: watch-buttons-walkback.log (2026-12-26, about 1 s a pass, the owner walking to and from the locked car, no marks): both
