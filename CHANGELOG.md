@@ -3,6 +3,11 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-30 - Findings by subject instead of by date
+
+- `docs/findings.md`: each module section now says once what is known, by subject, instead of adding a dated bullet per session. It opens with "What it is", then one bullet per subject with each DID's meaning, grade, scale and the evidence for the grade, then Leads, Not found, Hazards, Bulletins and Extended diagnostic session where they exist. Where two statements disagreed, the newer one with better evidence stays, and the grades are those of `catalogue/signals.yaml`. Run-by-run detail that `DISCOVERIES.md` or a catalogue comment already holds was left out; the dated history is in `DISCOVERIES.md`. No grade changed and nothing new is claimed. The sections that are not about one module (fault codes, tyre pressure sensors by radio, Open questions) are unchanged.
+- `AGENTS.md`: a lead that is graded moves to the subject bullet it belongs to.
+
 ## 2026-12-30 - Module pages say what we know about each DID
 
 - `tool/p4doip/site/build.py`: each module page has one "Data items" table instead of two. The old list of DIDs that answered called leads and withheld readings "not decoded". Each row gives the DID, its length, what it is, a value where one may be shown, the unit and the status: Confirmed or Provisional for a signal, Known for a DID `catalogue/dids.yaml` names, Unconfirmed for a lead (or a note whose own words call it a lead), Not graded for a DID the project's notes mention. A row taken from a labelled Findings item keeps the label, and one that only says "as" another module gives that module's words with a link. The sentence above the table says that values which identify the car or show where it is are withheld. A lead or note that covers several DIDs in the same words has one row. "Read the lead" and "Read more" link to the Findings item about the DID; other rows link to the notes that name it. The DIDs nothing is known about follow in a folded list, with their lengths. The build fails if a DID that `privacy.py` keeps private has no text.

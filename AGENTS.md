@@ -86,9 +86,9 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
 - Pair two DIDs of a watch by pass (`./p4 pair`, `Watch.pairs`), not by looking up a one-second timestamp. A better fit from one more column is not evidence.
 - A grade change touches every record of the signal (owner 2026-12-21): when a lead enters the catalogue or a signal's grade
   changes, move or reword it in the same commit everywhere it is written: its `docs/findings.md` bullet leaves the module's
-  `**Leads**` list for the subject bullet it belongs to, or a `**Signals (<date>)**` line in a section not yet written by subject
-  (the site marks every Leads item Unconfirmed and lists it on Help wanted). A section written by subject (`1011`, `1601`) has no
-  dates in its labels and one current statement per thing; the dated history is in DISCOVERIES.md. Then the DISCOVERIES.md entry moves section. If it answers an item under "Open questions" in `docs/findings.md`, take
+  `**Leads**` list for the subject bullet it belongs to (the site marks every Leads item Unconfirmed and lists it on Help
+  wanted). Module sections are written by subject: no dates in their labels and one current statement per thing; the dated
+  history is in DISCOVERIES.md. Then the DISCOVERIES.md entry moves section. If it answers an item under "Open questions" in `docs/findings.md`, take
   the item out rather than noting the answer beside it (its result goes in the module's section; what is still open stays). Grep
   the DID across `docs/`, `DISCOVERIES.md` and `catalogue/` before committing.
   The site build fails when a Leads bullet's subject (after any `**Leads**:` label, before the first `: ` outside brackets in
