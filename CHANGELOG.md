@@ -3,6 +3,12 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-30 - Position and an odometer copy confirmed from the phone and the app
+
+- `docs/findings.md`, `DISCOVERIES.md`: `1011:FD50` holds the car's position (Confirmed) and height (Provisional). Values are never published.
+- `catalogue/signals.yaml`: `1201:D91B` odometer now Confirmed.
+- `catalogue/checks.yaml`: a standing check of `1201:D91B` against the app's odometer.
+
 ## 2026-12-30 - Telematics page lists its DIDs
 
 - `tool/p4doip/site/build.py`: the public page for `1011` now lists the DIDs that answered (code and length, never a value), like every other module page. Before, it gave the count only.

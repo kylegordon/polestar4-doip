@@ -14,7 +14,29 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 
 Two drives give six new Provisional speed readings: four wheel speeds on the brake system, one on the infotainment and one that shares a reply with the key system's lock state. More of the tyre sensors' own radio message is decoded, and two notes are corrected.
 
+**Now Confirmed**
+
+#### 1201 Infotainment (IHU)
+- `1201:D91B`: odometer in steps of 4 km on drives
+  - Within 4 km of the app's odometer in 36 of 37 pairs on seven days, 5 km in the other.
+  - Seven rises, and it held while parked.
+
+**New Confirmed**
+
+#### 1011 Telematics (TEM)
+- `1011:FD50` bytes 0-7: the car's position, longitude then latitude
+  - Two signed 32-bit values, degrees x 3,600,000. Values are not published.
+  - Left the same area as the owner's phone on three drives and came back into it on three, within four minutes each time.
+  - The same at a second area about 12 km away, once in and once out, within ten minutes.
+  - Rest of the reply: bytes 8-9 are the height (Provisional).
+
 **New Provisional**
+
+#### 1011 Telematics (TEM)
+- `1011:FD50` bytes 8-9: height above sea level, whole metres
+  - A few metres from the phone's height at one place, after allowing for the phone's different zero.
+  - 30 places passed on two or more days: median difference 2 m.
+  - Rest of the reply: bytes 0-7 are the position (Confirmed).
 
 #### 1023 Key system control module (BNCM)
 - `1023:D960` byte 1 (low half) to byte 3: vehicle speed, 20 bits, 9/20480 km/h per count

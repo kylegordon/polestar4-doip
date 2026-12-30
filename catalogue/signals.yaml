@@ -398,8 +398,9 @@
 # DD01 in all 76 snapshots. Findings: it sits next to the day counter DA1F.
 - {id: odometer_da1e, module: "1201", did: "DA1E", name: "Odometer, second copy next to the day counter", type: u, unit: " km", confidence: C,
    examples: [{raw: "00004b6a", value: 19306}]}
-# D91B (P, 2026-12-28): equal to DD01 in 73 of 76 snapshots, 3 or 4 km behind in the other three. 34 of its 42 steps in watch logs were 4 km, the others 1 to 3. From the logs only.
-- {id: odometer_d91b, module: "1201", did: "D91B", name: "Odometer, moving in steps of 4 km on a drive", type: u, unit: " km", confidence: P,
+# D91B (P, 2026-12-28): equal to DD01 in 73 of 76 snapshots, 3 or 4 km behind in the other three. 34 of its 42 steps in watch logs were 4 km, the others 1 to 3.
+# C (2026-12-30): within 4 km of the app's odometer (Home Assistant history) in 36 of 37 pairs on seven days, 5 km in the other, with seven rises, and held while parked.
+- {id: odometer_d91b, module: "1201", did: "D91B", name: "Odometer, moving in steps of 4 km on a drive", type: u, unit: " km", confidence: C,
    examples: [{raw: "00004b6a", value: 19306}]}
 - {id: pack_current, module: "1635", did: "4802", name: HV pack current (+ = discharge), type: u, scale: 0.1, add: -1638.4, unit: " A", confidence: C,
    examples: [{raw: "4000", value: 0}]}
