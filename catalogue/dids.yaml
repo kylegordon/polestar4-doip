@@ -77,7 +77,7 @@
 - {did: "DD01", module: "1635", name: "a different counter, which rises while parked", basis: known, note: "docs/findings.md, Common to every module and section 1635"}
 - {did: "DD02", module: "1213", name: "no reading on this module (always zeros)", basis: known, note: "zeros in 46 of 46 records, checked 2026-12-30; docs/findings.md, Common to every module"}
 - {did: "DD02", module: "1615", name: "no reading on this module (filler in all but one read)", basis: known, note: "ff in 31 of 32 records, checked 2026-12-30; docs/findings.md, Common to every module"}
-- {did: "FD50", module: "1011", name: "the car's position", private: position, note: "privacy.PRIVATE_KEYS; docs/findings.md section 1011"}
+- {did: "FD50", module: "1011", name: "the car's position", private: position, basis: known, note: "privacy.PRIVATE_KEYS; docs/findings.md section 1011, Position (2026-12-30): bytes 0-7 crossed the same boundaries as the owner's phone, three drives each way (C)"}
 - {did: "281F", module: "1A01", name: "the four tyre pressure sensor IDs", private: identity, basis: known, note: "privacy.PRIVATE_KEYS; docs/findings.md section 1A01, Tyre sensor IDs: received by radio from this car's wheels"}
 - {did: "EFE8", module: "1601,1691", name: "a record holding the VIN and a copy of its first seven characters", private: identity, note: privacy.PRIVATE_KEYS}
 - {did: "F802", module: "1601,1691", name: "the VIN", private: identity, note: privacy.PRIVATE_KEYS}
