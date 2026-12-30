@@ -130,22 +130,23 @@ What has been learned about one car, module by module, including leads that are 
 - **What it is**: label guess (DVR). A used control box with its part number has the same supplier code, 210518, as the camera labelled DVR CAMERA ([siblings](siblings.md#part-numbers-matched-to-used-parts)). 52 DIDs.
 - **Extended diagnostic session**: all of 0000-FFFF read there, parked, on 2026-12-27; the same 51 DIDs answer as in the default session, none only there. Fault codes unchanged.
 
-## 1316 Unknown (left of a pair)
+## 1316 Perhaps cabin occupant detection (left of a pair)
 
-- **What it is**: unknown. Same hardware and delivery part numbers as `1317` but different software parts (`F1AE` part numbers ending `39` rev D vs `37` rev C), serials 7 apart (a few other part-number DIDs differ), same 36 DIDs. Sits next to the front radar in the driver-assistance address range. Guesses: a left/right sensor pair (the manual certifies only one radar), or an in-cabin radar.
+- **What it is**: perhaps an in-cabin radar that detects people left in the car, from its housing and from what `D901` does after a lock; not shown. Same hardware and delivery part numbers as `1317` but different software parts (`F1AE` part numbers ending `39` rev D vs `37` rev C), serials 7 apart (a few other part-number DIDs differ), same 36 DIDs. Sits next to the front radar in the driver-assistance address range. The manual certifies only one radar, the front one.
 - **Used part**: a used part with the same hardware and delivery part numbers is a Polestar-branded box with CE, RCM and FCC marks but no FCC ID; its housing matches another Polestar unit whose maker sells that model as an in-cabin radar ([siblings](siblings.md)). It has no wire antenna: the wire in the photo is the dismantler's tag (corrected 2026-12-27). It does not match the key system's UWB anchors in their FCC filing (white Marquardt box, antenna on the board). A dismantler lists it as an electric tailgate control unit, but the tailgate controller here is `1A15`.
 - **12 V supply**: `D112` (`srs_supply_v`, x 0.08 V, P) is the module supply voltage, as on `1C01`.
+- **After locking**: `D901` (`after_lock_state`, P) is `01` with the car on, goes to `03` as the car locks, and to `00` 27 to 39 s later (18 times on 13 days, each as the power mode went to `01`; the end seen 13 times; the five inside the app's history were locks). Once, on 2026-11-12, the power mode went to `01` and `D901` stayed `01`; whether the car was locked then is not recorded. `1317:D901` stays `00`. Per the Polestar 4 manual ([Occupant detection](https://www.polestar.com/au/manual/polestar-4/2025/article/47d2c97fd33effd3c0a8cc3718c999b7-4985cb57281c21b6c0a8b09509d313fe-8664b2fa77a7e089c0a8296870d1a409/)) the car monitors its interior by default, and the alarm sounds if it detects people or pets after it is locked, unless the climate is set to stay active or animal mode is on. The timing fits that check; that this module does it is not shown.
 - **Leads**:
   - very few live values (fewer than `1317`). `2000`-`2D2B` is empty.
 - **Extended diagnostic session**: all of 0000-FFFF read there, parked, on 2026-12-27; 34 DIDs answer, none only there. 338 reads went unanswered; only `F1AE` of those answers in the default session. Fault codes unchanged.
 
-## 1317 Unknown (right of a pair)
+## 1317 Perhaps cabin occupant detection (right of a pair)
 
 - **What it is**: pair of `1316` (see above). 36 DIDs.
 - **12 V supply**: `D112` (`srs_supply_v`, x 0.08 V, P) is the module supply voltage, as on `1316`.
 - **Leads**:
   - `D237` (on both `1316` and `1317`) is a 10-entry log of 5-byte records: a type byte, then the `DD00` clock little-endian. Types `05` and `06` come every 305 s, 5 s apart, all day: a heartbeat, not sensor events (2026-11-16, 366 and 333 entries decoded). Types `07`, `02`, `04` cluster at stops and wake-ups: power-state changes. So its changes on drives say nothing about traffic.
-  - `D005` and `E103` also change.
+- **Do not change**: `D005` and `E103` read all zeros in every reading, on `1316` too.
 - **Not found**: distance values. A move-closer-to-a-wall test on 2026-11-13 showed none on either side.
 - **Extended diagnostic session**: all of 0000-FFFF read there, parked, on 2026-12-27; 35 DIDs answer, none only there. 371 reads went unanswered; none of those answers in the default session. Fault codes unchanged.
 
@@ -649,9 +650,10 @@ What has been learned about one car, module by module, including leads that are 
 - **What it is**: the interior lighting module. Confirmed 2026-12-27: the label on a used unit carries its part number and the name ILCM ([siblings](siblings.md#part-numbers-matched-to-used-parts)). 30 DIDs.
 - **Extended diagnostic session** (parked): read twice. On 2026-12-26, default ranges only (8,191 DIDs): the same 29 DIDs answer as in the default session, none only there. 27 of its 28 supported fault codes read status 40 (test not completed) before, 00 on leaving the session and 40 again 6 seconds later; none failed or confirmed. Taken off the list for that session. On 2026-12-29, all of 0000-FFFF: 29 DIDs answer, none only there, and again 27 of its 28 fault codes went from status 40 to 00; none failed.
 
-## 1B61 Unknown
+## 1B61 Perhaps the 12 V battery sensor
 
-- **What it is**: unknown. First seen on 2026-11-22; it does not answer the broadcast address.
+- **What it is**: perhaps the sensor on the 12 V battery's negative cable: its delivery part number, 6608100879, is sold as that cable from a Volvo EX30 ([siblings](siblings.md)). Not shown on this car. First seen on 2026-11-22; it does not answer the broadcast address.
+- **Readings**: of its 16 `D9xx` DIDs only `D90F` changes, between `00`, `01` and `02`, sometimes within 20 s, with nothing found that it follows. No voltage or current.
 - **Extended diagnostic session** (2026-12-29, parked): all of 0000-FFFF read there; 28 DIDs answer, none only there. It gives no fault code list; the DIDs read before and after were the same.
 
 ## 1BB3 Left headlamp

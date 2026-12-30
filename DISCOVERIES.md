@@ -12,7 +12,7 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 
 ## 2026.12.28.2 - Speed on three more modules; tyre sensor status bytes
 
-Two drives give six new Provisional speed readings: four wheel speeds on the brake system, one on the infotainment and one that shares a reply with the key system's lock state. Fifteen modules turn out to carry a 12 V supply reading of their own. More of the tyre sensors' own radio message is decoded, and two notes are corrected.
+Two drives give six new Provisional speed readings: four wheel speeds on the brake system, one on the infotainment and one that shares a reply with the key system's lock state. Fifteen modules turn out to carry a 12 V supply reading of their own. One of the two unidentified modules beside the front radar runs through a state of about half a minute after every lock. More of the tyre sensors' own radio message is decoded, and some notes are corrected.
 
 **Now Confirmed**
 
@@ -61,6 +61,14 @@ Two drives give six new Provisional speed readings: four wheel speeds on the bra
   - 1,132 changes in seven logs, 0 to 117 km/h, r 0.9996 against the confirmed vehicle speed.
   - Reads 1 km/h above it below 20 km/h, and 4 above it at 100 km/h.
   - 24 rises and 28 falls of 5 km/h or more. 0 in 74 parked snapshots.
+
+#### 1316 Perhaps cabin occupant detection, left (?)
+- `1316:D901`: state after locking
+  - Car on to a state of its own 18 times on 13 days, each within 1 s of the module's power mode reading locked; at rest 27 to 39 s later, median 31 (13 seen).
+  - The five inside the app's history: within 2 s of the app's lock.
+  - Once the power mode went to locked and this reading did not change; no lock was recorded then.
+  - Per the Polestar 4 manual, the car sounds the alarm if it detects people or pets inside after locking.
+  - The same reading on its pair stays at rest throughout.
 
 #### 1614 Suspension (SUM)
 - `1614:D905`: 12 V supply at the module
@@ -215,6 +223,11 @@ Two drives give six new Provisional speed readings: four wheel speeds on the bra
 
 **Leads**
 
+#### 1316, 1317 Perhaps cabin occupant detection (?)
+- What the pair is: perhaps in-cabin radars that detect people left in the car
+  - A used part with the same part numbers has the housing of a unit whose maker sells it as an in-cabin radar.
+  - One of the two changes state for about 30 s after the car locks.
+
 #### 1344 Front radar (FLR4)
 - Missed answers to single reads
   - 1,450 in 109 of 116 logs; the next module has 129. Its watched readings were never all without an answer at once.
@@ -223,6 +236,11 @@ Two drives give six new Provisional speed readings: four wheel speeds on the bra
 #### 1637 Rear inverter / e-machine (IEM)
 - `1637:EEB6`: falls as the rear motor speeds up
   - About 716 at 3,000 rpm, 628 at 7,000 and 561 at 10,000: r -0.97 over 338 readings on four days.
+
+#### 1B61 Perhaps the 12 V battery sensor (?)
+- What the module is: perhaps the sensor on the 12 V battery's negative cable
+  - Its delivery part number is sold as that cable from a Volvo EX30.
+  - One of its 16 readings changed in 39 snapshots, between three states. None holds a voltage or a current.
 
 **Not found**
 

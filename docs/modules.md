@@ -16,7 +16,7 @@ All 45 modules that answer on this car, with the answering DIDs listed in `did-m
 | `1251` | Head-up display | guess; answers physical addressing only, not `1FFF` |
 | `1301` | Mobileye SuperVision ECU | firmware string names `P417_EU` and `GAS52`; 7 camera entries (`D921`–`D927`) with 4 type codes |
 | `1314` | Dash camera | guess; same supplier code as the part labelled DVR CAMERA ([siblings](siblings.md)) |
-| `1316` / `1317` | Unknown left/right pair | same hardware and delivery parts, different software parts, serials 7 apart, same DID set, very few live values (`D237` is a heartbeat log); perhaps in-cabin radars: a used part with the same part numbers shares its housing with one ([siblings](siblings.md)) |
+| `1316` / `1317` | Perhaps cabin occupant detection (left and right) | same hardware and delivery parts, different software parts, serials 7 apart, same DID set. A used part with the same part numbers shares its housing with an in-cabin radar ([siblings](siblings.md)); `1316:D901` goes through a state of about 30 s after the car locks, when the manual says the car checks for people inside. `D237` is a heartbeat log |
 | `1344` | Front radar (Bosch F5CP12) | part numbers: a used unit's label carries this module's core and delivery part numbers and F5CP12, the one radar the manual certifies ([siblings](siblings.md)) |
 | `1601` | Vehicle dynamics / parking brake | EPB signals |
 | `1614` | Suspension | suspension feel `D90F` (C), yaw rate `D92D` (C) |
@@ -40,7 +40,7 @@ All 45 modules that answer on this car, with the answering DIDs listed in `did-m
 | `1A21` / `1A22` | Rear doors | windows, locks (`4056`) |
 | `1A27` / `1A28` / `1A29` | Seats: driver / passenger / rear | seat heating on all three (`983E`, `FD03`); slide on `1A28`, backrest recline on `1A29` |
 | `1A30` | Interior lighting | guess |
-| `1B61` | Unknown | 29 DIDs, its own part numbers, `F120` holds a part number, `31345452 AA` (published as `14TR AA` until 2026-12-15: the same bytes read as text); first seen after the 4.3.0 update |
+| `1B61` | Perhaps the 12 V battery sensor | its delivery part number is sold as a negative battery cable ([siblings](siblings.md)); no reading here has shown a voltage or current; 29 DIDs, its own part numbers, `F120` holds a part number, `31345452 AA` (published as `14TR AA` until 2026-12-15: the same bytes read as text); first seen after the 4.3.0 update |
 | `1BB3` / `1BB4` | Headlamps L/R | matrix segments |
 | `1C01` | Airbags | confirmed |
 

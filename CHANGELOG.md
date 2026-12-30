@@ -3,6 +3,12 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-30 - A reading that follows each lock on 1316
+
+- `catalogue/signals.yaml`, `catalogue/modules.yaml`, `docs/findings.md`, `docs/siblings.md`, `DISCOVERIES.md`: `after_lock_state` (`1316:D901`, P), with the manual's occupant detection cited. `1316`/`1317` `D005` and `E103` do not change; the note that they do is removed.
+- `catalogue/modules.yaml`, `catalogue/hardware.yaml`, `docs/modules.md`: likely roles, not confirmed, for `1316`/`1317` (cabin occupant detection) and `1B61` (12 V battery sensor, from a used-part listing).
+- `scripts/prompts/cabincheck.steps`: spoken steps for locking with animal mode, camping mode and reduced alarm.
+
 ## 2026-12-30 - The charge inlet reading is not a voltage
 
 - `catalogue/signals.yaml`, `docs/findings.md`, `DISCOVERIES.md`: `1650:EE12` compared with the inlet voltage over all AC charges; still Provisional. `1A01:4123` is no reading: it repeats bytes of other replies, so its odometer lead is withdrawn.

@@ -50,7 +50,7 @@ labels and used by sellers; `F1AB` is the 10-digit number beside it.
 | `1701` | 6608201462 / 80020942 | [master cylinder](https://www.partan.eu/en/catalogue/polestar-80020942-p6608201462-4-2025-brake-master-cylinder_280541/) with motor and electronics, label ending IBC | main brake unit |
 | `1A30` | 6608160771 / 80018947 | [label](https://www.partan.eu/en/catalogue/polestar-80018947-p6608160771-4-2025-control-unit_280270/) reads ILCM | interior lighting |
 
-No listing was found for `1213`, `1301` or `1B61`.
+No listing was found for `1213` or `1301`. The one for `1B61` is below.
 
 ### `1675`: a second brake unit, and a Bosch sensor part
 
@@ -72,7 +72,19 @@ Its housing (size, plug, mounting tab and clips) looks the same as [another Pole
 model STA60-4. WHST sells that model as a [60 GHz in-cabin radar](https://en.whst.com/products_details/1330098408903036928.html) that detects people left in the car. The part numbers
 and supplier codes differ, so this is a hint, not an identification.
 
+Two more things fit a cabin sensor. Per the Polestar 4 manual ([Occupant detection](https://www.polestar.com/au/manual/polestar-4/2025/article/47d2c97fd33effd3c0a8cc3718c999b7-4985cb57281c21b6c0a8b09509d313fe-8664b2fa77a7e089c0a8296870d1a409/)), "If it detects that passengers or pets
+are still in the car after you've locked it, the car alarm will sound." And `1316:D901` goes into a state of its own for about 30 s after the car locks.
+The interior motion sensor that Polestar replaces for false alarms is part 80040481 (per bulletin [TJ 37485](https://static.nhtsa.gov/odi/tsbs/2026/MC-11031082-0001.pdf)); neither module reports that number.
+
 **Correction (2026-12-27)**: this page said the unit has a wire antenna. The wire in the photo is the dismantler's tag.
+
+### `1B61`: perhaps the 12 V battery sensor
+
+A dismantler's [list of used Volvo EX30 parts](https://rrr.lt/en/cars-list/volvo/ex30-2024/devices-switches-electronic-system/installation-wiring-harness) has a negative earth cable for the battery, from a 2024 car, under
+6608100879: the delivery part number of `1B61`. Read through a search engine only, as the site refuses automated visits; no photo or label seen.
+A cable that answers diagnostics must carry electronics, and a battery sensor is the usual kind there. The service number 80011944 was not found.
+
+On this car nothing confirms it: of the 16 `D9xx` readings in 39 snapshots only `D90F` ever changed, between `00`, `01` and `02`. None holds a voltage or a current.
 
 ### `1344`: the Bosch front radar
 

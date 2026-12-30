@@ -1734,3 +1734,9 @@
    examples: [{raw: "3d", value: 61}]}
 - {id: vehicle_speed_1344, module: "1344", did: "FD05", name: "Vehicle speed, front radar copy", type: u, scale: 0.0140625, unit: " km/h", confidence: P,
    examples: [{raw: "1110", value: 61.425}, {raw: "0000", value: 0}]}
+# 1316 D901, all logs to 2026-12-30 (local analysis of 180 watch logs and 39 snapshots): 01 -> 03 18 times on 13 days, 2026-11-23 to 2026-12-24, each within 1 s of 1316 DD0A
+# going to 01 (locked) in the log; the five inside the app's history came within 2 s of its lock. Back to 00 after 27 to 39 s (13 seen, median 31; the other five logs ended first).
+# Never 03 at any other time. 01 in every reading with the car on, 00 in all 19 snapshots with DD0A at locked. Once, 2026-11-12 22:10, DD0A went to 01 and D901 stayed 01 for 3 min of reads (no lock recorded). 00 -> 01 seen once. 1317 D901 is 00 in every read.
+# P: no marked lock has been read, and 00 -> 01 has one pass.
+- {id: after_lock_state, module: "1316", did: "D901", name: "State after locking", values: {"00": "at rest (locked, or not used since)", "01": "car on, or on since it was last locked", "03": "the first half minute or so after locking"}, confidence: P,
+   examples: [{raw: "03", value: "the first half minute or so after locking"}, {raw: "00", value: "at rest (locked, or not used since)"}]}

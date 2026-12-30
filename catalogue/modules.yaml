@@ -16,8 +16,8 @@
 - {addr: "1251", label: HUD, role: head-up display, status: unverified, note: answers a physical address scan but not the 1FFF broadcast}
 - {addr: "1301", label: ADCU3, role: Mobileye SuperVision driver assistance (never read EE13 or EE14), status: unverified}
 - {addr: "1314", label: DVR 12V, role: dash camera recorder, status: unverified}
-- {addr: "1316", label: "?", role: "?", status: unknown, note: "pair with 1317 (same HW 6608445312 and delivery part, different software parts, serials 7 apart); lead: an in-cabin radar, since the part has the same housing as a Polestar unit whose maker sells it as one (docs/siblings.md); D237 is a heartbeat log"}
-- {addr: "1317", label: "?", role: "?", status: unknown, note: "pair with 1316; the part is a Polestar-branded unit with CE, RCM and FCC marks (docs/siblings.md)"}
+- {addr: "1316", label: "?", role: "perhaps cabin occupant detection (in-cabin radar), left of a pair", status: unknown, note: "pair with 1317 (same HW 6608445312 and delivery part, different software parts, serials 7 apart); the part has the same housing as a Polestar unit whose maker sells it as one (docs/siblings.md), and D901 runs through a state of about 30 s after the car locks, when the manual says the car checks for people inside; D237 is a heartbeat log"}
+- {addr: "1317", label: "?", role: "perhaps cabin occupant detection (in-cabin radar), right of a pair", status: unknown, note: "pair with 1316, but its D901 stays 00 when that of 1316 changes after a lock; the part is a Polestar-branded unit with CE, RCM and FCC marks (docs/siblings.md)"}
 - {addr: "1344", label: FLR4, role: "front radar, Bosch F5CP12: the label on a used Polestar 4 unit carries this module's core and delivery part numbers and the model number F5CP12, the one radar the manual certifies (front centre)", status: confirmed}
 - {addr: "1601", label: VDDM, role: vehicle dynamics / parking brake, status: confirmed}
 - {addr: "1614", label: SUM, role: suspension (chassis mode D90F), status: confirmed}
@@ -45,7 +45,7 @@
 - {addr: "1A28", label: SMP, role: passenger seat, status: confirmed}
 - {addr: "1A29", label: SMB, role: "rear seats (heating, recline)", status: confirmed}
 - {addr: "1A30", label: ILCM, role: "interior lighting: the label on a used unit carries this module's delivery part number and the name ILCM", status: confirmed}
-- {addr: "1B61", label: "?", role: "?", status: unknown, note: "first seen 2026-11-22 after the 4.3.0 install (does not answer the 1FFF broadcast, so it may have been there before); 29 DIDs, its own part numbers; F120 has the layout every other module uses for a part number (four bytes of digits, a space, AA): 31345452 AA (the four bytes read as text spell 14TR, as published before 2026-12-15); D904 holds a number in the A2C form Continental uses, A2C7705430700, so perhaps a Continental unit"}
+- {addr: "1B61", label: "?", role: "perhaps the 12 V battery sensor on the negative cable", status: unknown, note: "a used part with this module's delivery part number is sold as a negative battery cable from a Volvo EX30 (docs/siblings.md); no DID here has shown a voltage or current; first seen 2026-11-22 after the 4.3.0 install (does not answer the 1FFF broadcast, so it may have been there before); 29 DIDs, its own part numbers; F120 has the layout every other module uses for a part number (four bytes of digits, a space, AA): 31345452 AA (the four bytes read as text spell 14TR, as published before 2026-12-15); D904 holds a number in the A2C form Continental uses, A2C7705430700, so perhaps a Continental unit"}
 - {addr: "1BB3", label: HCML, role: left headlamp, status: confirmed}
 - {addr: "1BB4", label: HCMR, role: right headlamp, status: confirmed}
 - {addr: "1C01", label: SRS, role: airbags, status: confirmed}
