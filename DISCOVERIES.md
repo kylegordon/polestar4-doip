@@ -209,6 +209,10 @@ Two drives give six new Provisional speed readings: four wheel speeds on the bra
 - The wiper button is on the lighting stalk, not the gear stalk as the notes implied.
   - Single wipe and washer presses changed nothing on the gear stalk module. The wiper setting and washer request are on the central electronic module.
 
+#### 1A01 Central electronics (CEM)
+- `1A01:4123` is not the odometer when last parked
+  - It answers with bytes left over from other replies: in 65 values from watches the first two bytes were the reply just before it in 60, and the rest was the last long reply in 54.
+
 **Leads**
 
 #### 1344 Front radar (FLR4)

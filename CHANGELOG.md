@@ -5,7 +5,7 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 
 ## 2026-12-30 - The charge inlet reading is not a voltage
 
-- `catalogue/signals.yaml`, `docs/findings.md`, `DISCOVERIES.md`: `1650:EE12` compared with the inlet voltage over all AC charges; still Provisional.
+- `catalogue/signals.yaml`, `docs/findings.md`, `DISCOVERIES.md`: `1650:EE12` compared with the inlet voltage over all AC charges; still Provisional. `1A01:4123` is no reading: it repeats bytes of other replies, so its odometer lead is withdrawn.
 
 ## 2026-12-30 - Findings by subject instead of by date
 
