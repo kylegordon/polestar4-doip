@@ -59,7 +59,7 @@ Two drives give six new Provisional speed readings: four wheel speeds on the bra
   - Fault code lists of both seats the same before and after.
   - Tried on these two modules only.
 
-- Extended diagnostic session, 36 modules read across 0000-FFFF, parked
+- Extended diagnostic session, 37 modules read across 0000-FFFF, parked
   - 11 codes on five modules answer only there, listed below. Asked again in the default session, all 11 were refused as before.
   - 155 more codes on 12 modules change from "out of range" to "security access denied": they exist, but the module wants security access before it will answer.
   - On the gateway, five codes that answer in the default session are refused there: `1001:D08B`, `1001:D08C`, `1001:D08F`, `1001:D091`, `1001:D092`.
@@ -78,7 +78,8 @@ Two drives give six new Provisional speed readings: four wheel speeds on the bra
   - Two codes that answer in the default session are refused there: `1201:FEF9` and `1201:FEFC`.
 
 #### 1650 Charger and charge inlet (CDD)
-- Extended diagnostic session: entered once, nothing read
+- Extra readings in the extended diagnostic session: none.
+  - All of 0000-FFFF read there: the same 102 codes answer as in the default session.
   - It reports the change of session late, both ways. Fault code list the same before and after.
 
 #### 1675 Second brake unit (?)

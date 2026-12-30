@@ -3,6 +3,10 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-30 - Charger read in the extended session
+
+- `docs/findings.md`, `DISCOVERIES.md`: the result for `1650`, read in full with the scan change below.
+
 ## 2026-12-29 - Extended session scan waits for a slow module
 
 - `./p4 xscan` waits up to 5 s for a module that has accepted a change of session but still reads the old one, on the way in and out. Before, it gave up at the first look, as on `1650` on 2026-12-28. What it sends is otherwise the same: `10 03` and `10 01` once each, with more reads of `F186` in between.
