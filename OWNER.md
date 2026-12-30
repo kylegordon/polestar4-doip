@@ -203,6 +203,9 @@ When they do apply, they replace the contributor rules. The shared rules in `AGE
 - Working habits (gathered 2026-12-29 from the owner's corrections; rules already above are not repeated):
   - Check, do not flag: if a value, log line or fact can be checked with what is at hand, check it before replying. Only what needs the car, the
     owner or access you lack stays open, and say which. The same goes for the facts behind a decision put to the owner.
+  - "We have no known X" is a search order, not an answer (owner 2026-12-30, any subject and any module in the repo): before saying it, search everywhere: every byte of
+    `runs/` (paged replies page by page, with known values as controls), the catalogue and docs, the name catalogues and notes under `local/`, other owners'
+    submissions, and the web. Then report what was found, or what was searched and what was not (`1C01:EE0B` was found this way the same day).
   - Approval for a car-facing first is by risk, not by code: show the bytes sent, to which module, how many, and every possible result, then ask. Never ask the
     owner to read code. Each new kind of request needs its own yes.
   - Nothing is barred as a precaution, only when shown to be dangerous or unreliable. Modules on a gated or approval list still need the owner's word.

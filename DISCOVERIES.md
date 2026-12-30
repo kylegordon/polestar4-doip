@@ -124,6 +124,11 @@ Two drives give six new Provisional speed readings: four wheel speeds on the bra
 - `1BB4:4357`: 12 V supply at the module
   - Against the module's other supply reading: two readings, within 0.3 V in 35 snapshots on 13 days.
 
+#### 1C01 Airbags (SRS)
+- `1C01:EE0B`: seconds the module has been awake, in total
+  - 7,021 counts in 7,021 s in a watch log.
+  - No fall in 45 snapshots, and less gained than the time passed over every gap longer than 2 h.
+
 **Stronger, still Provisional**
 
 #### 1301 Mobileye SuperVision ECU (ADCU3)
@@ -250,6 +255,11 @@ Two drives give six new Provisional speed readings: four wheel speeds on the bra
 - What the module is: perhaps the sensor on the 12 V battery's negative cable
   - Its delivery part number is sold as that cable from a Volvo EX30.
   - One of its 16 readings changed in 39 snapshots, between three states. None holds a voltage or a current.
+
+#### 1BB3, 1BB4 Headlamps (HCML, HCMR)
+- `1BB3:43A8`, `1BB4:43A8`: perhaps running times, in seconds
+  - Several 4-byte counters in each reply rise by one a second in the watch logs (bytes 29-32: 56 of 72 pairs of readings on the left, 54 of 70 on the right).
+  - Four of them, checked on the left, never fell in 35 snapshots and stood still in several while the car was awake.
 
 **Not found**
 

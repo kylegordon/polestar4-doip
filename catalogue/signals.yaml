@@ -998,6 +998,10 @@
 # between them, and never fell in 27 snapshots. From the logs only: C needs two marked sleeps with a reading before and after each.
 - {id: awake_seconds_sas, module: "1672", did: "301F", name: "Seconds the module has been awake, in total", type: u, unit: " s", confidence: P,
    examples: [{raw: "002324da", value: 2303194}]}
+# 1C01 EE0B (P, 2026-12-30): 7,021 counts in 7,021 s in the watch of 2026-12-25; in 45 snapshots it never fell, never gained more than the time passed, and gained
+# less over every gap longer than 2 h. From the logs only: C needs two marked sleeps with a reading before and after each.
+- {id: awake_seconds_srs, module: "1C01", did: "EE0B", name: "Seconds the module has been awake, in total", type: u, unit: " s", confidence: P,
+   examples: [{raw: "001df2be", value: 1962686}]}
 # 1A01 41CF (P, 2026-12-28): 0 in all 28 readings in power mode 0d, and counting once a second in 01 and 02 (154 readings) up to 65535, where it stays (15 readings).
 # From the logs only: C needs two marked changes out of mode 0d with it polled.
 - {id: seconds_since_mode_0d, module: "1A01", did: "41CF", name: "Seconds since the car left power mode 0d (0 while in it, stops at 65535)", type: u, unit: " s", confidence: P,
