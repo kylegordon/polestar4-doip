@@ -65,7 +65,6 @@ RAW_DATA = (("catalogue/signals.yaml", "every signal with its encoding, scaling 
 
 COVERAGE_COLUMNS = ["module", "dids_tried", "dids_answering", "refused"]  # counts only; see `p4 didmap`
 DID_MAP_COLUMNS = ["module", "did", "status", "length_bytes", "nrc"]  # never a value; see `p4 didmap`
-NO_DID_TABLE = {"1011"}  # telematics (SIM, modem, position): its page gives the count only (docs/site-design.md)
 STATUS = {"confirmed": "Yes, on this car, by its behaviour or its part numbers.",
           "unverified": "Not confirmed on this car: the name or role is the usual one for this address on related cars.",
           "unknown": "Not yet."}
@@ -503,9 +502,7 @@ The numbers are counts only; they are regenerated from the project's scan record
                          'fault codes; those are not repeated here.</p>')
 
             parts.append("<h2>Data items that answered</h2>")
-            if addr in NO_DID_TABLE:
-                parts.append("<p>Not listed for this module: it holds SIM, modem and position data.</p>")
-            elif not dids:
+            if not dids:
                 parts.append("<p>None recorded.</p>")
             else:
                 by_did: dict[str, list[str]] = {}

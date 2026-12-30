@@ -79,7 +79,7 @@ def test_module_page_lists_its_signals_hazards_and_dids(site):
             assert (item in text) == ("%04X" % h.module == addr), (addr, h.did)
         table = text.split("<h2>Data items that answered</h2>")[1]
         got = re.findall(r'<td data-label="DID"><code>([0-9A-F]{4})</code>', table)
-        assert got == ([] if addr == "1011" else sorted(d for a, d in answered if a == addr)), addr
+        assert got == sorted(d for a, d in answered if a == addr), addr
         cells = re.findall(r'<code>([0-9A-F]{4})</code></td>\n<td data-label="Bytes">(\d+)</td>\n<td data-label="Decoded as">(.*?)</td></tr>', table)
         assert len(cells) == len(got)
         for did, length, cell in cells:
@@ -140,8 +140,20 @@ def test_a_module_section_at_the_wrong_level_fails_the_build(tmp_path, marks):
         findings_tree(tmp_path, "\n### 2026 drives\n\n- y\n\n%s 1691 Copy\n\n- x\n" % marks)
 
 
-def test_telematics_page_lists_no_data_items(site):
-    assert "Not listed for this module" in page(site, "module-1011.html")
+def test_telematics_page_lists_codes_and_lengths_only(site):
+    table = page(site, "module-1011.html").split("<h2>Data items that answered</h2>")[1]
+    assert "Values are never shown here" in table
+    with open(os.path.join(REPO, "docs", "did-map.csv")) as f:
+        want = [(x[1], x[3]) for x in (line.strip().split(",") for line in f) if x[0] == "1011" and x[2] == "ok"]
+    assert "<th>DID</th><th>Bytes</th><th>Decoded as</th></tr>" in table
+    rows = re.findall(r'<tr><td data-label="DID"><code>(\w{4})</code></td>\n<td data-label="Bytes">(\d+)</td>\n<td data-label="Decoded as">(.*?)</td></tr>', table)
+    assert want and [r[:2] for r in rows] == want and table.count("<td") == 3 * len(want)
+    names: dict[str, list[str]] = {}
+    for sig in decode.load(os.path.join(REPO, "catalogue", "signals.yaml")):
+        if "1011" in [a.strip().upper() for a in sig["module"].split(",")] and not sig.get("other_car"):
+            names.setdefault(str(sig["did"]).upper(), []).append("%s %s" % (site_build.t(site_build.Site.signal_name(sig)), site_build.badge(sig["confidence"])))
+    for did, _, cell in rows:
+        assert sorted(cell.split(";<br>")) == sorted(names.get(did, ['<span class="mut">not decoded</span>'])), did
 
 
 def test_module_page_carries_its_findings_section(site):
