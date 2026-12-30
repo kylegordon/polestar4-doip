@@ -193,6 +193,8 @@ When they do apply, they replace the contributor rules. The shared rules in `AGE
 - Reporting: state C signals and confirmed modules as fact; hedge only P items and leads. Before saying what the
   project has or has not found, search by meaning across `catalogue/`, `docs/findings.md`, `DISCOVERIES.md`, `NEXT.md`
   and `local/analysis/`. Keep to the data; no wording or labelling suggestions unless asked.
+- Blocked web pages (owner 2026-12-30): when a page worth reading refuses the fetch tool, render it in a headless browser (in Docker, returning only the
+  text needed) or read it through the owner's Chrome, whichever costs fewer tokens. Do not report it as unreadable before trying.
 - Scan before testing: before a hands-on test for a feature, check that every candidate module has had its
   full 0000-FFFF scan (`docs/coverage.csv`) and look the feature up in the name catalogues under `local/`
   (if present; leads only, see Evidence). If a module's full scan is missing, scan it first (gated modules in Park only). The 2026-11-20 airbag module
