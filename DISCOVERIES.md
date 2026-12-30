@@ -12,7 +12,7 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 
 ## 2026.12.28.2 - Speed on three more modules; tyre sensor status bytes
 
-Two drives give six new Provisional speed readings: four wheel speeds on the brake system, one on the infotainment and one that shares a reply with the key system's lock state. More of the tyre sensors' own radio message is decoded, and two notes are corrected.
+Two drives give six new Provisional speed readings: four wheel speeds on the brake system, one on the infotainment and one that shares a reply with the key system's lock state. Fifteen modules turn out to carry a 12 V supply reading of their own. More of the tyre sensors' own radio message is decoded, and two notes are corrected.
 
 **Now Confirmed**
 
@@ -32,13 +32,25 @@ Two drives give six new Provisional speed readings: four wheel speeds on the bra
 
 **New Provisional**
 
+#### 1001 Gateway (VGM)
+- `1001:D111`: 12 V supply at the module
+  - Against the module's other supply reading: within 0.15 V in 53 snapshots on 15 days.
+
 #### 1011 Telematics (TEM)
+- `1011:D110`: 12 V supply at the module
+  - Against the module's other supply reading: within 0.1 V in 41 snapshots on 15 days.
 - `1011:FD50` bytes 8-9: height above sea level, whole metres
   - A few metres from the phone's height at one place, after allowing for the phone's different zero.
   - 30 places passed on two or more days: median difference 2 m.
   - Rest of the reply: bytes 0-7 are the position (Confirmed).
 
+#### 1015 Park assist / 360 camera (WAM)
+- `1015:D111`: 12 V supply at the module
+  - Against the module's other supply reading: 0 to 0.5 V below it in 54 snapshots on 15 days.
+
 #### 1023 Key system control module (BNCM)
+- `1023:7001`: 12 V supply at the module
+  - Against the module's other supply reading: within 0.2 V in 33 snapshots on 12 days.
 - `1023:D960` byte 1 (low half) to byte 3: vehicle speed, 20 bits, 9/20480 km/h per count
   - 411 readings from 20 to 117 km/h against the confirmed vehicle speed: r 1.0000, median difference 0.01 km/h, largest 1.14.
   - Followed two rises and three falls of 5 km/h or more. 0 in 38 parked snapshots.
@@ -50,10 +62,59 @@ Two drives give six new Provisional speed readings: four wheel speeds on the bra
   - Reads 1 km/h above it below 20 km/h, and 4 above it at 100 km/h.
   - 24 rises and 28 falls of 5 km/h or more. 0 in 74 parked snapshots.
 
+#### 1614 Suspension (SUM)
+- `1614:D905`: 12 V supply at the module
+  - Against the module's other supply reading: three equal readings, 0 to 0.2 V above it in 36 snapshots on 12 days.
+
+#### 1615 Steering column lock (SCL)
+- `1615:2008`: 12 V supply at the module
+  - 0.25 V a count, the same as the gear stalk's own supply reading in 21 of 21 snapshots on eight days, 12.0 to 15.0 V.
+  - Rose from 14 to 15 V within 2 s of leaving park and went back after it; rose from 12.25 to 14 V as the car woke.
+
+#### 1633 Gear stalk (EGSM)
+- `1633:D904`: 12 V supply at the module
+  - Against the module's other supply reading: 0 to 0.2 V above it in 40 snapshots on 13 days.
+
+#### 1637 Rear inverter / e-machine (IEM)
+- `1637:EEC4`: 12 V supply at the module
+  - Against the module's other supply reading: 0.25 to 0.5 V above it in 52 snapshots on 13 days.
+
+#### 1675 Second brake unit (?)
+- `1675:FD02`: 12 V supply at the module
+  - Against the module's other supply reading: five readings, within 0.2 V in 41 snapshots on 12 days.
+- `1675:FD11`: 12 V supply at the module
+  - Against the module's other supply reading: within 0.2 V in 41 snapshots on 12 days.
+- `1675:FD19`: 12 V supply at the module
+  - Against the module's other supply reading: within 0.2 V in 41 snapshots on 12 days.
+
 #### 1701 Brake system (BSCM)
 - `1701:D941`, `D942`, `D943`, `D944`: four wheel speeds
   - 614 to 620 readings each, 0 to 69 km/h: r 0.9990 to 0.9997 and slope 0.997 to 1.001 against the mean of the four confirmed wheel speeds.
   - Which wheel each one is, is not settled: 121 readings in turns did not separate them.
+
+#### 1A11 Climate (CCM)
+- `1A11:D949`: 12 V supply at the module
+  - Against the module's other supply reading: 0 to 0.1 V above it in 84 snapshots on 17 days.
+
+#### 1A27 Driver seat (SMD)
+- `1A27:220A`: 12 V supply at the module
+  - Against the module's other supply reading: within 0.35 V in 57 snapshots on 17 days.
+
+#### 1A28 Passenger seat (SMP)
+- `1A28:220A`: 12 V supply at the module
+  - Against the module's other supply reading: within 0.35 V in 62 snapshots on 17 days.
+
+#### 1A29 Rear seat (SMB)
+- `1A29:220A`: 12 V supply at the module
+  - Against the module's other supply reading: within 0.2 V in 70 snapshots on 16 days.
+
+#### 1BB3 Left headlamp (HCML)
+- `1BB3:4357`: 12 V supply at the module
+  - Against the module's other supply reading: two readings, within 0.35 V in 35 snapshots on 13 days.
+
+#### 1BB4 Right headlamp (HCMR)
+- `1BB4:4357`: 12 V supply at the module
+  - Against the module's other supply reading: two readings, within 0.3 V in 35 snapshots on 13 days.
 
 **Stronger, still Provisional**
 

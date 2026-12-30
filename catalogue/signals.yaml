@@ -1401,7 +1401,7 @@
      value: [15, 20, 30, 40, 50, 50, 50, 50, 80, 80, 50, 50, 40, 40, 30, 20, 15, 20, 30, 40, 50, 50, 50, 50, 65, 65, 50, 40, 40, 40, 30, 20]}]}
 # DD02 is a 12 V supply reading on most modules, as on 1212 (supply_v_1212): 3c (15.0 V at 0.25 V) on these modules in the 2026-11-14 wide_rear36
 # snapshot (1701:F442 15.1 V), 30-39 in the 2026-11-22 post-update snapshot (12.8 V); 1301 reads 38 and 1691 30/38. 1213 reads 00 and 1615 ff
-# (not a supply there).
+# (not a supply there; 1615 has it on 2008, supply_v_2008_1615).
 # 2026-12-18 step test: 1001 followed twice each way (12.0-12.75 V and 14.0-14.25 V); C there, split out
 # on 2026-12-27 (supply_v_dd02_1001). The other modules were not watched in that test, so their entry stays P.
 - {id: supply_v_dd02_1001, module: "1001", did: "DD02", name: 12 V supply (0.25 V steps), type: u, scale: 0.25, unit: " V", confidence: C,
@@ -1432,6 +1432,39 @@
    examples: [{raw: "0592", value: 14.26}]}
 - {id: supply_v_d128_1c01, module: "1C01", did: "D128", name: "12 V supply at the airbag module", type: u, scale: 0.01, unit: " V", confidence: P,
    examples: [{raw: "0587", value: 14.15}]}
+# More modules with a 12 V supply reading of their own (P, 2026-12-30 reference sweep of 1615 2008). Each against the same module's DD02 (1615: 1633 DD02) in every
+# snapshot that read both, 21 to 84 snapshots on 8 to 17 days, 12.0 to 15.5 V, r 0.981 to 1.000. Differences from it: 1615 none in 21; 1A11 0 to +0.1 V;
+# 1011 within 0.1 V; 1001 -0.15 to +0.1; 1614, 1633, 1675 and 1023 within 0.2; 1A27, 1A28, 1BB3 and 1BB4 -0.2 to +0.35; 1A29 -0.1 to +0.2; 1015 -0.5 to 0; 1637 +0.25 to +0.5 (its scale is a guess).
+# In the 2026-12-30 watches 1615 2008 went 38 -> 3c within 2 s of leaving P and back to 38 after P (one full round, 13:15 UTC), and 31 -> 38 as the car woke.
+# From the logs only: C needs the DC-DC converter started and stopped twice with them polled.
+- {id: supply_v_d111_1001, module: "1001", did: "D111", name: "12 V supply at the gateway", type: u, scale: 0.1, unit: " V", confidence: P,
+   examples: [{raw: "8d", value: 14.1}]}
+- {id: supply_v_d110_1011, module: "1011", did: "D110", name: "12 V supply at the telematics module", type: u, scale: 0.1, unit: " V", confidence: P,
+   examples: [{raw: "0079", value: 12.1}]}
+- {id: supply_v_d111_1015, module: "1015", did: "D111", name: "12 V supply at the park assist module", type: u, scale: 0.25, unit: " V", confidence: P,
+   examples: [{raw: "39", value: 14.25}]}
+- {id: supply_v_7001_1023, module: "1023", did: "7001", name: "12 V supply at the key system module", type: u, scale: 0.1, unit: " V", confidence: P,
+   examples: [{raw: "78", value: 12.0}]}
+- {id: supply_v_d905_1614, module: "1614", did: "D905", name: "12 V supply at the suspension module, three readings", repeat: {count: 3, len: 2, type: u, scale: 0.1}, unit: " V", confidence: P,
+   examples: [{raw: "007a007a007a", value: [12.2, 12.2, 12.2]}]}
+- {id: supply_v_2008_1615, module: "1615", did: "2008", name: "12 V supply at the steering column lock", type: u, scale: 0.25, unit: " V", confidence: P,
+   examples: [{raw: "38", value: 14.0}]}
+- {id: supply_v_d904_1633, module: "1633", did: "D904", name: "12 V supply at the gear stalk", type: u, scale: 0.1, unit: " V", confidence: P,
+   examples: [{raw: "7a", value: 12.2}]}
+- {id: supply_v_eec4_1637, module: "1637", did: "EEC4", name: "12 V supply at the rear inverter (reads 0.25 to 0.5 V high)", type: u, scale: 0.25, unit: " V", confidence: P,
+   examples: [{raw: "3e", value: 15.5}]}
+- {id: supply_v_fd02_1675, module: "1675", did: "FD02", name: "12 V supply at the second brake unit, five readings", repeat: {count: 5, len: 1, type: u, scale: 0.1}, unit: " V", confidence: P,
+   examples: [{raw: "8d8d8d8d8d", value: [14.1, 14.1, 14.1, 14.1, 14.1]}]}
+- {id: supply_v_fd11_1675, module: "1675", did: "FD11", name: "12 V supply at the second brake unit, second reading", type: u, scale: 0.1, unit: " V", confidence: P,
+   examples: [{raw: "8d", value: 14.1}]}
+- {id: supply_v_fd19_1675, module: "1675", did: "FD19", name: "12 V supply at the second brake unit, third reading", type: u, scale: 0.1, unit: " V", confidence: P,
+   examples: [{raw: "8d", value: 14.1}]}
+- {id: supply_v_d949_1a11, module: "1A11", did: "D949", name: "12 V supply at the climate module", type: u, scale: 0.1, unit: " V", confidence: P,
+   examples: [{raw: "008d", value: 14.1}]}
+- {id: supply_v_220a_seats, module: "1A27,1A28,1A29", did: "220A", name: "12 V supply at the seat modules", type: u, scale: 0.1, unit: " V", confidence: P,
+   examples: [{raw: "8b", value: 13.9}]}
+- {id: supply_v_4357_lamps, module: "1BB3,1BB4", did: "4357", name: "12 V supply at the headlamps, two readings", repeat: {count: 2, len: 1, type: u, scale: 0.1}, unit: " V", confidence: P,
+   examples: [{raw: "7a7a", value: [12.2, 12.2]}]}
 # 430F: nine 3-byte counters. Three went up one count a minute while the car stayed in one power mode (DD0A) and held while it was in the others:
 # bytes 3-5 in 01 (2026-12-16 22:43-23:22: 232 -> 272 in 39 min), bytes 12-14 in 02 (2026-11-14 13:20-14:14: 5 -> 59 in 54 min; 2026-12-18 16:59-17:31:
 # 3 -> 35 in 32 min), bytes 24-26 in 0d (2026-11-14 14:16-14:44: 13 -> 41 in 28 min; 2026-11-20 18:29-18:32: 22 -> 25). They do not count every minute:
