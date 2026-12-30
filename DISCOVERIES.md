@@ -12,7 +12,7 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 
 ## 2026.12.28.2 - Speed on three more modules; tyre sensor status bytes
 
-Two drives give six new Provisional speed readings: four wheel speeds on the brake system, one on the infotainment and one that shares a reply with the key system's lock state. Fifteen modules turn out to carry a 12 V supply reading of their own. One of the two unidentified modules beside the front radar runs through a state of about half a minute after every lock. More of the tyre sensors' own radio message is decoded, and some notes are corrected.
+Two drives give six new Provisional speed readings: four wheel speeds on the brake system, one on the infotainment and one that shares a reply with the key system's lock state. Sixteen modules turn out to carry a 12 V supply reading of their own. One of the two unidentified modules beside the front radar runs through a state of about half a minute after every lock. More of the tyre sensors' own radio message is decoded, and some notes are corrected.
 
 **Now Confirmed**
 
@@ -43,6 +43,16 @@ Two drives give six new Provisional speed readings: four wheel speeds on the bra
   - A few metres from the phone's height at one place, after allowing for the phone's different zero.
   - 30 places passed on two or more days: median difference 2 m.
   - Rest of the reply: bytes 0-7 are the position (Confirmed).
+
+#### 1012 Driver monitoring (DMM)
+- `1012:D963`: 12 V supply at the module, 0.1 V steps
+  - 4,039 readings in 38 logs against a confirmed 12 V reading: r 0.962, median 0.05 V below it, 98.8 % within 0.15 V of that.
+  - Fell from 13.4 to 12.4 V with the gateway's supply reading on 2026-12-25, within 0.2 V at 12 points.
+- `1012:D966`: temperature inside the module
+  - Rose in 37 of 40 logs, always one degree at a time (595 changes). 10 to 50 C, with an offset of -40 that is not proven.
+  - 5.5 C or more above the outside temperature in 17 snapshots.
+- `1012:DA13`: car on
+  - On in all 6 snapshots with the module's power mode at on, off in the 14 others.
 
 #### 1015 Park assist / 360 camera (WAM)
 - `1015:D111`: 12 V supply at the module

@@ -200,6 +200,10 @@ When they do apply, they replace the contributor rules. The shared rules in `AGE
   (if present; leads only, see Evidence). If a module's full scan is missing, scan it first (gated modules in Park only). The 2026-11-20 airbag module
   scan found new DIDs in 5000-5FFF that the default ranges missed (not yet tested against belts); three belt tests
   had watched only the default ranges.
+- Decoding without being asked (owner 2026-12-30: "I shouldn't have to prompt you"): `local/next/check.sh` also lists the modules with the most open
+  DIDs that have moved and that no session has worked through, from the census the arrival job refreshes after each drive. A session with no other job, or
+  whose job is done with room left, takes the first one: every open DID against all of `runs/`, results written up under the Evidence rules, then
+  `local/next/modules.sh done MODULE`. A module comes back by itself when new DIDs open on it.
 - Working habits (gathered 2026-12-29 from the owner's corrections; rules already above are not repeated):
   - Check, do not flag: if a value, log line or fact can be checked with what is at hand, check it before replying. Only what needs the car, the
     owner or access you lack stays open, and say which. The same goes for the facts behind a decision put to the owner.

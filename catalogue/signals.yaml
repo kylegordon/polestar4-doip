@@ -1447,6 +1447,17 @@
 # From the logs only: C needs the DC-DC converter started and stopped twice with them polled.
 - {id: supply_v_d111_1001, module: "1001", did: "D111", name: "12 V supply at the gateway", type: u, scale: 0.1, unit: " V", confidence: P,
    examples: [{raw: "8d", value: 14.1}]}
+# 1012 D963, 0.1 V a count: against the C reading 1656 D110 4,039 pairs in 38 logs, r 0.962, median -0.05 V, 98.8 % within 0.15 V of that median; the rest are at
+# DC-DC steps, up to 0.93 V. On 2026-12-25 it fell 13.4 -> 12.4 V with 1001 D111, within 0.2 V at the 12 points compared. From the logs only, as the others here.
+- {id: supply_v_d963_1012, module: "1012", did: "D963", name: "12 V supply at the driver monitoring module", type: u, scale: 0.1, unit: " V", confidence: P,
+   examples: [{raw: "8e", value: 14.2}]}
+# 1012 D966: rose in 37 of 40 logs with more than one value, fell in 1; every one of 595 changes is one count. 50 to 90 raw. With -40 the 17 snapshots that hold the
+# outside temperature read 5.5 C or more above it; -50 would put three of them below it. The offset is not proven. C needs an outside temperature measure of the module.
+- {id: module_temp_1012, module: "1012", did: "D966", name: "Temperature inside the module (offset not proven)", type: u, add: -40, unit: " C", confidence: P,
+   examples: [{raw: "4a", value: 34}]}
+# 1012 DA13: 01 in all 6 snapshots with the module's power mode (DD0A) at 0d, 00 in the 14 at 01 or 02. No change caught in a watch yet, which C needs twice each way.
+- {id: car_on_1012, module: "1012", did: "DA13", name: "Car on, as seen by the driver monitoring module", values: {"00": "not on", "01": "on"}, confidence: P,
+   examples: [{raw: "01", value: "on"}]}
 - {id: supply_v_d110_1011, module: "1011", did: "D110", name: "12 V supply at the telematics module", type: u, scale: 0.1, unit: " V", confidence: P,
    examples: [{raw: "0079", value: 12.1}]}
 - {id: supply_v_d111_1015, module: "1015", did: "D111", name: "12 V supply at the park assist module", type: u, scale: 0.25, unit: " V", confidence: P,
