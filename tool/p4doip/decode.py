@@ -59,19 +59,71 @@ def load(path: str | None = None) -> list[dict]:
     return sigs
 
 
-def load_dids(path: str | None = None) -> dict[int, dict]:
-    """catalogue/dids.yaml: DID -> {name, family, ...} annotations. Names only; values never live here."""
+DID_FIELDS = {"did", "name", "family", "masked", "note", "module", "private", "basis", "known"}
+DID_PRIVATE = {"identity", "possible", "position", "contact"}
+DID_BASIS = {"known", "standard"}
+
+
+def load_did_entries(path: str | None = None) -> list[dict]:
+    """Every entry of catalogue/dids.yaml, checked: module-only entries too (see the file's header)."""
     path = path or os.path.join(store.root(), "catalogue", "dids.yaml")
     if not os.path.exists(path):
-        return {}
+        return []
     with open(path) as f:
         entries = yaml.safe_load(f) or []
-    out: dict[int, dict] = {}
+    if not isinstance(entries, list):
+        raise ValueError("dids.yaml: must be a list of entries")
+    seen: set[tuple[str, str]] = set()
     for e in entries:
-        if not isinstance(e.get("did"), str):
-            raise ValueError("dids.yaml: did must be a quoted hex string, got %r" % e.get("did"))
-        out[int(e["did"], 16)] = e
-    return out
+        if not isinstance(e, dict):
+            raise ValueError("dids.yaml: each entry must be a mapping, got %r" % (e,))
+        did = e.get("did")
+        if not isinstance(did, str) or not re.fullmatch(r"[0-9A-F]{4}", did):
+            raise ValueError("dids.yaml: did must be a quoted four-digit hex string in capitals, got %r" % (did,))
+        extra = set(e) - DID_FIELDS
+        if extra:
+            raise ValueError("dids.yaml %s: unknown field(s) %s" % (did, ", ".join(sorted(extra))))
+        if not isinstance(e.get("name"), str) or not e["name"].strip():
+            raise ValueError("dids.yaml %s: name must be text" % did)
+        mods = e.get("module")
+        if "module" in e and (not isinstance(mods, str) or not re.fullmatch(r"[0-9A-F]{4}(,[0-9A-F]{4})*", mods)):
+            raise ValueError("dids.yaml %s: module must be comma-separated four-digit addresses in capitals, got %r" % (did, mods))
+        if "private" in e and e["private"] not in DID_PRIVATE:
+            raise ValueError("dids.yaml %s: private must be one of %s, got %r" % (did, ", ".join(sorted(DID_PRIVATE)), e["private"]))
+        if "basis" in e and e["basis"] not in DID_BASIS:
+            raise ValueError("dids.yaml %s: basis must be one of %s, got %r" % (did, ", ".join(sorted(DID_BASIS)), e["basis"]))
+        if e.get("basis") == "known" and not (isinstance(e.get("note"), str) and e["note"].strip()):
+            raise ValueError("dids.yaml %s: basis: known needs a note giving its evidence" % did)
+        if "known" in e and e["known"] is not False:
+            raise ValueError("dids.yaml %s: known may only be false, got %r" % (did, e["known"]))
+        if "known" in e and "basis" in e:
+            raise ValueError("dids.yaml %s: known: false and basis contradict each other" % did)
+        if "masked" in e and not isinstance(e["masked"], bool):
+            raise ValueError("dids.yaml %s: masked must be true or false" % did)
+        for key in (mods.split(",") if mods else [""]):
+            if (did, key) in seen:
+                raise ValueError("dids.yaml %s: appears twice%s" % (did, " for module " + key if key else ""))
+            seen.add((did, key))
+    return entries
+
+
+def load_dids(path: str | None = None) -> dict[int, dict]:
+    """catalogue/dids.yaml: DID -> {name, family, ...} annotations. Names only; values never live here.
+    Entries limited to some modules (`module`) are left out: this map is keyed on the DID alone."""
+    return {int(e["did"], 16): e for e in load_did_entries(path) if "module" not in e}
+
+
+def did_entry(entries: list[dict], module: str, did: str) -> dict | None:
+    """The entry for DID on one module: one naming that module wins over the DID-only entry."""
+    general = None
+    for e in entries:
+        if e["did"] != did:
+            continue
+        if "module" not in e:
+            general = e
+        elif module in e["module"].split(","):
+            return e
+    return general
 
 
 def load_dtcs(path: str | None = None) -> dict[int, dict]:

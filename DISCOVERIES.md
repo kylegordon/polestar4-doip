@@ -236,6 +236,102 @@ Two drives give six new Provisional speed readings: four wheel speeds on the bra
   - `1344` 97FB29 (signal invalid): set again on 2026-12-27, cleared by 2026-12-29.
   - `1675` E65587 (missing message): set on 2026-12-24, cleared by 2026-12-29.
 
+**Identification codes**
+
+What these codes hold is now named on each module's page. Values that identify the car are never published.
+
+#### All 45 modules
+- Part numbers: 12 codes shared by the modules
+  - `F120`, `F121`, `F125`, `F12A` and `F12B` each hold a part number of 8 digits and revision letters, and `F12E` a list of them.
+  - `F1A0`, `F1A1`, `F1A5`, `F1AA` and `F1AB` each hold a part number of 10 digits and a revision letter, and `F1AE` a list of them.
+  - Every reply fits its format: 45 of 45 modules for eight of the codes, 33 of 33 for `F121`, `F125`, `F1A1` and `F1A5`.
+
+#### 1011 Telematics (TEM)
+- `1011:41AE`: SIM card number (ICCID)
+  - 20 digits with a valid check digit.
+- `1011:CF05`: modem ID (IMEI)
+  - 15 digits with a valid check digit.
+- `1011:D080`: phone number
+  - International format.
+- `1011:D910`: brand name as text
+  - One value in every read.
+- `1011:D913`: a number that starts like a SIM card number
+  - A letter and 23 digits.
+- `1011:D917`: SIM subscriber number (IMSI)
+  - 15 digits, in the form such numbers have.
+- `1011:D930`: phone number
+  - International format.
+- `1011:D931`: emergency phone number
+  - A three-digit public emergency number.
+- `1011:D9A7`: current date and time
+  - Within 1 s of the clock in two reads.
+- `1011:D9B8`: a date and time, not the current one
+  - One value in every read.
+- `1011:D9BB`, `1011:D9BD`: server names
+  - Text in the form of a host name.
+
+#### 1015 Park assist and surround-view cameras (WAM)
+- `1015:D0B4`: text shaped like a serial number
+  - 9 digits.
+
+#### 1023 Key system control module (BNCM)
+- `1023:FD86`: a record holding unit entries, treated as serials
+  - The same entries as in the module's own list of them.
+- `1023:FDB1`: part number of 10 digits and a revision letter
+  - Every reply fits the format.
+
+#### 1201 Infotainment (IHU)
+- `1201:FEFF`: a leftover buffer holding unit entries, treated as serials
+  - The entries are in 20 of its 21 stored values.
+
+#### 1202 Second infotainment address (TVM)
+- `1202:F12C`: part number of 8 digits and revision letters
+  - Every reply fits the format.
+- `1202:F1AC`: part number of 10 digits and a revision letter
+  - Every reply fits the format.
+
+#### 1301 Mobileye SuperVision ECU (ADCU3)
+- `1301:D0B4`, `1301:D945`: text shaped like a serial number
+  - 13 digits in the first; one part of a longer record in the second.
+
+#### 1344 Front radar (FLR4)
+- `1344:D0B4`: text shaped like a serial number
+  - Letters and 8 digits.
+
+#### 1601, 1691 Vehicle dynamics (VDDM, ?)
+- `1601:E331`, `1691:E331`: a record with the model code and text shaped like a serial number
+  - 55 bytes.
+- `1601:EFEB`, `1691:EFEB`: part number of 10 digits and a revision letter
+  - Every reply fits the format.
+
+#### 1631, 1637 Drive units (BCM, IEM)
+- `1631:E331`, `1637:E331`: traceability text
+  - A production date, the model code and a serial.
+
+#### 1650 Charger and charge inlet (CDD)
+- `1650:E331`: text shaped like a serial number
+  - 48 bytes.
+
+#### 1656 Charging-related (?)
+- `1656:D993`, `1656:D995`: hardware and software version text
+  - The texts begin HW and SW.
+- `1656:CF46`: text treated as private
+  - Its meaning is not known.
+
+#### 1701 Brake system (BSCM)
+- `1701:FDE0`: configuration text with the Polestar 4 model code
+  - 8 characters.
+
+#### 1A15, 1A30 Tailgate and interior lighting (POT, ILCM)
+- `1A15:F1A2`, `1A30:F1A2`: part number of 10 digits and a revision letter
+  - Every reply fits the format.
+- `1A30:F122`: part number of 8 digits and revision letters
+  - Every reply fits the format.
+
+#### 1C01 Airbags (SRS)
+- `1C01:FA11`: a record holding part of the VIN
+  - Never published.
+
 ## 2026.12.28 - Odometer, battery level, cell voltages and charge pilot confirmed
 
 13 readings Confirmed from data already recorded: the app's own figures, noted charging and climate starts and stops, and steering to full lock. 12 new Provisional ones come from a census of every reading that is not in the catalogue, and three more from comparing the newly Confirmed readings with everything recorded. The battery's usable and whole capacity are worked out from the charges recorded so far.
@@ -2430,7 +2526,7 @@ Evening of 2026-11-12, parked, plus an unattended session rotating scans and wat
 One drive on 2026-11-12 with an unattended session rotating default-range scans and drive watches.
 
 **Coverage**
-- 3,270 DIDs now answer (`docs/did-map.csv`), up from 2,856: driver door `1A12` +143, passenger door `1A13` +126, brake controller `1601` +133 (126 in D9xx, 1 in EDxx, 6 in F1xx; the rest of `1601` is still to scan), passenger seat `1A28` +12 (`FD11`-`FD1C`, 42 bytes each; scan cut short when the adaptor was unplugged).
+- 3,270 DIDs now answer (`docs/did-map.csv`), up from 2,856: driver door `1A12` +143, passenger door `1A13` +126, brake controller `1601` +133 (126 in D9xx, 1 in EDxx, 6 in F1xx; the rest of `1601` is still to scan), passenger seat `1A28` +12 (`1A28:FD11`-`FD1C`, 42 bytes each; scan cut short when the adaptor was unplugged).
 - `1A27` (driver seat, unverified label): nothing beyond the DIDs already known in the default ranges.
 
 **New signals**

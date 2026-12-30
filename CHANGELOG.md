@@ -3,6 +3,14 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-30 - Module pages say what we know about each DID
+
+- `tool/p4doip/site/build.py`: the DID table on every module page has a "What we know" column instead of "Decoded as", which called leads and withheld readings "not decoded". It shows the catalogue's signals; what a private DID holds, with its value withheld; a link to the lead or finding that names the DID; its name from `catalogue/dids.yaml`; or a link to where the project's notes name it. Otherwise it says "meaning not known yet". The build fails if a DID that `privacy.py` keeps private has no text.
+- `catalogue/dids.yaml`: new optional fields `module`, `private`, `basis` and `known: false`, described in the file's header and checked on load. New names for the part number DIDs, for 12 DIDs on `1011` and for some on other modules. `decode.load_dids` leaves out entries kept to some modules, so `./p4` output changes only in the names it prints.
+- The table at the top of each module page (now Signals and known data) also lists the DIDs we can name, such as the VIN and part numbers, with the reason a value is withheld, and the leads.
+- `tool/p4doip/privacy.py`: `./p4 export`, `known` and `strings` now also leave out the values of 22 more readings: the SIM, modem and phone numbers of `1011`, texts with a serial or shaped like one, two buffers that hold unit entries, and part of the VIN on `1C01`. An export made before today with values of `1011`, `1015`, `1023`, `1201`, `1301`, `1344`, `1601`, `1631`, `1637`, `1650`, `1656`, `1691` or `1C01` may hold them. `diff` and the `xscan` summary show such a reading as private. `./p4 events` hides a private code on every module, so it now also hides `D913`, `D917`, `D930` and `D945` on modules where they mean something else. A test keeps this list and `catalogue/dids.yaml` in step.
+- `docs/did-identity.md`: the part number formats.
+
 ## 2026-12-30 - Position and an odometer copy confirmed from the phone and the app
 
 - `docs/findings.md`, `DISCOVERIES.md`: `1011:FD50` holds the car's position (Confirmed) and height (Provisional). Values are never published.

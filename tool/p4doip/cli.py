@@ -25,7 +25,7 @@ from . import __version__, analysis, census, decode, doipudp, faults, hazards, i
 from .client import (NACK_UNKNOWN_TARGET, ActivationRefused, BlockedRead, CautionedRead, ConnectionLost, DoIP, FunctionalTarget,
                      Lanes, Result, blocked_reason, caution_reason, is_functional, is_transient, nrc_name, split_reply)
 from .privacy import MASKED_DIDS  # noqa: F401 - re-exported (see below)
-from .privacy import KEY_FILE, PRIVATE_KEYS, decodes_to_identifier, export_value, hides_text, identifier_key, mask, private_key, readable_runs, readable_text, stand_in_key, stored_value
+from .privacy import FAILURE_TEXT, KEY_FILE, PRIVATE_KEYS, decodes_to_identifier, export_value, hides_text, identifier_key, mask, private_key, readable_runs, readable_text, stand_in_key, stored_value
 
 IDENTITY_DIDS = [0xF180, 0xF181, 0xF182, 0xF183, 0xF184, 0xF186, 0xF187, 0xF188, 0xF189, 0xF18A, 0xF18B,
                  0xF18C, 0xF18E, 0xF18F, 0xF191, 0xF192, 0xF193, 0xF194, 0xF195, 0xF196, 0xF197, 0xF198,
@@ -1373,7 +1373,8 @@ def xscan_summary(target: int, path: str) -> int:
           % (target, len(ext), len(ok_ext), len(new), len(lost)))
     for d in new:
         was = default.get(d)
-        print("  new %04X %s (default: %s)" % (d, ext[d]["data"], "not read" if was is None else
+        private = private_key("%04X:%04X" % (target, d))
+        print("  new %04X %s (default: %s)" % (d, "[private, %d bytes]" % (len(ext[d]["data"]) // 2) if private else ext[d]["data"], "not read" if was is None else
                                                "NRC " + was["code"] if was.get("code") else was["status"]))
     for d in lost:
         print("  gone %04X: %s%s" % (d, ext[d]["status"], " " + ext[d]["code"] if ext[d].get("code") else ""))
@@ -1898,7 +1899,8 @@ def cmd_diff(args):
         with open(find_snapshot(name)) as f:
             return json.load(f)["values"]
     sigs = decode.index(decode.load()) if args.labels else {}
-    changes = diff_snapshots(load(args.a), load(args.b))
+    changes = [(k, *("[private]" if v is not None and private_key(k) and not FAILURE_TEXT.fullmatch(v) else v for v in (old, new)))
+               for k, old, new in diff_snapshots(load(args.a), load(args.b))]  # that it changed, never the value
     if getattr(args, "json", False):
         out = []
         for key, old, new in changes:

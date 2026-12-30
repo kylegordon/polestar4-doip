@@ -16,7 +16,7 @@ import markdown
 from markdown.extensions.toc import slugify as toc_slug
 import yaml
 
-from .. import crosscheck, decode, hazards
+from .. import crosscheck, decode, hazards, privacy
 from ..render import DID_SPACE, TOKENS, e
 from . import gate
 from .inputs import Inputs
@@ -70,6 +70,138 @@ STATUS = {"confirmed": "Yes, on this car, by its behaviour or its part numbers."
           "unknown": "Not yet."}
 LABEL = {"C": "Confirmed", "P": "Provisional"}
 LIST_INDENT = 2  # docs/findings.md nests by two spaces; the package's default of 4 would flatten leads in among the facts
+WITHHELD = {"identity": "value withheld: it identifies the car", "possible": "value withheld: it may identify the car",
+            "position": "value withheld: it shows where the car is",
+            "contact": "value withheld: it is a phone number"}
+# In docs/findings.md: the blocks that get an id, and code spans that may name a DID.
+FINDINGS_TOKEN = re.compile(r"<(/?)(li|p|tr)\b([^>]*)>|<code>([^<]*)</code>")
+DID_SPAN = re.compile(r"(?:([0-9A-F]{4})[: ])?([0-9A-F]{4})")
+KEYED_SPAN = re.compile(r"\b([0-9A-F]{4})((?:/[0-9A-F]{4})*):([0-9A-F]{4})\b")  # `1A12/1A13:D938`, `1631:D003,1637:D003`
+RANGE_GAP = re.compile(r"[ \t]*(?:-|&ndash;|\u2013)[ \t]*")  # one line: two neighbouring bullets are not a range
+LIST_GAP = re.compile(r"\s*(?:/|,|and|,\s*and)\s*")
+MD_CODE = re.compile(r"`([^`\n]+)`")
+MONTHS = set("january february march april may june july august september october november december "
+             "jan feb mar apr jun jul aug sep sept oct nov dec".split())
+# Other tracked files that write DIDs up with their module address, in the order a module page links to them.
+NOTES = (("DISCOVERIES.md", "see the discovery log"), ("docs/did-entries.md", "see the project's notes"),
+         ("docs/did-sessions.md", "see the project's notes"))
+
+
+def did_mentions(text: str, spans: list[tuple[str, int, int]], home: str | None, modules: dict,
+                 answered: dict[str, list[str]]) -> list[tuple[int, str, str]]:
+    """The answering DIDs that code spans in text name: (span index, module, DID). spans: (code, start, end) in order.
+    A span names a DID bare (on home; none when home is None), as `<addr>:<DID>` or `<addr> <DID>`, several as
+    `<addr>/<addr>:<DID>` or `<addr>:<DID>,<addr>:<DID>`, or with the span before it as `<addr>`/`<addr>:<DID>`.
+    A bare DID after "/", "," or "and" following a DID of another module than home is on that module too
+    (`1601:EF06`, `EFA5` and `EFA6`); when home is set and the DID answers on both, neither is credited. A span
+    `A`-`B` on the same line after one naming A covers the answering DIDs from A to B on A's module, when A and B
+    both answered there (so a scan of `0000`-`FFFF` names nothing). A bare module address names the module, and
+    `<addr> <addr>` lists modules. Only DIDs that answered on the module count, so a value is rarely taken for a DID."""
+    out: list[tuple[int, str, str]] = []
+    prev: tuple[str | None, str] | None = None  # the last span, when it named one DID: module (None: neither), DID
+    prev_mod: str | None = None  # the last span, when it was a bare module address
+    last_end: int | None = None
+    for i, (code, start, end) in enumerate(spans):
+        gap = text[last_end:start] if last_end is not None else None
+        last_end = end
+        code = code.strip()
+        m = DID_SPAN.fullmatch(code)
+        if m and not m.group(1) and m.group(2) in modules:
+            prev, prev_mod = None, m.group(2)
+            continue
+        if m and m.group(1) and " " in code and m.group(2) in modules:
+            prev = prev_mod = None
+            continue
+        keys: list[tuple[str | None, str]]
+        if m:
+            keys = [(m.group(1) or home, m.group(2))]
+        else:
+            keys = [(k.group(1), k.group(3)) for k in KEYED_SPAN.finditer(code)]
+            keys += [(a, k.group(3)) for k in KEYED_SPAN.finditer(code) for a in k.group(2).split("/")[1:]]
+        if m and m.group(1) and prev_mod and gap is not None and gap.strip() == "/":
+            keys.append((prev_mod, m.group(2)))
+        carried = (m and not m.group(1) and prev and prev[0] and prev[0] != home and gap is not None
+                   and LIST_GAP.fullmatch(gap))
+        if m and prev and carried:
+            did = m.group(2)
+            if did in answered.get(prev[0] or "", []):
+                keys = [(None if home and did in answered.get(home, []) else prev[0], did)]
+        found = [(a, d) for a, d in keys if a]
+        if (m and prev and prev[0] and gap is not None and RANGE_GAP.fullmatch(gap)
+                and (not m.group(1) or m.group(1) == prev[0])):
+            ends = answered.get(prev[0], [])
+            if prev[1] in ends and m.group(2) in ends:
+                found = [(prev[0], d) for d in ends if prev[1] <= d <= m.group(2)]
+        out += [(i, a, d) for a, d in found if a and d in answered.get(a, [])]
+        if m and carried and prev:
+            prev = (prev[0], m.group(2))
+        else:
+            prev = (keys[0][0], keys[0][1]) if m and keys[0][0] and len(keys) == 1 else None
+        prev_mod = None
+    return out
+
+
+KNOWN_BADGE = '<span class="badge k">Known</span>'
+EXTRACT = 600  # characters of a lead shown in a module page's first table
+# A sentence that leans on the one before it, and one that says a DID is not something.
+LEANS = re.compile(r"\b(?:it|its|same reason|the presses)\b(?! (?:on|off)\b)", re.I)
+NEGATIVE = re.compile(r"^[^;]*\bdo(?:es)? not follow\b|\bnothing shows\b|\bruled out\b|\bwithdrawn\b")  # case as written: a log on 1011 says WITHDRAWN
+
+
+def lead_extract(learned: str, ident: str, did: str) -> str:
+    """Plain text of the sentence of a lead (the page item with this id) that names the DID, alone or in a range."""
+    m = re.search(r' id="%s"[^>]*>(.*?)(?=<(?:li|tr)\b|<p id=|\Z)' % re.escape(ident), learned, re.S)
+    if not m:
+        raise ValueError("no item %s on the page for the lead on %s" % (ident, did))
+    text = " ".join(html.unescape(re.sub(r"<[^>]+>", "", m.group(1))).split())
+    text = re.sub(r"^(?:Unconfirmed )?(?:Leads?\b[^:]{0,80}: )?", "", text)
+    if not text:
+        raise ValueError("item %s, the lead on %s, has no text" % (ident, did))
+    said = re.split(r"(?<=[.]) (?=[0-9A-Z]|[a-z0-9]+_[a-z0-9_]+\b)", text)
+    alone = [s for s in said if re.search(r"(?<![0-9A-F])%s(?![0-9A-F])" % did, s)]
+    ranged = [s for s in said if any(lo <= did <= hi for lo, hi in re.findall(r"\b([0-9A-F]{4})\s*[-\u2013]\s*([0-9A-F]{4})\b", s))]
+    hit: str = (alone + ranged + said)[0]
+    at = said.index(hit)
+    while at and LEANS.search(said[at]):
+        at -= 1
+        hit = said[at] + " " + hit
+    return hit if len(hit) <= EXTRACT else hit[:EXTRACT].rsplit(" ", 1)[0] + " \u2026"
+
+
+def did_runs(dids: list[str]) -> str:
+    """The codes as HTML, a run of three or more consecutive ones as first to last."""
+    runs: list[list[str]] = []
+    for did in dids:
+        if runs and int(did, 16) == int(runs[-1][-1], 16) + 1:
+            runs[-1].append(did)
+        else:
+            runs.append([did])
+    return ", ".join("<code>%s</code> to <code>%s</code>" % (r[0], r[-1]) if len(r) > 2 else ", ".join("<code>%s</code>" % d for d in r)
+                     for r in runs)
+
+
+def subject_end(part: str, pos: int) -> int | None:
+    """Where the subject of a list item starting at pos ends: the first ": " outside brackets and code in its first
+    sentence (AGENTS.md, the site's subject rule), or None when the first sentence has no such colon."""
+    depth, i = 0, pos
+    while i < len(part):
+        if part.startswith("<code>", i):
+            i = part.find("</code>", i) + 7
+            continue
+        if part.startswith(("<ul", "<ol", "<li", "</li", "<p", "</p", "<tr", "</tr"), i):
+            return None
+        c = part[i]
+        if c == "<":
+            i = part.find(">", i) + 1
+            continue
+        if c in "([":
+            depth += 1
+        elif c in ")]":
+            depth = max(0, depth - 1)
+        elif depth == 0 and c in ":." and part[i + 1:i + 2] in (" ", "\n", ""):
+            return i if c == ":" else None
+        i += 1
+    return None
 
 SITE_CSS = TOKENS + """
 :root{color-scheme:light dark;--bad:#b3261e}
@@ -97,6 +229,7 @@ table{border-collapse:collapse;width:100%;font-size:15px}th,td{border-bottom:1px
 th{color:var(--mut);font-weight:600}
 .badge{display:inline-block;border-radius:4px;padding:0 6px;font-size:13px;font-weight:600;white-space:nowrap}
 .badge.c{color:var(--ok);border:1px solid var(--ok)}.badge.p{color:var(--warn);border:1px solid var(--warn)}
+.badge.k{color:var(--fg);border:1px solid var(--mut)}
 .badge.u{color:var(--mut);border:1px dashed var(--mut)}
 .badge.block{color:var(--bad);border:1px solid var(--bad)}.badge.caution{color:var(--warn);border:1px solid var(--warn)}
 li.lead{list-style:none;margin-left:-1.2em;border-left:3px dashed var(--mut);padding-left:10px}
@@ -187,6 +320,10 @@ class Site:
         self.did_map = self._did_map()
         self.module_findings: dict[str, tuple[str, str, str]] = {}  # address: heading, anchor, HTML; set by findings_page
         self.module_titles: dict[str, str] = {}  # page name: title; set by module_pages
+        # address: DID: candidate items naming it, best first: (rank 0 subject, 1 lead, 2 other; item id; is a lead)
+        self.mentions: dict[str, dict[str, list[tuple[int, str, bool]]]] = {}
+        self.elsewhere: dict[str, dict[str, tuple[str, str]]] = {}  # module -> DID -> (link, words)
+        self.did_entries = decode.load_did_entries(inputs.input_path("catalogue/dids.yaml"))
         self.signals = decode.load(inputs.input_path("catalogue/signals.yaml"))
         hazards.clear_cache()
         self.hazards = hazards.load(inputs.input_path("catalogue/hazards.yaml"))
@@ -449,6 +586,7 @@ The numbers are counts only; they are regenerated from the project's scan record
 
     def module_pages(self) -> None:
         """One page per module: findings, signals, hazards and the DIDs that answered (code and length, never a value)."""
+        self._index_notes()
         per_conf = self._signal_counts()
         for addr, m in self.modules.items():
             name = module_page_name(addr)
@@ -466,8 +604,13 @@ The numbers are counts only; they are regenerated from the project's scan record
             if len(dids) != cov["answering"]:
                 raise ValueError("module %s: docs/coverage.csv counts %d answering DIDs but docs/did-map.csv lists %d; "
                                  "regenerate both with ./p4 didmap" % (addr, cov["answering"], len(dids)))
+            sigs = sorted((s for s in self.signals if addr in {a.strip().upper() for a in s["module"].split(",")}),
+                          key=lambda s: (str(s["did"]).upper(), s["id"]))
+            decoded = {str(s["did"]).upper() for s in sigs if not s.get("other_car")}
+            named, leads = self._named_rows(addr, [did for did, _ in dids if did not in decoded], learned)
             parts.append('<div class="stats">\n<div><b>%d</b>data items answering</div>\n<div><b>%d</b>Confirmed signals</div>\n'
-                         '<div><b>%d</b>Provisional signals</div>\n</div>' % (cov["answering"], per_conf[addr]["C"], per_conf[addr]["P"]))
+                         '<div><b>%d</b>Provisional signals</div>\n<div><b>%d</b>other named items</div>\n<div><b>%d</b>unconfirmed leads</div>\n</div>'
+                         % (cov["answering"], per_conf[addr]["C"], per_conf[addr]["P"], len(named), len(leads)))
 
             hazard = {"%04X" % h.did: h for h in self.hazards if "%04X" % h.module == addr}
             if hazard:
@@ -477,18 +620,19 @@ The numbers are counts only; they are regenerated from the project's scan record
                                      addr, did, h.action, "Never read" if h.action == "block" else "Caution", t(h.why))
                                  for did, h in sorted(hazard.items())))
 
-            sigs = sorted((s for s in self.signals if addr in {a.strip().upper() for a in s["module"].split(",")}),
-                          key=lambda s: (str(s["did"]).upper(), s["id"]))
-            parts.append("<h2>Signals</h2>")
-            if sigs:
+            parts.append("<h2>Signals and known data</h2>")
+            if sigs or named or leads:
                 if any(s.get("other_car") for s in sigs):
                     parts.append('<p class="mut">Signals read only on another car are listed but not counted above.</p>')
-                parts.append('<div class="table"><table class="cards"><thead><tr><th>DID</th><th>Signal</th><th>Unit</th><th>How sure</th>'
-                             '</tr></thead><tbody>\n%s\n</tbody></table></div>' % "\n".join(
+                if named or leads:
+                    parts.append('<p class="mut">Decoded signals first, then %s items (the reply itself, or the ISO standard, says what it is), '
+                                 'then %s leads. Values that identify the car, or show where it is, are withheld.</p>' % (KNOWN_BADGE, unconfirmed()))
+                parts.append('<div class="table"><table class="cards"><thead><tr><th>DID</th><th>Signal or data</th><th>Unit</th><th>How sure</th>'
+                             '</tr></thead><tbody>\n%s\n</tbody></table></div>' % "\n".join([
                                  '<tr><td data-label="DID"><code>%s</code></td><td data-label="Signal">%s<br><code class="mut">%s</code></td>'
                                  '<td data-label="Unit">%s</td><td data-label="How sure">%s</td></tr>' % (
                                      e(str(s["did"]).upper()), t(self.signal_name(s)), e(s["id"]), t(str(s.get("unit", "")).strip()),
-                                     badge(s["confidence"])) for s in sigs))
+                                     badge(s["confidence"])) for s in sigs] + named + leads))
             else:
                 parts.append("<p>None decoded yet.</p>")
 
@@ -512,18 +656,21 @@ The numbers are counts only; they are regenerated from the project's scan record
                 rows = []
                 for did, length in dids:
                     h = hazard.get(did)
-                    known = by_did.get(did, [])
+                    known = self._what_we_know(addr, did, by_did.get(did, []))
                     if h:
                         known = ['<span class="badge %s">%s</span>' % (h.action, "Never read" if h.action == "block" else "Caution")] + known
                     # One cell per line: the output scan's joined-text view would read adjacent numbers as one.
                     rows.append('<tr><td data-label="DID"><code>%s</code></td>\n<td data-label="Bytes">%d</td>\n'
-                                '<td data-label="Decoded as">%s</td></tr>' % (did, length, ";<br>".join(known) or '<span class="mut">not decoded</span>'))
-                parts.append('<p>Each data item\'s code and the length of its reply. Values are never shown here.</p>\n'
+                                '<td data-label="What we know">%s</td></tr>' % (
+                                    did, length, ";<br>".join(known) or '<span class="mut">meaning not known yet</span>'))
+                parts.append('<p>Each data item\'s code and the length of its reply, and what we know about it. Values are never '
+                             'shown here.</p>\n'
                              '<details class="card"><summary>Show all %d</summary><div class="table"><table class="cards"><thead><tr>'
-                             '<th>DID</th><th>Bytes</th><th>Decoded as</th></tr></thead><tbody>\n%s\n</tbody></table></div></details>'
+                             '<th>DID</th><th>Bytes</th><th>What we know</th></tr></thead><tbody>\n%s\n</tbody></table></div></details>'
                              % (len(dids), "\n".join(rows)))
             self.write(name, title, "\n".join(parts), ["catalogue/modules.yaml", "catalogue/signals.yaml", "catalogue/hazards.yaml",
-                                                       "docs/findings.md", "docs/coverage.csv", "docs/did-map.csv"], menu="modules.html")
+                                                       "catalogue/dids.yaml", "docs/findings.md", "docs/coverage.csv",
+                                                       "docs/did-map.csv"] + [p for p, _ in NOTES], menu="modules.html")
 
     @staticmethod
     def _recorded_in(h: hazards.Hazard) -> str:
@@ -661,6 +808,7 @@ r.hidden=!ok;if(ok)n++;});out.textContent=n+" of "+rows.length+" signals shown";
         leads = html_text.count('<li class="lead">')
         if not leads:  # the page promises leads are marked; a format change must not drop the badges silently
             raise ValueError("docs/findings.md: no '**Leads**' list items found to mark as Unconfirmed")
+        html_text = self._index_findings(html_text)
         self._keep_module_findings(html_text)
         html_text = self._module_buttons(html_text)
         body = ('<p>What has been learned, module by module, in the project\'s own words. Paragraphs marked %s are '
@@ -693,6 +841,167 @@ r.hidden=!ok;if(ok)n++;});out.textContent=n+" of "+rows.length+" signals shown";
                 raise ValueError("docs/findings.md: module %s has two sections" % addr.group())
             self.module_findings[addr.group()] = (heading, m.group(1),
                                                   part[m.end():].replace('href="#', 'href="findings.html#').strip())
+
+    def _index_findings(self, html_text: str) -> str:
+        """Give each item of docs/findings.md an id, and note which answering DIDs it names: in a module's own section
+        (self.mentions), and with their module address anywhere else (self.elsewhere)."""
+        out = []
+        for part in re.split(r"(?=<h2)", html_text):
+            m = re.match(r"<h2[^>]*>(.*?)</h2>", part, re.S)
+            title = html.unescape(gate.TAG.sub("", m.group(1))) if m else ""
+            addr = re.match(r"(?!(?:19|20)\d\d\b)[0-9A-F]{4}\b", title)
+            if addr and addr.group() in self.modules:
+                part = self._index_section(addr.group(), "f" + addr.group(), part)
+            else:
+                # letters only, before any bracket and without month names: ids must not read as dates
+                words = re.findall(r"[a-z]+", title.split("(")[0].lower())
+                slug = "-".join(w for w in words if w not in MONTHS) or "intro"
+                part = self._index_section(None, "f-" + slug, part)
+            out.append(part)
+        return "".join(out)
+
+    def _index_section(self, addr: str | None, prefix: str, part: str) -> str:
+        """List items, and paragraphs and table rows outside lists, get ids "<prefix>-<n>", numbered in order within
+        the section. The DIDs named (did_mentions) on this module go in self.mentions; those named with another module's
+        address in self.elsewhere for that module. An item is a lead when it, or the nearest list item around it with a
+        label, is labelled as one (_kind, as the Unconfirmed badges and Help wanted); a child with its own "Signals" label
+        is not. Each DID's items are ranked: one whose subject (subject_end) names it, then leads, then the rest."""
+        stack: list[tuple[str, str | None]] = []  # open list items: id, own kind ("" for a label that ends a lead)
+        block = ""  # the open paragraph or table row outside any list
+        number = itertools.count(1)
+        pieces, pos = [], 0
+        spans: list[tuple[str, int, int]] = []
+        where: list[tuple[str, str | None]] = []  # per span: the item holding it, its kind
+        subjects: dict[str, tuple[int, int]] = {}  # item id: where its subject is
+        for tok in FINDINGS_TOKEN.finditer(part):
+            closing, tag, attrs, code = tok.groups()
+            if tag:
+                if closing:
+                    if tag == "li" and stack:
+                        stack.pop()
+                    elif not stack:
+                        block = ""
+                    continue
+                if tag != "li" and stack:
+                    continue
+                ident = "%s-%d" % (prefix, next(number))
+                pieces += [part[pos:tok.end() - 1], ' id="%s">' % ident]
+                pos = tok.end()
+                if tag == "li":
+                    kind = "lead" if 'class="lead"' in attrs else None
+                    label = re.match(r"(\s*<p>)?\s*(<strong>(.*?)</strong>|([A-Za-z](?:[^:*<]|</?code>){0,60}):)", part[tok.end():], re.S)
+                    if kind is None and label:
+                        kind = self._kind(gate.TAG.sub("", label.group(3) or label.group(4)))
+                        if kind is None and label.group(3) and gate.TAG.sub("", label.group(3)).startswith("Signals"):
+                            kind = ""
+                    stack.append((ident, kind))
+                    start = self._subject_start(part, tok.end())
+                    stop = subject_end(part, start)
+                    if stop is not None:
+                        subjects[ident] = (start, stop)
+                else:
+                    block = ident
+                continue
+            spans.append((html.unescape(code), tok.start(), tok.end()))
+            where.append((stack[-1][0] if stack else block, next((k for _, k in reversed(stack) if k is not None), None)))
+        answered = {a: [d for d, _ in v] for a, v in self.did_map.items()}
+        found: dict[str, list[tuple[int, str, bool]]] = {}
+        for i, module, did in did_mentions(part, spans, addr, self.modules, answered):
+            owner, kind = where[i]
+            if not owner:
+                continue
+            if module == addr:
+                lo, hi = subjects.get(owner, (0, -1))
+                rank = 0 if lo <= spans[i][1] < hi else 1 if kind == "lead" else 2
+                if (rank, owner, kind == "lead") not in found.get(did, []):
+                    found.setdefault(did, []).append((rank, owner, kind == "lead"))
+            else:
+                self.elsewhere.setdefault(module, {}).setdefault(did, ("findings.html#" + owner, "see Findings"))
+        if addr:
+            self.mentions[addr] = {d: sorted(c, key=lambda x: x[0]) for d, c in found.items()}  # stable: in page order
+        return "".join(pieces) + part[pos:]
+
+    def _subject_start(self, part: str, pos: int) -> int:
+        """Where an item's subject starts: after any paragraph tag, Unconfirmed badge and label (bold, or plain words
+        naming a lead or something not found, before a colon)."""
+        m = re.match(r"\s*(?:<p>)?\s*(?:<span class=\"badge[^\"]*\">[^<]*</span>)?\s*", part[pos:])
+        pos += m.end() if m else 0
+        label = re.match(r"<strong>.*?</strong>:?\s*|([A-Za-z](?:[^:*<]|</?code>){0,60}):\s*", part[pos:], re.S)
+        if label and (not label.group(1) or self._kind(gate.TAG.sub("", label.group(1)))):
+            pos += label.end()
+        return pos
+
+    def _index_notes(self) -> None:
+        """DIDs that DISCOVERIES.md and the DID notes name with their module address (self.elsewhere, after Findings).
+        Under a "#### " heading that names exactly one module, a bare DID is that module's; any other heading ends it."""
+        answered = {a: [d for d, _ in v] for a, v in self.did_map.items()}
+        for path, words in NOTES:
+            text = self.inputs.read_input(path)
+            for chunk in re.split(r"(?m)^(?=#)", text):
+                head = re.match(r"#### (.*)", chunk)
+                addrs = {a for a in re.findall(r"\b[0-9A-F]{4}\b", head.group(1)) if a in self.modules} if head else set()
+                home = addrs.pop() if len(addrs) == 1 else None
+                spans = [(m.group(1), m.start(), m.end()) for m in MD_CODE.finditer(chunk)]
+                for _, module, did in did_mentions(chunk, spans, home, self.modules, answered):
+                    self.elsewhere.setdefault(module, {}).setdefault(did, (SOURCE_URL + path, words))
+
+    def _lead(self, addr: str, did: str) -> str | None:
+        """The page item that holds a lead on this DID; none when its words only say what the DID is not."""
+        return next((owner for _, owner, is_lead in self.mentions.get(addr, {}).get(did, [])
+                     if is_lead and not NEGATIVE.search(lead_extract(self.module_findings[addr][2], owner, did))), None)
+
+    def _named_rows(self, addr: str, dids: list[str], learned: str) -> tuple[list[str], list[str]]:
+        """Rows of the module page's first table for DIDs without a signal: those catalogue/dids.yaml names, then the leads
+        (one row for the DIDs a lead covers with the same words)."""
+        # One cell per line: the output scan's joined-text view would read adjacent numbers as one.
+        row = ('<tr><td data-label="DID">%s</td>\n<td data-label="Signal or data">%s</td>\n'
+               '<td data-label="Unit"></td>\n<td data-label="How sure">%s</td></tr>')
+        named: list[str] = []
+        leads: dict[tuple[str, str], list[str]] = {}
+        for did in dids:
+            entry = decode.did_entry(self.did_entries, addr, did) or {}
+            lead = self._lead(addr, did)
+            private = entry.get("private")
+            if private or entry.get("basis"):
+                if "not known" in entry["name"]:
+                    sure = '<span class="mut">Meaning not known</span>'
+                elif lead and not entry.get("basis"):
+                    sure = '%s <a href="#%s">Read the lead</a>' % (unconfirmed(), lead)
+                else:
+                    sure = KNOWN_BADGE + (" per ISO 14229-1" if entry.get("basis") == "standard" else "")
+                named.append(row % (did_runs([did]), t(entry["name"]) + (
+                    '<br><span class="mut">%s</span>' % WITHHELD[private] if private else ""), sure))
+            elif lead:
+                leads.setdefault((lead, lead_extract(learned, lead, did)), []).append(did)
+        return named, [row % (did_runs(ds), '%s <a href="#%s">Read the lead</a>' % (e(text), lead), unconfirmed())
+                       for (lead, text), ds in leads.items()]
+
+    def _what_we_know(self, addr: str, did: str, signals: list[str]) -> list[str]:
+        """The "What we know" cell after any hazard badge: signals, private text, lead link, name, Findings link."""
+        entry = decode.did_entry(self.did_entries, addr, did)
+        private = (int(did, 16) in privacy.MASKED_DIDS | privacy.EMBEDDED_ID_DIDS
+                   or "%s:%s" % (addr, did) in privacy.PRIVATE_KEYS)
+        if private and not (entry and entry.get("private")):
+            raise ValueError("module %s: %s answers and tool/p4doip/privacy.py keeps its value private, but catalogue/dids.yaml "
+                             "gives it no private text" % (addr, did))
+        cell = list(signals)
+        if entry and entry.get("private"):
+            cell.append("%s; %s" % (t(entry["name"]), WITHHELD[entry["private"]]))
+        seen = self.mentions.get(addr, {}).get(did, [])
+        known = bool(signals) or bool(entry and entry.get("basis"))
+        lead = self._lead(addr, did)
+        if lead and not known:
+            cell.append('%s <a href="#%s">see the lead above</a>' % (unconfirmed(), lead))
+        if entry and entry.get("basis") and not entry.get("private") and not signals:
+            iso = entry["basis"] == "standard" and "ISO 14229-1" not in entry["name"]
+            cell.append(t(entry["name"]) + (", per ISO 14229-1" if iso else ""))
+        if seen and known:  # a lead only when nothing else names it: leads say what is not settled
+            cell.append('<a href="#%s">see also Findings above</a>' % min(seen, key=lambda m: (m[2], m[0]))[1])
+        elif seen and not lead:
+            cell.append('<a href="#%s">see Findings above</a>' % seen[0][1])
+        if not cell and did in self.elsewhere.get(addr, {}):
+            cell.append('<a href="%s">%s</a>' % self.elsewhere[addr][did])
+        return cell
 
     @staticmethod
     def _module_buttons(html_text: str) -> str:

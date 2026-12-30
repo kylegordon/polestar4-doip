@@ -365,6 +365,21 @@ def test_diff_finds_snapshots_from_other_days(p4, root):
         p4("diff", "10", "nope")
 
 
+@pytest.mark.parametrize("flag", [[], ["--json"]])
+def test_diff_never_prints_a_private_value(p4, root, flag):
+    for name, values in (("a", {"1011:41AE": "aa01", "1601:E37B": "01"}), ("b", {"1011:41AE": "aa02", "1601:E37B": "02"}), ("c", {}),
+                         ("d", {"1011:41AE": "NRC 22"})):
+        path = root / "runs" / "2026-12-30" / ("snap-%s.json" % name)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"t": "x", "values": values}))
+    out = p4("diff", "a", "b", *flag)
+    assert "aa01" not in out and "aa02" not in out and "1011:41AE" in out and "[private]" in out and "02" in out
+    out = p4("diff", "a", "c", *flag)
+    assert "aa01" not in out and "[private]" in out
+    out = p4("diff", "a", "d", *flag)
+    assert "aa01" not in out and "[private]" in out and "NRC 22" in out  # a failed read is not a value
+
+
 def test_diff_snapshots_handles_missing_keys():
     assert diff_snapshots({"a": "1"}, {"a": "1", "b": "2"}) == [("b", None, "2")]
 
@@ -1985,6 +2000,53 @@ def test_did_registry_covers_every_identity_did():
     assert {d for d, e in reg.items() if e.get("masked")} == cli.MASKED_DIDS
     identity = {d for d, e in reg.items() if e.get("family") == "identity"}
     assert identity - set(cli.IDENTITY_DIDS) == cli.IDENTITY_SKIP  # F190 only, deliberately unprobed
+
+
+DIDS_BASE = '- {did: "F190", name: vehicle VIN, family: identity, basis: standard, private: identity, masked: true}\n'
+
+
+def test_load_dids_ignores_module_entries(tmp_path):
+    from p4doip import decode
+    path = tmp_path / "dids.yaml"
+    path.write_text(DIDS_BASE)
+    before = decode.load_dids(str(path))
+    path.write_text(DIDS_BASE + '- {did: "F190", module: "1011,1A01", name: other, known: false}\n'
+                    '- {did: "DD01", module: "1635", name: a counter, basis: known, note: test}\n')
+    assert decode.load_dids(str(path)) == before and list(before) == [0xF190]
+    entries = decode.load_did_entries(str(path))
+    assert decode.did_entry(entries, "1A01", "F190")["name"] == "other"
+    assert decode.did_entry(entries, "1601", "F190")["name"] == "vehicle VIN"
+    assert decode.did_entry(entries, "1601", "DD01") is None
+
+
+@pytest.mark.parametrize("line, msg", [
+    ('- {did: "f190", name: x}', "did must be"),
+    ("- {did: 0xF190, name: x}", "did must be"),
+    ('- {did: "D100", name: x, colour: red}', "unknown field"),
+    ('- {did: "D100", name: ""}', "name must be text"),
+    ('- {did: "D100", name: x, module: "1a01"}', "module must be"),
+    ('- {did: "D100", name: x, module: "1A01, 1011"}', "module must be"),
+    ('- {did: "D100", name: x, private: serial}', "private must be"),
+    ('- {did: "D100", name: x, basis: guess}', "basis must be"),
+    ('- {did: "D100", name: x, known: true}', "known may only be false"),
+    ('- {did: "D100", name: x, known: false, basis: known, note: n}', "contradict"),
+    ('- {did: "D100", name: x, masked: "yes"}', "masked must be"),
+    ('- {did: "D100", name: x, module:}', "module must be"),
+    ('- {did: "D100", name: x, private:}', "private must be"),
+    ('- {did: "D100", name: x, basis:}', "basis must be"),
+    ('- {did: "D100", name: x, masked:}', "masked must be"),
+    ('- {did: "D100", name: x, basis: known}', "basis: known needs a note"),
+    ('- {did: "D100", name: x, basis: known, note: " "}', "basis: known needs a note"),
+    ('- {did: "F190", name: x}', "appears twice"),
+    ('- {did: "D100", name: x, module: "1A01"}\n- {did: "D100", name: y, module: "1011,1A01"}', "twice for module 1A01")])
+def test_load_did_entries_rejects_bad_fields(tmp_path, line, msg):
+    from p4doip import decode
+    path = tmp_path / "dids.yaml"
+    path.write_text(DIDS_BASE + line + "\n")
+    with pytest.raises(ValueError, match=msg):
+        decode.load_did_entries(str(path))
+    with pytest.raises(ValueError, match=msg):
+        decode.load_dids(str(path))
 
 
 def test_nrc_names():

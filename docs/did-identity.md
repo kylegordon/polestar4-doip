@@ -36,27 +36,29 @@ Names and length checks for the DIDs the tool treats as identification (`IDENTIT
 
 ## Manufacturer-specific DIDs (no standard name)
 
-ISO 14229-1:2020 allocates `F100`-`F17F` and `F1A0`-`F1EF` to "vehicle manufacturer ... identification" and `CF00`-`EFFF` to vehicle-manufacturer use, so nothing below has a standard name. No meanings are claimed here beyond the project-established ones in `docs/findings.md`.
+ISO 14229-1:2020 allocates `F100`-`F17F` and `F1A0`-`F1EF` to "vehicle manufacturer ... identification" and `CF00`-`EFFF` to vehicle-manufacturer use, so nothing below has a standard name. The part number formats were checked on 2026-12-30 against this car's scans of all 45 modules: every reply on every answering module fits the format given. Other meanings are the project-established ones in `docs/findings.md`.
 
 | DID | Answers | Lengths (B) | Observed pattern |
 |---|---|---|---|
-| `F120` | 45 | 7 | Uniform 7 bytes on every module |
-| `F121` | 33 | 7 | Uniform; absent on the same 12 modules as `F125`/`F1A1`/`F1A5` |
-| `F125` | 33 | 7 | Uniform; same coverage as `F121` |
-| `F12A` | 45 | 7 | Uniform |
-| `F12B` | 45 | 7 | Uniform |
-| `F12E` | 45 | 8-92 | Varies per module; always 8+7k (8, 15, 22, 29, 36, 43, 50, 92) - looks like a count plus k 7-byte entries |
-| `F1A0` | 45 | 8 | Uniform |
-| `F1A1` | 33 | 8 | Uniform; same coverage as `F121` |
-| `F1A5` | 33 | 8 | Uniform; same coverage as `F121` |
-| `F1AA` | 45 | 8 | Uniform |
-| `F1AB` | 45 | 8 | Uniform |
-| `F1AE` | 45 | 9-105 | Varies per module and is arithmetically tied to `F12E`: F1AE = F12E + 1 + (F12E-8)/7 on every module - one structure, not two independent values |
+| `F120` | 45 | 7 | Uniform 7 bytes on every module; part number, 8 digits and revision letters (checked 2026-12-30) |
+| `F121` | 33 | 7 | Uniform; part number, 8 digits and revision letters (checked 2026-12-30); absent on the same 12 modules as `F125`/`F1A1`/`F1A5` |
+| `F125` | 33 | 7 | Uniform; part number, 8 digits and revision letters (checked 2026-12-30); same coverage as `F121` |
+| `F12A` | 45 | 7 | Uniform; part number, 8 digits and revision letters (checked 2026-12-30) |
+| `F12B` | 45 | 7 | Uniform; service part number, 8 digits, printed on unit labels ([siblings](siblings.md)); every reply fits (checked 2026-12-30) |
+| `F12E` | 45 | 8-92 | Varies per module; always 8+7k (8, 15, 22, 29, 36, 43, 50, 92) - a count byte then 7-byte entries: a list of part numbers, 8 digits and revision letters (checked 2026-12-30) |
+| `F1A0` | 45 | 8 | Uniform; part number, 10 digits and a revision letter (checked 2026-12-30) |
+| `F1A1` | 33 | 8 | Uniform; part number, 10 digits and a revision letter (checked 2026-12-30); same coverage as `F121` |
+| `F1A5` | 33 | 8 | Uniform; part number, 10 digits and a revision letter (checked 2026-12-30); same coverage as `F121` |
+| `F1AA` | 45 | 8 | Uniform; core part number, 10 digits and a revision letter (checked 2026-12-30; the name `docs/findings.md` uses) |
+| `F1AB` | 45 | 8 | Uniform; delivery part number, 10 digits and a revision letter (checked 2026-12-30; the name `docs/findings.md` uses) |
+| `F1AE` | 45 | 9-105 | Varies per module and is arithmetically tied to `F12E`: F1AE = F12E + 1 + (F12E-8)/7 on every module - one structure, not two independent values. A count byte then 8-byte entries: a list of software part numbers, 10 digits and a revision letter (checked 2026-12-30) |
 | `DD00` | 41 | 4 | Project-established: clock in 0.1 s steps shared by all modules (`findings.md`) |
 | `DD01` | 41 | 3 | Project-established: odometer in km (`findings.md`; not on `1213`, `1615`, `1635`) |
 | `DD02` | 41 | 1 | On `1212` a 12 V supply (`supply_v_1212`, P); on most other modules a supply voltage too (`supply_v_dd02`, `supply_v_dd02_tenths`, P; C on `1001` and `1A01`) |
 | `DD0A` | 41 | 1 | Project-established: power mode (`findings.md`) |
 | `D134` | 41 | 1 | Unknown |
+
+Part numbers in the same formats on some modules only (checked 2026-12-30): `EFEB` on `1601` and `1691`, `F1A2` on `1A15` and `1A30`, `F1AC` on `1202` and `FDB1` on `1023` (8 bytes, 10 digits); `F122` on `1A30` and `F12C` on `1202` (7 bytes, 8 digits).
 
 Coverage facts: `F121`/`F125`/`F1A1`/`F1A5` are absent on the same 12 modules (`1212`, `1251`, `1344`, `1615`, `1A01`, `1A27`, `1A28`, `1A29`, `1B61`, `1BB3`, `1BB4`, `1C01`); the `DD00`-`DD0A`/`D134` block is absent on `1202`, `1251`, `1656` and `1B61`.
 

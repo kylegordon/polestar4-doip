@@ -401,3 +401,12 @@ def test_decodes_to_identifier_reads_every_text_form_and_skips_plain_values():
     for text in ("zz", "NRC 31 me@example.com", "no response!"):  # not hex, nor exactly a watch failure text
         assert privacy.decodes_to_identifier(text), text
     assert privacy.decodes_to_identifier((b"LPS" + b"KMNZJKLMNZJKLM").hex() + "0")  # odd length: not readable, so hidden
+
+
+def test_every_private_entry_of_the_catalogue_is_kept_private_and_the_reverse():
+    """What the public pages call private (catalogue/dids.yaml) is exactly what export and strings leave out."""
+    from p4doip import decode
+    entries = decode.load_did_entries(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "catalogue", "dids.yaml"))
+    keyed = {"%s:%s" % (m, e["did"]) for e in entries if e.get("private") and "module" in e for m in e["module"].split(",")}
+    assert keyed == privacy.PRIVATE_KEYS
+    assert {int(e["did"], 16) for e in entries if e.get("private") and "module" not in e} == privacy.MASKED_DIDS | privacy.EMBEDDED_ID_DIDS

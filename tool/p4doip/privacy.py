@@ -22,7 +22,14 @@ MASKED_DIDS = {0xF190, 0xF18C, 0xF192, 0xF198}
 # that hold it next to shorter copies of parts of it, which no pattern can catch (1601/1691 EFE8: its first seven
 # characters; 1A01:F114: its last six digits as a separate field), plus every masked DID on any module. They are
 # still recorded in runs/ as read; strings, export, known and the text of read leave them out.
-PRIVATE_KEYS = {"1011:FD50", "1A01:281F", "1601:EFE8", "1691:EFE8", "1601:F802", "1691:F802", "1A01:F114"}
+# Since 2026-12-30 also: the SIM, modem and phone numbers of 1011; texts with a serial or shaped like one (E331, D0B4, 1301:D945, 1656:CF46,
+# 1201:FD80 to FD82); two buffers that hold F13F entries (1201:FEFF, 1023:FD86); part of the VIN (1C01:FA11).
+# catalogue/dids.yaml says what each one is; a test keeps the two in step.
+PRIVATE_KEYS = {"1011:FD50", "1A01:281F", "1601:EFE8", "1691:EFE8", "1601:F802", "1691:F802", "1A01:F114",
+                "1011:41AE", "1011:CF05", "1011:D080", "1011:D913", "1011:D917", "1011:D930",
+                "1601:E331", "1631:E331", "1637:E331", "1650:E331", "1691:E331", "1015:D0B4", "1301:D0B4", "1344:D0B4",
+                "1301:D945", "1656:CF46", "1C01:FA11",
+                "1023:FD86", "1201:FD80", "1201:FD81", "1201:FD82", "1201:FEFF"}
 
 
 def private_key(key: str) -> bool:

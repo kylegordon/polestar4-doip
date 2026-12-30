@@ -1,51 +1,117 @@
-# DID registry: names and families for DIDs the tool annotates in its output. Names only — values never live here.
-# Sources: docs/did-identity.md (ISO 14229-1:2020 names, length verdicts), docs/findings.md (established meanings).
-# did is quoted hex. masked: true marks a per-car identifier — stored_value() records it as zeros (tool/p4doip/cli.py)
-# and identify/strings never print its value. ED20, EDA0 and F13F are not in this list: only the identifier bytes inside
-# them are replaced (privacy.EMBEDDED_ID_DIDS). "not observed" = defined by the standard, no module answers it yet;
-# kept here so identify probes and labels stay in step with docs/did-identity.md.
-- {did: "F180", name: boot software ID, family: identity}
-- {did: "F181", name: application software ID, family: identity}
-- {did: "F182", name: application software fingerprint, family: identity, note: probe; not observed yet}
-- {did: "F183", name: application data fingerprint, family: identity, note: probe; not observed yet}
-- {did: "F184", name: application software fingerprint (ISO 14229-1:2020), family: identity, note: edition-sensitive name; answers on 1023}
-- {did: "F18E", name: vehicle manufacturer kit assembly part number, family: identity, note: probe; not observed yet}
-- {did: "F18F", name: manufacturer identification (probe), family: identity, note: no standard name; not observed yet}
-- {did: "F186", name: active diagnostic session, family: identity, note: CONFIRMED-FIT, 1 byte on all 45 modules}
-- {did: "F187", name: vehicle manufacturer spare part number, family: identity, note: not observed}
-- {did: "F188", name: vehicle manufacturer ECU software number, family: identity, note: not observed}
-- {did: "F189", name: vehicle manufacturer ECU software version number, family: identity, note: not observed}
-- {did: "F18A", name: system supplier identifier, family: identity, note: hardware-part-number-like on related cars; both fit}
-- {did: "F18B", name: ECU manufacturing date, family: identity, note: not observed}
-- {did: "F18C", name: ECU serial number (ISO reading), family: identity, masked: true, note: values are per-car if the ISO name holds; never print or store them}
-- {did: "F190", name: vehicle VIN, family: identity, masked: true, note: 17 bytes on the 12 modules that serve it}
-- {did: "F191", name: vehicle manufacturer ECU hardware number, family: identity}
-- {did: "F192", name: system supplier ECU hardware number, family: identity, masked: true, note: may carry per-car identifiers}
-- {did: "F193", name: system supplier ECU hardware version number, family: identity}
-- {did: "F194", name: system supplier ECU software number, family: identity, note: not observed}
-- {did: "F195", name: system supplier ECU software version number, family: identity}
-- {did: "F196", name: exhaust regulation / type approval number, family: identity}
-- {did: "F197", name: system name or engine type, family: identity}
-- {did: "F198", name: repair shop code / tester serial number, family: identity, masked: true, note: may carry per-car identifiers}
-- {did: "F199", name: programming date, family: identity}
-- {did: "F19D", name: ECU installation date, family: identity}
-- {did: "F120", name: manufacturer-specific identification, family: identity, note: uniform 7 bytes on every answering module}
-- {did: "F121", name: manufacturer-specific identification, family: identity, note: uniform 7 bytes; same coverage as F125/F1A1/F1A5}
-- {did: "F125", name: manufacturer-specific identification, family: identity, note: uniform 7 bytes}
-- {did: "F12A", name: manufacturer-specific identification, family: identity, note: uniform 7 bytes}
-- {did: "F12B", name: "service part number (8 digits, printed on unit labels and used by parts sellers)", family: identity, note: uniform 7 bytes}
-- {did: "F12E", name: manufacturer-specific record (count + 7-byte entries), family: identity, note: coupled to F1AE; lengths are 8+7k}
-- {did: "F1A0", name: manufacturer-specific identification, family: identity, note: uniform 8 bytes}
-- {did: "F1A1", name: manufacturer-specific identification, family: identity, note: uniform 8 bytes}
-- {did: "F1A5", name: manufacturer-specific identification, family: identity, note: uniform 8 bytes}
-- {did: "F1AA", name: manufacturer-specific identification, family: identity, note: uniform 8 bytes}
-- {did: "F1AB", name: manufacturer-specific identification, family: identity, note: uniform 8 bytes}
-- {did: "F1AE", name: manufacturer-specific record (coupled to F12E), family: identity, note: F1AE = F12E + 1 + (F12E-8)/7 on every module}
-- {did: "DD00", name: "clock, 0.1 s, shared by all modules", family: common}
-- {did: "DD01", name: odometer, family: common, note: km, every answering module}
-- {did: "DD02", name: supply voltage, family: common, note: "1 byte; on 1212 a 12 V supply reading (supply_v_1212, P); on most other modules a supply voltage (supply_v_dd02 and supply_v_dd02_tenths, P; C on 1001 and 1A01)"}
+# DID registry: names and families for DIDs the tool annotates in its output, and what the public site's module pages
+# say about each DID that answered. Names only: values never live here.
+# Sources: docs/did-identity.md (ISO 14229-1:2020 names, length verdicts), docs/findings.md (established meanings),
+# docs/siblings.md (part numbers matched to used parts), the comments in tool/p4doip/privacy.py (private readings).
+#
+# Fields: did (quoted hex, capitals) and name are required. Optional:
+#   family    identity or common: groups for `./p4 identify` and `./p4 did`.
+#   masked    true marks a per-car identifier: stored_value() records it as zeros (tool/p4doip/privacy.py) and
+#             identify/strings never print its value. A test keeps these in step with privacy.MASKED_DIDS.
+#   module    comma-separated module addresses ("1601,1691"): the entry is true only there. It wins over the DID-only
+#             entry on those modules. load_dids() leaves these entries out, so the CLI, keyed on the DID alone, is unchanged.
+#   private   identity (the value identifies the car), possible (it may), position (it shows where the car is) or contact (a phone
+#             number). The module pages show the name and say the value is withheld. Every DID privacy.py masks or
+#             keeps private (MASKED_DIDS, EMBEDDED_ID_DIDS, PRIVATE_KEYS) needs one where it answers, or the site build
+#             fails.
+#   basis     known (our own evidence; give its source in note) or standard (the ISO 14229-1 name, which our data does not
+#             contradict; the site adds "per ISO 14229-1"). Without basis the site does not show the name.
+#   known     false for a name that says nothing ("unknown ...", "manufacturer identification (probe)"): never shown
+#             as knowledge. Not together with basis.
+#   note      free text: evidence, coverage.
+# ED20, EDA0 and F13F are not masked: only the identifier bytes inside them are replaced (privacy.EMBEDDED_ID_DIDS).
+# "not observed" = defined by the standard, no module answers it yet; kept here so identify probes and labels stay in
+# step with docs/did-identity.md.
+- {did: "F180", name: boot software ID, family: identity, basis: standard}
+- {did: "F181", name: application software ID, family: identity, basis: standard}
+- {did: "F182", name: application software fingerprint, family: identity, basis: standard, note: probe; not observed yet}
+- {did: "F183", name: application data fingerprint, family: identity, basis: standard, note: probe; not observed yet}
+- {did: "F184", name: application software fingerprint (ISO 14229-1:2020), family: identity, basis: standard, note: edition-sensitive name; answers on 1023}
+- {did: "F18E", name: vehicle manufacturer kit assembly part number, family: identity, basis: standard, note: probe; not observed yet}
+- {did: "F18F", name: manufacturer identification (probe), family: identity, known: false, note: no standard name; not observed yet}
+- {did: "F186", name: active diagnostic session, family: identity, basis: standard, note: "CONFIRMED-FIT, 1 byte on all 45 modules"}
+- {did: "F187", name: vehicle manufacturer spare part number, family: identity, basis: standard, note: not observed}
+- {did: "F188", name: vehicle manufacturer ECU software number, family: identity, basis: standard, note: not observed}
+- {did: "F189", name: vehicle manufacturer ECU software version number, family: identity, basis: standard, note: not observed}
+- {did: "F18A", name: system supplier identifier, family: identity, basis: standard, note: hardware-part-number-like on related cars; both fit}
+- {did: "F18B", name: ECU manufacturing date, family: identity, basis: standard, note: not observed}
+- {did: "F18C", name: ECU serial number (ISO reading), family: identity, basis: standard, private: identity, masked: true, note: values are per-car if the ISO name holds; never print or store them}
+- {did: "F190", name: vehicle VIN, family: identity, basis: standard, private: identity, masked: true, note: 17 bytes on the 12 modules that serve it}
+- {did: "F191", name: vehicle manufacturer ECU hardware number, family: identity, basis: standard}
+- {did: "F192", name: system supplier ECU hardware number, family: identity, basis: standard, private: possible, masked: true, note: may carry per-car identifiers}
+- {did: "F193", name: system supplier ECU hardware version number, family: identity, basis: standard}
+- {did: "F194", name: system supplier ECU software number, family: identity, basis: standard, note: not observed}
+- {did: "F195", name: system supplier ECU software version number, family: identity, basis: standard}
+- {did: "F196", name: exhaust regulation / type approval number, family: identity, basis: standard}
+- {did: "F197", name: system name or engine type, family: identity, basis: standard}
+- {did: "F198", name: repair shop code / tester serial number, family: identity, basis: standard, private: possible, masked: true, note: may carry per-car identifiers}
+- {did: "F199", name: programming date, family: identity, basis: standard}
+- {did: "F19D", name: ECU installation date, family: identity, basis: standard}
+- {did: "F120", name: "part number (8 digits and revision letters)", family: identity, basis: known, note: "checked 2026-12-30: every reply fits the format, 45 of 45 modules; 7 bytes"}
+- {did: "F121", name: "part number (8 digits and revision letters)", family: identity, basis: known, note: "checked 2026-12-30: every reply fits the format, 33 of 33 modules; 7 bytes"}
+- {did: "F125", name: "part number (8 digits and revision letters)", family: identity, basis: known, note: "checked 2026-12-30: every reply fits the format, 33 of 33 modules; 7 bytes"}
+- {did: "F12A", name: "part number (8 digits and revision letters)", family: identity, basis: known, note: "checked 2026-12-30: every reply fits the format, 45 of 45 modules; 7 bytes"}
+- {did: "F12B", name: "service part number (8 digits, printed on unit labels and used by parts sellers)", family: identity, basis: known, note: "uniform 7 bytes; docs/siblings.md, Part numbers matched to used parts: the 8-digit service number on unit labels; checked 2026-12-30: every reply fits the format, 45 of 45 modules"}
+- {did: "F12E", name: "list of part numbers (8 digits and revision letters)", family: identity, basis: known, note: "checked 2026-12-30: every reply fits the format, 45 of 45 modules; a count byte then 7-byte entries; coupled to F1AE"}
+- {did: "F1A0", name: "part number (10 digits and a revision letter)", family: identity, basis: known, note: "checked 2026-12-30: every reply fits the format, 45 of 45 modules; 8 bytes"}
+- {did: "F1A1", name: "part number (10 digits and a revision letter)", family: identity, basis: known, note: "checked 2026-12-30: every reply fits the format, 33 of 33 modules; 8 bytes"}
+- {did: "F1A5", name: "part number (10 digits and a revision letter)", family: identity, basis: known, note: "checked 2026-12-30: every reply fits the format, 33 of 33 modules; 8 bytes"}
+- {did: "F1AA", name: "core part number (10 digits and a revision letter)", family: identity, basis: known, note: "checked 2026-12-30: every reply fits the format, 45 of 45 modules; 8 bytes; docs/findings.md uses this name"}
+- {did: "F1AB", name: "delivery part number (10 digits and a revision letter)", family: identity, basis: known, note: "checked 2026-12-30: every reply fits the format, 45 of 45 modules; 8 bytes; docs/findings.md uses this name"}
+- {did: "F1AE", name: "list of software part numbers (10 digits and a revision letter)", family: identity, basis: known, note: "checked 2026-12-30: every reply fits the format, 45 of 45 modules; a count byte then 8-byte entries; F1AE = F12E + 1 + (F12E-8)/7 on every module"}
+- {did: "DD00", name: "clock, 0.1 s, shared by all modules", family: common, basis: known, note: "docs/findings.md, Common to every module: a clock in 0.1 s steps, the same on every module"}
+- {did: "DD01", name: odometer, family: common, basis: known, note: "km, every answering module; docs/findings.md, Common to every module: odometer in km (odometer, C)"}
+- {did: "DD02", name: supply voltage, family: common, basis: known, note: "1 byte; on 1212 a 12 V supply reading (supply_v_1212, P); on most other modules a supply voltage (supply_v_dd02 and supply_v_dd02_tenths, P; C on 1001 and 1A01); docs/findings.md, Common to every module: the 12 V supply on most modules (C on 1001 and 1A01)"}
 - {did: "DD0A", name: power mode, family: common, note: recorded with scan runs so car states stay comparable}
-- {did: "D134", name: unknown flag, family: common, note: 1 byte, undecoded}
+- {did: "D134", name: a flag that has never changed (meaning not known), family: common, basis: known, note: "1 byte; the same value in every read of all 41 modules that answer, docs/findings.md, Common to every module; checked 2026-12-30"}
 - {did: "E103", name: traceability string, family: identity, note: 31 bytes; production date and P417 model code}
-- {did: "D0B5", name: unknown identification-adjacent, family: identity, note: 3 bytes on 29 modules}
-- {did: "D03A", name: unknown 32-byte value, family: common, note: hash-like; static-vs-live not yet settled}
+- {did: "D0B5", name: unknown identification-adjacent, family: identity, known: false, note: 3 bytes on 29 modules}
+- {did: "D03A", name: unknown 32-byte value, family: common, known: false, note: hash-like; static-vs-live not yet settled}
+- {did: "ED20", name: "identity record: part numbers and a serial", private: identity, note: "privacy.EMBEDDED_ID_DIDS: tagged fields with part numbers, a copy of F18C and on six modules of F13F"}
+- {did: "EDA0", name: "identity record: part numbers and a serial", private: identity, note: "privacy.EMBEDDED_ID_DIDS: tagged fields with part numbers, a copy of F18C and on six modules of F13F"}
+- {did: "F13F", name: "identity record: a count and 12-byte unit entries, treated as serials", private: possible, note: "privacy.EMBEDDED_ID_DIDS: what the entries identify is not known"}
+# Entries true on some modules only.
+- {did: "DD00", module: "1213", name: "no reading on this module (always zeros)", basis: known, note: "zeros in 46 of 46 records, checked 2026-12-30; docs/findings.md, Common to every module"}
+- {did: "DD00", module: "1615", name: "no reading on this module (filler in all but one read)", basis: known, note: "ff in 31 of 32 records, checked 2026-12-30; docs/findings.md, Common to every module"}
+- {did: "DD01", module: "1213", name: "no reading on this module (always zeros)", basis: known, note: "zeros in 46 of 46 records, checked 2026-12-30; docs/findings.md, Common to every module"}
+- {did: "DD01", module: "1615", name: "no reading on this module (filler in every read)", basis: known, note: "ff in 32 of 32 records, checked 2026-12-30; docs/findings.md, Common to every module"}
+- {did: "DD01", module: "1635", name: "a different counter, which rises while parked", basis: known, note: "docs/findings.md, Common to every module and section 1635"}
+- {did: "DD02", module: "1213", name: "no reading on this module (always zeros)", basis: known, note: "zeros in 46 of 46 records, checked 2026-12-30; docs/findings.md, Common to every module"}
+- {did: "DD02", module: "1615", name: "no reading on this module (filler in all but one read)", basis: known, note: "ff in 31 of 32 records, checked 2026-12-30; docs/findings.md, Common to every module"}
+- {did: "FD50", module: "1011", name: "the car's position", private: position, note: "privacy.PRIVATE_KEYS; docs/findings.md section 1011"}
+- {did: "281F", module: "1A01", name: "the four tyre pressure sensor IDs", private: identity, basis: known, note: "privacy.PRIVATE_KEYS; docs/findings.md section 1A01, Tyre sensor IDs: received by radio from this car's wheels"}
+- {did: "EFE8", module: "1601,1691", name: "a record holding the VIN and a copy of its first seven characters", private: identity, note: privacy.PRIVATE_KEYS}
+- {did: "F802", module: "1601,1691", name: "the VIN", private: identity, note: privacy.PRIVATE_KEYS}
+- {did: "F114", module: "1A01", name: "a record holding the VIN and its last six digits as a separate field", private: identity, note: privacy.PRIVATE_KEYS}
+- {did: "EFEB", module: "1601,1691", name: "part number (10 digits and a revision letter)", basis: known, note: "checked 2026-12-30: every reply fits the format; 8 bytes"}
+- {did: "F122", module: "1A30", name: "part number (8 digits and revision letters)", basis: known, note: "checked 2026-12-30: every reply fits the format; 7 bytes"}
+- {did: "F12C", module: "1202", name: "part number (8 digits and revision letters)", basis: known, note: "checked 2026-12-30: every reply fits the format; 7 bytes"}
+- {did: "F1A2", module: "1A15,1A30", name: "part number (10 digits and a revision letter)", basis: known, note: "checked 2026-12-30: every reply fits the format; 8 bytes"}
+- {did: "F1AC", module: "1202", name: "part number (10 digits and a revision letter)", basis: known, note: "checked 2026-12-30: every reply fits the format; 8 bytes"}
+- {did: "FDB1", module: "1023", name: "part number (10 digits and a revision letter)", basis: known, note: "checked 2026-12-30: every reply fits the format; 8 bytes"}
+- {did: "41AE", module: "1011", name: "SIM card number (ICCID)", private: identity, basis: known, note: "checked 2026-12-30: 20 digits, a SIM card prefix and a valid check digit"}
+- {did: "CF05", module: "1011", name: "modem ID (IMEI)", private: identity, basis: known, note: "checked 2026-12-30: 15 digits and a valid check digit"}
+- {did: "D917", module: "1011", name: "SIM subscriber number (IMSI)", private: identity, basis: known, note: "15 digits, in the form such numbers have; checked 2026-12-30"}
+- {did: "D913", module: "1011", name: "a number that starts like a SIM card number", private: possible, basis: known, note: "checked 2026-12-30: a letter and 23 digits"}
+- {did: "D080", module: "1011", name: "phone number (international format)", private: contact, basis: known, note: "checked 2026-12-30"}
+- {did: "D930", module: "1011", name: "phone number (international format)", private: contact, basis: known, note: "checked 2026-12-30"}
+- {did: "D931", module: "1011", name: "emergency phone number", basis: known, note: "checked 2026-12-30"}
+- {did: "D9A7", module: "1011", name: "current date and time", basis: known, note: "checked 2026-12-30: equal to the clock at each read, within 1 s, two reads"}
+- {did: "D9B8", module: "1011", name: "a date and time, not the current one", basis: known, note: "checked 2026-12-30: one value"}
+- {did: "D9BB", module: "1011", name: "server name", basis: known, note: "checked 2026-12-30"}
+- {did: "D9BD", module: "1011", name: "server name", basis: known, note: "checked 2026-12-30"}
+- {did: "D910", module: "1011", name: "brand name as text", basis: known, note: "checked 2026-12-30"}
+- {did: "D993", module: "1656", name: "hardware version text", basis: known, note: "checked 2026-12-30: the text begins HW"}
+- {did: "D995", module: "1656", name: "software version text", basis: known, note: "checked 2026-12-30: the text begins SW"}
+- {did: "FDE0", module: "1701", name: "configuration text with the Polestar 4 model code", basis: known, note: "checked 2026-12-30"}
+- {did: "E331", module: "1631,1637", name: "traceability text: production date, model code and a serial", private: identity, basis: known, note: "checked 2026-12-30"}
+- {did: "E331", module: "1601,1691", name: "a record with the model code and text shaped like a serial number", private: possible, basis: known, note: "checked 2026-12-30"}
+- {did: "E331", module: "1650", name: "text shaped like a serial number", private: possible, basis: known, note: "checked 2026-12-30"}
+- {did: "D0B4", module: "1015,1301,1344", name: "text shaped like a serial number", private: possible, basis: known, note: "checked 2026-12-30"}
+- {did: "D945", module: "1301", name: "a record holding text shaped like a serial number", private: possible, basis: known, note: "checked 2026-12-30"}
+- {did: "CF46", module: "1656", name: "text treated as private (meaning not known)", private: possible, note: privacy.PRIVATE_KEYS}
+- {did: "FA11", module: "1C01", name: "a record holding part of the VIN", private: identity, note: privacy.PRIVATE_KEYS}
+- {did: "FD86", module: "1023", name: "a record holding unit entries as in F13F, treated as serials", private: possible, note: privacy.PRIVATE_KEYS}
+- {did: "FEFF", module: "1201", name: "a leftover buffer holding unit entries as in F13F, treated as serials", private: possible, note: privacy.PRIVATE_KEYS}
+- {did: "FD80", module: "1201", name: "text shaped like a serial number (extended session only)", private: possible, note: privacy.PRIVATE_KEYS}
+- {did: "FD81", module: "1201", name: "text shaped like a serial number (extended session only)", private: possible, note: privacy.PRIVATE_KEYS}
+- {did: "FD82", module: "1201", name: "text shaped like a serial number (extended session only)", private: possible, note: privacy.PRIVATE_KEYS}

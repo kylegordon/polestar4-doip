@@ -1,5 +1,6 @@
 """The public site build: right content, every hazard shown, no private data or exact dates in the output."""
 import csv
+import html
 import os
 import re
 import shutil
@@ -18,8 +19,8 @@ from p4doip.site.inputs import Inputs  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # What the builder reads; a tree holding only these (plus poisoned private dirs) must build.
-INPUTS = ["catalogue/signals.yaml", "catalogue/hazards.yaml", "catalogue/modules.yaml", "catalogue/software.yaml", "catalogue/checks.yaml", "docs/coverage.csv", "docs/did-map.csv", "docs/findings.md",
-          "scripts/patterns.txt"]
+INPUTS = ["catalogue/signals.yaml", "catalogue/hazards.yaml", "catalogue/dids.yaml", "catalogue/modules.yaml", "catalogue/software.yaml", "catalogue/checks.yaml", "docs/coverage.csv", "docs/did-map.csv", "docs/findings.md",
+          "DISCOVERIES.md", "docs/did-entries.md", "docs/did-sessions.md", "scripts/patterns.txt"]
 
 
 @pytest.fixture(scope="module")
@@ -48,6 +49,366 @@ def test_builds_the_phase1_pages(site):
 def module_addrs():
     with open(os.path.join(REPO, "catalogue", "modules.yaml")) as f:
         return [str(m["addr"]).upper() for m in yaml.safe_load(f)]
+
+
+DID_ENTRIES = decode.load_did_entries(os.path.join(REPO, "catalogue", "dids.yaml"))
+NOTHING = '<span class="mut">meaning not known yet</span>'
+ELSEWHERE = r'<a href="findings\.html#f[-0-9A-Za-z]+">see Findings</a>|<a href="%s(?:DISCOVERIES\.md">see the discovery log|docs/did-(?:entries|sessions)\.md">see the project\'s notes)</a>' % re.escape(site_build.SOURCE_URL)
+
+
+def assert_cell(addr, did, cell, here, marks):
+    """The "What we know" cell holds exactly the pieces it may, in order, so a value planted in it fails."""
+    entry = decode.did_entry(DID_ENTRIES, addr, did)
+    head = ['<span class="badge %s">%s</span>' % (a, {"block": "Never read", "caution": "Caution"}[a]) for a in marks]
+    sigs = sorted("%s %s" % (site_build.t(site_build.Site.signal_name(s)), site_build.badge(s["confidence"])) for s in here)
+    private = []
+    if entry and entry.get("private"):
+        private.append("%s; %s" % (site_build.t(entry["name"]), site_build.WITHHELD[entry["private"]]))
+    name = None
+    if entry and entry.get("basis") and not entry.get("private") and not here:
+        iso = entry["basis"] == "standard" and "ISO 14229-1" not in entry["name"]
+        name = site_build.t(entry["name"]) + (", per ISO 14229-1" if iso else "")
+    pieces = cell.split(";<br>")
+    if pieces == [NOTHING] or re.fullmatch(ELSEWHERE, cell):
+        assert not head and not sigs and not private and not name, (addr, did)
+        return
+    n, k = len(head), len(sigs)
+    assert pieces[:n] == head and sorted(pieces[n:n + k]) == sigs and pieces[n + k:n + k + len(private)] == private, (addr, did, cell)
+    rest = pieces[n + k + len(private):]
+    known = bool(here) or bool(entry and entry.get("basis"))
+    lead = not known and bool(rest) and re.fullmatch(r'%s <a href="#f%s-\d+">see the lead above</a>' % (re.escape(site_build.unconfirmed()), addr), rest[0])
+    rest = rest[1:] if lead else rest
+    if name:
+        assert rest[:1] == [name], (addr, did, cell)
+        rest = rest[1:]
+    link = "see also Findings above" if known else "see Findings above"
+    if rest and not lead and re.fullmatch(r'<a href="#f%s-\d+">%s</a>' % (addr, link), rest[0]):
+        rest = rest[1:]
+    assert rest == [] and pieces != [""], (addr, did, cell)
+
+
+def answered_cells(site, addr):
+    table = page(site, "module-%s.html" % addr).split("<h2>Data items that answered</h2>")[1]
+    return dict(re.findall(r'<code>([0-9A-F]{4})</code></td>\n<td data-label="Bytes">\d+</td>\n<td data-label="What we know">(.*?)</td></tr>', table))
+
+
+def findings_dids(addr, answered):
+    """Answering DIDs the module's own section of docs/findings.md names in code, read from the Markdown (not the builder's way)."""
+    with open(os.path.join(REPO, "docs", "findings.md")) as f:
+        m = re.search(r"^## %s .*?\n(.*?)(?=^## |\Z)" % addr, f.read(), re.M | re.S)
+    if not m:
+        return set()
+    body, mods, out, prev = m.group(1), set(module_addrs()), set(), None
+    for span in re.finditer(r"`([^`]*)`", body):
+        x = re.fullmatch(r"(?:([0-9A-F]{4})[: ])?([0-9A-F]{4})", span.group(1))
+        if not x or (not x.group(1) and x.group(2) in mods):
+            prev = None
+            continue
+        ours = x.group(1) in (None, addr)
+        gap = body[prev[2]:span.start()] if prev else ""
+        if prev and not x.group(1) and prev[3] and re.fullmatch(r"\s*(?:/|,|and|,\s*and)\s*", gap):
+            ours = False  # a list carried on from another module's DID (`1601:EF06`, `EFA5` and `EFA6`)
+        elif prev and re.fullmatch(r"[ \t]*-[ \t]*", gap):
+            ours = prev[1] if not x.group(1) else ours
+            if ours and prev[0] in answered and x.group(2) in answered:
+                out |= {d for d in answered if prev[0] <= d <= x.group(2)}
+        elif ours:
+            out.add(x.group(2))
+        prev = (x.group(2), ours, span.end(), x.group(1) not in (None, addr) or (prev is not None and prev[3] and not x.group(1)))
+    return out & set(answered)
+
+
+def test_a_did_named_in_its_findings_section_is_never_shown_as_nothing(site):
+    named = 0
+    for addr in module_addrs():
+        cells = answered_cells(site, addr)
+        for did in findings_dids(addr, cells):
+            named += 1
+            assert NOTHING not in cells[did] and re.search(r"see (the lead|(also )?Findings) above", cells[did]), (addr, did)
+    assert named > 500
+
+
+def test_every_private_did_shows_withheld_text(site):
+    from p4doip import privacy
+    seen = 0
+    for addr in module_addrs():
+        for did, cell in answered_cells(site, addr).items():
+            key = "%s:%s" % (addr, did)
+            if int(did, 16) in privacy.MASKED_DIDS | privacy.EMBEDDED_ID_DIDS or key in privacy.PRIVATE_KEYS:
+                seen += 1
+                assert "; value withheld: it " in cell, key
+    assert seen > 90
+
+
+def test_every_in_page_link_has_a_target(site):
+    findings_ids = set(re.findall(r' id="([^"]+)"', page(site, "findings.html")))
+    for name in ["findings.html"] + ["module-%s.html" % a for a in module_addrs()]:
+        text = page(site, name)
+        ids = re.findall(r' id="([^"]+)"', text)
+        assert len(ids) == len(set(ids)), name
+        assert set(re.findall(r'href="#([^"]+)"', text)) <= set(ids), name
+        assert set(re.findall(r'href="findings\.html#([^"]+)"', text)) <= findings_ids, name
+
+
+def keyed_mentions(text, mods):
+    """(module, DID) pairs that code spans name with a module address, read from the Markdown (not the builder's way):
+    `A:D`, `A D`, `A/B:D`, `A:D,B:E`, `A`/`B:D`, `A:D`/`E` and ranges `A:D`-`E` or `A:D`-`A:E` (as (module, D, E))."""
+    out, spans = [], list(re.finditer(r"`([^`\n]+)`", text))
+    for i, span in enumerate(spans):
+        code = span.group(1).strip()
+        gap = text[spans[i - 1].end():span.start()] if i else ""
+        before = spans[i - 1].group(1).strip() if i else ""
+        two = re.fullmatch(r"([0-9A-F]{4}) ([0-9A-F]{4})", code)
+        if two and two.group(2) not in mods:
+            out.append((two.group(1), two.group(2), two.group(2)))
+        for k in re.finditer(r"\b([0-9A-F]{4}(?:/[0-9A-F]{4})*):([0-9A-F]{4})\b", code):
+            out += [(a, k.group(2), k.group(2)) for a in k.group(1).split("/")]
+            if gap.strip() == "/" and before in mods and code == k.group(0):
+                out.append((before, k.group(2), k.group(2)))
+        prev = re.fullmatch(r"([0-9A-F]{4})[: ]([0-9A-F]{4})", before)
+        bare = re.fullmatch(r"(?:([0-9A-F]{4}):)?([0-9A-F]{4})", code)
+        if prev and bare and prev.group(2) not in mods and (bare.group(1) in (None, prev.group(1))):
+            if re.fullmatch(r"\s*(-|&ndash;|\u2013)\s*", gap):
+                out.append((prev.group(1), prev.group(2), bare.group(2)))
+            elif gap.strip() == "/" and not bare.group(1):
+                out.append((prev.group(1), bare.group(2), bare.group(2)))
+    return out
+
+
+def test_a_did_written_up_elsewhere_with_its_module_is_never_shown_as_unknown(site):
+    mods = set(module_addrs())
+    cells = {a: answered_cells(site, a) for a in mods}
+    seen = set()
+    for path in ["docs/findings.md", "DISCOVERIES.md", "docs/did-entries.md", "docs/did-sessions.md"]:
+        with open(os.path.join(REPO, path)) as f:
+            for addr, lo, hi in keyed_mentions(f.read(), mods):
+                seen |= {(addr, d) for d in cells.get(addr, {}) if lo <= d <= hi}
+    for addr, did in seen:
+        assert NOTHING not in cells[addr][did], (addr, did)
+    assert len(seen) > 100 and ("1A29", "40A8") in seen and ("1A13", "D938") in seen
+
+
+def test_common_dids_say_only_what_holds_on_each_module(site):
+    """findings.md "Common to every module": DD00 to DD02 are the clock, odometer and supply except on 1213 and 1615,
+    where they hold no reading, and DD01 on 1635 is another counter."""
+    for addr in module_addrs():
+        cells = answered_cells(site, addr)
+        for did in ("DD00", "DD01", "DD02"):
+            if did not in cells:
+                continue
+            if addr in ("1213", "1615"):
+                assert "no reading on this module" in cells[did] and not re.search("odometer|supply|clock", cells[did], re.I), (addr, did)
+            elif did == "DD01":
+                assert ("odometer" in cells[did].lower()) == (addr != "1635"), addr
+
+
+def test_every_module_entry_answers_on_its_modules():
+    with open(os.path.join(REPO, "docs", "did-map.csv")) as f:
+        answered = {(r["module"], r["did"]) for r in csv.DictReader(f) if r["status"] == "ok"}
+    entries = [(e, m.strip()) for e in DID_ENTRIES if e.get("module") for m in e["module"].split(",")]
+    missing = {(m, e["did"]) for e, m in entries if (m, e["did"]) not in answered}
+    assert entries and missing == {("1201", "FD80"), ("1201", "FD81"), ("1201", "FD82")}  # these answer in the extended session only
+
+
+@pytest.mark.parametrize("text, home, want", [
+    ("`1601:D94B` and `1A12`/`1A13:D938`", None, {("1601", "D94B"), ("1A12", "D938"), ("1A13", "D938")}),
+    ("`1A29:40A3`/`40A8`", None, {("1A29", "40A3"), ("1A29", "40A8")}),
+    ("`1601:E4CA`-`1601:E4CE` and `1631:D003,1637:D003`", None,
+     {("1601", "E4CA"), ("1601", "E4CC"), ("1601", "E4CE"), ("1631", "D003"), ("1637", "D003")}),
+    ("`1601:E4CA`-`E4CE`", "1011", {("1601", "E4CA"), ("1601", "E4CC"), ("1601", "E4CE")}),
+    ("bare `D94B`, `1601:EF06`, `EFA5`", None, {("1601", "EF06"), ("1601", "EFA5")}),
+    ("`1601:EF06`, `EFA5` and `EFA6`", None, {("1601", "EF06"), ("1601", "EFA5"), ("1601", "EFA6")}),
+    ("`1601:EF06`, `EFA5`, and `EFA6`", None, {("1601", "EF06"), ("1601", "EFA5"), ("1601", "EFA6")}),
+    ("`1601:EF06` and `EFA5` here", "1011", {("1601", "EF06")}),  # EFA5 answers on both: credit neither
+    ("`1601:EF06` and `EFA6` here", "1011", {("1601", "EF06"), ("1601", "EFA6")}),
+    ("a full `0000`-`FFFF` scan", "1601", set()),
+    ("`E4CA`-`E4CF`", "1601", {("1601", "E4CA")}),  # E4CF did not answer: no range
+    ("- `E4CA`\n- `E4CE`", "1601", {("1601", "E4CA"), ("1601", "E4CE")}),  # two bullets are not a range
+    ("`1A12 1A13` and `1A12 D938`", None, {("1A12", "D938")})])
+def test_did_mentions_forms(text, home, want):
+    spans = [(m.group(1), m.start(), m.end()) for m in site_build.MD_CODE.finditer(text)]
+    mods = {a: {} for a in ("1011", "1601", "1631", "1637", "1A12", "1A13", "1A29")}
+    answered = {"1601": ["D94B", "E4CA", "E4CC", "E4CE", "EF06", "EFA5", "EFA6"], "1011": ["EFA5"], "1A12": ["D938"], "1A13": ["D938"],
+                "1A29": ["40A3", "40A8"], "1631": ["D003"], "1637": ["D003"]}
+    assert {(a, d) for _, a, d in site_build.did_mentions(text, spans, home, mods, answered)} == want
+
+
+def item_text(text, ident):
+    """The text of the page item with this id, up to the next item (its own words, not its children's)."""
+    m = re.search(r' id="%s"[^>]*>(.*?)(?= id="|</main>|\Z)' % re.escape(ident), text, re.S)
+    return html.unescape(re.sub(r"<[^>]+>", "", m.group(1))) if m else ""
+
+
+def names(item, addr, did, answered):
+    """Whether an item's words name the DID, alone, with its module's address, or in a range whose ends both answered."""
+    for m in re.finditer(r"(?<![0-9A-F])((?:1[0-9A-F]{3}[/,:] ?)*)(1[0-9A-F]{3}:)?%s(?![0-9A-F])" % did, item):
+        mods = re.findall(r"[0-9A-F]{4}", (m.group(1) or "") + (m.group(2) or ""))
+        if not mods or ":" not in m.group(0) or addr in mods:
+            return True
+    return any(lo in answered and hi in answered and lo <= did <= hi
+               for lo, hi in re.findall(r"(?<![0-9A-F])(?:%s:)?([0-9A-F]{4})[ \t]*[-\u2013][ \t]*(?:%s:)?([0-9A-F]{4})(?![0-9A-F])" % (addr, addr), item))
+
+
+def test_every_link_target_names_the_did(site):
+    """Read from the rendered pages: each item a cell links to names that DID, or a range of it whose ends both answered
+    (so a scan of 0000 to FFFF never earns a link)."""
+    findings = page(site, "findings.html")
+    seen = 0
+    for addr in module_addrs():
+        text = page(site, "module-%s.html" % addr)
+        cells = answered_cells(site, addr)
+        for did, cell in cells.items():
+            for target in re.findall(r'href="((?:findings\.html)?#[^"]+)"', cell):
+                src, ident = target.split("#")
+                seen += 1
+                assert names(item_text(findings if src else text, ident), addr, did, cells), (addr, did, target)
+    assert seen > 700
+
+
+def test_a_known_did_links_to_what_supports_it_before_a_lead(site):
+    ident = re.search(r'href="#([^"]+)"', answered_cells(site, "1601")["E391"]).group(1)
+    assert "withdrawn" not in item_text(page(site, "module-1601.html"), ident)
+
+
+def test_every_notes_link_leads_to_a_file_that_names_the_did(site):
+    seen = 0
+    for addr in module_addrs():
+        for did, cell in answered_cells(site, addr).items():
+            for path in re.findall(r'href="[^"]*?/((?:docs/)?[A-Za-z-]+\.md)"', cell):
+                seen += 1
+                with open(os.path.join(REPO, path)) as f:
+                    text = f.read()
+                section = r"#### [^\n]*%s(?:(?!\n#)[\s\S])*?\b%s\b" % (addr, did)
+                assert re.search(r"%s[^\n]{0,400}?\b%s\b" % (addr, did), text) or re.search(section, text) or any(
+                    lo <= did <= hi for lo, hi in re.findall(r"%s:([0-9A-F]{4})`-`(?:%s:)?([0-9A-F]{4})" % (addr, addr), text)), (addr, did, path)
+    assert seen > 20
+
+
+def test_scan_ranges_and_other_modules_earn_no_link(site):
+    full = re.compile(r"0000\s*[-\u2013]\s*FFFF")
+    for addr in ("1012", "1301", "1C01"):
+        text = page(site, "module-%s.html" % addr)
+        cells = answered_cells(site, addr)
+        for did, cell in cells.items():
+            for ident in re.findall(r'href="#([^"]+)"', cell):
+                assert names(full.sub("", item_text(text, ident)), addr, did, cells), (addr, did)
+    for addr, did in (("1601", "E315"), ("1C01", "20A8")):  # named in another module's sentence
+        assert 'href="#' not in answered_cells(site, addr)[did], (addr, did)
+
+
+def test_the_best_item_is_linked(site):
+    text = page(site, "module-1601.html")
+    own = re.search(r'href="#([^"]+)"', answered_cells(site, "1601")["E314"]).group(1)
+    assert item_text(text, own).startswith("E314, E316, E31D")
+    text = page(site, "module-1301.html")
+    for did in ("D910", "D912", "D949"):
+        ident = re.search(r'href="#([^"]+)"', answered_cells(site, "1301")[did]).group(1)
+        assert item_text(text, ident).startswith("Version strings"), did
+
+
+# What the pages say about private DIDs, written out: a dids.yaml entry that loses `private` or changes its kind fails here.
+WITHHELD_TEXT = {
+    ("1011", "41AE"): "it identifies the car", ("1011", "CF05"): "it identifies the car", ("1011", "D917"): "it identifies the car",
+    ("1011", "D913"): "it may identify the car", ("1011", "D080"): "it is a phone number", ("1011", "D930"): "it is a phone number",
+    ("1601", "E331"): "it may identify the car", ("1691", "E331"): "it may identify the car", ("1650", "E331"): "it may identify the car",
+    ("1301", "D0B4"): "it may identify the car", ("1301", "D945"): "it may identify the car", ("1631", "E331"): "it identifies the car", ("1637", "E331"): "it identifies the car", ("1C01", "FA11"): "it identifies the car",
+    ("1015", "D0B4"): "it may identify the car", ("1344", "D0B4"): "it may identify the car",
+    ("1656", "CF46"): "it may identify the car", ("1023", "FD86"): "it may identify the car",
+    ("1201", "FEFF"): "it may identify the car", ("1601", "F190"): "it identifies the car", ("1601", "F13F"): "it may identify the car",
+    ("1011", "FD50"): "it shows where the car is"}
+
+
+def test_private_dids_say_why_the_value_is_withheld(site):
+    for (addr, did), why in WITHHELD_TEXT.items():
+        assert "; value withheld: %s" % why in answered_cells(site, addr)[did], (addr, did)
+
+
+def test_known_rows_carry_no_unconfirmed_badge(site):
+    badge, seen = site_build.unconfirmed(), 0
+    for addr in module_addrs():
+        for did, cell in answered_cells(site, addr).items():
+            entry = decode.did_entry(DID_ENTRIES, addr, did)
+            if (re.search(r'badge [cp]"', cell) or (entry and entry.get("basis"))) and not (entry and entry.get("private")):
+                seen += 1
+                assert badge not in cell, (addr, did)
+                if "Findings above" in cell:
+                    assert "see also Findings above" in cell, (addr, did)
+    assert seen > 1000
+    for addr, did in (("1635", "4974"), ("1023", "D960"), ("1A15", "DD01"), ("1A01", "DD00")):
+        assert "see also Findings above" in answered_cells(site, addr)[did], (addr, did)
+    assert badge in answered_cells(site, "1011")["FD50"]
+
+
+def test_a_heading_naming_one_module_homes_bare_dids_in_the_notes(tmp_path):
+    root = _tree(tmp_path)
+    (root / "DISCOVERIES.md").write_text("# Discovery log\n\n#### 1601 Vehicle dynamics (VDDM)\n\n- `F12A` here.\n\n"
+                                         "#### 1011, 1601 Two modules\n\n- `F125` on both.\n\n### Next\n\n- `F120` nowhere.\n")
+    s = site_build.Site(Inputs(str(root), frozenset(INPUTS)), str(tmp_path / "out"))
+    s._index_notes()
+    url = (site_build.SOURCE_URL + "DISCOVERIES.md", "see the discovery log")
+    assert s.elsewhere.get("1601", {}).get("F12A") == url
+    assert "F125" not in s.elsewhere.get("1601", {}) and "F125" not in s.elsewhere.get("1011", {})
+    assert "F120" not in s.elsewhere.get("1601", {})
+
+
+MENTIONS = """# Findings
+
+## 1011 Telematics
+
+- **Leads**: `D9AE`-`D9B7`, not `1601:F120`-`F12B` nor `1601`.
+  - `FD4D`, nested under the lead.
+  - **Not found**: `FD4E`.
+  - **Signals (2026-12-01)**: `FD4C` byte 0, nested under the lead.
+- Plain: `1011 FD4A` and `1011:FD4F`.
+- `FD4F` (2 bytes): its subject; `FD4A` comes later.
+
+## 1601 Vehicle dynamics / parking brake
+
+- Other modules: `1011:F120`-`F12B` and `1011:F125`; ours: `F12A`.
+
+## Open questions
+
+- A question.
+"""
+
+
+def test_findings_mentions_ranges_and_other_modules(tmp_path):
+    root = _tree(tmp_path)
+    (root / "docs" / "findings.md").write_text(MENTIONS)
+    s = site_build.Site(Inputs(str(root), frozenset(INPUTS)), str(tmp_path / "out"))
+    os.makedirs(tmp_path / "out")
+    s.findings_page()
+    answered = {a: [d for d, _ in s.did_map[a]] for a in ("1011", "1601")}
+    in_range = {d for d in answered["1011"] if "D9AE" <= d <= "D9B7"}
+    assert len(in_range) > 1 and {"FD4A", "FD4D", "FD4E", "FD4F"} <= set(answered["1011"]) and "F12A" in answered["1601"]
+    kinds = {d: sorted("lead" if is_lead else "other" for _, _, is_lead in v) for d, v in s.mentions["1011"].items()}
+    assert kinds == {**{d: ["lead"] for d in in_range}, "FD4D": ["lead"], "FD4E": ["other"], "FD4C": ["other"],
+                     "FD4A": ["other", "other"], "FD4F": ["other", "other"]}
+    plain, subject = s.mentions["1011"]["FD4A"][0][1], s.mentions["1011"]["FD4F"][0][1]
+    assert s.mentions["1011"]["FD4F"][0][0] == 0 and subject != plain  # the item about it wins over an earlier mention
+    assert set(s.mentions["1601"]) == {"F12A"}
+    assert {d for d in answered["1601"] if "F120" <= d <= "F12B"} == set(s.elsewhere["1601"])
+    assert {d for d in answered["1011"] if "F120" <= d <= "F12B"} | {"F125"} == set(s.elsewhere["1011"])
+    assert {v for m in s.elsewhere.values() for v in m.values()} <= {("findings.html#" + i, "see Findings")
+                                                                       for i in re.findall(r' id="(f[^"]+)"', (tmp_path / "out" / "findings.html").read_text())}
+    html_text = (tmp_path / "out" / "findings.html").read_text()
+    for d, v in s.mentions["1011"].items():
+        for _, ident, _ in v:
+            assert ' id="%s"' % ident in html_text and ident.startswith("f1011-"), d
+
+
+@pytest.mark.parametrize("old, new, msg", [
+    (", private: identity, masked: true, note: 17 bytes", ", masked: true, note: 17 bytes", "F190 answers .* no private text"),
+    ('- {did: "FD50", module: "1011"', '- {did: "FD50", module: "1A01"', "1011: FD50 answers .* no private text"),
+    ('- {did: "ED20", name: "identity record: part numbers and a serial", private: identity,',
+     '- {did: "ED20", name: "identity record: part numbers and a serial",', "ED20 answers .* no private text")])
+def test_a_private_did_without_private_text_fails_the_build(tmp_path, old, new, msg):
+    root = _tree(tmp_path)
+    path = root / "catalogue" / "dids.yaml"
+    assert old in path.read_text()
+    path.write_text(path.read_text().replace(old, new, 1))
+    with pytest.raises(ValueError, match=msg):
+        site_build.build(Inputs(str(root), frozenset(INPUTS)), str(tmp_path / "out"))
 
 
 def test_modules_page_links_every_module_page(site):
@@ -80,8 +441,9 @@ def test_module_page_lists_its_signals_hazards_and_dids(site):
         table = text.split("<h2>Data items that answered</h2>")[1]
         got = re.findall(r'<td data-label="DID"><code>([0-9A-F]{4})</code>', table)
         assert got == sorted(d for a, d in answered if a == addr), addr
-        cells = re.findall(r'<code>([0-9A-F]{4})</code></td>\n<td data-label="Bytes">(\d+)</td>\n<td data-label="Decoded as">(.*?)</td></tr>', table)
-        assert len(cells) == len(got)
+        cells = re.findall(r'<code>([0-9A-F]{4})</code></td>\n<td data-label="Bytes">(\d+)</td>\n<td data-label="What we know">(.*?)</td></tr>', table)
+        assert len(cells) == len(got) and table.count("<td") == 3 * len(got)
+        assert "not decoded" not in table
         for did, length, cell in cells:
             assert length == answered[addr, did], (addr, did)
             here = [s for s in sigs if addr in [a.strip().upper() for a in s["module"].split(",")]
@@ -92,7 +454,7 @@ def test_module_page_lists_its_signals_hazards_and_dids(site):
             assert re.findall(r'<span class="badge (block|caution)">(.*?)</span>', cell) == [
                 (a, {"block": "Never read", "caution": "Caution"}[a]) for a in marks], (addr, did)
             assert len(re.findall(r'class="badge [cp]"', cell)) == len(here), (addr, did)
-            assert ("not decoded" in cell) == (not here and not marks), (addr, did)
+            assert_cell(addr, did, cell, here, marks)
 
 
 def test_module_page_counts_match_the_modules_page(site):
@@ -102,6 +464,56 @@ def test_module_page_counts_match_the_modules_page(site):
         text = page(site, "module-%s.html" % addr)
         assert re.findall(r"<div><b>(\d+)</b>(data items answering|Confirmed signals|Provisional signals)</div>", text) == list(
             zip(want, ("data items answering", "Confirmed signals", "Provisional signals"))), addr
+
+
+def top_table(site, addr):
+    """DID cell text: (signal or data, how sure) for the rows of a module page's first table that are not signals."""
+    table = page(site, "module-%s.html" % addr).split("<h2>Signals and known data</h2>")[1].split("<h2>")[0]
+    return {html.unescape(re.sub("<[^>]+>", "", d)): (x, sure) for d, x, sure in re.findall(
+        r'<tr><td data-label="DID">((?:(?!</td>).)*)</td>\n<td data-label="Signal or data">(.*?)</td>\n<td data-label="Unit"></td>\n<td data-label="How sure">(.*?)</td>', table, re.S)}
+
+
+def test_first_table_names_private_data_and_leads(site):
+    rows = top_table(site, "1011")
+    assert "vehicle VIN" in rows["F190"][0] and "value withheld: it identifies the car" in rows["F190"][0] and "Known" in rows["F190"][1]
+    assert "latest update package" in rows["FD4A"][0] and "Unconfirmed" in rows["FD4A"][1]
+    assert "update campaign log" in next(text for key, (text, _) in rows.items() if key.startswith("D9AE to D9B7"))
+    assert "it shows where the car is" in rows["FD50"][0] and "Unconfirmed" in rows["FD50"][1]
+    assert "Known" not in rows["D134"][1]
+
+
+def test_lead_extract_keeps_what_a_sentence_leans_on():
+    item = '<li id="x" class="lead"><b>Leads</b>: `A`. <code>988D</code> is the valve. E34E agrees with it. ee_sig (EE32) is a light.</li>'
+    item = item.replace("`A`. ", "")
+    assert site_build.lead_extract(item, "x", "E34E") == "988D is the valve. E34E agrees with it."
+    with pytest.raises(ValueError, match="no text"):
+        site_build.lead_extract('<li id="x"></li>', "x", "E34E")
+    with pytest.raises(ValueError, match="no item"):
+        site_build.lead_extract(item, "y", "E34E")
+
+
+def test_words_that_say_what_a_did_is_not_are_no_lead(site):
+    for did in ("D111", "EE22"):
+        assert did not in top_table(site, "1650") and "see Findings above" in answered_cells(site, "1650")[did]
+    assert not {d for d in top_table(site, "1601") if "E340" in d}
+    assert [d for d in top_table(site, "1601") if "E3D2" in d]  # a lead, with a caveat after it
+    assert "lock/unlock events" in "".join(text for text, _ in top_table(site, "1023").values())
+
+
+def test_first_table_and_did_list_agree(site):
+    """Each DID the list names, withholds or links to a lead (without a signal) is in the first table, and no other."""
+    for addr in module_addrs():
+        cells = answered_cells(site, addr)
+        want = {d for d, c in cells.items() if not re.search(r'class="badge [cp]"', c)
+                and ("value withheld" in c or "see the lead above" in c or any(
+                    entry.get("basis") for entry in [site_build.decode.did_entry(DID_ENTRIES, addr, d) or {}]))}
+        got = set()
+        for key, (text, sure) in top_table(site, addr).items():
+            assert "<li" not in html.unescape(text) and not ("Known" in sure and "not known" in text), (addr, key)
+            for part in key.split(", "):
+                lo, _, hi = part.partition(" to ")
+                got |= {d for d in cells if lo <= d <= (hi or lo)}
+        assert got == want, (addr, got ^ want)
 
 
 def test_module_page_says_how_it_was_identified(site):
@@ -145,15 +557,18 @@ def test_telematics_page_lists_codes_and_lengths_only(site):
     assert "Values are never shown here" in table
     with open(os.path.join(REPO, "docs", "did-map.csv")) as f:
         want = [(x[1], x[3]) for x in (line.strip().split(",") for line in f) if x[0] == "1011" and x[2] == "ok"]
-    assert "<th>DID</th><th>Bytes</th><th>Decoded as</th></tr>" in table
-    rows = re.findall(r'<tr><td data-label="DID"><code>(\w{4})</code></td>\n<td data-label="Bytes">(\d+)</td>\n<td data-label="Decoded as">(.*?)</td></tr>', table)
+    assert "<th>DID</th><th>Bytes</th><th>What we know</th></tr>" in table
+    rows = re.findall(r'<tr><td data-label="DID"><code>(\w{4})</code></td>\n<td data-label="Bytes">(\d+)</td>\n<td data-label="What we know">(.*?)</td></tr>', table)
     assert want and [r[:2] for r in rows] == want and table.count("<td") == 3 * len(want)
-    names: dict[str, list[str]] = {}
-    for sig in decode.load(os.path.join(REPO, "catalogue", "signals.yaml")):
-        if "1011" in [a.strip().upper() for a in sig["module"].split(",")] and not sig.get("other_car"):
-            names.setdefault(str(sig["did"]).upper(), []).append("%s %s" % (site_build.t(site_build.Site.signal_name(sig)), site_build.badge(sig["confidence"])))
+    sigs = [sig for sig in decode.load(os.path.join(REPO, "catalogue", "signals.yaml"))
+            if "1011" in [a.strip().upper() for a in sig["module"].split(",")] and not sig.get("other_car")]
+    risky = hazards.load(os.path.join(REPO, "catalogue", "hazards.yaml"))
     for did, _, cell in rows:
-        assert sorted(cell.split(";<br>")) == sorted(names.get(did, ['<span class="mut">not decoded</span>'])), did
+        here = [sig for sig in sigs if str(sig["did"]).upper() == did]
+        assert_cell("1011", did, cell, here, [h.action for h in risky if (h.module, "%04X" % h.did) == (0x1011, did)])
+    cell = dict((r[0], r[2]) for r in rows)
+    assert "see the lead above" in cell["FD4A"] and "value withheld: it shows where the car is" in cell["FD50"]
+    assert cell["F190"].startswith("vehicle VIN; value withheld: it identifies the car")
 
 
 def test_module_page_carries_its_findings_section(site):
