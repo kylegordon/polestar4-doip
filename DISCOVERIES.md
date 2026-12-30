@@ -237,6 +237,11 @@ Two drives give six new Provisional speed readings: four wheel speeds on the bra
 - `1637:EEB6`: falls as the rear motor speeds up
   - About 716 at 3,000 rpm, 628 at 7,000 and 561 at 10,000: r -0.97 over 338 readings on four days.
 
+#### 1675 Second brake unit (?)
+- `1675:D952`: a list of numbered entries, each with a state
+  - Two entries at state 3 in all seven snapshots in which the four wheel speeds read not available, all on 2026-11-14.
+  - No entry at state 3 in the other 34 snapshots.
+
 #### 1B61 Perhaps the 12 V battery sensor (?)
 - What the module is: perhaps the sensor on the 12 V battery's negative cable
   - Its delivery part number is sold as that cable from a Volvo EX30.
