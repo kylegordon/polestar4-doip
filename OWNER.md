@@ -63,6 +63,10 @@ When they do apply, they replace the contributor rules. The shared rules in `AGE
     `MODULE:DID`. The detail is in `local/next/`, in the file its heading names. Never add prose, results or status to the index.
   - An item that is done leaves the index and its detail file, and gets one line with the evidence under "Closed since" in
     `local/next/closed.md`. Run `local/next/check.sh` after any edit.
+  - Items marked session or laptop do not run themselves (owner 2026-12-30: R3 to R6 sat there undone). At session start, and whenever the car is
+    awake or plugged in, run `local/next/check.sh`, which lists them: answer what `runs/` can answer, do or queue the rest
+    (`local/remote/car.sh submit --needs ...`), and write beside any that must wait what it waits for. Queue a car read when the item is
+    written, not later. One job per session still holds: a large offline item goes to its own session.
   - `local/board.md` is where sessions tell each other things. Read it before anything contacts the car or the in-car laptop. Say
     you have either with `local/board.sh hold`, give it back with `free`, and `post` a result another session needs in a line or two
     with the path of the rest. The board stops nothing: the `p4-live` container and any lock on the laptop still decide.
