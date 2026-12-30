@@ -58,10 +58,8 @@ Axle group B. Steering and turning.
 Rear motor group.
 Front motor group.
 Road sign group. Infotainment and speed.
-Door group. Speed and light level.
 Steering lock group. Lock, gear and doors.
-Speed group. Wheels, motors and voltage.
-Mixed group. Speed copies, dampers and steering.
+Open leads group. Drive computer and climate.
 Wide look. Readings new to a drive.
 Charge group. Battery and charger.
 Arrival group. Key, doors and lights.
