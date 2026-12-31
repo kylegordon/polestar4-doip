@@ -84,7 +84,7 @@ def unknown_rows(site, addr):
 
 def answering(addr):
     with open(os.path.join(REPO, "docs", "did-map.csv")) as f:
-        return [(r["did"], r["length_bytes"]) for r in csv.DictReader(f) if r["status"] == "ok" and r["module"] == addr]
+        return [(r["did"], r["length_bytes"]) for r in csv.DictReader(f) if r["status"] == "ok" and r["module"] == addr and r["session"] == "default"]
 
 
 def answered_cells(site, addr):
@@ -213,7 +213,7 @@ def test_common_dids_say_only_what_holds_on_each_module(site):
 
 def test_every_module_entry_answers_on_its_modules():
     with open(os.path.join(REPO, "docs", "did-map.csv")) as f:
-        answered = {(r["module"], r["did"]) for r in csv.DictReader(f) if r["status"] == "ok"}
+        answered = {(r["module"], r["did"]) for r in csv.DictReader(f) if r["status"] == "ok" and r["session"] == "default"}
     entries = [(e, m.strip()) for e in DID_ENTRIES if e.get("module") for m in e["module"].split(",")]
     missing = {(m, e["did"]) for e, m in entries if (m, e["did"]) not in answered}
     assert entries and missing == {("1201", "FD80"), ("1201", "FD81"), ("1201", "FD82")}  # these answer in the extended session only
@@ -433,7 +433,8 @@ def test_modules_page_links_every_module_page(site):
 def test_module_page_lists_its_signals_hazards_and_dids(site):
     sigs = decode.load(os.path.join(REPO, "catalogue", "signals.yaml"))
     with open(os.path.join(REPO, "docs", "did-map.csv")) as f:
-        answered = {(r["module"], r["did"]): r["length_bytes"] for r in csv.DictReader(f) if r["status"] == "ok"}
+        answered = {(r["module"], r["did"]): r["length_bytes"] for r in csv.DictReader(f)
+                    if r["status"] == "ok" and r["session"] == "default"}
     risky = hazards.load(os.path.join(REPO, "catalogue", "hazards.yaml"))
     for addr in module_addrs():
         text = page(site, "module-%s.html" % addr)
@@ -726,15 +727,30 @@ def test_module_page_carries_its_findings_section(site):
 
 
 @pytest.mark.parametrize("csv_text, msg", [
-    ("module,did,status,length_bytes,nrc,value\n1001,6049,ok,1,,AB\n", "columns"),
-    ("module,did,status,length_bytes,nrc\n1001,6049,ok,41 42,\n", "bad row"),
-    ("module,did,status,length_bytes,nrc\n1001,6049,ok,1,\n1001,6049,ok,1,\n", "twice"),
+    ("module,did,status,length_bytes,nrc,session,value\n1001,6049,ok,1,,default,AB\n", "columns"),
+    ("module,did,status,length_bytes,nrc,session\n1001,6049,ok,41 42,,default\n", "bad row"),
+    ("module,did,status,length_bytes,nrc,session\n1001,6049,ok,1,,other\n", "bad row"),
+    ("module,did,status,length_bytes,nrc,session\n1001,6049,ok,1,,default\n1001,6049,ok,1,,default\n", "twice"),
 ])
 def test_bad_did_map_fails_the_build(tmp_path, csv_text, msg):
     root = _tree(tmp_path)
     (root / "docs" / "did-map.csv").write_text(csv_text)
     with pytest.raises(ValueError, match=msg):
         site_build.build(Inputs(str(root), frozenset(INPUTS)), str(tmp_path / "out"))
+
+
+def test_extended_session_rows_change_no_page(tmp_path):
+    """The pages count and list what answers in the default session: a row from the extended session is not one of them."""
+    root = _tree(tmp_path)
+    path = root / "docs" / "did-map.csv"
+    site_build.build(Inputs(str(root), frozenset(INPUTS)), str(tmp_path / "without"))
+    with open(path, "a") as f:
+        f.write("1656,0001,ok,3,,extended\n1656,0002,nrc,,33,extended\n")
+    site_build.build(Inputs(str(root), frozenset(INPUTS)), str(tmp_path / "with"))
+    names = sorted(p.name for p in (tmp_path / "without").iterdir() if p.is_file())
+    assert "module-1656.html" in names
+    for n in names:
+        assert (tmp_path / "with" / n).read_bytes() == (tmp_path / "without" / n).read_bytes(), n
 
 
 def test_reads_only_the_named_inputs(site):
@@ -1008,8 +1024,8 @@ def _tree(tmp_path, coverage=None):
     if coverage is not None:
         (root / "docs" / "coverage.csv").write_text(coverage)
         rows = [r.split(",") for r in coverage.splitlines()[1:]]  # a DID list to match: the build compares the two
-        (root / "docs" / "did-map.csv").write_text("module,did,status,length_bytes,nrc\n" + "".join(
-            "%s,%04X,ok,1,\n" % (r[0], n) for r in rows if r[2].isdigit() for n in range(int(r[2]))))
+        (root / "docs" / "did-map.csv").write_text("module,did,status,length_bytes,nrc,session\n" + "".join(
+            "%s,%04X,ok,1,,default\n" % (r[0], n) for r in rows if r[2].isdigit() for n in range(int(r[2]))))
     return root
 
 

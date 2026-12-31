@@ -64,7 +64,7 @@ RAW_DATA = (("catalogue/signals.yaml", "every signal with its encoding, scaling 
             ("docs/did-map.csv", "every DID that answered, per module, with its length (no values)"))
 
 COVERAGE_COLUMNS = ["module", "dids_tried", "dids_answering", "refused"]  # counts only; see `p4 didmap`
-DID_MAP_COLUMNS = ["module", "did", "status", "length_bytes", "nrc"]  # never a value; see `p4 didmap`
+DID_MAP_COLUMNS = ["module", "did", "status", "length_bytes", "nrc", "session"]  # never a value; see `p4 didmap`
 STATUS = {"confirmed": "Yes, on this car, by its behaviour or its part numbers.",
           "unverified": "Not confirmed on this car: the name or role is the usual one for this address on related cars.",
           "unknown": "Not yet."}
@@ -414,7 +414,8 @@ class Site:
         return cov
 
     def _did_map(self) -> dict[str, list[tuple[str, int]]]:
-        """docs/did-map.csv: (DID, length) of every DID that answered, per catalogued module. Any other shape fails the build."""
+        """docs/did-map.csv: (DID, length) of every DID that answered in the default session, per catalogued module (the
+        extended-session rows are left out of the pages). Any other shape fails the build."""
         reader = csv.reader(io.StringIO(self.inputs.read_input("docs/did-map.csv")))
         header = next(reader, None)
         if header != DID_MAP_COLUMNS:
@@ -422,11 +423,11 @@ class Site:
         found: dict[str, dict[str, int]] = {}
         for n, row in enumerate(reader, 2):
             if (len(row) != len(DID_MAP_COLUMNS) or not re.fullmatch(r"[0-9A-F]{4}", row[0])
-                    or not re.fullmatch(r"[0-9A-F]{4}", row[1]) or row[2] not in ("ok", "nrc")
+                    or not re.fullmatch(r"[0-9A-F]{4}", row[1]) or row[2] not in ("ok", "nrc") or row[5] not in ("default", "extended")
                     or (row[2] == "ok" and not re.fullmatch(r"[0-9]{1,5}", row[3]))):
                 raise ValueError("docs/did-map.csv: bad row on line %d" % n)
             addr, did, status, length = row[:4]
-            if status != "ok" or addr not in self.modules:
+            if status != "ok" or row[5] != "default" or addr not in self.modules:
                 continue
             if did in found.setdefault(addr, {}):
                 raise ValueError("docs/did-map.csv: %s:%s appears twice" % (addr, did))

@@ -2071,9 +2071,9 @@ def test_didmap_writes_checks_and_detects_stale(p4, root):
     store.append_jsonl(store.scan_path(0x1601, "2026-11-12"), {"tgt": "1601", "did": "2B1A", "status": "nrc", "code": "22"})
     p4("didmap")
     lines = (root / "docs" / "did-map.csv").read_text().strip().splitlines()
-    assert lines[0] == "module,did,status,length_bytes,nrc"
-    assert "1601,E37B,ok,1," in lines
-    assert "1601,2B1A,nrc,,22" in lines
+    assert lines[0] == "module,did,status,length_bytes,nrc,session"
+    assert "1601,E37B,ok,1,,default" in lines
+    assert "1601,2B1A,nrc,,22,default" in lines
     assert not [line for line in lines if "E37A" in line]  # NRC 31 rows are not exported
     cov = (root / "docs" / "coverage.csv").read_text().strip().splitlines()
     assert cov == ["module,dids_tried,dids_answering,refused", "1601,3,1,1"]  # counts only; NRC 31 is tried, not refused
@@ -3011,3 +3011,27 @@ def test_snapshot_keeps_an_earlier_one_of_the_same_name(p4, root):
         p4("snapshot", "same", "1601")
     names = sorted(p.name for p in root.glob("runs/*/snap-*.json"))
     assert names == ["snap-same.1.json", "snap-same.2.json", "snap-same.json"]
+
+
+def test_didmap_takes_the_extended_session_scans(p4, root):
+    def put(name, tgt, did, **rec):
+        d = root / "runs" / "2026-11-12"
+        d.mkdir(parents=True, exist_ok=True)
+        store.append_jsonl(str(d / ("%s-%s.jsonl" % (name, tgt))), {"tgt": tgt, "did": did, **rec})
+    for did, code in (("D901", "31"), ("D902", "31"), ("D903", "31"), ("D906", "22")):
+        put("scan", "1212", did, status="nrc", code=code)
+    put("scan", "1212", "D900", status="ok", data="aa")
+    put("ext", "1212", "D900", status="ok", data="aa")    # answers in both: the default row says it
+    put("ext", "1212", "D901", status="ok", data="bbcc")  # only there
+    put("ext", "1212", "D901", status="timeout")          # a later silence does not undo the answer
+    put("ext", "1212", "D902", status="nrc", code="33")   # exists, wants security access
+    put("ext", "1212", "D903", status="nrc", code="31")
+    put("ext", "1212", "D904", status="ok", data="dd")    # never asked in the default session: no claim
+    put("ext", "1212", "D906", status="nrc", code="33")   # not 31 in the default session
+    p4("didmap")
+    lines = (root / "docs" / "did-map.csv").read_text().splitlines()
+    assert lines[1:] == ["1212,D900,ok,1,,default", "1212,D901,ok,2,,extended", "1212,D902,nrc,,33,extended",
+                         "1212,D906,nrc,,22,default"]
+    assert (root / "docs" / "coverage.csv").read_text().splitlines()[1] == "1212,5,1,1"  # the default session only
+    from p4doip.cli import load_didmap
+    assert load_didmap() == {"1212": [("D900", "ok", 1), ("D906", "nrc", 0)]}

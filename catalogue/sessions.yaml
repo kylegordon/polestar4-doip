@@ -154,6 +154,7 @@
    why: "charger and charge inlet: parked, on the owner's word for the remaining modules after twelve came back with nothing new and no ill effect"}
 # 1650, first try 2026-12-28: entered once, nothing read. The session DID F186 still read 01 just after the request
 # was accepted, and 03 once after the return request, then 01: it changes session late. Fault codes unchanged.
+# 2026-12-30: all of 0000-FFFF read, 102 answer, none only there, fault codes unchanged.
 - {module: "1656", approved: "owner 2026-12-27",
    why: "1656: parked, on the owner's word for the remaining modules after twelve came back with nothing new and no ill effect"}
 # 1656, first full try 2026-12-29: 10 03 accepted, back to session 01 on 10 01. All of 0000-FFFF read there: 51 DIDs

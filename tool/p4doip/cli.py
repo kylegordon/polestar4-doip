@@ -3618,6 +3618,8 @@ def cmd_didmap(args):
     """Regenerate docs/did-map.csv and docs/coverage.csv from runs/. did-map: every DID that answered OK plus
     DIDs that exist but refuse with NRC 22/33. coverage: per module, counts only (DIDs tried, answering, refused),
     for the public site's scan counts. Values are never exported.
+    The extended-session scans add rows marked `extended` in the session column: DIDs that answer only there, and
+    DIDs refused there with NRC 33 that are refused with NRC 31 in the default session. coverage is default only.
     --check exits 1 when either file on disk is stale (used by scripts/prepublish-check.sh)."""
     files = sorted(glob.glob(os.path.join(store.root(), "runs", "*", "scan-*.jsonl")))
     if not files:
@@ -3635,18 +3637,36 @@ def cmd_didmap(args):
             key = (rec["tgt"].upper(), rec["did"].upper())
             if key not in best or rank >= best[key][0]:
                 best[key] = (rank, rec)
-    rows = ["module,did,status,length_bytes,nrc"]
+    extended: dict[tuple[str, str], dict] = {}
+    for path in sorted(glob.glob(os.path.join(store.root(), "runs", "*", "ext-*.jsonl"))):
+        for rec in store.read_jsonl(path):
+            if "did" not in rec or rec["status"] not in ("ok", "nrc") or store.retryable(rec):
+                continue  # header, event, unanswered or suspect: nothing about the DID
+            key = (rec["tgt"].upper(), rec["did"].upper())
+            if extended.get(key, {}).get("status") != "ok":  # an answer once seen stays
+                extended[key] = rec
+    added = {}
+    for key, rec in extended.items():
+        default = best.get(key, (0, {}))[1]
+        if default.get("status") != "nrc" or store.retryable(default):
+            continue  # answers there too, or was never refused there: no claim
+        if rec["status"] == "ok":
+            added[key] = "%s,%s,ok,%d,,extended" % (*key, len(rec.get("data", "")) // 2)
+        elif rec.get("code") == "33" and default.get("code") == "31":
+            added[key] = "%s,%s,nrc,,33,extended" % key
+    rows = ["module,did,status,length_bytes,nrc,session"]
     answering: dict[str, int] = {}
     refused: dict[str, int] = {}
     for (tgt, did), (_, rec) in sorted(best.items()):
         if store.retryable(rec):
             continue  # a transient refusal is not a DID fact
         if rec["status"] == "ok":
-            rows.append("%s,%s,ok,%d," % (tgt, did, len(rec.get("data", "")) // 2))
+            rows.append("%s,%s,ok,%d,,default" % (tgt, did, len(rec.get("data", "")) // 2))
             answering[tgt.upper()] = answering.get(tgt.upper(), 0) + 1
         elif rec["status"] == "nrc" and rec.get("code") in ("22", "33"):
-            rows.append("%s,%s,nrc,,%s" % (tgt, did, rec["code"]))
+            rows.append("%s,%s,nrc,,%s,default" % (tgt, did, rec["code"]))
             refused[tgt.upper()] = refused.get(tgt.upper(), 0) + 1
+    rows[1:] = sorted(rows[1:] + list(added.values()), key=lambda r: r.split(",")[:2] + [r.split(",")[-1]])
     cov = ["module,dids_tried,dids_answering,refused"]
     for m in sorted(tried):
         cov.append("%s,%d,%d,%d" % (m, len(tried[m]), answering.get(m, 0), refused.get(m, 0)))
@@ -4065,13 +4085,16 @@ def cmd_events(args):
 
 
 def load_didmap() -> dict[str, list[tuple[str, str, int]]]:
-    """docs/did-map.csv rows per module: (did, status, length_bytes)."""
+    """docs/did-map.csv rows per module: (did, status, length_bytes). Default session only: what a module answers
+    there is what similar, whois, did and the multi-DID split compare."""
     path = os.path.join(store.root(), "docs", "did-map.csv")
     if not os.path.exists(path):
         raise SystemExit("no docs/did-map.csv here; run ./p4 didmap (or scripts/export-did-map.sh) first")
     out: dict[str, list[tuple[str, str, int]]] = {}
     with open(path) as f:
         for row in csv.DictReader(f):
+            if row.get("session") == "extended":
+                continue
             out.setdefault(row["module"], []).append((row["did"], row["status"], int(row["length_bytes"] or 0)))
     return out
 
