@@ -314,6 +314,9 @@ What has been learned about one car, module by module, including leads that are 
   - `stalk_push_d920` (`D920`) and `stalk_hold_da02` (`DA02`) were not watched then and stay P from the 2026-11-11 test: `D920` read `04` with `D915` and `D919` at both pushes caught, `DA02` `03` with `DA03` at the push from R to N.
   - `DA00`/`DA01` jitter by a count or two (raw positions?).
 - **12 V supply**: `supply_v_d904_1633` (`D904`, x 0.1 V, P) is the module's own 12 V supply reading.
+- **Leads**:
+  - `D906`: A number that only moves between 772 and 773 (85 changes in 6 logs), in every power mode with more than one snapshot. It does not flip together with `D910` (r -0.15 over 131 pairs), so the two are not shown to be one flag. It may be last-digit jitter; meaning not known.
+  - `D902`: One byte with four values. It read `01` in all 18 snapshots in power mode `01` and never in the 22 snapshots in modes `02`, `0b` and `0d`, which gave `0d` (18 times) or `64` (4 times). It changed only twice inside the logs, and it does not follow the 12 V supply (r -0.05 over 134 pairs). Meaning not known.
 - **Not found**: the wiper button (single wipe, washer) moved nothing here. It is on the lighting stalk, not this one; its readings are on `1A01` (`1A01:4218`, `420A`, `41E9`).
 - **Extended diagnostic session**: all of 0000-FFFF read there once, parked, on 2026-12-29; 50 DIDs answer, none only there. Fault codes unchanged.
 

@@ -3,6 +3,10 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-31 - Gear stalk 1633: five readings, no new meanings
+
+- `docs/findings.md`: `1633`: 2 leads.
+
 ## 2026-12-31 - 1672: steering list and clock copy identified
 
 - `DISCOVERIES.md`, `docs/findings.md`: `1672`: `EDF0` all 17 bytes a list of `3019`, `301A`, `301B`, `301C` and `301D`, each followed by its value; bytes 2-3 are the steering wheel angle from `3019`; `D005` bytes 0-3 a copy of the clock in `DD00`; 1 lead.
