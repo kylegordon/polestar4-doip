@@ -207,8 +207,8 @@ class SimGateway:
         except OSError:
             pass
         finally:
+            self._busy.release()  # before the close: a tester that sees it may connect again at once
             conn.close()
-            self._busy.release()
 
     def _handle(self, ptype, p):
         if ptype == 0x0005:

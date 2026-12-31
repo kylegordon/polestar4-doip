@@ -7,6 +7,7 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 
 - Both workflows run the suite with `pytest-xdist` (`-n 4`); most of its time is waiting on the simulated gateway.
 - `tool/tests/conftest.py`: a run in which any collected test did not finish fails, because `pytest-xdist` can report success then.
+- The simulated gateway frees its one tester slot before it closes a connection; a tester that connected again at once could be refused.
 
 ## 2026-12-31 - Scans keep clear of what the extended session found
 

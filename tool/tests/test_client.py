@@ -406,6 +406,22 @@ def test_sim_a_module_can_drop_the_connection_at_every_multi_request(sim, c):
     assert c.read_did(0x1601, 0xE37B).status == "ok"
 
 
+def test_sim_takes_the_next_tester_as_soon_as_the_last_one_sees_its_connection_closed(sim, c):
+    class SlowRelease:  # the slot is freed late: a tester that connects again at once must still get it
+        def __init__(self, lock):
+            self.acquire, self._free = lock.acquire, lock.release
+
+        def release(self):
+            time.sleep(0.3)
+            self._free()
+    sim._busy = SlowRelease(sim._busy)
+    sim.multi_drop.add(0x1601)
+    with pytest.raises(ConnectionLost):
+        c.read_dids(0x1601, [0xE37B, 0x2B15])
+    c.connect()
+    assert c.read_did(0x1601, 0xE37B).status == "ok"
+
+
 def test_sim_a_module_can_ignore_a_multi_request_and_the_next_few_then_answer_again(sim, c):
     sim.multi_mute[0x1601] = 1
     assert c.read_dids(0x1601, [0xE37B, 0x2B15], timeout=0.2).status == "timeout"
