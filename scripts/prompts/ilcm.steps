@@ -1,0 +1,16 @@
+# What the interior lighting module (1A30) shows at a reading light, a lock, an unlock, switching on and each gear, twice each (watch 1A30:D111,D134,D214,DD0A,DD0C,E103,EEEE
+# 1A01:DD0A,20A8,43D6 1A12:4054 1601:E4A9,E30F 1633:D920,DA02). Parked, starting in the driver's seat, nobody else in the car. Run it with --on-driver keep.
+repeat 2
+Switch on the reading light above you. | pause 2 | hold 15
+Switch off the reading light above you. | pause 2 | hold 15
+end
+repeat 2
+Get out, shut the door and lock the car. Wait beside it for half a minute, then unlock it and sit down again. | pause 0 | hold 120 | expect 1A12:4054=01,1A12:4054=03 | settle 30
+Sit in the driver's seat and shut the door. | pause 0 | hold 300 | expect 1A01:20A8=00 | settle 10
+Press the brake pedal, so that the car switches on. Keep your foot on it. | pause 0 | hold 40 | expect 1A01:DD0A=0d | settle 5
+Foot on the brake. Select reverse. | pause 0 | hold 40 | expect 1601:E4A9=01 | settle 5
+Foot on the brake. Select neutral. | pause 0 | hold 40 | expect 1601:E4A9=02 | settle 5
+Foot on the brake. Select drive. | pause 0 | hold 40 | expect 1601:E4A9=03 | settle 5
+Foot on the brake. Select park. | pause 0 | hold 40 | expect 1601:E4A9=00 | settle 5
+end
+All steps are done. Thank you. | wait 1
