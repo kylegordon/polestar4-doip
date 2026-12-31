@@ -474,9 +474,10 @@ class Site:
         if href.startswith(("https://", "http://")):
             return href
         pages = set(dict(NAV)) | {module_page_name(a) for a in self.modules}
-        if href.partition("#")[0] not in pages and href != "llms.txt":
+        name, mark, anchor = href.partition("#")
+        if name not in pages and href != "llms.txt":
             raise ValueError("no full address for the link %r" % href)
-        return SITE_URL + (md_name(href) if href in pages else href)
+        return SITE_URL + (md_name(name) + mark + anchor if name in pages else href)
 
     def write_markdown(self, name: str, title: str, body: str, sources: list[str]) -> None:
         try:
@@ -819,14 +820,11 @@ r.hidden=!ok;if(ok)n++;});out.textContent=n+" of "+rows.length+" signals shown";
             raise ValueError("docs/findings.md: %d bullets but %d list items; nest bullets by exactly %d spaces"
                              % (bullets, items, LIST_INDENT))
         html_text = self._github_links(html_text, "docs")
-        def mark_lead(m: re.Match[str]) -> str:
-            if self._kind(gate.TAG.sub("", m.group(3) or m.group(4))) != "lead":  # the same labels Help wanted lists
-                return m.group(0)
-            return '<li class="lead">%s%s %s' % (m.group(1) or "", unconfirmed(), m.group(2))
-        html_text = re.sub(r"<li>(\s*<p>)?\s*(<strong>(.*?)</strong>|([A-Za-z](?:[^:*<]|</?code>){0,60}):)", mark_lead, html_text, flags=re.S)
+        html_text = self._mark_leads(html_text)
         leads = html_text.count('<li class="lead">')
         if not leads:  # the page promises leads are marked; a format change must not drop the badges silently
             raise ValueError("docs/findings.md: no '**Leads**' list items found to mark as Unconfirmed")
+        self._compare_leads(html_text)
         html_text = self._index_findings(html_text)
         self._keep_module_findings(html_text)
         html_text = self._module_buttons(html_text)
@@ -835,6 +833,31 @@ r.hidden=!ok;if(ok)n++;});out.textContent=n+" of "+rows.length+" signals shown";
                 '(<a href="signals.html">Signals</a>). Session dates are shown as month and year.</p>'
                 '<details class="card"><summary>Contents</summary>%s</details>\n%s') % (unconfirmed(), getattr(md, "toc", ""), html_text)  # set by the toc extension
         self.write("findings.html", "Findings", body, ["docs/findings.md"])
+
+    def _mark_leads(self, html_text: str) -> str:
+        """An Unconfirmed badge on every list item labelled as a lead. "**Lead** = ..." defines the word, so it has none."""
+        def mark(m: re.Match[str]) -> str:
+            # The same labels Help wanted lists.
+            if m.string.startswith(" =", m.end()) or self._kind(gate.TAG.sub("", m.group(3) or m.group(4))) != "lead":
+                return m.group(0)
+            return '<li class="lead">%s%s %s' % (m.group(1) or "", unconfirmed(), m.group(2))
+        return re.sub(r"<li>(\s*<p>)?\s*(<strong>(.*?)</strong>|([A-Za-z](?:[^:*<]|</?code>){0,60}):)", mark, html_text, flags=re.S)
+
+    def _compare_leads(self, html_text: str) -> None:
+        """Every section has as many badged items on Findings as Help wanted lists for it, so none is missed there."""
+        mark = '<li class="lead">'
+        listed = {anchor: (head, sum(self._mark_leads(markdown.markdown(
+                      blk, extensions=["sane_lists", "tables"], tab_length=LIST_INDENT)).count(mark) for blk in leads))
+                  for head, anchor, leads, _ in self._findings_sections()[0]}
+        for part in re.split(r"(?=<h2)", html_text):
+            m = re.match(r'<h2 id="([^"]+)">(.*?)</h2>', part, re.S)
+            title = html.unescape(gate.TAG.sub("", m.group(2))) if m else "the text before the first section"
+            if title == self.OPEN_SECTION:  # Help wanted shows that whole section
+                continue
+            head, count = listed.get(m.group(1) if m else "", (title, 0))
+            if part.count(mark) != count:
+                raise ValueError("docs/findings.md, %s: %d items are badged Unconfirmed but Help wanted lists %d; write each "
+                                 "lead as a plain bullet with its label first" % (head, part.count(mark), count))
 
     def _keep_module_findings(self, html_text: str) -> None:
         """Each module's rendered section, for its own page. Links within Findings become links to that page.
@@ -1065,7 +1088,20 @@ r.hidden=!ok;if(ok)n++;});out.textContent=n+" of "+rows.length+" signals shown";
         return re.sub(r"<h2[^>]*>(.*?)</h2>", add, html_text, flags=re.S)
 
     OPEN_SECTION = "Open questions"
-    LABEL_RX = re.compile(r"(\s*)[-*] +(?:\*\*([^*]+)\*\*|([A-Za-z][^:*]{0,60}):)")
+    BULLET = r"(?:[-*+]|\d+\.) +"
+    LABEL_RX = re.compile(r"(\s*)" + BULLET + r"(?:\*\*([^*]+)\*\*|__(.+?)__|([A-Za-z][^:*]{0,60}):)")
+
+    @classmethod
+    def _whole(cls, lines: list[str], i: int) -> str:
+        """The bullet starting at lines[i] on one line, so a label or subject that wraps is read whole."""
+        text = lines[i]
+        if not re.match(r"\s*" + cls.BULLET, text):
+            return text
+        for line in lines[i + 1:]:
+            if not line.strip() or line.startswith("#") or re.match(r"\s*(?:%s|\|)" % cls.BULLET, line):
+                break
+            text += " " + line.strip()
+        return text
 
     def _findings_sections(self) -> tuple[list[tuple[str, str, list[str], list[str]]], list[str]]:
         """docs/findings.md, cleaned: per module section (heading, anchor, lead blocks, not-found blocks) as Markdown,
@@ -1100,12 +1136,20 @@ r.hidden=!ok;if(ok)n++;});out.textContent=n+" of "+rows.length+" signals shown";
         as **Leads (date)**: or Lead:, before the first ': ' outside brackets within the first sentence, as in
         `E3B7` (`some_id`, C): ... on the label's own line or nested. Only an id that opens the subject or opens a bracket
         group in it, or any id in the bold label, counts. Not checked: a bullet whose first sentence has no such colon, mentions
-        after it or later inside the subject (leads about, or references to, catalogued signals), a signal named only
-        by its DID, and Not found bullets nested in the block."""
+        after it or later inside the subject (leads about, or references to, catalogued signals), and Not found bullets
+        nested in the block. An id straight after "byte N:" counts although that colon ends the subject. A DID counts when
+        it is all the subject says (but for a bracket after it) and a catalogued signal covers its whole reply; a DID
+        whose signals cover only bytes or bits of it may still have leads."""
         ids = {str(s["id"]) for s in self.signals}
+        whole: dict[tuple[str, str], list[str]] = {}
+        for s in self.signals:
+            if "offset" not in s and "bits" not in s:
+                for addr in s["module"].split(","):
+                    whole.setdefault((addr.strip().upper(), str(s["did"]).upper()), []).append(str(s["id"]))
         skip_deeper = None
-        for line in blk.split("\n"):
-            m = re.match(r"(\s*)(?:[-*+]|\d+\.) (.*)", line)
+        lines = blk.split("\n")
+        for n in range(len(lines)):
+            m = re.match(r"(\s*)(?:[-*+]|\d+\.) +(.*)", self._whole(lines, n))
             if not m:
                 continue
             indent = len(m.group(1))
@@ -1113,7 +1157,7 @@ r.hidden=!ok;if(ok)n++;});out.textContent=n+" of "+rows.length+" signals shown";
                 if indent > skip_deeper:
                     continue
                 skip_deeper = None
-            text = re.sub(r"^(?:\*\*[^*]+\*\*|[^:`*]{0,60}\bleads?\b[^:`*]{0,40}):\s*", "", m.group(2), flags=re.I)
+            text = re.sub(r"^(?:\*\*[^*]+\*\*|__.+?__|[^:`*]{0,60}\bleads?\b[^:`*]{0,40}):\s*", "", m.group(2), flags=re.I)
             if re.match(r"(?:\*\*)?not found\b", text, re.I) or re.match(r"(?:\*\*)?not found\b", m.group(2), re.I):
                 skip_deeper = indent
                 continue
@@ -1125,13 +1169,18 @@ r.hidden=!ok;if(ok)n++;});out.textContent=n+" of "+rows.length+" signals shown";
                 if text.startswith(": ", i):
                     subject = text[:i]
                     break
-                if text.startswith(". ", i) or text.startswith("; ", i):
+                if text.startswith(". ", i) and not text[:i].endswith("vs") or text.startswith("; ", i):
                     break
             # The signal itself is written first, or first inside a bracket: `E3B7` (`some_id`, C) or Health (`some_id`, P).
             # A signal named later inside the subject (bytes 0-1 are `other_id`) is a reference, not the lead's subject.
             label = m.group(2)[:len(m.group(2)) - len(text)]
             heads = re.findall(r"(?:^|[(\[])\s*`([A-Za-z][A-Za-z0-9_]*)`", subject or "")
             heads += re.findall(r"`([A-Za-z][A-Za-z0-9_]*)`", label)
+            # "`E3B7` byte 0: `some_id`": the colon ends the subject before the signal is named.
+            heads += re.findall(r"^(?:`[^`]*`|[^:.;`])*?\bbytes? [0-9][0-9-]*:\s*`([A-Za-z][A-Za-z0-9_]*)`", text)
+            did = re.fullmatch(r"(?:\*\*)?`(?:([0-9A-F]{4}):)?([0-9A-F]{4})`(?:\s*\([^()]*\))?(?:\*\*)?", subject or "")
+            if did:
+                heads += whole.get((did.group(1) or head[:4], did.group(2)), [])
             named = sorted(set(heads) & ids)
             if named:
                 raise ValueError("docs/findings.md, %s: a Leads bullet names catalogued signal %s; move it to a Signals "
@@ -1149,13 +1198,13 @@ r.hidden=!ok;if(ok)n++;});out.textContent=n+" of "+rows.length+" signals shown";
         out = []
         i = 0
         while i < len(lines):
-            m = cls.LABEL_RX.match(lines[i])
+            m = cls.LABEL_RX.match(cls._whole(lines, i))
             if any_bullet:
-                bullet = re.match(r"[-*] ", lines[i])
+                bullet = re.match(cls.BULLET, lines[i])
                 kind = "top" if bullet else None
                 indent = ""
             else:
-                kind = kind_of(m.group(2) or m.group(3)) if m else None
+                kind = kind_of(m.group(2) or m.group(3) or m.group(4)) if m else None
                 indent = m.group(1) if m else ""
             if kind is None:
                 i += 1
@@ -1173,7 +1222,7 @@ r.hidden=!ok;if(ok)n++;});out.textContent=n+" of "+rows.length+" signals shown";
                     j += 1
                     continue
                 ind = len(line.expandtabs(4)) - len(line.expandtabs(4).lstrip())
-                if ind <= depth and re.match(r"\s*[-*] ", line):
+                if ind <= depth and re.match(r"\s*" + cls.BULLET, line):
                     break
                 j += 1
             block = []

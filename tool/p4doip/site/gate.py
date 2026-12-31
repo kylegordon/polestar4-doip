@@ -43,8 +43,11 @@ TIME = re.compile(r"(?<![A-Za-z0-9:])([01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?"
                   r"(?:\s*-\s*([01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?)?(?![A-Za-z0-9:])")
 _MONTH_NAMES = "|".join(MONTHS + tuple(m[:3] for m in MONTHS) + ("Sept",))
 _DAY = r"\d{1,2}(?:st|nd|rd|th)?"
-DAY_MONTH = re.compile(r"%s%s(?:\s+of)?[\s-]*(?:%s)\b|\b(?:%s)\.?[\s-]*%s(?!\d)"
-                       % (_L, _DAY, _MONTH_NAMES, _MONTH_NAMES, _DAY), re.I)
+# A short commit id such as dec5cc7 is not a date: seven or more lowercase hex digits standing alone, with a letter straight
+# after the "day" and no year anywhere in them. Anything spaced, capitalised, shorter or ending at the day is still a date.
+_COMMIT_ID = r"(?-i:(?=[0-9a-f]{7,40}(?![A-Za-z0-9]))(?![0-9a-f]*20\d\d)(?:dec|feb)\d{1,2}[a-f])"
+DAY_MONTH = re.compile(r"%s%s(?:\s+of)?[\s-]*(?:%s)\b|\b(?!%s)(?:%s)\.?[\s-]*%s(?!\d)"
+                       % (_L, _DAY, _MONTH_NAMES, _COMMIT_ID, _MONTH_NAMES, _DAY), re.I)
 # What is left of a date list once its first date is reduced: "November 2026 to 11-25", "November 2026, 11-23 and
 # 12-07", "November 2026/13". The short form still carries the day. It is not rewritten (an 11-12 after a date can
 # be a range of amps, and a silent rewrite would corrupt it): the build fails, and the source text is to give

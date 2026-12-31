@@ -1226,6 +1226,16 @@ def test_signals_from_another_car_are_labelled(site):
     ("  - `D211` moves with `charge_cable_lock` (C), see above.", False),             # no colon: not checked
     ("  - `D211` moves; `charge_cable_lock` (C): see above.", False),                 # colon after the first sentence
     ("  - **Not found**: nothing new.\n    - `X123` (`pilot_assist_state`): no change.", False),  # a Not found inside
+    ("  + `E3B7` (`pilot_assist_state`): moves.", True),
+    ("  - Health (`battery_health_2051`,\n    P): constant.", True),                  # the subject wraps
+    ("  - __Leads (`pilot_assist_state`)__: moves together.", True),
+    ("  - `E3B7` byte 0: `pilot_assist_state` moves.", True),                         # the id follows "byte N:"
+    ("  - Torque vs. speed (`pilot_assist_state`, P): moves.", True),
+    ("  - `EE13`: rises with the pack.", True),                                      # a catalogued DID and nothing else
+    ("  - `1601:EE13` (the outside voltage): rises with the pack.", True),
+    ("  - `EE13` bytes 4-5: rise with the pack.", False),                             # other bytes may be a lead
+    ("  - `EE13` against the pack: 2 V apart.", False),
+    ("  - `D39F`: moves with the pack.", False),                                     # its signal covers only two bytes
 ])
 def test_a_catalogued_signal_left_under_leads_fails_the_build(tmp_path, bullet, fails):
     root = _tree(tmp_path)
@@ -1246,6 +1256,9 @@ def test_a_catalogued_signal_left_under_leads_fails_the_build(tmp_path, bullet, 
     ("- **Leads (2026-12-21)**: `E3B7` (`pilot_assist_state`, C): switch together on drives.", True),
     ("- Lead: `E3B7` (`pilot_assist_state`, P): begins with it.", True),
     ("- **Leads (2026-12-21)**: `D211` changes before `charge_cable_lock` moves.", False),
+    ("+ Lead: `E3B7` (`pilot_assist_state`, P): begins with it.", True),
+    ("1. __Leads (2026-12-21)__: `E3B7` (`pilot_assist_state`, C): switch together.", True),
+    ("- **Leads\n  (2026-12-21)**: `E3B7` (`pilot_assist_state`, C): switch together.", True),
 ])
 def test_a_catalogued_signal_on_the_leads_label_line_fails_the_build(tmp_path, line, fails):
     root = _tree(tmp_path)
@@ -1363,7 +1376,7 @@ def test_scan_command_survives(site):
 def test_markdown_links(site):
     s = site_build.Site(site[2], str(site[0]))
     assert s.md_link("hazards.html") == site_build.SITE_URL + "hazards.md"
-    assert s.md_link("findings.html#1001-gateway") == site_build.SITE_URL + "findings.html#1001-gateway"
+    assert s.md_link("findings.html#1001-gateway") == site_build.SITE_URL + "findings.md#1001-gateway"
     assert s.md_link("#x") is None
     assert s.md_link("http://static.nhtsa.gov/a.pdf") == "http://static.nhtsa.gov/a.pdf"
     assert s.md_link(site_build.SOURCE_URL + "catalogue/signals.yaml") == site_build.RAW_URL + "catalogue/signals.yaml"
@@ -1464,6 +1477,38 @@ def findings_tree(tmp_path, extra):
 def test_every_kind_of_lead_label_is_marked(tmp_path):
     text = findings_tree(tmp_path, "\n- **Fine (2026-11-14)**: a.\n  - Lead: b.\n- **Counters (2026-11-14, leads)**: c.\n- Lead on `D910`: e.\n- **Leads (x,\n  night)**: f.\n- Misleading: d.\n")
     assert "\n  - Unconfirmed Lead: b.\n- Unconfirmed **Counters (November 2026, leads)**: c.\n- Unconfirmed Lead on `D910`: e.\n- Unconfirmed **Leads (x, night)**: f.\n- Misleading: d.\n" in text
+
+
+@pytest.mark.parametrize("bullet", ["- Lead: a.", "+ Lead: a.", "* __Leads__: a.", "1. Lead: a.", "- **Leads (x,\n  night)**: a.",
+                                    "- Lead\n  on `D910`: a."])
+def test_help_wanted_finds_every_form_of_lead_bullet(bullet):
+    assert [k for _, k in site_build.Site._blocks(bullet.split("\n"), site_build.Site._kind)] == ["lead"]
+
+
+def test_a_numbered_or_plus_bullet_ends_the_block_before_it():
+    blocks = site_build.Site._blocks(["- Lead: a.", "+ b.", "- Lead: c.", "2. d."], site_build.Site._kind)
+    assert [b for b, _ in blocks] == ["- Lead: a.", "- Lead: c."]
+
+
+def test_the_definition_of_a_lead_is_not_badged(site):
+    assert "<strong>Lead</strong> =" in page(site, "findings.html")
+    assert not re.search(r"Unconfirmed</span> <strong>Lead</strong> =", page(site, "findings.html"))
+
+
+def test_a_badged_lead_that_help_wanted_would_miss_fails_the_build(tmp_path):
+    root = _tree(tmp_path)
+    f = root / "docs" / "findings.md"
+    text = f.read_text()
+    i = text.index("## ")  # Help wanted lists module sections only
+    f.write_text(text[:i] + "- **Lead** on `D910`: before the first section.\n\n" + text[i:])
+    with pytest.raises(ValueError, match="Help wanted lists"):
+        site_build.build(Inputs(str(root), frozenset(INPUTS)), str(tmp_path / "out"))
+
+
+def test_markdown_copies_link_to_markdown_pages_with_anchors(site):
+    links = [u for name in site[1] for u in re.findall(r"\]\(([^)]*#[^)]*)\)", md_page(site, name))
+             if u.startswith(site_build.SITE_URL)]
+    assert links and not [u for u in links if ".html#" in u]
 
 
 def test_a_bullet_that_would_be_flattened_fails_the_build(tmp_path):
