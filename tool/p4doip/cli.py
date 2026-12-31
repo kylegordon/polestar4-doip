@@ -844,7 +844,7 @@ XSCAN_SNAP_HURRY = 100      # --snapshot-check: DIDs read after a scan that was 
 
 
 def xscan_path(target: int) -> str:
-    """Not scan-<TGT>.jsonl on purpose: nothing that builds the DID map, exports or reports picks this file up."""
+    """Not scan-<TGT>.jsonl on purpose: exports and reports do not pick this file up, and the DID map marks its rows `extended`."""
     return os.path.join(store.run_dir(), "ext-%04X.jsonl" % target)
 
 
