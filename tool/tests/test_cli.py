@@ -3007,10 +3007,14 @@ def test_watch_does_not_show_private_values(p4, sim, root):
 
 def test_snapshot_keeps_an_earlier_one_of_the_same_name(p4, root):
     store.append_jsonl(store.scan_path(0x1601, "2026-11-12"), {"tgt": "1601", "did": "E37B", "status": "ok", "data": "03"})
+    taken = []
     for _ in range(3):
         p4("snapshot", "same", "1601")
-    names = sorted(p.name for p in root.glob("runs/*/snap-*.json"))
-    assert names == ["snap-same.1.json", "snap-same.2.json", "snap-same.json"]
+        newest, = root.glob("runs/*/snap-same.json")
+        newest.write_text(newest.read_text() + " " * len(taken))  # tells them apart
+        taken.append(newest.read_text())
+    got = {p.name: p.read_text() for p in root.glob("runs/*/snap-*.json")}
+    assert got == dict(zip(["snap-same.1.json", "snap-same.2.json", "snap-same.json"], taken))
 
 
 def test_didmap_takes_the_extended_session_scans(p4, root):

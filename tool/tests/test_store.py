@@ -103,3 +103,27 @@ def test_load_scans_reloads_after_an_append_that_leaves_the_mtime(root):
     store.append_jsonl(path, {"tgt": "1601", "did": "E37A", "status": "ok", "data": "04"})
     os.utime(path, ns=(at, at))
     assert sorted(store.load_scans(0x1601)) == [0xE37A, 0xE37B]
+
+
+@pytest.mark.parametrize("suspects, later, left", [
+    ([1], [], True),
+    ([1], [(2, {"status": "ok", "data": "00"})], False),
+    ([1], [(2, {"status": "nrc", "code": "31"})], False),
+    ([1], [(2, {"status": "timeout"})], True),
+    ([1], [(2, {"status": "nrc", "code": "21"})], True),            # busy: not an answer
+    ([1], [(1, {"status": "ok", "data": "00"})], True),             # the same moment does not come after it
+    ([1, 3], [(2, {"status": "ok", "data": "00"})], True),          # suspect again since
+    ([None], [(2, {"status": "ok", "data": "00"})], True),          # no stamp: nothing can be shown to come later
+])
+def test_only_a_later_answer_clears_an_xscan_suspect(root, suspects, later, left):
+    """Anything else would let a scan send a read again that may have silenced the module."""
+    def put(name, day, rec):
+        d = root / "runs" / ("2026-11-%02d" % (day or 1))
+        d.mkdir(parents=True, exist_ok=True)
+        stamp = {"t": "2026-11-%02dT10:00:00+00:00" % day} if day else {}
+        store.append_jsonl(str(d / name), {**stamp, "tgt": "1212", "did": "D905", **rec})
+    for day in suspects:
+        put("ext-1212.jsonl", day, {"status": "suspect"})
+    for day, rec in later:
+        put("scan-1212.jsonl", day, rec)
+    assert store.xscan_suspects(0x1212) == ({0xD905} if left else set())

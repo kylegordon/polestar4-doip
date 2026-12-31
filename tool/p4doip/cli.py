@@ -389,7 +389,7 @@ def scan_todo(args, target: int, dids: list[int], paced: float | None) -> tuple[
     if paced is None:
         extended = store.xscan_suspects(target) - hazards
         for d in sorted(extended & set(dids)):
-            print("skipping %04X: suspect (recorded by xscan); only a --paced scan reads it again" % d, file=sys.stderr, flush=True)
+            print("skipping %04X: suspect (recorded by xscan); only a scan with --paced and --rescan reads it again" % d, file=sys.stderr, flush=True)
         done |= extended
     for d in sorted(hazards & set(dids)):
         print("skipping %04X: recorded as a hazard (%s)" % (d, scans[d].get("why", "")), file=sys.stderr, flush=True)
@@ -855,7 +855,7 @@ def warn_never_left(target: int) -> None:
         return
     events = [r.get("event") for r in store.read_jsonl(files[-1]) if r.get("event") in ("enter", "leave")]
     if events and events[-1] == "enter":
-        print("WARNING: an earlier extended scan of %04X (%s) entered the session and never recorded leaving it: it was "
+        print("NOTE: an earlier extended scan of %04X (%s) entered the session and never recorded leaving it: it was "
               "killed or lost power. The block it was reading was not recorded; check the fault codes with ./p4 dtc %04X."
               % (target, os.path.relpath(files[-1], store.root()), target), file=sys.stderr, flush=True)
 
@@ -1176,10 +1176,11 @@ def cmd_xscan(args):
                 ignore_stops()
                 if cur is not None:
                     recs.append({**cur, "status": "timeout"})  # cut short: it had no time to answer
-                unanswered = any(q["status"] == "timeout" for q in (recs if cur is None else recs[:-1]))
+                cut_short = any(q["status"] == "timeout" for q in recs)  # the read in flight too: it may be the cause
                 try:
                     gone = bool(recs) and (not alive(target, direct=True)
-                                           or (unanswered and session_byte(direct=True) != "03"))  # it restarted
+                                           # It restarted. Only 01 as read says so: a lost or busy reply does not.
+                                           or (cut_short and session_byte(direct=True) == "01"))
                     unsettled = gone and settle(recs) < 0 and cur is not None
                 except ConnectionLost:  # the read in flight, or one just before it, may have dropped the connection
                     unsettled = True
@@ -1232,6 +1233,7 @@ def cmd_xscan(args):
                     r = link.do("session", target, False)
                     back = settled_session("03") if r.status == "ok" else session_byte()
                     if back != "01":  # the request or its effect was lost: asked once more
+                        print("%04X reads session %s after 10 01 (%s); asking once more" % (target, back, r.text()), file=sys.stderr, flush=True)
                         r = link.do("session", target, False)
                         back = settled_session("03") if r.status == "ok" else session_byte()
                     event("leave", status=r.status, session=back)

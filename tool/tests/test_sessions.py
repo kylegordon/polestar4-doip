@@ -1408,6 +1408,7 @@ def test_xscan_says_when_an_earlier_run_never_left(p4, root, sim, left):
         store.append_jsonl(str(d / "ext-1212.jsonl"), {"t": "2026-11-20T10:00:00+00:00", "tgt": "1212", "event": what})
     p4("xscan", "1212", "--ranges", "D900", "--timeout", "0.05")
     assert ("never recorded leaving" in p4.err) is not left
+    assert "WARNING" not in p4.err  # the job that runs a series stops at that word
 
 
 def test_xscan_stopped_after_the_module_left_the_session_by_itself_marks_suspects(p4, root, sim, monkeypatch):
@@ -1425,6 +1426,25 @@ def test_xscan_stopped_after_the_module_left_the_session_by_itself_marks_suspect
     assert "D901" in [r["did"] for r in ext_records(root) if r.get("status") == "suspect"]
 
 
+@pytest.mark.parametrize("session, blamed", [("01", True), ("no response", False), ("NRC 21", False), ("03", False)])
+def test_xscan_stopped_during_a_read_blames_it_only_when_01_was_read(p4, root, sim, monkeypatch, session, blamed):
+    real, halted = DoIP.read_did, []
+
+    def read(self, target, did, timeout=1.0):
+        if (target, did) == (0x1212, 0xD903):
+            halted.append(1)
+            raise KeyboardInterrupt
+        if (target, did) == (0x1212, 0xF186) and halted and len(halted) < 3:  # both tries of the check after the stop
+            halted.append(1)
+            return {"01": client.Result("ok", b"\x62\xf1\x86\x01"), "03": client.Result("ok", b"\x62\xf1\x86\x03"), "NRC 21": client.Result("nrc", code=0x21),
+                    "no response": client.Result("timeout")}[session]
+        return real(self, target, did, timeout)
+    monkeypatch.setattr(DoIP, "read_did", read)
+    with pytest.raises(KeyboardInterrupt):
+        p4("xscan", "1212", "--ranges", "D900-D905", "--timeout", "0.05")
+    assert ("D903" in [r["did"] for r in ext_records(root) if r.get("status") == "suspect"]) is blamed
+
+
 def test_xscan_sends_10_01_again_when_the_first_one_is_lost(p4, root, sim, monkeypatch):
     real, lost = DoIP.session, []
 
@@ -1436,7 +1456,7 @@ def test_xscan_sends_10_01_again_when_the_first_one_is_lost(p4, root, sim, monke
     monkeypatch.setattr(DoIP, "session", once)
     p4("xscan", "1212", "--ranges", "D900", "--timeout", "0.05")
     assert session_requests(sim)[-1] == (0x1212, "1001") and sim.session[0x1212] == 1
-    assert "WARNING" not in p4.err
+    assert "WARNING" not in p4.err and "asking once more" in p4.err
 
 
 def test_xscan_counts_03_read_while_leaving(p4, root, sim, monkeypatch, capsys):
