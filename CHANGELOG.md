@@ -23,6 +23,13 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 
 - `catalogue/signals.yaml`, `docs/findings.md`, `DISCOVERIES.md`: `key_card_result_d964` (`1023:D964` byte 0, P). `1650:EE50` counted over all charge ends to 2026-12-30. The mirror defrost copies on `1A01` stay Provisional. `1A01:440B` is no reading, so its lead is withdrawn.
 
+## 2026-12-31 - Identifiers that could still get out
+
+- `tool/p4doip/privacy.py`: the leftover reply buffers `1201:FEFF`, `1023:FD86`, `1A01:440B` and `1A01:4123` are now saved as keyed stand-ins of the same length (runs from before hold them as read). `440B` and `4123` are private, and so are three copies of serials found by checking every stored reply: `1001:F1F1`, `1011:D912` and `1301:EE05`. An export made before today with values of `1001`, `1011`, `1301` or `1A01` may hold them. `./p4 events` hides a private code on every module, so it now also hides `F1F1`, `D912`, `EE05`, `440B` and `4123` elsewhere.
+- `./p4 read`, `scan`, `watch`, `flips`, `changes`, `correlate` and `findvalue` no longer print private readings; `runs/` keeps them.
+- The VIN pattern takes more maker prefixes and a VIN written with separators.
+- `scripts/patterns.txt` and the site scan: separated hex VINs, degree-form positions, and more short date forms.
+
 ## 2026-12-30 - Three readings on the driver monitoring module
 
 - `catalogue/signals.yaml`, `docs/findings.md`, `DISCOVERIES.md`: `1012` 12 V supply (`D963`), module temperature (`D966`) and car on (`DA13`), all Provisional.

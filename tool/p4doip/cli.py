@@ -25,7 +25,7 @@ from . import __version__, analysis, census, decode, doipudp, faults, hazards, i
 from .client import (NACK_UNKNOWN_TARGET, ActivationRefused, BlockedRead, CautionedRead, ConnectionLost, DoIP, FunctionalTarget,
                      Lanes, Result, blocked_reason, caution_reason, is_functional, is_transient, nrc_name, split_reply)
 from .privacy import MASKED_DIDS  # noqa: F401 - re-exported (see below)
-from .privacy import FAILURE_TEXT, KEY_FILE, PRIVATE_KEYS, decodes_to_identifier, export_value, hides_text, identifier_key, mask, private_key, readable_runs, readable_text, stand_in_key, stored_value
+from .privacy import FAILURE_TEXT, KEY_FILE, PRIVATE_KEYS, decodes_to_identifier, export_value, hides_text, identifier_key, mask, private_key, readable_runs, readable_text, screen_change, screen_value, stand_in_key, stored_value
 
 IDENTITY_DIDS = [0xF180, 0xF181, 0xF182, 0xF183, 0xF184, 0xF186, 0xF187, 0xF188, 0xF189, 0xF18A, 0xF18B,
                  0xF18C, 0xF18E, 0xF18F, 0xF191, 0xF192, 0xF193, 0xF194, 0xF195, 0xF196, 0xF197, 0xF198,
@@ -175,6 +175,11 @@ class Link:
 def printable(b: bytes) -> str:
     t = b.rstrip(b"\x00 ")
     return t.decode("ascii") if t and all(32 <= c < 127 for c in t) else ""
+
+
+def on_screen(target: int, did: int, data: str) -> str:
+    """A value just read, as it may be printed: a private reading shows only its length. Masked DIDs are zeros already."""
+    return "[private, %d bytes]" % (len(data) // 2) if "%04X:%04X" % (target, did) in PRIVATE_KEYS else data
 
 
 def explain_nack(code: int, target: int) -> str:
@@ -533,7 +538,7 @@ def scan_steps(args, target: int, todo: list[int], path: str, timeout: float, se
                     # F190 is the VIN: record that it answers, not its value (runs/ may be shared).
                     rec["data"] = stored_value(did, r.payload)
                     ok += 1
-                    print("%04X %04X OK %s%s" % (target, did, rec["data"],
+                    print("%04X %04X OK %s%s" % (target, did, on_screen(target, did, rec["data"]),
                                                  "  " + names[did].get("name", "") if did in names else ""), flush=True)
                 else:
                     rec["code"] = "%02X" % (r.code or 0)
@@ -1492,7 +1497,7 @@ def paced_scan(args, target: int, link: "Link", todo: list[int], path: str, pace
         if r.status == "ok":
             rec["data"] = stored_value(did, r.payload)
             ok += 1
-            print("%04X %04X OK %s%s" % (target, did, rec["data"],
+            print("%04X %04X OK %s%s" % (target, did, on_screen(target, did, rec["data"]),
                                          "  " + names[did].get("name", "") if did in names else ""), flush=True)
         elif r.status == "nrc":
             rec["code"] = "%02X" % (r.code or 0)
@@ -1936,7 +1941,8 @@ def cmd_flips(args):
     out = analysis.flips([load_snapshot_values(n) for n in names], include_noise=args.all, stats=stats)
     sigs, dids = decode.index(decode.load()), decode.load_dids()
     for key, vals in out:
-        print("%s %s%s" % (key, " ".join(analysis.shorten(v, args.short) for v in vals[:2]), label_for(key, sigs, dids)))
+        print("%s %s%s" % (key, " ".join(analysis.shorten(screen_value(key, v), args.short) for v in vals[:2]),
+                            label_for(key, sigs, dids)))
     print("%d flipped over %d snapshots" % (len(out), len(names)))
     if stats["skipped"]:
         print("%d keys skipped (not in every snapshot)" % stats["skipped"], file=sys.stderr)
@@ -1961,7 +1967,7 @@ def cmd_changes(args):
     with open(find_watch_log(args.log)) as f:
         rows = analysis.changes(f, since, until, keys, args.significant, stats)
     for t, key, _old, new, _dec in rows:
-        print("%s %s %s" % (t, key, analysis.shorten(new, args.width)))
+        print("%s %s %s" % (t, key, analysis.shorten(screen_value(key, new), args.width)))
     print("%d changes" % len(rows))
     for n, text in ((stats["hidden"], "muted/noisy lines in the log are not shown"),
                     (stats["unparsed"], "CHANGE lines not understood"),
@@ -2222,15 +2228,25 @@ def cmd_findvalue(args):
         raise SystemExit("one snapshot needs --value X (or give a second snapshot with --from/--to)")
     if pair and args.value is not None:
         raise SystemExit("--value is for a single snapshot; use --from/--to with two")
-    a = load_snapshot_values(args.a)
+    skipped: set[str] = set()
+
+    def searchable(name: str) -> dict:
+        """A snapshot without the private readings: a hit would say what they hold."""
+        values = load_snapshot_values(name)
+        skipped.update(k for k in values if private_key(k))
+        return {k: screen_value(k, v) for k, v in values.items() if k not in skipped}
+
+    a = searchable(args.a)
     if pair:
-        hits = analysis.findvalue(a, args.from_, load_snapshot_values(args.b), args.to, args.tol)
+        hits = analysis.findvalue(a, args.from_, searchable(args.b), args.to, args.tol)
     else:
         hits = analysis.findvalue(a, args.value, tol=args.tol)
     sigs, dids = decode.index(decode.load()), decode.load_dids()
     for hit in hits:
         print(analysis.fmt_hit(hit) + label_for(hit[0], sigs, dids))
     print("%d hits" % len(hits))
+    if skipped:
+        print("%d private readings not searched" % len(skipped), file=sys.stderr)
 
 
 def parse_watch_specs(specs: list[str], allow_caution: bool = False,
@@ -2267,6 +2283,9 @@ def sibling_context(raw: dict[tuple[int, int], bytes], tgt: int) -> dict[int, by
     return {did: payload for (t, did), payload in raw.items() if t == tgt}
 
 
+WATCH_KEY = re.compile(r"([0-9A-F]{4}:[0-9A-F]{4}) (CHANGE |MUTED after |noisy |baseline-noise )?(.*)")
+
+
 class WatchLog:
     """cmd_watch's emit: timestamped lines appended to a watch log and shown on screen unless quiet.
     Stamps are ISO date, time to the millisecond and UTC offset (no midnight guesswork in correlate/web; whole seconds
@@ -2276,11 +2295,14 @@ class WatchLog:
         self.path = path
 
     def __call__(self, line: str, show: bool = True) -> None:
-        line = "%s %s" % (store.stamp_ms(), line)
+        stamp = store.stamp_ms()
         with open(self.path, "a") as f:
-            f.write(line + "\n")
-        if show:
-            print(line, flush=True)
+            f.write("%s %s\n" % (stamp, line))
+        if show:  # the log keeps the values; the screen does not show a private reading
+            m = WATCH_KEY.match(line)
+            if m and private_key(m[1]):
+                line = "%s %s%s" % (m[1], m[2] or "", screen_change(m[1], m[3]))
+            print("%s %s" % (stamp, line), flush=True)
 
     def done(self, number: int, seconds: float, answered: int, failed: int, requests: int | None = None) -> None:
         """One line per finished pass, in the log only (scripts read the screen lines, and a person could not): its
@@ -2809,9 +2831,12 @@ def cmd_read(args):
                             rec = {"module": "%04X" % tgt, "did": "%04X" % did, "status": "ok",
                                    "data": stored_value(did, payload), "multi": True}
                             rec["text"] = "" if private_key("%04X:%04X" % (tgt, did)) or hides_text(did) else printable(payload)
+                            shown = on_screen(tgt, did, rec["data"])
+                            if "%04X:%04X" % (tgt, did) in PRIVATE_KEYS:
+                                rec["data"] = "00" * len(payload)
                             out.append(rec)
                             if not getattr(args, "json", False):
-                                print("%04X %04X OK %s%s" % (tgt, did, rec["data"],
+                                print("%04X %04X OK %s%s" % (tgt, did, shown,
                                                               "  " + rec["text"] if rec["text"] else ""))
             else:
                 for did in dids:
@@ -2826,9 +2851,11 @@ def cmd_read(args):
                     elif r.code is not None:
                         rec["code"] = "%02X" % r.code
                         rec["nrc"] = nrc_name(r.code) if r.status == "nrc" else ""
+                    shown = "OK " + on_screen(tgt, did, rec["data"]) if r.status == "ok" else r.text()
+                    if r.status == "ok" and "%04X:%04X" % (tgt, did) in PRIVATE_KEYS:
+                        rec["data"] = "00" * len(r.payload)  # as export and known give it
                     out.append(rec)
                     if not getattr(args, "json", False):
-                        shown = "OK " + rec.get("data", "") if r.status == "ok" else r.text()
                         print("%04X %04X %s%s" % (tgt, did, shown, "  " + rec["text"] if rec.get("text") else ""))
             if args.interval and n + 1 < args.repeat:
                 time.sleep(args.interval)
@@ -3648,7 +3675,7 @@ def watch_changes(path: str, day: datetime.date):
             c = WATCH_LINE.match(line.rstrip("\n"))
             if c:
                 kind = "" if c.group(2) == "CHANGE" else c.group(2).split()[0] + " "
-                out.append((t, "%s %s%s" % (c.group(1), kind, c.group(3))))
+                out.append((t, "%s %s%s" % (c.group(1), kind, screen_change(c.group(1), c.group(3)))))
     return out, first, prev
 
 

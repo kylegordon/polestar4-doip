@@ -2969,3 +2969,22 @@ def test_pairtest_does_not_take_a_busy_module_for_one_that_refuses(p4, sim, root
     with pytest.raises(SystemExit):
         p4("pairtest", *PAIR)
     assert pairtest_record(root)["stopped"] == "alone before a pair: 1635:1234 NRC 21"
+
+
+# -- private readings stay off the screen -----------------------------------------------------------------
+def test_read_and_scan_do_not_show_private_values(p4, sim, root):
+    sim.script[(0x1A01, 0xF114)] = ["a1b2c3d4"]
+    out = p4("read", "1A01:F114,42F2")
+    assert "a1b2c3d4" not in out and "1A01 F114 OK [private, 4 bytes]" in out and "1A01 42F2 OK 42" in out
+    out = p4("read", "1A01:F114", "--json")
+    assert "a1b2c3d4" not in out and '"data": "00000000"' in out
+    out = p4("scan", "1A01", "--ranges", "F114")
+    assert "a1b2c3d4" not in out and "1A01 F114 OK [private, 4 bytes]" in out
+    assert "a1b2c3d4" in next(root.glob("runs/*/scan-1A01.jsonl")).read_text()  # runs/ keeps it as before
+
+
+def test_watch_does_not_show_private_values(p4, sim, root):
+    sim.script[(0x1A01, 0xF114)] = ["a1b2c3d4", "a1b2c3d5", "a1b2c3d6"]
+    out = p4("watch", "1A01:F114", "--passes", "3", "--name", "t", "--baseline", "0", "--show-first")
+    assert "a1b2c3" not in out and "1A01:F114 CHANGE [private] -> [private]" in out and "1A01:F114 [private]" in out
+    assert "1A01:F114 CHANGE a1b2c3d4 -> a1b2c3d5" in next(root.glob("runs/*/watch-t.log")).read_text()

@@ -112,6 +112,11 @@
 - {did: "FA11", module: "1C01", name: "a record holding part of the VIN", private: identity, note: privacy.PRIVATE_KEYS}
 - {did: "FD86", module: "1023", name: "a record holding unit entries as in F13F, treated as serials", private: possible, note: privacy.PRIVATE_KEYS}
 - {did: "FEFF", module: "1201", name: "a leftover buffer holding unit entries as in F13F, treated as serials", private: possible, note: privacy.PRIVATE_KEYS}
+- {did: "F1F1", module: "1001", name: "holds the unit's serial number as text", private: identity, note: privacy.PRIVATE_KEYS}
+- {did: "D912", module: "1011", name: "a copy of the unit's serial number", private: identity, note: privacy.PRIVATE_KEYS}
+- {did: "EE05", module: "1301", name: "a record holding texts shaped like serial numbers", private: possible, note: privacy.PRIVATE_KEYS}
+- {did: "440B", module: "1A01", name: "a leftover reply buffer, which can hold pieces of identifiers", private: possible, note: privacy.PRIVATE_KEYS}
+- {did: "4123", module: "1A01", name: "a leftover reply buffer, which can hold pieces of identifiers", private: possible, note: privacy.PRIVATE_KEYS}
 - {did: "FD80", module: "1201", name: "text shaped like a serial number (extended session only)", private: possible, note: privacy.PRIVATE_KEYS}
 - {did: "FD81", module: "1201", name: "text shaped like a serial number (extended session only)", private: possible, note: privacy.PRIVATE_KEYS}
 - {did: "FD82", module: "1201", name: "text shaped like a serial number (extended session only)", private: possible, note: privacy.PRIVATE_KEYS}

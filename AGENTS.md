@@ -129,7 +129,8 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   third-party diagnostic tool.
 - Saved readings: `privacy.stored_value` writes zeros for `MASKED_DIDS` and, in `ED20`, `EDA0` and `F13F`
   (`privacy.EMBEDDED_ID_DIDS`), replaces only the identifier bytes (the `F18C` copy, each `F13F` entry) with a keyed
-  stand-in that keeps "same or different" (README, What's here). The key is `local/privacy-key`: never print, copy into a
+  stand-in that keeps "same or different", and replaces the whole value of the leftover reply buffers (`privacy.BUFFER_DIDS`) the
+  same way (README, What's here). The key is `local/privacy-key`: never print, copy into a
   tracked file, export or publish it. Each install
   makes its own. `./p4 export` writes zeros for those bytes.
 - Two sites. `web/` is the PRIVATE status site (raw `runs/`/`local/` data, GPS, VIN-bearing records): trusted

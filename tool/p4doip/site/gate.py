@@ -57,7 +57,13 @@ _UNIT = r"\s*(?-i:%|°|(?:[AVsmx]|k[mW]|mm|ms|min|deg|counts?|bytes?)\b)"
 _SHORT = r"(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?![0-9A-Za-z_-]|\.\d|%s)" % _UNIT
 SHORT_AFTER = re.compile(r"%s(?:%s%s)*%s(?<![0-9A-Za-z.:_-])%s" % (_REDUCED, _JOIN, _REDUCED, _JOIN, _SHORT), re.I)
 DAY_AFTER = re.compile(r"%s(?:\s?/\s?|[-–])(?:0?[1-9]|[12]\d|3[01])(?!\d|\.\d)" % _REDUCED, re.I)
-EXACT_DATES = (DATE, DATE_DMY, DATE_COMPACT, DAY_MONTH, SHORT_AFTER, DAY_AFTER)
+# "November 2026 and 13": a day alone, only where nothing that it could be counting follows.
+AND_DAY = re.compile(r"%s,? (?:and|&|or) (?:0?[1-9]|[12]\d|3[01])(?![\w%%°]|\.\d| +[A-Za-z])" % _REDUCED, re.I)
+# 14.11.26: dots and a two-digit year only in full two-digit form and for recent years, so versions stay.
+DATE_DOTTED = re.compile(r"(?<![\w.])(?:0[1-9]|[12]\d|3[01])\.(?:0[1-9]|1[0-2])\.2[4-9](?![\w]|\.\d)")
+# A file named after month and day, as run logs were: ownertest1214.out.
+DATE_NAME = re.compile(r"(?<=[A-Za-z_])(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])[a-z]?\.(?:log|out)" + _R)
+EXACT_DATES = (DATE, DATE_DMY, DATE_COMPACT, DAY_MONTH, SHORT_AFTER, DAY_AFTER, AND_DAY, DATE_DOTTED, DATE_NAME)
 TAG = re.compile(r"<[^>]*>")
 RUN_10 = re.compile(r"\d{10,}")
 HEX_RUN_ANY = re.compile(r"[0-9a-fA-F]{16,}")

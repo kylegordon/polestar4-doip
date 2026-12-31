@@ -1,3 +1,4 @@
+import datetime
 import json
 
 import pytest
@@ -216,3 +217,27 @@ def test_flips_reports_skipped_keys(root, capsys):
     snap(root, "2026-11-14", "c", {"1:1": "01", "1:2": "01"})
     main(["flips", "a", "b", "c"])
     assert "1 keys skipped" in capsys.readouterr().err
+
+
+# -- private readings stay off the screen -----------------------------------------------------------------
+def test_flips_changes_findvalue_and_correlate_hide_private_values(root, capsys):
+    day = root / "runs" / "2026-12-01"
+    day.mkdir(parents=True)
+    for name, v in (("a", "a1b2c3d4"), ("b", "a1b2c3d5"), ("c", "a1b2c3d4")):
+        (day / ("snap-%s.json" % name)).write_text(json.dumps({"values": {"1A01:F114": v, "1601:E37B": "00"}}))
+    (day / "watch-t.log").write_text("2026-12-01T10:00:00+00:00 1A01:F114 CHANGE a1b2c3d4 -> a1b2c3d5\n")
+    mark = datetime.datetime.fromisoformat("2026-12-01T10:00:00+00:00").astimezone().isoformat()
+    (day / "marks.jsonl").write_text(json.dumps({"t": mark, "mark": "x"}) + "\n")
+
+    main(["flips", "a", "b", "c"])
+    out = capsys.readouterr().out
+    assert "a1b2c3" not in out and "1A01:F114 [private] [private]" in out
+    main(["changes", "watch-t.log"])
+    out = capsys.readouterr().out
+    assert "a1b2c3" not in out and "1A01:F114 [private]" in out
+    main(["correlate", "2026-12-01", "watch-t.log"])
+    out = capsys.readouterr().out
+    assert "a1b2c3" not in out and "1A01:F114 [private] -> [private]" in out
+    main(["findvalue", "a", "--value", str(0xa1b2)])
+    got = capsys.readouterr()
+    assert "F114" not in got.out and "1 private readings not searched" in got.err

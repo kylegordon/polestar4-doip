@@ -242,3 +242,29 @@ def test_the_part_list_takes_nothing_but_part_numbers(did, value):
     assert gate.load_parts(text % ("F120", '"80016544 AA"')) == {"1011": {"F1AA": ["6608141149 A"], "F120": ["80016544 AA"]}}
     with pytest.raises(ValueError):
         gate.load_parts(text % (did, value))
+
+
+# -- forms the scan used to miss ---------------------------------------------------------------------------
+_HEX = ("59", "53", "4d") + ("34",) * 14  # a made-up VIN as byte pairs
+
+
+@pytest.mark.parametrize("text", [
+    ":".join(_HEX), " ".join(_HEX), ", ".join("0x" + b for b in _HEX), "-".join(_HEX),
+    "57" + "\u00b0 42' 12.5\" N", "57" + "\u00b0 42.123\u2032 N", "N 57" + "\u00b0 42.123'", "57.70" + "49\u00b0 N",
+    "57.70" + "49\u00b0, 11.97" + "46\u00b0", "57&deg; 42&#x27; 12&quot; N",
+    "VIN YSM" + "ED3KA4 PL000000"])
+def test_degree_form_positions_and_separated_hex_vins_are_caught(patterns, text):
+    assert gate.scan_text(text, patterns)
+
+
+@pytest.mark.parametrize("text", ["seen on 2026-11-12 and 13", "from 2026-11-12, and 13.", "on 14.11.26",
+                                  "the log ownertest1214.out", "pi-watch-drive_1114.log"])
+def test_short_dates_are_caught(patterns, text):
+    assert gate.scan_text(gate.clean(text), patterns)
+
+
+@pytest.mark.parametrize("text", ["release 4.2.11", "version 20.30.10", "an angle of 12.5\u00b0",
+                                  "22\u00b0C and 2.4\u00b0", "November 2026 and 13 reads", "November 2026 and 12 V",
+                                  "scan-1201.jsonl", "log 1231 counts", "59 53 volts"])
+def test_new_forms_leave_ordinary_text(patterns, text):
+    assert not gate.scan_text(text, patterns)

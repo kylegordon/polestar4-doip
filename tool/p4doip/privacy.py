@@ -23,13 +23,15 @@ MASKED_DIDS = {0xF190, 0xF18C, 0xF192, 0xF198}
 # characters; 1A01:F114: its last six digits as a separate field), plus every masked DID on any module. They are
 # still recorded in runs/ as read; strings, export, known and the text of read leave them out.
 # Since 2026-12-30 also: the SIM, modem and phone numbers of 1011; texts with a serial or shaped like one (E331, D0B4, 1301:D945, 1656:CF46,
-# 1201:FD80 to FD82); two buffers that hold F13F entries (1201:FEFF, 1023:FD86); part of the VIN (1C01:FA11).
+# 1201:FD80 to FD82); four leftover reply buffers (BUFFER_DIDS); part of the VIN (1C01:FA11).
+# Also: copies of a serial under another DID (1001:F1F1 as hex text, 1011:D912) and the D945 and D0B4 texts in 1301:EE05.
 # catalogue/dids.yaml says what each one is; a test keeps the two in step.
 PRIVATE_KEYS = {"1011:FD50", "1A01:281F", "1601:EFE8", "1691:EFE8", "1601:F802", "1691:F802", "1A01:F114",
                 "1011:41AE", "1011:CF05", "1011:D080", "1011:D913", "1011:D917", "1011:D930",
                 "1601:E331", "1631:E331", "1637:E331", "1650:E331", "1691:E331", "1015:D0B4", "1301:D0B4", "1344:D0B4",
                 "1301:D945", "1656:CF46", "1C01:FA11",
-                "1023:FD86", "1201:FD80", "1201:FD81", "1201:FD82", "1201:FEFF"}
+                "1023:FD86", "1201:FD80", "1201:FD81", "1201:FD82", "1201:FEFF", "1A01:4123", "1A01:440B",
+                "1001:F1F1", "1011:D912", "1301:EE05"}
 
 
 def private_key(key: str) -> bool:
@@ -39,7 +41,11 @@ def private_key(key: str) -> bool:
 
 # Polestar/Volvo/Geely WMIs. The whole run of VIN characters goes, not just 17: a VIN straight after a copy of
 # its own first characters used to match from the copy and leave the last characters of the VIN in view.
-VIN_LIKE = re.compile(r"(?:YSM|LPS|LRW|YV1)[A-HJ-NPR-Z0-9]{14,}", re.I)
+# A VIN written with separators (in its sections) is taken only when it ends in six digits, so prose that
+# starts with a maker prefix stays. scripts/patterns.txt has the same prefixes; a test keeps them in step.
+VIN_MAKERS = ("YSM", "LPS", "LRW", "YV1", "YV4", "LYV", "LVY", "7JR", "L6T", "LB3")
+VIN_LIKE = re.compile(r"(?:%s)(?:[A-HJ-NPR-Z0-9]{14,}|(?:[ ._-]?[A-HJ-NPR-Z0-9]){8}(?:[ ._-]?\d){6})"
+                      % "|".join(VIN_MAKERS), re.I)
 LONG_NUMBER = re.compile(r"\d(?:[ .-]?\d){9,}")  # ICCID, IMEI, phone numbers, serials; separators allowed
 # Android build IDs (AAG5.251031.001, SAG3.230621.002): public release names, owner 2026-11-25; kept out of LONG_NUMBER
 # Not exempt when digits join it across a separator (the whole run is then masked as before).
@@ -59,6 +65,10 @@ FAILURE_TEXT = re.compile(r"(?:NRC|NACK) [0-9a-fA-F]{2}|no response")
 # 12 ASCII digits (what they identify is not known; treated as serials). Only those identifier bytes are replaced
 # when a value is stored; tags, lengths and part numbers stay byte for byte.
 EMBEDDED_ID_DIDS = {0xED20, 0xEDA0, 0xF13F}
+# Leftover reply buffers (1201:FEFF, 1023:FD86, 1A01:440B, 1A01:4123): pieces of other replies of the module at no
+# fixed place, so they can hold identifiers (F13F entries, F18C, F114, the TPMS IDs). The whole value is replaced when
+# stored, so only "same or different" is left. By DID code: no other module answers these four (docs/did-map.csv).
+BUFFER_DIDS = {0x4123, 0x440B, 0xFD86, 0xFEFF}
 # Field layouts seen on all 45 modules (2026-11-10 to 2026-12-18): value length per tag, and for the counted tags
 # the entry length after a one-byte count.
 _FIXED_FIELDS = {0xF1A0: 8, 0xF1AA: 8, 0xF1AB: 8, 0xF18C: 4, 0xF120: 7, 0xF12A: 7, 0xF12B: 7}
@@ -135,7 +145,7 @@ def _create_key(path: str) -> bytes | None:
 def hides_text(did: int) -> bool:
     """True for a DID whose readable text is never printed or stored next to its value: the masked DIDs and the
     ones with identifiers inside them (the text would be a second, unmasked copy)."""
-    return did in MASKED_DIDS or did in EMBEDDED_ID_DIDS
+    return did in MASKED_DIDS or did in EMBEDDED_ID_DIDS or did in BUFFER_DIDS
 
 
 def stand_in_key() -> bytes | None:
@@ -237,11 +247,41 @@ def mask_embedded(did: int, payload: bytes, key: bytes | None) -> bytes:
     return bytes(out)
 
 
+def _buffer_stand_in(payload: bytes, key: bytes | None) -> bytes:
+    """A keyed stand-in for a whole value of any length (one HMAC-SHA256 block per 32 bytes); zeros without a key."""
+    if key is None:
+        return bytes(len(payload))
+    seed = hmac.new(key, payload, hashlib.sha256).digest()
+    blocks = (hmac.new(key, seed + i.to_bytes(4, "big"), hashlib.sha256).digest() for i in range(len(payload) // 32 + 1))
+    return b"".join(blocks)[:len(payload)]
+
+
+def screen_value(key: str, value: str) -> str:
+    """A logged value of "MOD:DID" as the offline commands print it: private readings are not shown, and identifiers
+    inside other values are zeros (runs/ from before 2026-12-18 hold them as read). A failed read is not a value."""
+    if FAILURE_TEXT.fullmatch(value):
+        return value
+    if private_key(key):
+        return "[private]"
+    return export_value(int(key.split(":")[1], 16), value)
+
+
+def screen_change(key: str, rest: str) -> str:
+    """What follows the key (and CHANGE) on a watch line, "old -> new  [decoded]", as it may be shown. For a private
+    reading or one with identifiers inside, the decoded text and any remark are dropped."""
+    if not identifier_key(key):
+        return rest
+    values = re.split(r"\s+[\[(]", rest, maxsplit=1)[0]
+    return " -> ".join(screen_value(key, v) for v in values.split(" -> "))
+
+
 def export_value(did: int, hexdata: str) -> str:
     """A stored value as `p4 export` gives it out: identifiers inside ED20, EDA0 and F13F as zeros, whether the
     stored copy holds the real value (runs/ from before 2026-12-18) or a stand-in."""
-    if did not in EMBEDDED_ID_DIDS:
+    if did not in EMBEDDED_ID_DIDS and did not in BUFFER_DIDS:
         return hexdata
+    if did in BUFFER_DIDS:
+        return "00" * (len(hexdata) // 2)
     try:
         raw = bytes.fromhex(hexdata)
         if did != 0xF13F and _walk_fields(raw) is None:
@@ -263,6 +303,8 @@ def stored_value(did: int, payload: bytes) -> str:
     (the stand-ins would be replaced a second time and no longer compare with the stored ones)."""
     if did in MASKED_DIDS:
         return "00" * len(payload)
+    if did in BUFFER_DIDS:
+        return _buffer_stand_in(payload, stand_in_key()).hex()
     if did in EMBEDDED_ID_DIDS and _id_spans(did, payload):  # no identifier in it: no key needed or made
         return mask_embedded(did, payload, stand_in_key()).hex()
     return payload.hex()

@@ -410,3 +410,65 @@ def test_every_private_entry_of_the_catalogue_is_kept_private_and_the_reverse():
     keyed = {"%s:%s" % (m, e["did"]) for e in entries if e.get("private") and "module" in e for m in e["module"].split(",")}
     assert keyed == privacy.PRIVATE_KEYS
     assert {int(e["did"], 16) for e in entries if e.get("private") and "module" not in e} == privacy.MASKED_DIDS | privacy.EMBEDDED_ID_DIDS
+
+
+# -- the leftover buffers, the VIN pattern and what goes on screen ---------------------------------------------
+@pytest.mark.parametrize("did", [0xFEFF, 0xFD86, 0x440B, 0x4123])
+def test_leftover_buffers_are_stored_as_stand_ins(keyroot, did):
+    raw = b"\x01" + ENTRY * 7  # longer than one SHA-256 digest
+    out = bytes.fromhex(privacy.stored_value(did, raw))
+    assert len(out) == len(raw) and ENTRY not in out and out != bytes(len(raw))
+    assert privacy.stored_value(did, raw) == out.hex()  # same stays the same
+    assert privacy.stored_value(did, raw[:-1] + b"9") != out.hex()  # different stays different
+    assert out[32:64] != out[:32] and len(set(out[64:])) > 1  # the whole length is filled, not one digest and zeros
+    assert privacy.export_value(did, raw.hex()) == "00" * len(raw)
+    assert privacy.hides_text(did)
+
+
+def test_leftover_buffers_are_zeros_without_a_key(tmp_path, monkeypatch):
+    monkeypatch.setenv("P4_ROOT", str(tmp_path / "missing"))
+    assert privacy.stored_value(0xFEFF, ENTRY) == "00" * len(ENTRY)
+
+
+@pytest.mark.parametrize("vin", [
+    "YSM " + "ED3KA4PL 000000", "YSM" + "ED3KA4-PL000000", "LPS" + "VSEDEE_ML000000",
+    *(maker + "ABC12345678901" for maker in ("LYV", "LVY", "YV4", "7JR", "L6T", "LB3"))])
+def test_vin_pattern_takes_separators_and_other_makers(vin):
+    assert privacy.mask("x " + vin + " y") == "x [VIN hidden] y"
+
+
+@pytest.mark.parametrize("text", ["YSM and LPS are maker prefixes used to find a car number",
+                                  "LPS 11 of 12 modules answered in 2026", "YSM-ECU software version 4.2.11"])
+def test_vin_pattern_leaves_prose(text):
+    assert privacy.mask(text) == text
+
+
+def test_screen_value():
+    assert privacy.screen_value("1011:FD50", "aabbccdd") == "[private]"
+    assert privacy.screen_value("1011:FD50", "NRC 31") == "NRC 31"
+    assert privacy.screen_value("1601:E37B", "03") == "03"
+    assert privacy.screen_value("1001:ED20", record().hex()) == zeroed(record()).hex()
+
+
+def test_screen_rest_of_a_change_line():
+    assert privacy.screen_change("1A01:F114", "aa11 -> aa22  [x=1]") == "[private] -> [private]"
+    assert privacy.screen_change("1A01:F114", "no response -> aa22") == "no response -> [private]"
+    assert privacy.screen_change("1601:E37B", "03 -> 05  [epb_state=moving]") == "03 -> 05  [epb_state=moving]"
+    assert privacy.screen_change("1601:E37B", "05") == "05"
+
+
+def test_shared_patterns_name_the_same_makers():
+    with open(os.path.join(os.path.dirname(__file__), "..", "..", "scripts", "patterns.txt")) as f:
+        text = f.read()
+    assert "(%s)[A-HJ" % "|".join(privacy.VIN_MAKERS) in text
+    assert "(%s)[0-9a-f]{28}" % "|".join(m.encode().hex() for m in privacy.VIN_MAKERS) in text
+
+
+def test_copies_of_serials_under_other_dids_are_private_on_their_module_only():
+    for key, other in (("1001:F1F1", "1BB3:F1F1"), ("1011:D912", "1601:D912"), ("1301:EE05", "1601:EE05")):
+        assert privacy.private_key(key) and not privacy.private_key(other)
+
+
+def test_leftover_buffers_are_private():
+    for key in ("1201:FEFF", "1023:FD86", "1A01:440B", "1A01:4123"):
+        assert privacy.private_key(key)

@@ -7,7 +7,7 @@ import re
 import sys
 
 from .client import blocked_reason, caution_reason, is_transient
-from .privacy import EMBEDDED_ID_DIDS, MASKED_DIDS, stored_value
+from .privacy import hides_text, stored_value
 
 
 def root() -> str:
@@ -246,7 +246,7 @@ def import_legacy(paths: list[str], date: str) -> dict[str, int]:
                     continue
                 seen.add((rec["tgt"], rec["did"]))
                 did = int(rec["did"], 16)
-                if rec.get("data") and (did in MASKED_DIDS or did in EMBEDDED_ID_DIDS):
+                if rec.get("data") and hides_text(did):
                     try:
                         rec["data"] = stored_value(did, bytes.fromhex(rec["data"]))
                     except ValueError:  # odd-length hex: nothing of it is kept, and what is stored still reads as hex
@@ -287,7 +287,7 @@ def legacy_watch(lines) -> tuple[list[str], int]:
         mod, did = (m[2] or module, m[3] or only) if m else (None, None)
         if m is None or not mod or not did:
             bad += 1
-        elif int(did, 16) not in MASKED_DIDS and int(did, 16) not in EMBEDDED_ID_DIDS:
+        elif not hides_text(int(did, 16)):
             out.append("%s %s:%s %s" % (m[1], mod, did, m[4]))
     return out, bad
 

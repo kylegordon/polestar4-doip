@@ -163,7 +163,9 @@ def test_the_excused_line_in_the_index_fails(repo):
 # One sample per line of scripts/patterns.txt, in order (split so this file never matches itself).
 PATTERN_SAMPLES = ["H" + "anterill", "en" + "x001122334455", FAKE_VIN, "59534d" + "34" * 14, "8988" + "23900000" + "00000000",
                    "imei 3512345" + "67890123", "+44 20" + " 0000 0000", "/ho" + "me/someone", "/Use" + "rs/x",
-                   "/ro" + "ot/x", "55.8" + "642, -4.2518"]
+                   "/ro" + "ot/x", "55.8" + "642, -4.2518",
+                   "YSM " + "ED3KA4PL" + " 000000", "59:53:4d" + ":34" * 14, "57" + "\u00b0 42' 12\" N",
+                   "N 57" + "\u00b0 42.123'", "57.70" + "49\u00b0 N", "57.70" + "49\u00b0, 11.97" + "46\u00b0"]
 
 
 def test_shell_and_site_scan_agree_on_every_pattern(repo):

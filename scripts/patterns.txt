@@ -7,8 +7,8 @@ h[a]nterill
 # USB adaptor names derived from a MAC:
 enx[0-9a-f]{12}
 # Full VINs (Polestar/Volvo/Geely WMIs), as text or hex:
-(YSM|LPS|LRW|YV1)[A-HJ-NPR-Z0-9]{14}
-(59534d|4c5053|4c5257|595631)[0-9a-f]{28}
+(YSM|LPS|LRW|YV1|YV4|LYV|LVY|7JR|L6T|LB3)[A-HJ-NPR-Z0-9]{14}
+(59534d|4c5053|4c5257|595631|595634|4c5956|4c5659|374a52|4c3654|4c4233)[0-9a-f]{28}
 # SIM ICCIDs:
 89[0-9]{16,18}
 # 15-16 digit IMEI/IMEISV:
@@ -21,3 +21,11 @@ enx[0-9a-f]{12}
 /roo[t]/
 # Coordinates as decimal degrees (latitude and longitude, any common separator):
 -?[0-9]{1,3}\.[0-9]{4,}[NSEW]?[ ,;/]+(lo?ng?[ :=]*)?-?[0-9]{1,3}\.[0-9]{4,}
+# VINs written with separators, and as separated hex bytes (59:53:.. or 0x59, 0x53, ..):
+(YSM|LPS|LRW|YV1|YV4|LYV|LVY|7JR|L6T|LB3)([ ._-]?[A-HJ-NPR-Z0-9]){8}([ ._-]?[0-9]){6}
+(59[ ,:-]+(0x)?53[ ,:-]+(0x)?4d|4c[ ,:-]+(0x)?50[ ,:-]+(0x)?53|4c[ ,:-]+(0x)?52[ ,:-]+(0x)?57|59[ ,:-]+(0x)?56[ ,:-]+(0x)?31|59[ ,:-]+(0x)?56[ ,:-]+(0x)?34|4c[ ,:-]+(0x)?59[ ,:-]+(0x)?56|4c[ ,:-]+(0x)?56[ ,:-]+(0x)?59|37[ ,:-]+(0x)?4a[ ,:-]+(0x)?52|4c[ ,:-]+(0x)?36[ ,:-]+(0x)?54|4c[ ,:-]+(0x)?42[ ,:-]+(0x)?33)([ ,:-]+(0x)?[0-9a-f]{2}){14}
+# Coordinates in degree form (with a hemisphere letter, or a pair with degree signs):
+[0-9]{1,3} ?(°|º) ?[0-9]{1,2}(\.[0-9]+)? ?('|′|’) ?([0-9]{1,2}(\.[0-9]+)? ?("|″|”) ?)?[NSEW]([^a-z]|$)
+(^|[^a-z0-9])[NSEW] ?[0-9]{1,3} ?(°|º) ?[0-9]{1,2}(\.[0-9]+)? ?('|′|’)
+[0-9]{1,3}\.[0-9]{3,} ?(°|º) ?[NSEW]([^a-z]|$)
+[0-9]{1,3}\.[0-9]{3,} ?(°|º)[ ,;/]+-?[0-9]{1,3}\.[0-9]{3,} ?(°|º)
