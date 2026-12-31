@@ -37,8 +37,11 @@ def downgrade(lines):
 
 def upgrade(lines):
     """An old log as the watch writes it now: milliseconds on every stamp, and a pass line wherever a pass must
-    have ended (before a DID's second line since the last one, and after the last line)."""
-    out, seen, n, second, ms, last = [], set(), 0, None, 0, None
+    have ended (before a line of a DID read no later in the pass than the line before it, the order being that of
+    the first lines; after the last line; and every 30 s of a quiet
+    stretch: a watch writes one per pass, and long without one is a stall)."""
+    order: dict[str, int] = {}
+    out, seen, n, second, ms, last, beat = [], set(), 0, None, 0, None, None
 
     def stamp(m):
         nonlocal second, ms
@@ -58,8 +61,15 @@ def upgrade(lines):
             out.append(ln)
             continue
         key = KEY.match(m.group(3))
-        if key and key.group() in seen:
+        place = order.setdefault(key.group(), len(order)) if key else None
+        if key and seen and place <= max(order[k] for k in seen):
             done()
+        now = datetime.datetime.combine(datetime.date.min, datetime.time.fromisoformat(m.group(1)[-8:]))
+        while beat and now - beat > datetime.timedelta(seconds=30):
+            beat += datetime.timedelta(seconds=30)
+            n += 1
+            out.append("%s%s.000%s pass %d: 0.001s, 0 answered, 0 failed" % (m.group(1)[:-8], beat.time().isoformat(), m.group(2), n))
+        beat = None if m.group(3).startswith("ERROR") else now
         if key:
             seen.add(key.group())
             last = m

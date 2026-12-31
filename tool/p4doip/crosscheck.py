@@ -33,8 +33,8 @@ from .privacy import mask, private_key
 
 KINDS = {"linear", "zero_together", "equal"}
 CHECK_REQUIRED = {"id", "signal", "hypothesis", "kind", "a", "b", "bar", "opened"}
-CHECK_OPTIONAL = {"max_age", "active_above", "note"}
-DID_KEYS = {"did", "scale", "add", "signed"}
+CHECK_OPTIONAL = {"max_age", "active_above", "note", "since"}
+DID_KEYS = {"did", "scale", "add", "signed", "byte", "bytes"}
 BAR_KEYS = {
     "linear": ({"min_pairs", "r_min"}, {"slope"}),
     "zero_together": ({"min_pairs", "max_mismatch", "dead_band_a", "dead_band_b"}, {"min_each"}),
@@ -66,18 +66,34 @@ def _is_num(x) -> bool:
     return isinstance(x, (int, float)) and not isinstance(x, bool)
 
 
-def load_checks(path: str | None = None, signal_ids: set[str] | None = None) -> list[dict]:
+def _fit(cid: str, check: dict, sig: dict) -> None:
+    """ValueError unless the check's a is the DID, byte field and signedness of the signal it names."""
+    a = check["a"]
+    if a["did"] not in {"%s:%s" % (m.upper(), sig["did"].upper()) for m in sig["module"].split(",")}:
+        raise ValueError("check %s: signal %s is not on a.did %s" % (cid, sig["id"], a["did"]))
+    if ("offset" in sig or "len" in sig) and (a.get("byte", 0), a.get("bytes")) != (sig.get("offset", 0), sig.get("len")):
+        raise ValueError("check %s: signal %s is byte %s, bytes %s of the reply: give a that byte and bytes" % (
+            cid, sig["id"], sig.get("offset", 0), sig.get("len", "the rest")))
+    if sig.get("type") == "s" and not a.get("signed"):
+        raise ValueError("check %s: signal %s is signed, a is not" % (cid, sig["id"]))
+
+
+def load_checks(path: str | None = None, signal_ids: set[str] | None = None, signals: list[dict] | None = None) -> list[dict]:
     """catalogue/checks.yaml, validated: required and known keys only, known kind, a bar with the kind's
     thresholds, DIDs as MOD:DID (never a private one) or, for b, an outside measure's name, and a signal that is a
-    signals.yaml id or lead:<MOD:DID>."""
+    signals.yaml id or lead:<MOD:DID>. A signal id must fit `a` (see _fit), judged with `signals`, or the catalogue
+    when neither argument is given (with signal_ids alone only the id is looked up)."""
     from .sources import OUTSIDE_NAME
     path = path or os.path.join(store.root(), "catalogue", "checks.yaml")
     with open(path) as f:
         checks = yaml.safe_load(f) or []
     if not isinstance(checks, list):
         raise ValueError("checks.yaml must be a list of checks")
+    if signals is None and signal_ids is None:
+        signals = decode.load()
+    by_id = {s["id"]: s for s in signals or []}
     if signal_ids is None:
-        signal_ids = {s["id"] for s in decode.load()}
+        signal_ids = set(by_id)
     seen = set()
     for c in checks:
         cid = c.get("id") if isinstance(c, dict) else None
@@ -107,6 +123,9 @@ def load_checks(path: str | None = None, signal_ids: set[str] | None = None) -> 
             for k in ("scale", "add"):
                 if not _is_num(d.get(k, 0)):
                     raise ValueError("check %s: %s.%s must be a number" % (cid, side, k))
+            for k, least in (("byte", 0), ("bytes", 1)):
+                if k in d and (not isinstance(d[k], int) or isinstance(d[k], bool) or d[k] < least):
+                    raise ValueError("check %s: %s.%s must be a whole number of at least %d" % (cid, side, k, least))
             if not isinstance(d.get("signed", False), bool):
                 raise ValueError("check %s: %s.signed must be true or false" % (cid, side))
         outside = "outside" in c["b"]
@@ -125,6 +144,8 @@ def load_checks(path: str | None = None, signal_ids: set[str] | None = None) -> 
                 raise ValueError("check %s: a lead must name one of the check's DIDs" % cid)
         elif sig not in signal_ids:
             raise ValueError("check %s: signal %r is not in signals.yaml" % (cid, sig))
+        elif sig in by_id:
+            _fit(cid, c, by_id[sig])
         need, extra = BAR_KEYS[c["kind"]]
         bar = c["bar"]
         if not isinstance(bar, dict) or need - set(bar) or set(bar) - need - extra:
@@ -145,6 +166,8 @@ def load_checks(path: str | None = None, signal_ids: set[str] | None = None) -> 
         # Month only: checks.yaml is tracked and published, and session dates go out as month and year (AGENTS.md).
         if not (isinstance(c["opened"], str) and re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", c["opened"])):
             raise ValueError("check %s: opened must be a month (YYYY-MM)" % cid)
+        if "since" in c and not (isinstance(c["since"], str) and re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", c["since"])):
+            raise ValueError("check %s: since must be a month (YYYY-MM)" % cid)
         if "active_above" in c and (not _is_num(c["active_above"]) or c["active_above"] < 0):
             raise ValueError("check %s: active_above must be a number of at least 0" % cid)
         if not _is_num(c.get("max_age", DEFAULT_MAX_AGE)) or c.get("max_age", DEFAULT_MAX_AGE) <= 0:
@@ -186,7 +209,8 @@ class Log(NamedTuple):
     readings: list[analysis.Reading]
     unparsed: int = 0               # lines that were neither readings nor known headers
     breaks: tuple = ()              # times of connected:/ERROR lines (polling stopped or restarted)
-    break_info: tuple = ()          # the same lines as (time, "connected", "error" or "baseline", readings before the line, reads per pass)
+    break_info: tuple = ()          # the same lines as (time, "connected", "error", "baseline", "stall" or "resume", readings before, reads per pass)
+    passes: tuple = ()              # for each pass line, the readings before it
 
 
 def run_days(root: str) -> list[str]:
@@ -217,7 +241,7 @@ def watch_logs(root: str, day: str, utc: bool = False) -> list[Log]:
         with open(p) as f:
             rs = analysis.readings(f, datetime.date.fromisoformat(day), st, utc)
         out.append(Log(day, "%s/%s" % (day, os.path.basename(p)), rs, st["unparsed"], tuple(st["breaks"]),
-                       tuple(st["break_info"])))
+                       tuple(st["break_info"]), tuple(p.before for p in st["passes"])))
     return out
 
 
@@ -282,14 +306,32 @@ def pass_gap(readings: list[analysis.Reading], a_key: str, b_key: str) -> float 
 
 
 def pair_reads(readings: list[analysis.Reading], a_key: str, b_key: str, ta, tb, max_age: float,
-               breaks=()) -> list[Pair]:
+               breaks=(), passes=()) -> list[Pair]:
     """Paired reads of a and b in one log (see the module docstring). Failures clear a side until it reads again.
-    `held` stops at the next break (a connected: or ERROR line), so time with no polling is not counted."""
-    ev = [r for r in readings if r.key in (a_key, b_key)]
+    `held` stops at the next break (a connected: or ERROR line, or a stall), so time with no polling is not counted.
+    A new watch appended to the file (a first-pass line for a DID that has one already) is paired by itself: no value
+    carries over. Two lines with a pass line between them (`passes`: the readings before each) are not of one pass,
+    however close their times."""
+    stops, marks = sorted(breaks), sorted(passes)
+    out: list[Pair] = []
+    lo = 0
+    seen: set[str] = set()
+    for i, r in enumerate([*readings, None]):
+        if r is None or r.kind == "first" and r.key in seen:
+            out += _pair_watch(readings[lo:i], lo, a_key, b_key, ta, tb, max_age, stops, marks)
+            lo, seen = i, set()
+        if r is not None:
+            seen.add(r.key)
+    return out
+
+
+def _pair_watch(readings, offset: int, a_key: str, b_key: str, ta, tb, max_age: float, stops: list, marks: list) -> list[Pair]:
+    """pair_reads for one watch, whose first reading is number `offset` of its log."""
+    at = [offset + n for n, r in enumerate(readings) if r.key in (a_key, b_key)]
+    ev = [readings[n - offset] for n in at]
     if not ev:
         return []
     end = max(r.t for r in readings)
-    stops = sorted(breaks)
     # A pass reads the suite in a fixed order, which the first pass shows. Only a line of the DID read first can
     # take the other DID's next line as its same-pass partner; looking ahead from the DID read second would reach
     # into the next pass.
@@ -311,7 +353,8 @@ def pair_reads(readings: list[analysis.Reading], a_key: str, b_key: str, ta, tb,
         cur[r.key] = value(r)
         j = i + 1
         if (r.key == first_read and j < len(ev) and ev[j].key != r.key
-                and (ev[j].t - r.t).total_seconds() <= window):
+                and (ev[j].t - r.t).total_seconds() <= window
+                and bisect.bisect_right(marks, at[i]) == bisect.bisect_right(marks, at[j])):  # no pass line between
             cur[ev[j].key] = value(ev[j])  # the other DID changed in the same pass
             j += 1
         raw.append((r.t, cur[a_key], cur[b_key]))
@@ -412,6 +455,8 @@ def evaluate(check: dict, logs: list[Log], new_days: set[str]) -> dict:
     read_new = {a: False, b: False}
     together_new = False
     apart: list[str] = []
+    start = check["since"] + "-01" if "since" in check else ""
+    left_out: set[str] = set()
     for log in logs:
         keys = {r.key for r in log.readings}
         if log.day in new_days:
@@ -419,13 +464,16 @@ def evaluate(check: dict, logs: list[Log], new_days: set[str]) -> dict:
                 read_new[k] = read_new[k] or k in keys
         if a not in keys or b not in keys:
             continue
+        if log.day < start:
+            left_out.add(log.day)
+            continue
         together_new = together_new or log.day in new_days
         gap = pass_gap(log.readings, a, b)
         if gap is not None and gap > age:
             # read too far apart within a pass: a held value could be a pass old, so this log is not paired
             apart.append("%s (%gs apart)" % (log.name, gap))
             continue
-        ps = pair_reads(log.readings, a, b, ta, tb, age, log.breaks)
+        ps = pair_reads(log.readings, a, b, ta, tb, age, log.breaks, log.passes)
         if floor is not None:
             ps = [p for p in ps if abs(p.a) > floor or abs(p.b) > floor]
         if ps:
@@ -446,7 +494,7 @@ def evaluate(check: dict, logs: list[Log], new_days: set[str]) -> dict:
             "met": bool(good) and not bad and overall["pass"] is True,
             "new_bad": [d for d in bad if d in new_days], "new_good": [d for d in good if d in new_days],
             "new_days_paired": [d for d in days if d in new_days],
-            "read_new": read_new, "together_new": together_new, "apart": apart, "logs": [n for d in sorted(day_logs) if d in new_days for n in day_logs[d]]}
+            "read_new": read_new, "together_new": together_new, "apart": apart, "left_out": sorted(left_out), "logs": [n for d in sorted(day_logs) if d in new_days for n in day_logs[d]]}
 
 
 def evaluate_outside(check: dict, ev, new_days: set[str]) -> dict:
@@ -455,6 +503,9 @@ def evaluate_outside(check: dict, ev, new_days: set[str]) -> dict:
     key, name = check["a"]["did"], check["b"]["outside"]
     # In another unit nothing is compared: the report lists it under Gaps, never as a failed check.
     values = ev.outside.values.get(name, []) if ev.outside.units.get(name) == check["b"]["unit"] else []
+    start = check["since"] + "-01" if "since" in check else ""
+    left_out = sorted({sources.day_of(t) for t, _ in values if sources.day_of(t) < start})
+    values = [v for v in values if sources.day_of(v[0]) >= start]
     matches, holds = sources.match_outside(check, ev.spans(key), values) if values else ([], 0)
     if check["kind"] == "linear":
         st = linear_stats([Pair(datetime.datetime.fromtimestamp(m.t), m.a, m.b, 0.0) for m in matches])
@@ -469,7 +520,7 @@ def evaluate_outside(check: dict, ev, new_days: set[str]) -> dict:
     # the hours after midnight belong to the run of the day before, unless that day has runs of its own
     new = [d for d in days if d in new_days or d not in ev.days and
            (datetime.date.fromisoformat(d) - datetime.timedelta(days=1)).isoformat() in new_days]
-    return {"overall": st, "days": days, "met": st["pass"] is True, "new_days_paired": new, "new_good": new if st["pass"] else [],
+    return {"overall": st, "days": days, "left_out": left_out, "met": st["pass"] is True, "new_days_paired": new, "new_good": new if st["pass"] else [],
             "new_bad": new if st["pass"] is False else [], "logs": [], "values": sum(v is not None for _, v in values),
             "worst": sorted((m for m in matches if not m.ok), key=lambda m: -abs(m.a - m.b))[:3]}
 
@@ -613,6 +664,11 @@ def _label(check: dict, sigs: dict[str, dict]) -> str:
 
 
 def _evidence(check: dict, res: dict) -> str:
+    since = "; since %s, %d earlier day(s) left out" % (check["since"], len(res["left_out"])) if res["left_out"] else ""
+    return _figures(check, res) + since
+
+
+def _figures(check: dict, res: dict) -> str:
     o = res["overall"]
     if "outside" in check["b"]:
         text = "%d pairs with %s on %d day(s)" % (o["n"], check["b"]["outside"], len(res["days"]))
@@ -627,6 +683,15 @@ def _evidence(check: dict, res: dict) -> str:
     return "%s; overall %d pairs, %s mismatch" % (days, o["n"], "-" if o["mismatch"] is None else "%.1f%%" % (100 * o["mismatch"]))
 
 
+def _confirmed(spec: dict, sigs: dict[str, dict]) -> bool:
+    """Whether a Confirmed signal covers what a check's side reads: its DID, and the whole reply or the same bytes."""
+    mod, did = spec["did"].split(":")
+    return any(s["confidence"] == "C" and s["did"].upper() == did and mod in s["module"].upper().split(",")
+               and (("offset" not in s and "len" not in s)
+                    or (s.get("offset", 0), s.get("len")) == (spec.get("byte", 0), spec.get("bytes")))
+               for s in sigs.values())
+
+
 def proposals(checks: list[dict], results: dict[str, dict], sigs: dict[str, dict], nov: dict) -> list[tuple[str, str, str, str]]:
     rows = []
     for c in checks:
@@ -635,6 +700,8 @@ def proposals(checks: list[dict], results: dict[str, dict], sigs: dict[str, dict
         conf = None if lead else sigs[c["signal"]]["confidence"]
         if res["new_bad"]:
             what = "contradicts C: review" if conf == "C" else "fails the bar on a new day: review"
+        elif conf == "C" and res["overall"]["pass"] is False and res["new_days_paired"]:
+            what = "contradicts C on all days together: review"  # no new day fails by itself (too few pairs, say)
         elif res["met"] and res["new_good"]:  # a new day too thin to judge is not new evidence
             what = {"C": "", "P": MEETS, None: MEETS_LEAD}[conf]
         elif res["met"] and "outside" in c["b"]:  # an export can fill in earlier days later
@@ -642,6 +709,8 @@ def proposals(checks: list[dict], results: dict[str, dict], sigs: dict[str, dict
             what = what and what + ", on earlier days only"
         else:
             continue
+        if what == MEETS and "did" in c["b"] and not _confirmed(c["b"], sigs):
+            what = "meets bar, but the reference %s is not graded C: not enough for C" % c["b"]["did"]
         if what:
             rows.append((_label(c, sigs), "%s [%s]" % (what, c["id"]), _evidence(c, res), ", ".join(res["logs"]) or "-"))
     for key, sid, part, seen_before in nov["enums"]:
@@ -660,6 +729,8 @@ def _outside_detail(c: dict, res: dict, sigs: dict) -> list[str]:
                c.get("max_age", OUTSIDE_MAX_AGE))]
     if c.get("note"):
         out += ["", "Note: " + c["note"].strip()]
+    if res["left_out"]:
+        out += ["", "Left out (before since %s): %s." % (c["since"], ", ".join(res["left_out"]))]
     o = res["overall"]
     if not o["n"]:
         return out + ["", "No pairs (%d outside value(s))." % res["values"], ""]
@@ -700,6 +771,8 @@ def _check_detail(c: dict, res: dict, sigs: dict, new_days: set[str]) -> list[st
     if c.get("note"):
         out += ["", "Note: " + c["note"].strip()]
     out.append("")
+    if res["left_out"]:
+        out += ["Left out (before since %s): %s." % (c["since"], ", ".join(res["left_out"])), ""]
     if res["apart"]:
         out += ["Not paired (the two DIDs are read too far apart in one pass): %s." % ", ".join(res["apart"]), ""]
     if not res["days"]:

@@ -5,6 +5,7 @@ Nothing here touches the car."""
 import datetime
 import math
 import re
+from statistics import median_low
 from typing import NamedTuple
 
 from .client import DRAIN_LIMIT_S
@@ -137,6 +138,31 @@ CONNECTED = re.compile(r"^connected: (\d+) reads per pass")
 VALUE = re.compile(r"^(?:(?:[0-9a-fA-F]{2})+|(?:NRC|NACK) [0-9a-fA-F]{2}|no response)$")
 
 
+STALL_S = 60   # the shortest silence that counts as a stall (32,000 real pass intervals on 2026-12-31 were all under 2 s)
+
+
+def _stalls(seen: list[tuple], passes: dict[int, list], st: dict) -> None:
+    """Add the silent stalls of the watches with pass lines to st's breaks and break_info. Such a watch writes a line
+    at least once per pass, so much longer without one means it was not polling (a suspended or hung laptop). `seen`:
+    every line as (time, keyword, readings before it, place in break_info, connection). The limit is three times the
+    connection's usual pass interval (a watch with --interval pauses that long), STALL_S at least. A connection with
+    fewer than two pass lines, and a log without them, cannot be judged: there a quiet stretch may be a parked car."""
+    limit = {c: max(STALL_S, 3 * median_low([(y - x).total_seconds() for x, y in zip(t, t[1:])]))
+             for c, t in passes.items() if len(t) > 1}
+    found = []
+    for (t, kind, _, _, conn), (t2, kind2, before, place, _) in zip(seen, seen[1:]):
+        if kind == "error" or conn not in limit or (t2 - t).total_seconds() <= limit[conn]:
+            continue
+        add = [(t, "stall", before, None)]
+        if kind2 not in ("error", "connected"):  # those say themselves what happened next
+            add.append((t2, "resume", before, None))
+        found.append((place, add))
+        st["breaks"].append(t + datetime.timedelta(microseconds=1))  # after a reading stamped the same second
+    for place, add in reversed(found):
+        st["break_info"][place:place] = add
+    st["breaks"].sort()
+
+
 def readings(lines, day: datetime.date, stats: dict | None = None, utc: bool = False,
              exact: bool = False) -> list[Reading]:
     """Every reading line of one watch log in file order: first-pass values and CHANGE, noisy, baseline-noise and
@@ -149,11 +175,15 @@ def readings(lines, day: datetime.date, stats: dict | None = None, utc: bool = F
     there) and "break_info" (the same lines, and the `baseline` lines, in file order as (time, "connected", "error" or
     "baseline", number of readings before the line, reads per pass of a `connected:` line or None), for readers that
     need to know which side of a reading a break fell on; a `baseline` line is not a break, only a time at which the
-    watch was polling) and "passes" (a Pass per pass line; logs from before 2026-12-27 have none. They are in no
+    watch was polling; a silent stall (see _stalls) is in "breaks" too, and in "break_info" as "stall" at the last
+    line before it and "resume" at the first after it) and "passes" (a Pass per pass line; logs from before 2026-12-27 have none. They are in no
     other list, so everything else reads the same with or without them). `utc`, `exact`: see Clock; without `exact`
     every time is a whole second."""
     clock = Clock(day, utc, exact)
     out: list[Reading] = []
+    seen: list[tuple] = []
+    passes: dict[int, list] = {}
+    conn = 0
     st = stats if stats is not None else {}
     st.setdefault("unparsed", 0)
     st.setdefault("breaks", [])
@@ -168,7 +198,12 @@ def readings(lines, day: datetime.date, stats: dict | None = None, utc: bool = F
         if t is None or not m:
             body = CLOCK.sub("", line, count=1) if t else line
             done = PASS.match(body)
+            if t is not None and (done or NOTE.match(body) or HEADER.match(body)):
+                conn += body.startswith("connected")
+                word = "pass" if done else body.split(" ", 1)[0].rstrip(":").lower()
+                seen.append((t, word, len(out), len(st["break_info"]), conn))
             if t is not None and done:
+                passes.setdefault(conn, []).append(t)
                 st["passes"].append(Pass(t, int(done.group(1)), float(done.group(2)), int(done.group(3)),
                                          int(done.group(4)), len(out), int(done.group(5)) if done.group(5) else None))
             elif t is not None and NOTE.match(body):
@@ -196,7 +231,9 @@ def readings(lines, day: datetime.date, stats: dict | None = None, utc: bool = F
         if not VALUE.match(value):  # neither hex nor a failure text the client writes: not a car failure
             st["unparsed"] += 1
             continue
+        seen.append((t, "read", len(out), len(st["break_info"]), conn))
         out.append(Reading(t, m.group(1), value, kind))
+    _stalls(seen, passes, st)
     return out
 
 
@@ -377,6 +414,7 @@ def clock_events(rs: list[Reading], break_info, keys) -> tuple[list[tuple], date
     file: it logs every DID again, so the old values end at the last line before it), and "tick" (a line that
     changes no state of `keys`: another DID or a `baseline` line; it moves the clock, so a line stamped earlier
     than it counts as a backward step, and it proves the watch was polling then).
+    A silent stall stops the clock at the last line before it and starts it again at the first after it.
     An ERROR line stops the clock; the next `connected:` line starts it, as a resume when the watch went on and as a
     restart when a new watch began after the error: one with another number of reads per pass, or one that logs
     a first-pass line (before the next break) for a DID the current watch already logged, or any first-pass line
@@ -396,12 +434,16 @@ def clock_events(rs: list[Reading], break_info, keys) -> tuple[list[tuple], date
 
     def segment_end(k: int) -> int:
         """Readings before the next break after pending[k] (baseline lines are not breaks)."""
-        return next((b[2] for b in pending[k + 1:] if b[1] != "baseline"), len(rs))
+        return next((b[2] for b in pending[k + 1:] if b[1] in ("connected", "error")), len(rs))
 
     def take(t, kind, i, reads, end):
         nonlocal stopped, first, last, per_pass
         if kind == "baseline":  # polling went on until here
             out.append((t, "tick", None, None))
+        elif kind == "stall":
+            out.append((t, "stop", None, None))
+        elif kind == "resume":
+            out.append((t, "start", None, None))
         elif kind == "error":
             out.append((t, "stop", None, None))
             stopped = True

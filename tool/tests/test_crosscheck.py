@@ -279,7 +279,7 @@ def test_crosscheck_runs_offline_end_to_end(root, monkeypatch, capsys):
     text = (root / "runs" / "2025-03-16" / "crosscheck.md").read_text()
     assert text.startswith("# Cross-check: 2025-03-16 against 1 earlier run day(s)")
     row = [line for line in text.splitlines() if line.startswith("| rear_motor_speed_1637 (P)")]
-    assert row and "meets bar: ready for owner review for C" in row[0] and "2025-03-16/watch-leads.log" in row[0]
+    assert row and "the reference 1601:E3E9 is not graded C" in row[0] and "2025-03-16/watch-leads.log" in row[0]
     # front_motor_speed_1631 is C in signals.yaml: its check still meets the bar and is reported, with no proposal row
     assert "### front-motor-1631-zero: front_motor_speed_1631 (C)" in text
     assert "bar met." in text.split("### front-motor-1631-zero")[1].split("\n### ")[0]
@@ -318,6 +318,7 @@ def test_not_read_together_is_a_gap_and_files_never_pair(root):
 # Stub catalogue, so these tests do not move when signals.yaml does.
 STUB_SIGS = [{"id": "stub_c", "module": "1637", "did": "E303", "name": "x", "confidence": "C"},
              {"id": "stub_p", "module": "1637", "did": "E303", "name": "x", "confidence": "P"},
+             {"id": "stub_ref", "module": "1601", "did": "E3E9", "name": "x", "confidence": "C"},
              {"id": "stub_enum", "module": "1631", "did": "E307", "name": "x", "confidence": "P",
               "values": {"01": "one", "02": "two"}}]
 LIN = {"id": "lin", "signal": "stub_p", "hypothesis": "h.", "kind": "linear", "opened": "2025-03",
@@ -598,3 +599,120 @@ def test_two_logs_on_one_day_pool_and_an_apart_log_is_a_gap(root):
     text = crosscheck.report(str(root), ["2025-03-16"], [LIN], STUB_SIGS)
     assert "- lin: some logs not paired, the two DIDs too far apart in the pass: 2025-03-16/watch-y.log (25s apart)" in text
     assert "read in one suite but too far apart" not in text
+
+
+# -- stalls, watches in one file, pass lines -----------------------------------
+def passed(second, n):
+    return "10:%02d:%02d pass %d: 0.500s, 2 answered, 0 failed" % (second // 60, second % 60, n)
+
+
+STALLED = ["10:00:00 connected: 2 reads per pass -> x", "10:00:00 1601:AAAA 0000", "10:00:00 1601:BBBB 0000", passed(1, 1),
+           passed(2, 2), "10:00:03 1601:AAAA CHANGE 0000 -> 0001", passed(3, 3), passed(4, 4),
+           "10:10:00 1601:BBBB CHANGE 0000 -> 0001", passed(600, 5), passed(601, 6)]
+
+
+def test_a_silent_stall_between_pass_lines_is_not_counted_as_polled():
+    st: dict = {}
+    rs = analysis.readings(STALLED, datetime.date(2025, 3, 16), st)
+    ps = crosscheck.pair_reads(rs, "1601:AAAA", "1601:BBBB", T, T, 3, st["breaks"])
+    assert [(p.a, p.b, round(p.held)) for p in ps] == [(0, 0, 3), (1, 0, 1), (1, 1, 0)]  # not 597 s in the second state
+    events, _, _ = analysis.clock_events(rs, st["break_info"], {"1601:AAAA"})
+    assert [(e[0].second, e[1]) for e in events if e[1] in ("stop", "start", "restart")] == [(4, "stop"), (0, "start")]
+
+
+def test_an_error_after_a_stall_does_not_count_the_stall():
+    st: dict = {}
+    rs = analysis.readings(STALLED[:8] + ["10:10:00 ERROR connection lost: x"], datetime.date(2025, 3, 16), st)
+    ps = crosscheck.pair_reads(rs, "1601:AAAA", "1601:BBBB", T, T, 3, st["breaks"])
+    assert round(ps[-1].held) == 0 and round(sum(p.held for p in ps)) == 3
+    events, _, _ = analysis.clock_events(rs, st["break_info"], {"1601:AAAA"})
+    assert [e[1] for e in events if e[1] != "read" and e[1] != "tick"] == ["stop", "stop"]
+
+
+@pytest.mark.parametrize("lines", [
+    ["10:00:00 1601:AAAA 0000", "10:10:00 1601:AAAA CHANGE 0000 -> 0001"],  # no pass lines: quiet is not a stall
+    ["10:00:00 connected: 1 reads per pass -> x", "10:00:00 1601:AAAA 0000", passed(1, 1), passed(121, 2), passed(241, 3),
+     passed(361, 4)],                                                       # --interval 120
+])
+def test_quiet_that_is_no_stall(lines):
+    st: dict = {}
+    analysis.readings(lines, datetime.date(2025, 3, 16), st)
+    assert [b[1] for b in st["break_info"] if b[1] in ("stall", "resume")] == []
+
+
+def test_a_new_watch_in_the_same_file_does_not_inherit_values():
+    st: dict = {}
+    rs = analysis.readings(["10:00:00 connected: 2 reads per pass -> x", "10:00:00 1601:AAAA 0001", "10:00:01 1601:BBBB 0001",
+                            "11:00:00 connected: 2 reads per pass -> x", "11:00:00 1601:AAAA 0002", "11:00:01 1601:BBBB 0002"],
+                           datetime.date(2025, 3, 16), st)
+    ps = crosscheck.pair_reads(rs, "1601:AAAA", "1601:BBBB", T, T, 3, st["breaks"])
+    assert [(p.a, p.b) for p in ps] == [(1, 1), (2, 2)]
+
+
+def test_pass_lines_keep_readings_of_two_passes_apart(root):
+    # 1 s passes, so the time window alone pairs B's line of one pass with A's of the pass before
+    write_log(root, "2025-03-16", "watch-a.log", [
+        "10:00:00 connected: 2 reads per pass -> x", "10:00:00 1601:AAAA 0000", "10:00:00 1637:BBBB 0000",
+        "10:00:00 pass 1: 0.500s, 2 answered, 0 failed", "10:00:01 1601:AAAA CHANGE 0000 -> 0001",
+        "10:00:01 pass 2: 0.500s, 2 answered, 0 failed", "10:00:02 1637:BBBB CHANGE 0000 -> 0001",
+        "10:00:02 pass 3: 0.500s, 2 answered, 0 failed"])
+    log, = crosscheck.watch_logs(str(root), "2025-03-16")
+    ps = crosscheck.pair_reads(log.readings, "1601:AAAA", "1637:BBBB", T, T, 3, log.breaks, log.passes)
+    assert [(p.a, p.b) for p in ps] == [(0, 0), (1, 0), (1, 1)]
+
+
+# -- the report's proposals ----------------------------------------------------
+def test_a_pooled_failure_contradicts_a_c_signal_when_no_single_day_can_be_judged(root):
+    for day, a in (("2025-03-15", range(1000, 1050, 10)), ("2025-03-16", range(1050, 1100, 10))):
+        pass_log(root, day, a, range(2000, 1950, -10))  # 5 pairs a day: no day has a verdict, together r < 0.9
+    text = crosscheck.report(str(root), ["2025-03-16"], [dict(LIN, signal="stub_c")], STUB_SIGS)
+    assert "| stub_c (C) | contradicts C on all days together: review [lin]" in text
+
+
+def test_a_met_bar_against_a_provisional_reference_is_not_ready_for_c(root):
+    up = range(1000, 1400, 10)
+    pass_log(root, "2025-03-16", up, up)
+    text = crosscheck.report(str(root), ["2025-03-16"], [LIN], [s for s in STUB_SIGS if s["id"] != "stub_ref"])
+    assert "| stub_p (P) | meets bar, but the reference 1601:E3E9 is not graded C: not enough for C [lin]" in text
+    assert "ready for owner review" not in text
+
+
+def test_since_leaves_earlier_days_out_of_the_bar_and_says_so(root):
+    up = range(1000, 1400, 10)
+    pass_log(root, "2025-03-15", up, range(2000, 1600, -10))  # fails
+    pass_log(root, "2025-04-16", up, up)
+    assert "meets bar" not in crosscheck.report(str(root), ["2025-04-16"], [LIN], STUB_SIGS)
+    text = crosscheck.report(str(root), ["2025-04-16"], [dict(LIN, since="2025-04")], STUB_SIGS)
+    assert "meets bar: ready for owner review" in text and "since 2025-04, 1 earlier day(s) left out" in text
+    assert "Left out (before since 2025-04): 2025-03-15." in text
+
+
+MATCH_SIGS = [{"id": "front_motor_speed_1631", "module": "1631", "did": "E303", "confidence": "P"},
+              {"id": "a_byte", "module": "1631", "did": "E303", "confidence": "P", "offset": 1, "len": 1},
+              {"id": "a_signed", "module": "1631", "did": "E303", "confidence": "P", "type": "s"}]
+
+
+@pytest.mark.parametrize("change,match", [
+    ((), None),
+    (('a: {did: "1631:E303"', 'a: {did: "1637:E303"'), "is not on a.did"),
+    (("signal: front_motor_speed_1631", "signal: a_byte"), "byte 1, bytes 1"),
+    (("signal: front_motor_speed_1631", "signal: a_signed"), "signed"),
+])
+def test_load_checks_matches_the_signal_to_the_did_and_decode(tmp_path, change, match):
+    p = tmp_path / "checks.yaml"
+    p.write_text(GOOD.replace(*change) if change else GOOD)
+    if match is None:
+        assert crosscheck.load_checks(str(p), signals=MATCH_SIGS)
+    else:
+        with pytest.raises(ValueError, match=match):
+            crosscheck.load_checks(str(p), signals=MATCH_SIGS)
+
+
+def test_load_checks_takes_the_byte_field_of_a_signal_and_a_since_month(tmp_path):
+    p = tmp_path / "checks.yaml"
+    text = GOOD.replace("signal: front_motor_speed_1631", "signal: a_byte").replace("add: -16384}", "byte: 1, bytes: 1}")
+    p.write_text(text.replace("opened: 2025-03", "opened: 2025-03\n  since: 2025-04"))
+    assert crosscheck.load_checks(str(p), signals=MATCH_SIGS)[0]["since"] == "2025-04"
+    p.write_text(text.replace("opened: 2025-03", "opened: 2025-03\n  since: 2025-04-02"))
+    with pytest.raises(ValueError, match="since must be a month"):
+        crosscheck.load_checks(str(p), signals=MATCH_SIGS)

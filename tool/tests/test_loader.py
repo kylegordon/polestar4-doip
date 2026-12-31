@@ -244,7 +244,7 @@ def test_pass_lines_show_how_long_a_quiet_watch_went_on(root):
     head = ["10:00:00.000 connected: 2 reads per pass -> x", "10:00:00.010 %s 01" % A, "10:00:00.020 %s 01" % B, "10:00:00.030 pass 1: 0.020s, 2 answered, 0 failed"]
     w = made(root, *head, "10:00:20.000 ERROR connection lost: x; reconnecting", "10:10:00.100 connected: 2 reads per pass -> x",
              "10:10:00.181 pass 2: 0.081s, 2 answered, 0 failed", "10:10:30.300 %s CHANGE 01 -> 02" % A, "10:10:30.381 pass 3: 0.081s, 2 answered, 0 failed",
-             "12:00:00.000 pass 999: 0.081s, 2 answered, 0 failed")
+             *("%02d:%02d:00.000 pass %d: 0.081s, 2 answered, 0 failed" % (10 + m // 60, m % 60, m) for m in range(11, 121)))
     at = w.segments[1].start
     assert [c.new for c in w.changes(A)] == ["02"]              # its first pass ended within the second it began
     assert w.at(A, at + 10) == "01" and w.at(A, at + 6000) == "02" and w.at(B, at + 6000) == "01"
