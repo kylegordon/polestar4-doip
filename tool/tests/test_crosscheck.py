@@ -649,6 +649,44 @@ def test_a_new_watch_in_the_same_file_does_not_inherit_values():
     assert [(p.a, p.b) for p in ps] == [(1, 1), (2, 2)]
 
 
+def pairs_of(root, lines):
+    write_log(root, "2025-03-16", "watch-a.log", lines)
+    log, = crosscheck.watch_logs(str(root), "2025-03-16")
+    ps = crosscheck.pair_reads(log.readings, "1601:AAAA", "1601:BBBB", T, T, 3, log.breaks, log.passes, log.break_info)
+    return [(p.a, p.b) for p in ps]
+
+
+def test_a_new_watch_that_opens_with_another_did_is_not_paired_with_the_old_one(root):
+    first = ["10:00:00 connected: 2 reads per pass -> x", "10:00:00 1601:AAAA 0001", "10:00:00 1601:CCCC 0001"]
+    assert pairs_of(root, first + ["10:00:02 connected: 2 reads per pass -> x", "10:00:02 1601:BBBB 0009", "10:00:02 1601:CCCC 0001"]) == []
+
+
+def test_a_did_read_alone_by_an_earlier_watch_does_not_keep_the_next_one_from_pairing(root):
+    lines = ["09:00:00 connected: 1 reads per pass -> x", "09:00:00 1601:AAAA 0001",
+             "10:00:00 connected: 2 reads per pass -> x", "10:00:00 1601:AAAA 0002", "10:00:00 1601:BBBB 0002"]
+    assert pairs_of(root, lines) == [(2, 2)]
+    check = {**LIN, "a": {"did": "1601:AAAA"}, "b": {"did": "1601:BBBB"}}
+    res = crosscheck.evaluate(check, crosscheck.watch_logs(str(root), "2025-03-16"), {"2025-03-16"})
+    assert res["overall"]["n"] == 1 and res["apart"] == []
+
+
+def test_evaluate_uses_the_pass_lines(root):
+    write_log(root, "2025-03-16", "watch-a.log", [
+        "10:00:00 connected: 2 reads per pass -> x", "10:00:00 1601:AAAA 0000", "10:00:00 1601:BBBB 0000", passed(0, 1),
+        "10:00:01 1601:AAAA CHANGE 0000 -> 0001", passed(1, 2), "10:00:02 1601:BBBB CHANGE 0000 -> 0001", passed(2, 3)])
+    check = {**LIN, "a": {"did": "1601:AAAA"}, "b": {"did": "1601:BBBB"}}
+    res = crosscheck.evaluate(check, crosscheck.watch_logs(str(root), "2025-03-16"), {"2025-03-16"})
+    assert res["overall"]["n"] == 3  # (0, 0), (1, 0), (1, 1)
+
+
+def test_a_stall_belongs_to_its_own_connection():
+    st: dict = {}
+    lines = ["09:00:00 connected: 1 reads per pass -> x", "09:00:00 1601:AAAA 0000", passed(0, 1).replace("10:", "09:", 1),
+             "09:02:00 pass 2: 0.500s, 1 answered, 0 failed", "09:04:00 pass 3: 0.500s, 1 answered, 0 failed", *STALLED]
+    analysis.readings(lines, datetime.date(2025, 3, 16), st)
+    assert [b[1] for b in st["break_info"] if b[1] in ("stall", "resume")].count("resume") == 1
+
+
 def test_pass_lines_keep_readings_of_two_passes_apart(root):
     # 1 s passes, so the time window alone pairs B's line of one pass with A's of the pass before
     write_log(root, "2025-03-16", "watch-a.log", [
@@ -667,6 +705,21 @@ def test_a_pooled_failure_contradicts_a_c_signal_when_no_single_day_can_be_judge
         pass_log(root, day, a, range(2000, 1950, -10))  # 5 pairs a day: no day has a verdict, together r < 0.9
     text = crosscheck.report(str(root), ["2025-03-16"], [dict(LIN, signal="stub_c")], STUB_SIGS)
     assert "| stub_c (C) | contradicts C on all days together: review [lin]" in text
+
+
+def test_a_pooled_failure_without_a_new_pair_proposes_nothing(root):
+    for day, a in (("2025-03-14", range(1000, 1050, 10)), ("2025-03-15", range(1050, 1100, 10))):
+        pass_log(root, day, a, range(2000, 1950, -10))
+    write_log(root, "2025-03-16", "watch-z.log", ["10:00:00 1601:CCCC 00"])
+    assert "contradicts C" not in crosscheck.report(str(root), ["2025-03-16"], [dict(LIN, signal="stub_c")], STUB_SIGS)
+
+
+@pytest.mark.parametrize("change", [{"offset": 1, "len": 1}, {"module": "1637"}, {"bits": "0"}])
+def test_a_c_signal_elsewhere_in_the_reply_does_not_confirm_the_reference(root, change):
+    up = range(1000, 1400, 10)
+    pass_log(root, "2025-03-16", up, up)
+    sigs = [{**s, **change} if s["id"] == "stub_ref" else s for s in STUB_SIGS]
+    assert "is not graded C: not enough for C" in crosscheck.report(str(root), ["2025-03-16"], [LIN], sigs)
 
 
 def test_a_met_bar_against_a_provisional_reference_is_not_ready_for_c(root):
@@ -689,7 +742,8 @@ def test_since_leaves_earlier_days_out_of_the_bar_and_says_so(root):
 
 MATCH_SIGS = [{"id": "front_motor_speed_1631", "module": "1631", "did": "E303", "confidence": "P"},
               {"id": "a_byte", "module": "1631", "did": "E303", "confidence": "P", "offset": 1, "len": 1},
-              {"id": "a_signed", "module": "1631", "did": "E303", "confidence": "P", "type": "s"}]
+              {"id": "a_signed", "module": "1631", "did": "E303", "confidence": "P", "type": "s"},
+              {"id": "a_bit", "module": "1631", "did": "E303", "confidence": "P", "bits": "0"}]
 
 
 @pytest.mark.parametrize("change,match", [
@@ -697,6 +751,7 @@ MATCH_SIGS = [{"id": "front_motor_speed_1631", "module": "1631", "did": "E303", 
     (('a: {did: "1631:E303"', 'a: {did: "1637:E303"'), "is not on a.did"),
     (("signal: front_motor_speed_1631", "signal: a_byte"), "byte 1, bytes 1"),
     (("signal: front_motor_speed_1631", "signal: a_signed"), "signed"),
+    (("signal: front_motor_speed_1631", "signal: a_bit"), "only bits"),
 ])
 def test_load_checks_matches_the_signal_to_the_did_and_decode(tmp_path, change, match):
     p = tmp_path / "checks.yaml"

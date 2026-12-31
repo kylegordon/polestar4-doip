@@ -940,3 +940,11 @@ def test_one_mismatch_in_a_few_pairs_is_no_verdict(n, wrong, verdict):
     check = {"kind": "equal", "bar": {"min_pairs": 6, "tolerance": 1}}
     ok, why = crosscheck.passes(check, {"n": n, "mismatch": wrong / n, "falls": 0})
     assert ok is verdict and ("too few to judge" in why) is (verdict is None)
+
+
+def test_since_leaves_earlier_outside_values_out_and_says_so(root):
+    for day, km in (("2025-02-15", 500), (DAY, 100)):  # the earlier value is far off
+        watch(root, "1601:DD01", [(0, "000064")], 700, day=day)
+        put(root, "outside.jsonl", [{"t": at(10, day), "name": "app.odometer", "value": km, "unit": "km"}], day)
+    text = report(root, [ODO], [dict(CHECK, since="2025-03")])
+    assert "Left out (before since 2025-03): 2025-02-15." in text and "Largest differences" not in text

@@ -10,7 +10,8 @@
 #   kind        linear         a = slope * b + intercept: reports r, slope, intercept and paired reads
 #               zero_together  crosstab of a at zero against b at zero (each within its dead band)
 #               equal          a stays within a tolerance of an outside measure, through separate rises and falls
-#   a, b        {did: "MOD:DID", scale?, add?, signed?}: value = whole payload as a big-endian integer
+#   a, b        {did: "MOD:DID", scale?, add?, signed?, byte?, bytes?}: value = whole payload as a big-endian integer, or
+#               `bytes` bytes of it from `byte` (counted from 0). A signal id must be on a's DID, with the same bytes and sign.
 #               (two's complement if signed) * scale + add. a is the DID under test, b the reference.
 #               b may instead be {outside: "app.odometer", unit: "km"} (linear and equal): a value from outside the
 #               diagnostic port, from runs/<date>/outside.jsonl. Names start app., screen., charger. or gauge., then
@@ -42,6 +43,7 @@
 #                nearest reading may be (default 3600)
 #   active_above keep only pairs where |a| or |b| is above this (drops parked stretches from a linear fit)
 #   note         what else C needs beyond the numbers (an action, a switch)
+#   since        month (YYYY-MM): earlier days are left out of the bar, and the report names them
 
 - id: rear-motor-1637-speed
   signal: rear_motor_speed_1637

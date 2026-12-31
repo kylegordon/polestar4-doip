@@ -411,7 +411,8 @@ def clock_events(rs: list[Reading], break_info, keys) -> tuple[list[tuple], date
     """One log as (time, kind, key, value) in file order, with the times of its first and last line. Kinds: "read"
     (a line of one of `keys`), "stop" (polling stopped), "start" (polling resumed in the same watch, which keeps
     its last values and logs any that changed on its first pass) and "restart" (a new watch appended to the same
-    file: it logs every DID again, so the old values end at the last line before it), and "tick" (a line that
+    file: it logs every DID again, so the old values end at the last line before it; its value is the number of
+    readings before it), and "tick" (a line that
     changes no state of `keys`: another DID or a `baseline` line; it moves the clock, so a line stamped earlier
     than it counts as a backward step, and it proves the watch was polling then).
     A silent stall stops the clock at the last line before it and starts it again at the first after it.
@@ -453,14 +454,14 @@ def clock_events(rs: list[Reading], break_info, keys) -> tuple[list[tuple], date
                          or any(r.kind == "first" and r.key in seen for r in segment)
                          # the first pass was complete, so a resume has no first-pass line left to write
                          or (per_pass is not None and len(seen) >= per_pass and any(r.kind == "first" for r in segment)))
-            out.append((t, "restart" if new_watch else "start", None, None))
+            out.append((t, "restart", None, i) if new_watch else (t, "start", None, None))
             stopped = False
             if new_watch:
                 seen.clear()
                 per_pass = reads
         elif last is not None:
             out.append((last, "stop", None, None))
-            out.append((t, "restart", None, None))
+            out.append((t, "restart", None, i))
             seen.clear()
             per_pass = reads
         else:  # the first connected: line of the file

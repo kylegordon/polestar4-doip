@@ -74,6 +74,8 @@ def _fit(cid: str, check: dict, sig: dict) -> None:
     if ("offset" in sig or "len" in sig) and (a.get("byte", 0), a.get("bytes")) != (sig.get("offset", 0), sig.get("len")):
         raise ValueError("check %s: signal %s is byte %s, bytes %s of the reply: give a that byte and bytes" % (
             cid, sig["id"], sig.get("offset", 0), sig.get("len", "the rest")))
+    if "bits" in sig:
+        raise ValueError("check %s: signal %s is only bits of the reply, which a check cannot read" % (cid, sig["id"]))
     if sig.get("type") == "s" and not a.get("signed"):
         raise ValueError("check %s: signal %s is signed, a is not" % (cid, sig["id"]))
 
@@ -305,23 +307,33 @@ def pass_gap(readings: list[analysis.Reading], a_key: str, b_key: str) -> float 
     return None
 
 
+def watches(readings: list[analysis.Reading], break_info=()) -> list[tuple[int, int]]:
+    """The readings of each watch in one log, as (first, end) numbers. A new watch starts at a restart (see
+    analysis.clock_events) and, for a log without its connected: lines, at a first-pass line for a DID that has one already."""
+    events, _, _ = analysis.clock_events(readings, break_info, set())
+    starts = {e[3] for e in events if e[1] == "restart"}
+    edges, seen = [0], set[str]()
+    for i, r in enumerate(readings):
+        if i in starts or r.kind == "first" and r.key in seen:
+            edges.append(i)
+            seen.clear()
+        seen.add(r.key)
+    return [(x, y) for x, y in zip(edges, [*edges[1:], len(readings)]) if x < y]
+
+
 def pair_reads(readings: list[analysis.Reading], a_key: str, b_key: str, ta, tb, max_age: float,
-               breaks=(), passes=()) -> list[Pair]:
+               breaks=(), passes=(), break_info=(), skip_apart: bool = False) -> list[Pair]:
     """Paired reads of a and b in one log (see the module docstring). Failures clear a side until it reads again.
     `held` stops at the next break (a connected: or ERROR line, or a stall), so time with no polling is not counted.
-    A new watch appended to the file (a first-pass line for a DID that has one already) is paired by itself: no value
-    carries over. Two lines with a pass line between them (`passes`: the readings before each) are not of one pass,
+    A new watch appended to the file is paired by itself (see watches): no value carries over. skip_apart leaves out a
+    watch that reads the two DIDs further apart than max_age. Two lines with a pass line between them (`passes`: the readings before each) are not of one pass,
     however close their times."""
     stops, marks = sorted(breaks), sorted(passes)
     out: list[Pair] = []
-    lo = 0
-    seen: set[str] = set()
-    for i, r in enumerate([*readings, None]):
-        if r is None or r.kind == "first" and r.key in seen:
-            out += _pair_watch(readings[lo:i], lo, a_key, b_key, ta, tb, max_age, stops, marks)
-            lo, seen = i, set()
-        if r is not None:
-            seen.add(r.key)
+    for lo, hi in watches(readings, break_info):
+        gap = pass_gap(readings[lo:hi], a_key, b_key) if skip_apart else None
+        if gap is None or gap <= max_age:
+            out += _pair_watch(readings[lo:hi], lo, a_key, b_key, ta, tb, max_age, stops, marks)
     return out
 
 
@@ -468,12 +480,12 @@ def evaluate(check: dict, logs: list[Log], new_days: set[str]) -> dict:
             left_out.add(log.day)
             continue
         together_new = together_new or log.day in new_days
-        gap = pass_gap(log.readings, a, b)
-        if gap is not None and gap > age:
-            # read too far apart within a pass: a held value could be a pass old, so this log is not paired
-            apart.append("%s (%gs apart)" % (log.name, gap))
-            continue
-        ps = pair_reads(log.readings, a, b, ta, tb, age, log.breaks, log.passes)
+        gaps = [g for lo, hi in watches(log.readings, log.break_info)
+                if (g := pass_gap(log.readings[lo:hi], a, b)) is not None and g > age]
+        if gaps:
+            # read too far apart within a pass: a held value could be a pass old, so pair_reads leaves that watch out
+            apart.append("%s (%gs apart)" % (log.name, max(gaps)))
+        ps = pair_reads(log.readings, a, b, ta, tb, age, log.breaks, log.passes, log.break_info, skip_apart=True)
         if floor is not None:
             ps = [p for p in ps if abs(p.a) > floor or abs(p.b) > floor]
         if ps:
@@ -687,7 +699,7 @@ def _confirmed(spec: dict, sigs: dict[str, dict]) -> bool:
     """Whether a Confirmed signal covers what a check's side reads: its DID, and the whole reply or the same bytes."""
     mod, did = spec["did"].split(":")
     return any(s["confidence"] == "C" and s["did"].upper() == did and mod in s["module"].upper().split(",")
-               and (("offset" not in s and "len" not in s)
+               and "bits" not in s and (("offset" not in s and "len" not in s)
                     or (s.get("offset", 0), s.get("len")) == (spec.get("byte", 0), spec.get("bytes")))
                for s in sigs.values())
 

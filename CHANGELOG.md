@@ -3,6 +3,13 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-31 - Crosscheck counts only time that was polled
+
+- `./p4 crosscheck`, `timein`, `ledger`: a silent stall in a watch with pass lines no longer counts as polled time.
+- `./p4 crosscheck`: each watch in one log is paired by itself, and two lines with a pass line between them are not one pass.
+- `./p4 crosscheck`: a Confirmed signal whose days fail only together is flagged; no "ready for C" against a reference that is not Confirmed.
+- `catalogue/checks.yaml`: a check's signal must fit its DID, bytes and sign; optional `since` month.
+
 ## 2026-12-31 - Spoken steps count only what was seen
 
 - `scripts/prompts.sh`: an `expect` value counts only when the reading changes into it, and a failed read never counts, on a noisy reading either. A lost watch also stops steps without `expect` and spoils the settle time. "Release." is said when a hold is cut.
