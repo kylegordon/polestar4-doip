@@ -3,6 +3,11 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-31 - Spoken steps count only what was seen
+
+- `scripts/prompts.sh`: an `expect` value counts only when the reading changes into it, and a failed read never counts, on a noisy reading either. A lost watch also stops steps without `expect` and spoils the settle time. "Release." is said when a hold is cut.
+- `scripts/prompts/car-player.sh`: a sound cut off by its time limit is not played again on the laptop speaker.
+
 ## 2026-12-31 - Tailgate module: whole-volt supply and copied readings
 
 - `catalogue/signals.yaml`, `DISCOVERIES.md`, `docs/findings.md`: `1A15`: `D904` byte 0 12 V supply at the tailgate module, whole volts; `D005` five copies of the clock in `DD00`; `2000` a list of `DD00` (clock), `DD01` (odometer), `DD02` (12 V supply), `DD0A` (power mode) and `DD0C`, each followed by its value; 1 lead.

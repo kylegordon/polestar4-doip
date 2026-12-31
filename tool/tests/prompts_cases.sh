@@ -197,6 +197,21 @@ $P 1: A in: no change seen"; }
 c_x_lostplain() { steps 'Press. | pause 0.3 | hold 3 | release' "$S"; run 1 w & until_log 'step 1: Press: now'; echo '2026-12-26T12:00:00+00:00 ERROR connection lost' >>$W; until_log PAUSED
   ok "watch lost on a step with no expect: marked and paused" "$(marks)" "$P 1: Press: now
 $P 1: Press: the watch lost the car, do not count"; ok "and Release is still said" "$(released)" 1; o stop; wait; }
+c_x_lostsettle() { steps 'A in. | pause 0.3 | hold 3 | settle 2 | expect 1C01:5B2D=02' "$S"; run 1 w & until_log 'step 1: A in: now'; line '5B2D CHANGE 01 -> 02'; until_log 'change seen'
+  echo '2026-12-26T12:00:00+00:00 ERROR connection lost' >>$W; until_log PAUSED
+  ok "watch lost in the settle time: marked and paused" "$(marks)" "$P 1: A in: now
+$P 1: A in: the watch lost the car, do not count"; o stop; wait; }
+c_relcutoff() { echo now.wav >cutoff; run 6 & until_log PAUSED; ok "Now cut off by its time limit: marked as perhaps heard, Release said" "$(marks); $(released)" "$P 6: Press: now may have been heard, do not count; 1"; o stop; wait; }
+c_x_noisyerr() { steps 'A in. | pause 0.3 | hold 2 | expect 1C01:5B2D=02,1C01:5B2E=??'; run 1 w & until_log 'step 1: A in: now'; line '5B2D noisy NRC 22 -> 02'; line '5B2D MUTED after NRC 22 -> 02 (changing more than 5 times in 10s; still logged)'; line '5B2E noisy 0101 -> no response'; wait
+  ok "a read error on a noisy key is no change" "$(marks | tail -1)" "$P 1: A in: no change seen"; }
+c_x_mutedin() { steps "$S"; run 1 w & until_log 'step 1: A in: now'; line '5B2D MUTED after 01 -> 02 (changing more than 5 times in 10s; still logged)'; wait
+  ok "the change that mutes a key counts when it is into the wanted value" "$(marks)" "$P 1: A in: now"; }
+c_x_twokeys() { steps 'A in. | pause 0.3 | hold 3 | settle 0.1 | expect 1C01:5B2D=??01,1C01:5B2E=0a0b'; run 1 w & until_log 'step 1: A in: now'; line '5B2D CHANGE 0a0b -> 0101'; wait
+  ok "a value wanted for another key does not stand in the way" "$(marks)" "$P 1: A in: now"; }
+c_x_silentplain() { steps 'Press. | pause 0.3 | hold 2 | release' "$S"; run 1 w & until_log 'step 1: Press: now'; touch -d '-5 min' $W; until_log PAUSED
+  ok "watch gone silent on a step with no expect: marked" "$(marks | tail -1)" "$P 1: Press: the watch lost the car, do not count"; o stop; wait; }
+c_relmark() { sed -i 's/hold 0.5/hold 5/' t.steps; run 6 & until_log 'Press: now'; o stop; wait
+  ok "the cut is marked before Release is said" "$(grep -nE 'cut short|release said' r/local/prompts/steps.log | sed 's/.*\(cut short\|release said\).*/\1/' | paste -sd,)" "cut short,release said"; }
 c_x_tailfd() { steps "$S"; run 1 w & until_log 'step 1: A in: now'; local p d n=0; for p in /proc/[0-9]*; do tr '\0' ' ' 2>/dev/null <"$p/cmdline" | grep -q "^tail -s 0.1 -n 0 -F $PWD/" || continue
     for d in "$p"/fd/*; do [[ $(readlink "$d") != */run.lock ]] || n=$((n + 1)); done; done
   ok "the follower does not hold the run lock, so a killed list leaves it free" "$n" 0; o stop; wait; }
@@ -208,7 +223,7 @@ for c in c_all c_late - $(compgen -A function c_ | grep -vxE 'c_all|c_late') $(c
   [[ $c != *@new ]] || { c=${c%@new}; export NEWFMT=1; eval "$(newfmt "$c")"; }
   mkdir -p "$TOP/$c${NEWFMT:+_new}/wav" "$TOP/$c${NEWFMT:+_new}/r/local"; cd "$TOP/$c${NEWFMT:+_new}" || exit; cp "$SCRIPT" prompts.sh
   for n in now release a-in a-out move press no-change-seen; do head -c 13274 /dev/zero >wav/$n.wav; done
-  printf '#!/bin/bash\necho "$(date +%%s.%%N) ${!###*/}" >>played\n[[ -e broken && $(<broken) == "${!###*/}" ]] && exit 1\n[[ -e slow ]] && sleep 2.5\nsleep 0.2\n' >player; chmod +x player
+  printf '#!/bin/bash\necho "$(date +%%s.%%N) ${!###*/}" >>played\n[[ -e broken && $(<broken) == "${!###*/}" ]] && exit 1\n[[ -e cutoff && $(<cutoff) == "${!###*/}" ]] && exit 124\n[[ -e slow ]] && sleep 2.5\nsleep 0.2\n' >player; chmod +x player
   export P4_PROMPT_PLAYER=$PWD/player P4_PROMPT_ROOT=$PWD/r P4_PROMPT_WAV=$PWD/wav
   printf 'move. | wait 0.2\nrepeat 2\nA in. | pause 0.3 | hold 0.6\nA out. | pause 0.3 | hold 0.6\nend\nPress. | pause 0.3 | hold 0.5 | release | gap 0.2\n' >t.steps
   export -f released marks ok until_log slow_steps run o line steps took "$c"; export P A1 REST ALL W S PASSLINE

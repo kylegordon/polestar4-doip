@@ -19,7 +19,7 @@
 #                count. A list with expect needs a watch that writes at least once a minute. A watch from 2026-12-27 on writes a
 #                line after every pass, so it does while it gets answers (a minute of passes with no read answered counts as
 #                silence); an older one only when a value changes (put a busy reading in it). If the watch loses the car the step
-#                is marked "do not count" and the list pauses (in such a list, a step with a "now" and no expect too).
+#                is marked "do not count" and the list pauses (in such a list, a step with a "now" and no expect, and the settle time, too).
 # The next step then follows the reading, so a missed change shows as "no change seen", never as a normal step.
 # Marks: "now" and "release" go to runs/<day>/marks.jsonl and local/session-log.md, everything to local/prompts/steps.log.
 # A step whose sound failed gets no "now" mark, and the list pauses. Cut, unheard and wrong steps are marked as such.
@@ -103,11 +103,12 @@ heard() {  # is the built-in sound on? A muted card plays without any error.
     fi
   done
 }
-play() {  # play LINE: T0 = start, T1 = end
+play() {  # play LINE: T0 = start, T1 = end, CUTOFF = 1 when the time limit ended it, so part of it may have been heard
   local err rc
+  CUTOFF=0
   heard || return 1
   T0=$(now_ms)
-  err=$(P4_PLAYER_SECS=11 timeout -k 1 12 "${PLAYER[@]}" "$WAV/$(slug "$1").wav" 2>&1 9>&- </dev/null); rc=$?
+  err=$(P4_PLAYER_SECS=11 timeout -k 1 12 "${PLAYER[@]}" "$WAV/$(slug "$1").wav" 2>&1 9>&- </dev/null); rc=$? CUTOFF=$((rc == 124))
   T1=$(now_ms)
   # A player that fell back to another speaker says the line late: then count back from its end.
   ((rc == 0 && T1 - T0 > $(wav_ms "$1") + 1500)) && { note "sound started late: took $((T1 - T0)) ms: $1"; T0=$((T1 - $(wav_ms "$1"))); }
@@ -145,10 +146,13 @@ let_go() {  # the person is still holding: say "Release." whatever cut the step.
   say_late Release. && { note "release said after a cut step"; return; }
   mark "$(now_ms)" "prompt $(name "$CUR"): release not heard"
 }
-leave() { let_go; ((HOLDING)) && mark "$(now_ms)" "prompt $(name "$CUR"): cut short"; HOLDING=0; }
+leave() {  # the mark first: a second signal can end the script while "Release." is said
+  ((HOLDING)) && mark "$(now_ms)" "prompt $(name "$CUR"): cut short"
+  HOLDING=0; let_go
+}
 cut_early() { ((ASKED && !NOWED)) && mark "$(now_ms)" "prompt $(name "$CUR"): announced, cut before now"; ASKED=0; }
 quit() { leave; cut_early; [[ -z $FOLLOW ]] || { kill "$FOLLOW"; wait "$FOLLOW"; } 2>/dev/null; }
-BACK=0 WATCHLOG='' FOLLOW='' PART='' SEEN='' HIT=0 LOST=0 STALE=0 HOLE=0 ASKED=0
+CUTOFF=0 BACK=0 WATCHLOG='' FOLLOW='' PART='' SEEN='' HIT=0 LOST=0 STALE=0 HOLE=0 ASKED=0
 HELD=0       # "Now." was said on a step that still owes its "Release."
 S=0 DEAD=0   # when the passes with no read answered began (0: the last pass or line had an answer)
 STALE_S=${P4_PROMPT_STALE:-60}; [[ $STALE_S =~ ^[1-9][0-9]*$ ]] || STALE_S=60
@@ -196,12 +200,12 @@ changes() {  # changes EXPECT [early]: read the new watch lines; 0 when one of t
     for k in "${e[@]}"; do
       [[ $key == "${k%%=*}" ]] || continue
       v=${rest#*-> }; v=${v%% *}
-      [[ ${rest%% *}$v =~ ^[0-9a-f]+$ || $kind != CHANGE ]] || { note "not counted (read error): $key ${rest:0:60}"; continue; }
+      o=${rest#after }; o=${o%% -> *}   # "MUTED after 01 -> 02 (...)"
+      [[ $o$v =~ ^[0-9a-f]+$ ]] || { note "not counted (read error): $key ${rest:0:60}"; continue; }
       if [[ $k == *=* ]]; then
         # shellcheck disable=SC2053  # * and ? in the wanted value are meant to match
         [[ $v == ${k#*=} ]] || continue
-        o=${rest%% -> *}
-        ! wanted "$1" "$key" "${o##* }" || { note "not counted (was a wanted value already): $key ${rest:0:60}"; continue; }
+        ! wanted "$1" "$key" "$o" || { note "not counted (was a wanted value already): $key ${rest:0:60}"; continue; }
       elif [[ $kind != CHANGE || -n ${2:-} ]]; then note "not counted (${2:-$kind}): $key"; continue; fi
       HIT=1 SEEN="$key ${rest%%  *}"
     done
@@ -228,7 +232,10 @@ await() {  # await STEP END_MS|"" : wait for the change, "ready" or the end. WHY
       ((EARLY)) && note "changed before now: $(name "$1")"
       EARLY=0 WHY=change; note "change seen: $SEEN"
       hole "$1" && return 2
-      until_ms $(($(now_ms) + SETTLE[$1])); return
+      until_ms $(($(now_ms) + SETTLE[$1])) || return
+      changes "" || :
+      ! watched "$1" || return 2   # the settle time is part of the step
+      return 0
     fi
     sleep 0.05
   done
@@ -271,7 +278,10 @@ step() {  # 0 done, 1 cut by an order, 2 not heard
   ASKED=1
   until_ms $((T1 + PAUSE[i])) || return 1
   [[ -n ${EXPECT[$i]} ]] && changes "${EXPECT[$i]}" "before now" && EARLY=1
-  play Now. || return 2
+  play Now. || {
+    ((!CUTOFF)) || { NOWED=1 HELD=${REL[i]}; mark "$(now_ms)" "prompt $(name "$i"): now may have been heard, do not count" || :; }
+    return 2
+  }
   t=$T0 LAST=$i NOWED=1 HOLDING=1 GO=0 HELD=${REL[i]}
   mark "$t" "prompt $(name "$i"): now" || return 2
   ((!EARLY)) || mark "$(now_ms)" "prompt $(name "$i"): changed before now" || return 2
