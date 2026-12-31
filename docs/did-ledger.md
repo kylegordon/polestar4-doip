@@ -252,6 +252,8 @@ Evidence: answers, 2 B (`did-map.csv 1701,2B1A`) vs `1601`'s 4 B (`did-map.csv 1
 (`signals.yaml id epb_position`) cannot be read off a 2-byte answer as written; an offset/len variant would be needed.
 Procedure: Session B1 — the five P<->D shift watch (the automatic EPB release/apply, `findings.md § 1601`);
 pass = `1701` steps through the same applied/releasing/applying/released values in step with `1601`.
+Logs to 2026-12-28 (looked at 2026-12-31): `0042`, `0084` and `0108` match applied, applying and released on `1601` in four logs; catalogued as
+`epb_position_bscm`, P. `0210` is still unknown.
 Recorded data: Session D §11.
 Entry: [did-entries.md](did-entries.md) T17 (AFTER-SESSION; new signal id `epb_position_bscm`).
 

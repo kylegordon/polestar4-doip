@@ -124,6 +124,11 @@ Two drives give six new Provisional speed readings: four wheel speeds on the bra
 - `1701:D941`, `D942`, `D943`, `D944`: four wheel speeds
   - 614 to 620 readings each, 0 to 69 km/h: r 0.9990 to 0.9997 and slope 0.997 to 1.001 against the mean of the four confirmed wheel speeds.
   - Which wheel each one is, is not settled: 121 readings in turns did not separate them.
+- `1701:2B1A`: parking brake position, the brake system's copy
+  - Applied for 126 s only while the vehicle dynamics module's confirmed reading said applied, applying for 2 s only while it said applying.
+  - Released for 1,036 s with it at released, and for 4 s with it at applied, at a change.
+  - Four changes together in two logs; 0.2 expected by chance.
+  - A fourth value was read once, for 41 s on 2026-11-20; its meaning is not known.
 - `1701:D948`: brake pressure or brake request? (raw, 10000 at rest)
   - Lowest and most common value is 10000; highest seen is 19100
   - Rises and falls with brake pressure pair 1, word a: r 0.931 over 6557 passes on 13 days, the same way in 35 of 35 logs

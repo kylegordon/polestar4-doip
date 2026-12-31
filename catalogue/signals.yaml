@@ -1768,3 +1768,8 @@
 # 1A15 D904: Follows the module's finer supply reading (D110) at r 0.998 over 59 snapshots and r 0.996 over 20 pairs in one log on 2026-12-25. The slope is about 0.01 per D110 count, which fits one count per volt. Only 2 changes were caught inside a log, so a confirmed grade still needs a recording beside D110 with more voltage steps.
 - {id: "supply_whole_v_d904_1a15", module: "1A15", did: "D904", name: "12 V supply at the tailgate module, whole volts", offset: 0, len: 1, type: "u", scale: 1, unit: " V", confidence: P,
    examples: [{raw: "0e0e", value: 14}]}
+# 1701 2B1A: against the C reading 1601 2B1A in 4 logs: 0042 only with applied (126 s), 0084 only with applying (2 s, 2 logs), 0108 with released for 1036 s and with
+# applied for 4 s at a change. 4 changes together in 2 logs, 0.2 expected. 0210 was read once, for 41 s on 2026-11-20 with 1601 at released: not known.
+# From the logs only: C needs two marked applies and releases with both polled.
+- {id: epb_position_bscm, module: "1701", did: "2B1A", name: "Parking brake position, brake system copy", values: {"0042": applied, "0084": applying, "0108": released}, confidence: P,
+   examples: [{raw: "0042", value: applied}]}

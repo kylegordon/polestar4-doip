@@ -505,10 +505,10 @@ What has been learned about one car, module by module, including leads that are 
   - `long_accel_bscm` (`2B11`, P) is signed 16-bit, about 1/128 m/s² per count with an offset of about -32 parked, + = speeding up.
 - **Parking brake counter**: `epb_operations_bscm` (`2B20`, P) counts parking brake operations like `1601:2B20`, 5 higher until the software update of 2026-11-22 and 6 higher since (58 snapshots, 19 values). In the one watch in which both moved it counted 37 s after `1601`.
 - **Supply voltage**: `bscm_supply_v` (`F442`, P) tracks `1635:4947` (r 0.9988, 9,304 pairs). On 2026-12-16 unplugged, it stayed between 14.195 and 14.347 V. Taking the last value each second, the median from the climate start event until the running flag cleared fell 17 and 29 mV from the preceding eight seconds with driver heat on. It rose slightly instead with driver heat off. The shorter runs without driver heat also gave less time for the load to settle. This did not produce a clear rail change.
+- **Parking brake position**: `epb_position_bscm` (`2B1A`, P): `0042` applied, `0084` applying, `0108` released, matching `1601:2B1A` in four logs. `0210` was read once, for 41 s on 2026-11-20 while `1601` read released; its meaning is not known.
 - **Brake pressure or request?**: `brake_pressure_raw_d948_1701` (`D948`, P). `D948` is a brake value that reads 10000 at rest and rises with the brake pressure in `FE08` (middle r 0.985 in 22 logs). Its unit is not known, nor whether it is measured pressure or requested braking.
 - **Leads**:
   - `2B15`: Moves in step with `2B1A` in the logs: `00` with `0042`, `01` with `0108`, `03` with `0210`. It is not a plain ready flag: in power mode `0d` it read `01` in 13 snapshots and `00` in 5. It changed only twice in the logs.
-  - `2B1A`: The four values seen (`0042`, `0084`, `0108`, `0210`) fit two 5-bit groups that always hold the same single set bit. Four of its 5 compared changes came together with the parking brake position on `1601` (0.3 expected by chance), so a parking brake state is possible but not shown.
   - `D945`, `D946`, `D948` step with `2B00` on drives. `D946` against pedal travel `D905` (presses only): r 0.73 and 0.67 on two days, 0.51 on 2026-11-15 (148 pairs), and too few pairs to judge on six more (4-25 pairs each, r from -0.06 to 0.98), so "rises with pedal force" is not shown.
   - `F449` (OBD PID 49, accelerator pedal position): `00` at rest, during regen and with the brake pressed, `06`-`6A` while pulling away.
   - `2B33` changes several times a second (a live value, not a flag).
@@ -615,7 +615,7 @@ What has been learned about one car, module by module, including leads that are 
 - **12 V**: `supply_v_d110_1a15` (`D110`, P) is the 12 V supply in 0.01 V steps: r 0.9988 with `1A01:402A` over 35 snapshots and scans, 12.1 to 15.1 V.
 - **12 V supply, whole volts**: `supply_whole_v_d904_1a15` (`D904` byte 0, P). `D904` holds the 12 V supply in whole volts, 12 to 15. It follows the finer supply reading `D110` at r 0.998 over 59 snapshots.
 - **Clock copies**: `D005` is five copies of the clock in `DD00` (P).
-- **List of common readings**: `2000` is a list of `DD00` (clock), `DD01` (odometer), `DD02` (12 V supply), `DD0A` (power mode) and `DD0C`, each followed by its value (P).
+- **List of common readings**: `2000` is a list of `DD00` (clock), `DD01` (odometer), `DD02` (12 V supply), `DD0A` (power mode) and `DD0C`, each followed by its value (P). `2100` has the same layout. It is the layout of a fault-snapshot header, and no other module's recorded reads start this way.
 - **Leads**:
   - `D908`: Bytes 0-1 take only four values: `0000`, `fff6`, `fff5` and `8000`. Bytes 2-3 of `D907` take the same small negative values (-10 and -11 if signed), so the two may be related; meaning not known.
   - `D907` reads about `0x0877` while moving and near 0 at rest: it moves only while the tailgate moves.

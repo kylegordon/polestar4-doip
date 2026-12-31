@@ -7,9 +7,9 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 
 - `catalogue/signals.yaml`, `DISCOVERIES.md`, `docs/findings.md`: `1A15`: `D904` byte 0 12 V supply at the tailgate module, whole volts; `D005` five copies of the clock in `DD00`; `2000` a list of `DD00` (clock), `DD01` (odometer), `DD02` (12 V supply), `DD0A` (power mode) and `DD0C`, each followed by its value; 1 lead.
 
-## 2026-12-31 - 1701: brake value found, four leads
+## 2026-12-31 - 1701: a brake value and the parking brake position
 
-- `catalogue/signals.yaml`, `DISCOVERIES.md`, `docs/findings.md`: `1701`: `D948` Brake pressure or brake request? (raw, 10000 at rest); 2 leads.
+- `catalogue/signals.yaml`, `DISCOVERIES.md`, `docs/findings.md`: `1701`: `2B1A` parking brake position; `D948` Brake pressure or brake request? (raw, 10000 at rest); 2 leads.
 
 ## 2026-12-31 - Gear stalk 1633: five readings, no new meanings
 
