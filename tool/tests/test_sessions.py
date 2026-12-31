@@ -35,7 +35,7 @@ def sim():
         s.extended[0x1212] = {0xD901: bytes.fromhex("bb")}
         yield s
         assert {uds[0] for _, uds in s.seen} <= {0x22, 0x19, 0x3E, 0x10}
-        assert all(uds in (b"\x10\x01", b"\x10\x03") and tgt == 0x1212 for tgt, uds in s.seen if uds[0] == 0x10)
+        assert all(uds in (b"\x10\x01", b"\x10\x03") and tgt == getattr(s, "xscanned", 0x1212) for tgt, uds in s.seen if uds[0] == 0x10)
         assert not [1 for tgt, uds in s.seen for did in read_dids(uds) if blocked_reason(tgt, did)], "a blocked read was sent"
 
 
@@ -594,6 +594,25 @@ def test_xscan_does_not_blame_reads_when_the_whole_car_stops_answering(p4, root,
     with pytest.raises(SystemExit, match="the car stopped answering"):
         p4("xscan", "1212", "--ranges", "D900-D90F", "--timeout", "0.05")
     assert not [r for r in ext_records(root) if "did" in r]
+
+
+@pytest.mark.parametrize("others, alone", [({0x1601}, True), (set(), False)])
+def test_xscan_of_the_gateway_marks_reads_for_their_own_test_when_nothing_else_answers(p4, root, sim, monkeypatch, others, alone):
+    write_sessions(root, '- {module: "1001", approved: "test", why: "test"}\n')
+    sim.set(0x1001, 0xF186, "01")
+    sim.xscanned = 0x1001
+    real = sim._handle
+
+    def quiet(ptype, p):
+        if ptype == 0x8001 and p[4:] == bytes.fromhex("22d902"):
+            sim.silent.update({0x1001} | others)
+        return real(ptype, p)
+    monkeypatch.setattr(sim, "_handle", quiet)
+    with pytest.raises(SystemExit, match="no other module answers either" if alone else "the gateway still answers"):
+        p4("xscan", "1001", "--ranges", "D900-D90F", "--timeout", "0.05")
+    marked = [r for r in ext_records(root, "1001") if r.get("status") == "suspect"]
+    assert "D902" in [r["did"] for r in marked]
+    assert {r.get("test") for r in marked} == ({"alone"} if alone else {None})
 
 
 def test_xscan_refuses_without_a_fault_code_baseline(p4, sim, monkeypatch):

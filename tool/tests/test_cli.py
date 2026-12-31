@@ -227,6 +227,47 @@ def test_a_module_silent_because_the_gateway_went_too_leaves_no_suspect(p4, root
     assert not [r for r in scan_records(root, "1601") if r["status"] == "suspect"]
 
 
+def test_a_scan_of_the_gateway_that_goes_quiet_marks_its_reads_for_a_test_on_their_own(p4, root, sim):
+    sim.set(0x1001, 0xD900, "01")
+    sim.set(0x1001, 0xD904, "01")
+    sim.knockout.add((0x1001, 0xD901))
+    with pytest.raises(SystemExit, match="scan 1001 --ranges D901,D902,D903,D904,D905 --paced --rescan"):
+        p4("scan", "1001", "--ranges", "D900-D90F", "--timeout", "0.05")
+    marked = [r for r in scan_records(root, "1001") if r["status"] == "suspect"]
+    assert [r["did"] for r in marked] == ["D901", "D902", "D903", "D904", "D905"] and {r["test"] for r in marked} == {"alone"}
+    sim.silent.clear()  # the car is awake again
+    sim.knockout.clear()
+    sim.seen.clear()
+    p4("scan", "1001", "--ranges", "D900-D905", "--rescan", "--timeout", "0.05")
+    assert reads_seen(sim) == ["22d900"]
+    p4("scan", "1001", "--ranges", "D904", "--paced", "0", "--rescan")
+    assert store.load_scans(0x1001)[0xD904]["status"] == "ok"  # its own test clears it
+
+
+def test_a_gateway_that_drops_the_connection_and_stays_away_marks_the_read_in_flight(p4, root, sim, monkeypatch):
+    from p4doip import cli
+    sim.set(0x1001, 0xD900, "01")
+    sim.knockout_drop.add((0x1001, 0xD901))
+    real = cli.connect
+
+    def gone(args, *a, **kw):
+        if 0x1001 in sim.silent:
+            raise SystemExit("cannot connect to the gateway")
+        return real(args, *a, **kw)
+    monkeypatch.setattr(cli, "connect", gone)
+    with pytest.raises(SystemExit):
+        p4("scan", "1001", "--ranges", "D900-D90F", "--timeout", "0.05")
+    marked = [r for r in scan_records(root, "1001") if r["status"] == "suspect"]
+    assert [(r["did"], r["test"]) for r in marked] == [("D901", "alone")]
+
+
+def test_a_gateway_that_never_answered_in_the_run_marks_nothing(p4, root, sim):
+    sim.silent.add(0x1001)
+    with pytest.raises(SystemExit):
+        p4("scan", "1001", "--ranges", "D900-D90F", "--timeout", "0.05")
+    assert not [r for r in scan_records(root, "1001") if r["status"] == "suspect"]
+
+
 def test_timeouts_from_a_live_module_are_recorded_but_retried_next_time(p4, root, sim):
     sim.ignore = {(0x1601, d) for d in range(0xE370, 0xE376)}
     p4("scan", "1601", "--ranges", "E370-E375", "--timeout", "0.05")

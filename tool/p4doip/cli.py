@@ -499,13 +499,30 @@ def scan_steps(args, target: int, todo: list[int], path: str, timeout: float, se
         that was interrupted can be done again."""
         if not held:
             return
-        if (yield from alive(target)):
+        own = answered and target == (yield ("gateway",))
+        try:
+            up = yield from alive(target)
+        except SystemExit:  # the link gave up: for the gateway, one more way of going quiet
+            if not own:
+                raise
+            up = False
+        if up:
             while held:
                 if held[0] is not inflight:
                     store.append_jsonl(path, held[0])
                 del held[0]
             return
         other = beside.note() if beside else ""
+        if own:
+            # The gateway itself, which answered earlier in this run: nothing is left to ask whether the car is there.
+            n, asked = len(held), [h["did"] for h in held]
+            while held:
+                rec = held[0]
+                store.append_jsonl(path, {"t": rec["t"], "tgt": rec["tgt"], "did": rec["did"], "status": "suspect", **store.TEST_ALONE})
+                del held[0]
+            raise SystemExit("%04X is the gateway and stopped answering near DID %04X: one of the last %d reads, or the car asleep or the "
+                             "connection%s. They are recorded as suspect. Test them one at a time with the car kept awake: %s"
+                             % (target, at_did, n, other, store.alone_command(target, asked)))
         if answered and (yield from gateway_alive()):
             # The module answered earlier in this run and the gateway is still there, so the car did not just go to
             # sleep: one of the reads it failed to answer may be what silenced it (the first, or a later one if the
@@ -1071,9 +1088,11 @@ def cmd_xscan(args):
         except SystemExit:  # Link.do gave up reconnecting
             return False
 
-    def suspect(recs: list[dict]) -> None:
+    def suspect(recs: list[dict], sure: bool = False) -> None:
+        """`sure`: another module still answered. Without that, a silent gateway may be the car asleep or the link."""
+        mark = store.TEST_ALONE if target == (link.c.gateway or GATEWAY) and not sure else {}
         for q in recs:
-            store.append_jsonl(path, {"t": q["t"], "tgt": q["tgt"], "did": q["did"], "status": "suspect"})
+            store.append_jsonl(path, {"t": q["t"], "tgt": q["tgt"], "did": q["did"], "status": "suspect", **mark})
 
     def latest(recs: list[dict]) -> list[dict]:
         """What may have caused a drop noticed now: the last answered read and every unanswered one after it."""
@@ -1090,17 +1109,27 @@ def cmd_xscan(args):
                   % (target, n), file=sys.stderr, flush=True)
         return n
 
+    alone = False  # blame() could not tell a silenced gateway from a sleeping car
+
     def blame(recs: list[dict], extra: dict | None = None) -> int:
         """Record as suspect, never to be read again: the block's unanswered reads, every read answered just before one
         of them (a knockout can land a moment after the answer), the last read of the block, and `extra`. Only if the
-        gateway still answers: otherwise the car went to sleep and no read is to blame. Other answers in the block were
-        never checked against the session, so a later run reads them again."""
+        gateway still answers: otherwise the car went to sleep and no read is to blame. When the gateway itself is
+        scanned nothing can tell the two apart, so its reads are recorded to be tested on their own. Other answers in
+        the block were never checked against the session, so a later run reads them again."""
+        nonlocal alone
         gateway = link.c.gateway or GATEWAY
         if not alive(PARK_GEAR[0] if target == gateway else gateway):  # scanning the gateway itself: ask another module
-            return -1
+            if target != gateway:
+                return -1
+            alone = True
         suspects = [q for n, q in enumerate(recs) if q["status"] == "timeout" or n + 1 == len(recs)
                     or recs[n + 1]["status"] == "timeout"] + ([extra] if extra else [])
-        suspect(suspects)
+        suspect(suspects, sure=not alone)
+        if alone:
+            print("%04X is the gateway: its silence may also be the car asleep or the connection. Test the suspects one at a time with the "
+                  "car kept awake: %s" % (target, store.alone_command(target, sorted("%04X" % d for d in store.xscan_suspects(target)))),
+                  file=sys.stderr, flush=True)
         return len(suspects)
 
     def gone_silent(recs: list[dict], did: int, extra: dict | None = None, what: str = "stopped answering") -> NoReturn:
@@ -1108,9 +1137,10 @@ def cmd_xscan(args):
         if n < 0:
             raise SystemExit("the car stopped answering near DID %04X (the gateway too); the block in progress was not "
                              "recorded. Wake the car and run again to resume." % did)
-        raise SystemExit("%04X %s near DID %04X in the extended session; the gateway still answers. %d reads of this block "
+        raise SystemExit("%04X %s near DID %04X in the extended session; %s. %d reads of this block "
                          "are recorded as suspect and xscan will not read them again; the rest of the block was not recorded. "
-                         "Check the car before any further read." % (target, what, did, n))
+                         "Check the car before any further read."
+                         % (target, what, did, "no other module answers either" if alone else "the gateway still answers", n))
 
     old_stops = {sig: signal.getsignal(sig) for sig in XSCAN_STOPS}
     try:

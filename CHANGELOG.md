@@ -3,6 +3,8 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+- `scan` and `xscan` of the gateway (`1001`): when it goes quiet or drops the connection, the reads it did not answer are recorded as suspect with `"test": "alone"`, and the message gives the command that tests them one at a time. With the gateway silent, a read that caused it looks the same as the car going to sleep; `scan` used to record nothing. Other modules are handled as before.
+
 ## 2026-12-31 - Scans keep clear of what the extended session found
 
 - `./p4 scan` skips DIDs that `./p4 xscan` recorded as suspect until a later scan has an answer for them, and a late refusal is no longer taken as the next DID's answer.

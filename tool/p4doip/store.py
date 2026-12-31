@@ -92,6 +92,8 @@ def scan_path(target: int, date: str | None = None) -> str:
 # later record replaces the suspect, and only a careful (paced) scan reads the DID again. It does not replace an
 # earlier OK or definite refusal: a DID that has answered before stays known (every stall on record up to
 # 2026-12-15 except 1301:EE13 was the car or the link, and marking known-OK DIDs would empty the drive watches).
+# A suspect with "test": "alone" (TEST_ALONE) comes from a scan of the gateway itself that went quiet: with nothing else
+# to ask, a read that silenced it looks the same as the car going to sleep or the link failing (owner 2026-12-31).
 RANK = {"hazard": 3, "ok": 2, "nrc": 1, "nack": 1, "timeout": 0, "suspect": 0}
 
 
@@ -145,6 +147,15 @@ def done_dids(scans: dict[int, dict], rescan: bool = False, skip_silent_after: f
 
 
 _SCANS_CACHE: dict[tuple[str, int, str | None], tuple[list[tuple[str, int, int]], dict[int, dict]]] = {}
+
+
+TEST_ALONE = {"test": "alone", "why": "the gateway went quiet at or just after this read: the read, the car going to sleep or the "
+                                      "connection; to be read on its own with the car kept awake"}
+
+
+def alone_command(target: int, dids: list[str]) -> str:
+    """The command that reads TEST_ALONE suspects again, one at a time with the gateway checked after each."""
+    return "./p4 scan %04X --ranges %s --paced --rescan" % (target, ",".join(dids))
 
 
 def xscan_suspects(target: int) -> set[int]:
