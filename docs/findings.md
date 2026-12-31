@@ -623,17 +623,17 @@ What has been learned about one car, module by module, including leads that are 
   - Steering wheel heat requested from the app: `1A01:EE71` never changed for it in two starts, nor in three more remote starts on 2026-12-05 (one with wheel heat at level 3, then a start with it off against one with it at level 3) in the before/after snapshots (it does change at unlocks and light flashes). Either the car does not apply it remotely or `EE71` is not it.
 - **Extended diagnostic session** (2026-12-27, parked): all of 0000-FFFF read there; 138 DIDs answer, one only there: `D94F` (1 byte, `00`; the driver door answers the same DID in the default session). Fault codes unchanged.
 
-## 1A12 Driver door (right front)
+## 1A12 Right front door
 
-- **What it is**: driver door module (DDM); right front on this right-hand-drive car. 203 DIDs.
+- **What it is**: right front door module (DDM). 203 DIDs.
 - **Window**: `front_window` (`4047`, C) and `front_window_stops` (`42C5`, C; advanced once at each of four closures and neither full opening on 2026-12-16).
-  - Driver window switch and motor request (C, two manual and two automatic cycles on 2026-12-16): down/up gave `48`/`24` manually and `90`/`6c` automatically in byte 0 of `4035`. The motor request (`D008`) gave `02`/`01` and `04`/`03` respectively, returning to `00` at rest. On automatic runs the switch returned to zero before the motor request ended.
-  - The other switch bits in `4035` are P; the passenger-window switch on that panel does not show in it. Rear window down codes (2026-12-05): rear left `010000` step 1, `020000` step 2; rear right `002000` / `004000`. `4035` also read `000030` for 2-3 s at a key unlock and at a key lock (once each). On 2026-12-07 it read `000030` after a key card unlock and `000a00` after the key card lock (held for about 4 min until the next unlock); once each.
+  - Right front window switch and motor request (C, two manual and two automatic cycles on 2026-12-16): down/up gave `48`/`24` manually and `90`/`6c` automatically in byte 0 of `4035`. The motor request (`D008`) gave `02`/`01` and `04`/`03` respectively, returning to `00` at rest. On automatic runs the switch returned to zero before the motor request ended.
+  - The other switch bits in `4035` are P; the left front window switch on that panel does not show in it. Rear window down codes (2026-12-05): rear left `010000` step 1, `020000` step 2; rear right `002000` / `004000`. `4035` also read `000030` for 2-3 s at a key unlock and at a key lock (once each). On 2026-12-07 it read `000030` after a key card unlock and `000a00` after the key card lock (held for about 4 min until the next unlock); once each.
 - **Lock**: `4054` (`02` unlocked, `01` locked; C since 2026-12-05, see `1A21`).
 - **Door handle**: `door_handle` (`D90C`, P) follows every lock and unlock, but the codes differ by door: `1A13` reads `02` after unlocks and `01` after locks. In a sweep on 2026-12-12, `ff` was seen only with a door locked (watch lines on 2026-12-05 and 5 snapshots), so it is a second locked reading on several doors; whether a door reads `ff` or `00` after a lock varies lock to lock. `02` on `1A13` is an unlocked state seen on two days, trigger not known. `03` only on this door, on 2026-11-11. `04` on `1A13` in two snapshots on 2026-12-26, both with the door locked.
 - **Mirror**: `blind_spot_light_right` (`4003`, C), `mirror_fold_right` (`4053`), `mirror_fold_motor_right` (`4052`), `mirror_heat_right` (`4051`) (C); `mirror_fold_current_right` (`FE0D`, C: a burst at each of two folds and two unfolds, 2026-11-12). The blind-spot lights (`1A13:4003` left, `1A12:4003` right) read `00` off, `32` lit after dark, `64` in daylight; C, 2026-11-15, matched to cars alongside on each side.
 - **12 V**: `supply_v_d110_doors` (`D110`, P) is the 12 V supply in 0.01 V steps on all four doors: within 0.19 V of `1A01:402A` in 42, 37, 40 and 40 snapshots on `1A12`, `1A13`, `1A21` and `1A22` (10 days, 12.1 to 15.2 V).
-- **Driver window run log**: `window_last_run_end_1a12` (`D938` bytes 3-4, P). `D938` bytes 3-4 are the end position of the newest logged driver window run, about 1000 closed and about 5900 open. Each run starts close to where the one before it ended, and the list changed only together with the window status.
+- **Right front window run log**: `window_last_run_end_1a12` (`D938` bytes 3-4, P). `D938` bytes 3-4 are the end position of the newest logged right front window run, about 1000 closed and about 5900 open. Each run starts close to where the one before it ended, and the list changed only together with the window status.
 - **Leads**:
   - `FE17`: A steady number, 798 to 801, repeated in `FE19` and in bytes 0-1 of `FE18` in 63 of 63 snapshots. It stayed within these 4 values while the door module supply ranged from 12.16 to 15.20 V, so it does not follow the supply. Meaning not known.
   - `FE13`: Bytes 4-5, 6-7 and 8-9 hold three numbers within a few counts of each other in the common replies. Bytes 4-5 run from 2158 to 2738 and follow the 12 V supply at the door module (r 0.934 over 63 snapshots) and `FE04` (r 0.974). No clean unit was found, so the meaning is not known.
@@ -643,9 +643,9 @@ What has been learned about one car, module by module, including leads that are 
   - `1316`/`1317` (identity unknown; the manual certifies only one radar) show no target data in their known DIDs while cars pass (only clocks, counters and a history record change).
 - **Extended diagnostic session** (2026-12-27, parked): all of 0000-FFFF read there; the 202 DIDs that answer also answer in the default session, none only there. The stored fault code list went from 94 to 38; the 56 that went all read `40` (test not completed), and none was new.
 
-## 1A13 Passenger door (left front)
+## 1A13 Left front door
 
-- **What it is**: passenger door module (PDM). 187 DIDs. Issue #2's `F80A` gives a gateway name for this address on the US car; the door behaviour here does not fit that.
+- **What it is**: left front door module (PDM). 187 DIDs. Issue #2's `F80A` gives a gateway name for this address on the US car; the door behaviour here does not fit that.
 - **Window**: `front_window`, `front_window_stops`, `window_direction` (`D008`) and `window_switch_own` (`4036`; the up codes seen twice each way, 2026-11-14) (C).
 - **Lock and handle**: the lock `4054` (C); `door_handle` (P).
 - **Mirror**: `blind_spot_light_left` (`4003`), `mirror_fold_left`, `mirror_fold_motor_left` (directions mirrored from the right side), `mirror_heat_left` and `mirror_fold_current_left` (`FE0D`, a burst at each of two folds and two unfolds, 2026-11-12) (C).

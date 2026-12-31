@@ -163,7 +163,7 @@
 - {id: beam, module: "1A01", did: "42E7", name: Headlight beam, values: {"00": "off", "40": dipped, "50": main or flash}, confidence: C,
    examples: [{raw: "50", value: main or flash}, {raw: "00", value: "off"}]}
 
-# -- door mirrors (DDM 1A12 right/driver, PDM 1A13 left/passenger) ----------
+# -- door mirrors (DDM 1A12 right, PDM 1A13 left) ----------
 # 2026-11-12 parked test: fold/unfold twice each way and heating on/off twice, both sides (runs/2026-11-12/watch-mirrors.log).
 - {id: mirror_fold_right, module: "1A12", did: "4053", name: Right mirror fold state, values: {"02": unfolded, "00": moving, "01": folded}, confidence: C,
    examples: [{raw: "01", value: folded}, {raw: "02", value: unfolded}]}
@@ -256,7 +256,7 @@
 - {id: door_handle, module: "1A12,1A13,1A21,1A22", did: "D90C", name: "Door handle (follows lock and unlock; codes differ by door)", len: 1,
    values: {"01": "deployed (but 1A13 read 01 after locks on 2026-12-05)", "00": retracted, "02": "unlocked (1A13 on two days; trigger not known)", "03": "unknown (1A12, 2026-11-11)", "04": "locked (1A13, two snapshots 15 minutes apart on 2026-12-26)", "ff": "locked (second locked reading; seen only with the door locked)"}, confidence: P,
    examples: [{raw: "010000", value: "deployed (but 1A13 read 01 after locks on 2026-12-05)"}]}
-- {id: front_window_stops, module: "1A12,1A13", did: "42C5", name: "Front window counter (increments at fully closed; no increment at fully open on driver door)", type: u, confidence: C,
+- {id: front_window_stops, module: "1A12,1A13", did: "42C5", name: "Front window counter (increments at fully closed; no increment at fully open on right door)", type: u, confidence: C,
    examples: [{raw: "0aee", value: 2798}]}
 - {id: rear_window_stops, module: "1A21,1A22", did: "42C6", name: Rear window closed-stop counter (+1 each time the window reaches fully closed), type: u, confidence: C,
    examples: [{raw: "01a9", value: 425}]}
@@ -819,7 +819,7 @@
 # 1A13: two to four of each request on 2026-11-14. 1A12: two of each on 2026-12-16 (watch-driver-window).
 - {id: window_direction, module: "1A13", did: "D008", name: Window motor request, values: {"00": stopped, "01": manual up, "02": manual down, "03": auto up, "04": auto down}, confidence: C,
    examples: [{raw: "04", value: auto down}, {raw: "03", value: auto up}, {raw: "01", value: manual up}, {raw: "02", value: manual down}, {raw: "00", value: stopped}]}
-- {id: window_direction_driver, module: "1A12", did: "D008", name: "Window motor request, driver door", values: {"00": stopped, "01": manual up, "02": manual down, "03": auto up, "04": auto down}, confidence: C,
+- {id: window_direction_driver, module: "1A12", did: "D008", name: "Window motor request, right front door", values: {"00": stopped, "01": manual up, "02": manual down, "03": auto up, "04": auto down}, confidence: C,
    examples: [{raw: "04", value: auto down}, {raw: "03", value: auto up}, {raw: "02", value: manual down}, {raw: "01", value: manual up}, {raw: "00", value: stopped}]}
 # D914/D915/D919/DA03: C on 2026-12-22, P -> R -> N -> D -> P twice with the brake held (watch-geartow.log, about 2 reads/s): 02 at each R push, 04
 # (DA03 03) at each N and D push, 01 between. The N push was held 2 to 3 s. D920 and DA02 were not in that watch: still P.
@@ -911,16 +911,16 @@
 - {id: creep, module: "1601", did: "E3B5", name: "Creep setting (confirmed in Park only)", values: {"02": "off (in P); at a standstill in D, parking brake applied; also mostly above 80 km/h (meaning not known)", "01": "on (in P)", "03": "at a standstill in D, parking brake released; also mostly below 60 km/h (meaning not known)"}, confidence: C,
    examples: [{raw: "01", value: "on (in P)"}, {raw: "02", value: "off (in P); at a standstill in D, parking brake applied; also mostly above 80 km/h (meaning not known)"}]}
 # Up codes 01/03 seen twice each with logged actions (2026-11-14 14:39, 14:43); down code 02 seen once. The up codes carry the C rating.
-- {id: window_switch_own, module: "1A13", did: "4036", name: "Own-door window switch (passenger door)", values: {"00": rest, "01": step 1 up, "02": step 1 down, "03": step 2 up}, confidence: C,
+- {id: window_switch_own, module: "1A13", did: "4036", name: "Own-door window switch (left front door)", values: {"00": rest, "01": step 1 up, "02": step 1 down, "03": step 2 up}, confidence: C,
    examples: [{raw: "03", value: step 2 up}, {raw: "01", value: step 1 up}, {raw: "02", value: step 1 down}, {raw: "00", value: rest}]}
 # Down codes 02/04 seen once on each rear door (2026-12-05); the up codes carry the C rating.
 - {id: rear_window_switch_own, module: "1A21,1A22", did: "403B", name: Own-door window switch (rear doors), values: {"00": rest, "01": step 1 up, "03": step 2 up, "02": step 1 down, "04": step 2 down}, confidence: C,
    examples: [{raw: "01", value: step 1 up}, {raw: "03", value: step 2 up}, {raw: "04", value: step 2 down}, {raw: "00", value: rest}]}
 # driver_window_switch: byte 0 also reads 01 and 02 during rear-left switch use (008000/018000, 010000/020000 in the panel reading); those
 # are not driver window requests and are left undecoded here.
-- {id: driver_window_switch, module: "1A12", did: "4035", name: "Driver's own window switch", offset: 0, len: 1, values: {"00": rest, "24": manual up, "48": manual down, "6c": auto up, "90": auto down}, confidence: C,
+- {id: driver_window_switch, module: "1A12", did: "4035", name: "Right front window switch, on its own door", offset: 0, len: 1, values: {"00": rest, "24": manual up, "48": manual down, "6c": auto up, "90": auto down}, confidence: C,
    examples: [{raw: "480000", value: manual down}, {raw: "6c0000", value: auto up}]}
-- {id: driver_door_window_switches, module: "1A12", did: "4035", name: "Driver-door panel (rear left 008000/018000 up, 010000/020000 down; rear right 001000/003000 up, 002000/004000 down; 000030 pulses at a lock and an unlock by the owner at the car (2026-12-05), held after a card unlock; 000a00 held after a card lock)", encoding: raw, confidence: P,
+- {id: driver_door_window_switches, module: "1A12", did: "4035", name: "Right front door switch panel (rear left 008000/018000 up, 010000/020000 down; rear right 001000/003000 up, 002000/004000 down; 000030 pulses at a lock and an unlock by the owner at the car (2026-12-05), held after a card unlock; 000a00 held after a card lock)", encoding: raw, confidence: P,
    examples: [{raw: "6c0000", value: "6c0000"}]}
 # 421C: P from 2026-12-15 (the runs held one round, 2026-11-14). C again 2026-12-18: dipped beam on, owner switched rear fog on, off, on, off;
 # each change logged 3-4 s before it was marked (watch-rearfog.log). Byte 2 of 4222 went 00 -> ff and back with it each time (lead).
@@ -1867,7 +1867,7 @@
 - {id: "supply_v_d110_1201", module: "1201", did: "D110", name: "12 V supply, second reading (0.25 V steps)", type: "u", scale: 0.25, add: 0, unit: " V", confidence: P,
    examples: [{raw: "38", value: 14.0}]}
 # 1A12 D938: The reply is a list of window runs, newest first, in 10-byte entries. The newest entry changed 7 times in 2 logs on 2 days, each time together with the front window status (0.4 expected by chance). About 1000 is closed and about 5900 is open; 0 means no run is stored. Still missing for a confirmed grade: a marked full opening and full closing, with this list read straight after each.
-- {id: "window_last_run_end_1a12", module: "1A12", did: "D938", name: "Driver window: end position of the newest logged run", offset: 3, len: 2, type: "u", confidence: P,
+- {id: "window_last_run_end_1a12", module: "1A12", did: "D938", name: "Right front window: end position of the newest logged run", offset: 3, len: 2, type: "u", confidence: P,
    examples: [{raw: "11051f03e80618d809061103e805050218d8072811051d03e80818d7ff1e1103e805030218d7feec000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000", value: 1000}]}
 # 1637 E309: Equal to the drive engaged reading `E307` in 51 of 52 snapshots, and for all 676 s of the one log that holds both. `E307` has a third value that this reading has not shown. It changed only 2 times in the logs, so a confirmed grade needs repeated changes between P, R and D recorded beside `E307`.
 - {id: "drive_engaged_copy_1637", module: "1637", did: "E309", name: "Inverter drive engaged (second reading)", values: {"01": "not engaged", "02": "engaged (R or D)"}, confidence: P,
