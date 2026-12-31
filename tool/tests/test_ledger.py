@@ -623,8 +623,8 @@ def test_until_lists_no_later_test_and_reads_no_later_log(root, capsys):
 
 def test_old_logs_leave_out_dids_with_an_identifier_inside():
     from p4doip import store
-    lines, bad = store.legacy_watch(["20:00:00 connected (0x1A01 DIDs ED20,4100 every 1s)", "20:00:00 ED20 0102", "20:00:00 4100 00"])
-    assert not bad and any("4100" in x for x in lines) and "ED20" not in " ".join(lines) and "0102" not in " ".join(lines)
+    lines, bad = store.legacy_watch(["20:00:00 connected (0x1A01 DIDs ED20,440B,4100 every 1s)", "20:00:00 ED20 0102", "20:00:00 440B 0304", "20:00:00 4100 00"])
+    assert not bad and any("4100" in x for x in lines) and not any(x in " ".join(lines) for x in ("ED20 ", "440B ", "0102", "0304"))
 
 
 def test_a_step_taken_back_ends_the_one_before_it_and_counts_for_neither(root, capsys):

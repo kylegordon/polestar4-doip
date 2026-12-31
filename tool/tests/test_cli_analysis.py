@@ -241,3 +241,9 @@ def test_flips_changes_findvalue_and_correlate_hide_private_values(root, capsys)
     main(["findvalue", "a", "--value", str(0xa1b2)])
     got = capsys.readouterr()
     assert "F114" not in got.out and "1 private readings not searched" in got.err
+    main(["findvalue", "a", "b", "--from", str(0xc3d4), "--to", str(0xc3d5)])
+    got = capsys.readouterr()
+    assert "F114" not in got.out and "0 hits" in got.out
+    (day / "snap-old.json").write_text(json.dumps({"values": {"1001:ED20": "f18c51525354"}}))  # from before the stand-ins
+    main(["findvalue", "old", "--value", str(0x5152)])
+    assert "0 hits" in capsys.readouterr().out

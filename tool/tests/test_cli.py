@@ -2726,8 +2726,8 @@ def test_import_legacy_masks_identifiers(p4, root):
     reads = root / "local" / "reads"
     reads.mkdir(parents=True)
     reads.joinpath("x-sweep.txt").write_text(
-        "1601 ED20 OK %s\n1601 F13F OK %s\n1601 F18C OK %s\n1601 2B24 OK 00010000\n"
-        % (ID_REC, ID_LIST.hex(), ID_SERIAL))
+        "1601 ED20 OK %s\n1601 F13F OK %s\n1601 F18C OK %s\n1601 2B24 OK 00010000\n1201 FEFF OK %s\n"
+        % (ID_REC, ID_LIST.hex(), ID_SERIAL, ID_LIST.hex()))
     p4("import-legacy")
     assert no_identifier(written(root))
     scans = store.load_scans(0x1601)
@@ -2977,7 +2977,18 @@ def test_read_and_scan_do_not_show_private_values(p4, sim, root):
     out = p4("read", "1A01:F114,42F2")
     assert "a1b2c3d4" not in out and "1A01 F114 OK [private, 4 bytes]" in out and "1A01 42F2 OK 42" in out
     out = p4("read", "1A01:F114", "--json")
-    assert "a1b2c3d4" not in out and '"data": "00000000"' in out
+    assert "a1b2c3d4" not in out and '"data": "00000000"' in out and '"private": true' in out
+    (root / "docs").mkdir()
+    (root / "docs" / "did-map.csv").write_text("module,did,status,length_bytes,nrc\n1A01,F114,ok,4,\n1A01,42F2,ok,%d,\n"
+                                               % len(sim.modules[0x1A01][0x42F2]))
+    out = p4("read", "1A01:F114,42F2", "--multi")
+    assert "a1b2c3d4" not in out and "1A01 42F2 OK 42" in out
+    out = p4("read", "1A01:F114,42F2", "--multi", "--json")
+    assert "a1b2c3d4" not in out
+    out = p4("scan", "1A01", "--ranges", "F114", *PACED)
+    assert "a1b2c3d4" not in out and "1A01 F114 OK [private, 4 bytes]" in out
+    for path in root.glob("runs/*/scan-1A01.jsonl"):
+        path.unlink()
     out = p4("scan", "1A01", "--ranges", "F114")
     assert "a1b2c3d4" not in out and "1A01 F114 OK [private, 4 bytes]" in out
     assert "a1b2c3d4" in next(root.glob("runs/*/scan-1A01.jsonl")).read_text()  # runs/ keeps it as before

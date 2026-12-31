@@ -462,6 +462,8 @@ def test_shared_patterns_name_the_same_makers():
         text = f.read()
     assert "(%s)[A-HJ" % "|".join(privacy.VIN_MAKERS) in text
     assert "(%s)[0-9a-f]{28}" % "|".join(m.encode().hex() for m in privacy.VIN_MAKERS) in text
+    assert "(%s)([ ._-]?" % "|".join(privacy.VIN_MAKERS) in text
+    assert "(%s)([ ,:-]+" % "|".join("[ ,:-]+(0x)?".join("%02x" % c for c in m.encode()) for m in privacy.VIN_MAKERS) in text
 
 
 def test_copies_of_serials_under_other_dids_are_private_on_their_module_only():

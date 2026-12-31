@@ -21,12 +21,14 @@ MOB_N=0 MOB_LAST=-999 MOBW_N=0
 # --- readings --------------------------------------------------------------------------------------
 # gate_read FILE: take the gate watch's output (time, DID, reply: bytes, NACK, NRC or "no response"; the last reply counts). Returns 0 when
 # the gear is P (1201:D938 = 00) and the speed is 0 (1631:D003 = 0000); anything unreadable is not parked. Sets LAST_GPS, LAST_SPEED,
-# GATE_CUR, GATE_PLUG and CHARGING.
+# GATE_CUR, GATE_PLUG and CHARGING. The watch shows the position as [private] on its output, so it is taken from the watch's log, which the
+# "connected: ... -> LOG" line names (/w is the repo in the container; the runner works in the repo).
 gate_read() {
-  local gear="" did reply _
+  local gear="" did reply rest log=""
   LAST_SPEED="" GATE_CUR="" GATE_PLUG="" LAST_GPS=""
-  while read -r _ did reply _; do
+  while read -r _ did reply rest; do
     case $did in
+      connected:) log=${rest##*-> } ;;
       1201:D938) gear=$reply ;;
       1631:D003) LAST_SPEED=$reply ;;
       1635:4802) GATE_CUR=$reply ;;
@@ -34,6 +36,11 @@ gate_read() {
       1011:FD50) LAST_GPS=$reply ;;
     esac
   done <"$1"
+  if [[ $LAST_GPS == "[private]" ]]; then
+    [[ -e $log ]] || log=${log#/w/}
+    LAST_GPS=$(grep -E ' 1011:FD50 ' "$log" 2>/dev/null | tail -n 1 | grep -oE '(FD50|->) [0-9a-f]{16,}' | tail -n 1 | grep -oE '[0-9a-f]{16,}$')
+    [[ -n $LAST_GPS ]] || echo "gate: the position was read but is not in the watch log '$log'" >&2
+  fi
   # Charging: pack current below -5 A (0x4000 = 0 A, 0.1 A per count, negative = into the pack). A cold, near-empty pack on a 4.4 kW
   # wallbox takes only about -10 A. The charge port status is no use: it reads the same when plugged in and not authorised.
   CHARGING=0

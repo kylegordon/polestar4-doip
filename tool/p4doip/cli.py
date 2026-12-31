@@ -2231,10 +2231,10 @@ def cmd_findvalue(args):
     skipped: set[str] = set()
 
     def searchable(name: str) -> dict:
-        """A snapshot without the private readings: a hit would say what they hold."""
+        """A snapshot without the readings that are or hold an identifier: a hit would say what they hold."""
         values = load_snapshot_values(name)
-        skipped.update(k for k in values if private_key(k))
-        return {k: screen_value(k, v) for k, v in values.items() if k not in skipped}
+        skipped.update(k for k in values if identifier_key(k))
+        return {k: v for k, v in values.items() if k not in skipped}
 
     a = searchable(args.a)
     if pair:
@@ -2833,7 +2833,7 @@ def cmd_read(args):
                             rec["text"] = "" if private_key("%04X:%04X" % (tgt, did)) or hides_text(did) else printable(payload)
                             shown = on_screen(tgt, did, rec["data"])
                             if "%04X:%04X" % (tgt, did) in PRIVATE_KEYS:
-                                rec["data"] = "00" * len(payload)
+                                rec["data"], rec["private"] = "00" * len(payload), True
                             out.append(rec)
                             if not getattr(args, "json", False):
                                 print("%04X %04X OK %s%s" % (tgt, did, shown,
@@ -2853,7 +2853,7 @@ def cmd_read(args):
                         rec["nrc"] = nrc_name(r.code) if r.status == "nrc" else ""
                     shown = "OK " + on_screen(tgt, did, rec["data"]) if r.status == "ok" else r.text()
                     if r.status == "ok" and "%04X:%04X" % (tgt, did) in PRIVATE_KEYS:
-                        rec["data"] = "00" * len(r.payload)  # as export and known give it
+                        rec["data"], rec["private"] = "00" * len(r.payload), True  # zeros, as export and known give it
                     out.append(rec)
                     if not getattr(args, "json", False):
                         print("%04X %04X %s%s" % (tgt, did, shown, "  " + rec["text"] if rec.get("text") else ""))
@@ -4509,7 +4509,7 @@ def cmd_doctor(args):
 
     root = store.root()
     add("P4_ROOT writable", os.access(root, os.W_OK), root)
-    # Without the key, identifiers inside ED20, EDA0 and F13F are stored as zeros (stand_in_key warns once).
+    # Without the key, identifiers inside ED20, EDA0 and F13F and the leftover buffers are stored as zeros (stand_in_key warns once).
     add("privacy key readable", stand_in_key() is not None, os.path.join(root, *KEY_FILE))
     cat = os.path.join(root, "catalogue")
     for fname in ("modules.yaml", "signals.yaml", "dids.yaml"):

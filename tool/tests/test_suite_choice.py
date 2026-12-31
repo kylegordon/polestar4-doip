@@ -862,3 +862,20 @@ def test_a_fixture_from_a_day_leaves_out_what_would_identify_it(tmp_path: Path) 
         assert [ln.split()[5] for ln in text.splitlines() if ln.startswith("gate ")] == places
     times = [int(x) for x in re.findall(r"^gate (\d+)", text, re.M)]
     assert times[1] - times[0] == 600  # the part: made up, as the real time since the parked gate would tell how far that was
+
+
+def test_the_gate_takes_the_position_from_the_log_of_a_real_watch(p4, sim, root, tmp_path):
+    """The watch does not show a position; the runner needs it for the home and arrival zones."""
+    sim.modules[0x1011] = {0xFD50: bytes.fromhex("0123456789abcdef0000")}
+    out = p4("watch", "1011:FD50", "--passes", "1", "--show-first", "--baseline", "0", "--name", "gate")
+    assert "0123456789abcdef" not in out and "[private]" in out
+    f = tmp_path / "gate.out"
+    f.write_text(out)
+    r = bash(f"gate_read {f}; echo gps=$LAST_GPS; have_gps && echo fix")
+    assert "gps=0123456789abcdef0000" in r.stdout and "fix" in r.stdout, r.stderr
+    f.write_text(out.replace(f"-> {root}/", "-> /w/"))  # as the container prints it; the runner is in the repo on the host
+    r = bash(f"cd {root}; gate_read {f}; echo gps=$LAST_GPS")
+    assert "gps=0123456789abcdef0000" in r.stdout, r.stderr
+    f.write_text(out.replace(" -> ", " -> /none"))
+    r = bash(f"gate_read {f}; have_gps || echo nofix")
+    assert "nofix" in r.stdout and "not in the watch log" in r.stderr

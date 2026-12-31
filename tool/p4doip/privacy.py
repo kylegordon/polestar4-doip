@@ -165,7 +165,7 @@ def stand_in_key() -> bytes | None:
     if key is None:
         if path not in _warned:
             _warned.add(path)
-            print("warning: %s %s; identifiers inside ED20, EDA0 and F13F are stored as zeros" % (path, why),
+            print("warning: %s %s; identifiers inside ED20, EDA0 and F13F, and FEFF, FD86, 440B and 4123, are stored as zeros" % (path, why),
                   file=sys.stderr)
         return None
     _keys[path] = key

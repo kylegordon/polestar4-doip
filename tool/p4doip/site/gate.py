@@ -58,7 +58,7 @@ _SHORT = r"(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?![0-9A-Za-z_-]|\.\d|%s)" %
 SHORT_AFTER = re.compile(r"%s(?:%s%s)*%s(?<![0-9A-Za-z.:_-])%s" % (_REDUCED, _JOIN, _REDUCED, _JOIN, _SHORT), re.I)
 DAY_AFTER = re.compile(r"%s(?:\s?/\s?|[-–])(?:0?[1-9]|[12]\d|3[01])(?!\d|\.\d)" % _REDUCED, re.I)
 # "November 2026 and 13": a day alone, only where nothing that it could be counting follows.
-AND_DAY = re.compile(r"%s,? (?:and|&|or) (?:0?[1-9]|[12]\d|3[01])(?![\w%%°]|\.\d| +[A-Za-z])" % _REDUCED, re.I)
+AND_DAY = re.compile(r"%s,? (?:and|&|or) (?:0?[1-9]|[12]\d|3[01])(?![\w%%°]|\.\d| +[A-Za-z]| *-(?:>|&gt;))" % _REDUCED, re.I)
 # 14.11.26: dots and a two-digit year only in full two-digit form and for recent years, so versions stay.
 DATE_DOTTED = re.compile(r"(?<![\w.])(?:0[1-9]|[12]\d|3[01])\.(?:0[1-9]|1[0-2])\.2[4-9](?![\w]|\.\d)")
 # A file named after month and day, as run logs were: ownertest1214.out.

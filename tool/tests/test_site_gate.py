@@ -264,7 +264,7 @@ def test_short_dates_are_caught(patterns, text):
 
 
 @pytest.mark.parametrize("text", ["release 4.2.11", "version 20.30.10", "an angle of 12.5\u00b0",
-                                  "22\u00b0C and 2.4\u00b0", "November 2026 and 13 reads", "November 2026 and 12 V",
+                                  "22\u00b0C and 2.4\u00b0", "November 2026 and 13 reads", "December 2026 and 03 -> 04 later", "<p>December 2026 and 03 -&gt; 04</p>", "November 2026 and 12 V",
                                   "scan-1201.jsonl", "log 1231 counts", "59 53 volts"])
 def test_new_forms_leave_ordinary_text(patterns, text):
     assert not gate.scan_text(text, patterns)
