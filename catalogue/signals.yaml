@@ -243,6 +243,21 @@
    examples: [{raw: "642b20063012d000004045", value: 100}]}
 - {id: indicator_b_level, module: "1BB3,1BB4", did: "4367", name: "Indicator output B level (100 while indicating)", len: 1, type: u, unit: "%", confidence: C,
    examples: [{raw: "000640002012d00000404b", value: 0}]}
+# 435F and 4362 byte 0 (P): 100 in the daylight logs of 2026-12-28 and 2026-12-30 (left lamp only; the right one was not read by day), 15 after dark, 0 on the
+# indicating side and with the car locked. C needs the light switch or the light outside noted at two changes each way.
+- {id: drl_level, module: "1BB3,1BB4", did: "435F", name: "Daytime running and position light level (100 by day, 15 after dark, 0 off)", len: 1, type: u, unit: "%", confidence: P,
+   examples: [{raw: "0f1fe00450097000003048", value: 15}, {raw: "0006400000000000003043", value: 0}]}
+- {id: drl_level_4362, module: "1BB3,1BB4", did: "4362", name: "Daytime running and position light level, second channel (100 by day, 15 after dark, 0 off)", len: 1, type: u, unit: "%", confidence: P,
+   examples: [{raw: "0f1fe00460097000003048", value: 15}, {raw: "0006400000000000003043", value: 0}]}
+# 43A8 (P): eight records of 44 bits from the start: the channel's set current (12 bits, the number in bytes 1-2 of 4359, 435B, 435C, 435D, 435E, 435F, 4360 and 4361,
+# in that order) and seconds (32 bits). Records 2, 4, 6 and 8 start on a half byte, so their seconds fill whole bytes: 7-10, 18-21, 29-32 and 40-43. Each counts while its channel
+# is lit (2026-11-11 drive) and holds while it is dark. P: the two readings were only compared with each other. The bytes from 44 on are not decoded.
+- {id: dipped_beam_seconds, module: "1BB3,1BB4", did: "43A8", offset: 7, len: 4, name: "Dipped beam running time, in total (LED channel 435B)", type: u, unit: " s", confidence: P,
+   examples: [{raw: "32f000747cd320000740f93f200007b9a3200000ef603200006e4221fe001707d22b2001707d21fe001707d2958394000085000033f90000051200000000000000000014d8d00020cd00000000001fe001707d2136001827f228500009df820300009df8", value: 475385}]}
+- {id: main_beam_seconds, module: "1BB3,1BB4", did: "43A8", offset: 18, len: 4, name: "Main beam output B running time, in total (LED channel 435D)", type: u, unit: " s", confidence: P,
+   examples: [{raw: "32f000747cd320000740f93f200007b9a3200000ef603200006e4221fe001707d22b2001707d21fe001707d2958394000085000033f90000051200000000000000000014d8d00020cd00000000001fe001707d2136001827f228500009df820300009df8", value: 61280}]}
+- {id: drl_seconds, module: "1BB3,1BB4", did: "43A8", offset: 29, len: 4, name: "Daytime running and position light running time, in total (LED channel 435F)", type: u, unit: " s", confidence: P,
+   examples: [{raw: "32f000747cd320000740f93f200007b9a3200000ef603200006e4221fe001707d22b2001707d21fe001707d2958394000085000033f90000051200000000000000000014d8d00020cd00000000001fe001707d2136001827f228500009df820300009df8", value: 1509330}]}
 
 # -- doors (DDM 1A12 driver, PDM 1A13 passenger, RLDM 1A21, RRDM 1A22) -
 - {id: front_window, module: "1A12,1A13", did: "4047", name: Front window status,
@@ -674,6 +689,17 @@
 # car sleeps, so it may be a weather figure and settles nothing. P: C needs the dash figure noted beside a reading at two rises and two falls.
 - {id: outside_temp_becm, module: "1635", did: "EE07", name: "Outside air temperature (offset per issue 2)", type: u, scale: 0.01, add: -50, unit: " C", confidence: P,
    examples: [{raw: "1644", value: 7.0}]}
+# DD05 (P, 2026-12-31): one temperature in three forms: tenths with a -70 offset (1601, 1691, 1701), the same in 0.2 steps in the top ten bits (1A01), and whole degrees with a -40
+# offset (1672 and the doors). All within 1 C of 1601 in every snapshot. It follows the raw reading of the right-hand door mirror (1A12:4196, r -0.990), so that is
+# probably where it is measured. The -40 is the usual offset, not proven. C needs the dash figure noted beside it at two rises and two falls.
+- {id: outside_temp_dd05, module: "1601,1691,1701", did: "DD05", name: "Outside temperature (offset not proven)", type: u, scale: 0.1, add: -70, unit: " C", confidence: P,
+   examples: [{raw: "0000030c", value: 8.0}, {raw: "030c", value: 8.0}]}
+- {id: outside_temp_dd05_1a01, module: "1A01", did: "DD05", name: "Outside temperature (offset not proven)", type: u, scale: 0.003125, add: -70, unit: " C", confidence: P,
+   examples: [{raw: "6180", value: 8.0}]}
+- {id: outside_temp_dd05_byte, module: "1672,1A12,1A13,1A21,1A22", did: "DD05", name: "Outside temperature (whole degrees, offset not proven)", type: u, add: -40, unit: " C", confidence: P,
+   examples: [{raw: "30", value: 8}]}
+- {id: outside_temp_d92f, module: "1614", did: "D92F", offset: 1, len: 1, name: "Outside temperature at the suspension module (whole degrees, about 1 below DD05 elsewhere)", type: u, unit: " C", confidence: P,
+   examples: [{raw: "000700", value: 7}]}
 
 # -- added 2026-11-13 (drives, parked tests and an audit of all recorded data) ------------------
 # Four wheel speeds: same scale as 1631 D003; all four within ~1 km/h of each other and of E36E on 2026-11-13 drives.

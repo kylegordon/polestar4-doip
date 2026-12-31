@@ -12,7 +12,7 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 
 ## 2026.12.28.2 - Speed on three more modules; tyre sensor status bytes
 
-The car keeps a log of its last ten lockings and a counter of its charging hours. The time and odometer of each locking and the charging hours are now Confirmed; how it was locked is Provisional. Two drives give six new Provisional speed readings: four wheel speeds on the brake system, one on the infotainment and one that shares a reply with the key system's lock state. Seventeen modules turn out to carry a 12 V supply reading of their own. One of the two unidentified modules beside the front radar runs through a state of about half a minute after every lock. More of the tyre sensors' own radio message is decoded, and some notes are corrected.
+The car keeps a log of its last ten lockings and a counter of its charging hours. The time and odometer of each locking and the charging hours are now Confirmed; how it was locked is Provisional. The headlamps count how long each light has been lit, and ten modules share one outside temperature; both are Provisional. Two drives give six new Provisional speed readings: four wheel speeds on the brake system, one on the infotainment and one that shares a reply with the key system's lock state. Seventeen modules turn out to carry a 12 V supply reading of their own. One of the two unidentified modules beside the front radar runs through a state of about half a minute after every lock. More of the tyre sensors' own radio message is decoded, and some notes are corrected.
 
 **Now Confirmed**
 
@@ -130,6 +130,11 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - The same reading on its pair stays at rest throughout.
 
 #### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:DD05`: outside temperature, 0.1 C a count
+  - 2 to 11 C in 69 snapshots on 16 days. The offset is not proven.
+  - Seven other modules give the same temperature within 1 C in every snapshot: 58 on the brake system, 43 on the central electronics, 44 on the steering angle sensor, 25 on each door.
+  - r -0.990 with the raw reading of the right-hand door mirror over 25 snapshots.
+  - Against the battery's outside temperature: 1.5 C below it to 3.5 C above it, r 0.81.
 - `1601:E38F`: battery discharge power limit, whole kW
   - Equal to the battery's discharge power limit rounded down to whole kW in 30 of 31 snapshots on 10 days, from 172 to 429 kW
   - r 0.999 against that limit over 194 passes on 3 days, the same way in 14 of 14 logs
@@ -145,6 +150,10 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 #### 1614 Suspension (SUM)
 - `1614:D905`: 12 V supply at the module
   - Against the module's other supply reading: three equal readings, 0 to 0.2 V above it in 36 snapshots on 12 days.
+- `1614:D92F` byte 1: outside temperature, whole degrees
+  - 1 below the steering angle sensor's outside temperature in 33 of 33 snapshots, 7 different values.
+  - r 0.90 with the battery's outside temperature over the averages of 36 logs on 13 days; 0.60 at most with the logs shuffled.
+  - Rest of the reply: bytes 0 and 2 were always 0.
 
 #### 1615 Steering column lock (SCL)
 - `1615:2008`: 12 V supply at the module
@@ -200,6 +209,8 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - Within 20 counts (2 s) of the clock in 57 of 57 snapshots, with 57 different values
   - Typically about 3 counts (0.3 s) behind the clock, with a slope of 1
   - Rest of the reply: bytes 4-7 look like an earlier reading of the same clock; bytes 8-22 are not decoded
+- `1672:DD05`: outside temperature, whole degrees
+  - Within 1 C of the vehicle dynamics module's in 44 of 44 snapshots on 11 days.
 - `1672:EDF0` all 17 bytes: a list of `3019`, `301A`, `301B`, `301C` and `301D`, each followed by its value; bytes 2-3 are the steering wheel angle from `3019`
   - The five DID numbers sit at fixed places in every reply shown
   - Bytes 2-3 equal the steering wheel angle in 53 of 60 snapshots, and the largest error of the fit is about 1 count
@@ -214,19 +225,21 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - Against the module's other supply reading: within 0.2 V in 41 snapshots on 12 days.
 
 #### 1701 Brake system (BSCM)
-- `1701:D941`, `D942`, `D943`, `D944`: four wheel speeds
-  - 614 to 620 readings each, 0 to 69 km/h: r 0.9990 to 0.9997 and slope 0.997 to 1.001 against the mean of the four confirmed wheel speeds.
-  - Which wheel each one is, is not settled: 121 readings in turns did not separate them.
 - `1701:2B1A`: parking brake position, the brake system's copy
   - Applied for 126 s only while the vehicle dynamics module's confirmed reading said applied, applying for 2 s only while it said applying.
   - Released for 1,036 s with it at released, and for 4 s with it at applied, at a change.
   - Four changes together in two logs; 0.2 expected by chance.
   - A fourth value was read once, for 41 s on 2026-11-20; its meaning is not known.
+- `1701:D941`, `D942`, `D943`, `D944`: four wheel speeds
+  - 614 to 620 readings each, 0 to 69 km/h: r 0.9990 to 0.9997 and slope 0.997 to 1.001 against the mean of the four confirmed wheel speeds.
+  - Which wheel each one is, is not settled: 121 readings in turns did not separate them.
 - `1701:D948`: brake pressure or brake request? (raw, 10000 at rest)
   - Lowest and most common value is 10000; highest seen is 19100
   - Rises and falls with brake pressure pair 1, word a: r 0.931 over 6557 passes on 13 days, the same way in 35 of 35 logs
   - The match goes away when one side is shifted by 60 s (r -0.05)
   - In 49 snapshots it also follows the brake pressure read on another module (r 0.954)
+- `1701:DD05`: outside temperature, 0.1 C a count
+  - Within 1 C of the vehicle dynamics module's in 58 of 58 snapshots on 13 days.
 
 #### 1A01 Central electronics (CEM)
 - `1A01:40EF` byte 1: how the car was last locked
@@ -240,6 +253,8 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - Rose 43 times and never fell in 122 snapshots
   - 23 of 24 entries of one kind come with a lock: within 4 s of it, or about 30 or 53 s after it
   - Rest of the reply: bytes 0-1 look like the kind of event, meaning not known; the same layout repeats every 10 bytes for four older events; the other bytes are not decoded
+- `1A01:DD05`: outside temperature, 0.2 C steps
+  - Within 1 C of the vehicle dynamics module's in 43 of 43 snapshots on 11 days, r 0.998.
 - `1A01:EDC0` byte 51: a copy of the 12 V supply in `DD02`
   - equal in 114 of 122 snapshots, over 9 different values
   - other DID codes stand in front of their values in the same reply
@@ -288,6 +303,12 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - Short openings end at 1277 to 1285, and the next newer run starts at 1303 to 1311 and ends at 1000
   - The newest entries first seen on 2026-12-18 and 2026-12-28 are 10.2 days apart by their stored clock, counted in 0.1 s
   - Rest of the reply: Bytes 1-2 are the start position and bytes 6-9 the clock of the same run, in 0.1 s. Bytes 0 and 5 are not decoded. Older runs follow in the same 10-byte layout. The whole list is zero in some reads
+- `1A12:DD05`: outside temperature, whole degrees
+  - Within 1 C of the vehicle dynamics module's in 25 of 25 snapshots on 10 days.
+
+#### 1A13 Passenger door (PDM)
+- `1A13:DD05`: outside temperature, whole degrees
+  - Within 1 C of the vehicle dynamics module's in 25 of 25 snapshots on 10 days.
 
 #### 1A15 Tailgate (POT)
 - `1A15:2000`: a list of `DD00` (clock), `DD01` (odometer), `DD02` (12 V supply), `DD0A` (power mode) and `DD0C`, each followed by its value
@@ -317,6 +338,14 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - 01 opening, 02 shutting, 03 at rest, at one marked opening and shutting and one unmarked of each.
   - Rest of the reply: byte 9 was always equal to it. The others are the position counters and the speed (Provisional).
 
+#### 1A21 Left rear door (RLDM)
+- `1A21:DD05`: outside temperature, whole degrees
+  - Within 1 C of the vehicle dynamics module's in 25 of 25 snapshots on 10 days.
+
+#### 1A22 Right rear door (RRDM)
+- `1A22:DD05`: outside temperature, whole degrees
+  - Within 1 C of the vehicle dynamics module's in 25 of 25 snapshots on 10 days.
+
 #### 1A27 Driver seat (SMD)
 - `1A27:220A`: 12 V supply at the module
   - Against the module's other supply reading: within 0.35 V in 57 snapshots on 17 days.
@@ -337,10 +366,42 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 #### 1BB3 Left headlamp (HCML)
 - `1BB3:4357`: 12 V supply at the module
   - Against the module's other supply reading: two readings, within 0.35 V in 35 snapshots on 13 days.
+- `1BB3:435F`, `1BB3:4362` byte 0: level of the daytime running and position light
+  - 15 after dark, 100 in four logs in daylight on 2026-12-28 and 2026-12-30.
+  - 0 with the car locked in 17 snapshots, and while that side indicates.
+  - Rest of `435F` and `4362`: bytes 1-6 hold the set current and two measured numbers, byte 10 is probably a temperature; not graded.
+- `1BB3:43A8` bytes 7-10: seconds the dipped beam has been lit, in total
+  - 543 s counted in 557 s lit on the drive of 2026-11-11. 134.4 h by 2026-12-28.
+  - No fall in 34 steps between snapshots, and never more than the time passed.
+  - Rest of the reply: bytes 0-43 are eight channels, each a set current and a running time; three of them are listed here (Provisional). Bytes 44-99 are not decoded.
+- `1BB3:43A8` bytes 18-21: seconds the main beam has been lit, in total
+  - 159 s counted in 160 s lit on the drive of 2026-11-11. 18.1 h by 2026-12-28.
+  - No fall in 34 steps between snapshots, and never more than the time passed.
+  - Rest of the reply: bytes 0-43 are eight channels, each a set current and a running time; three of them are listed here (Provisional). Bytes 44-99 are not decoded.
+- `1BB3:43A8` bytes 29-32: seconds the daytime running and position light has been lit, in total
+  - 859 s counted in 869 s lit on the drive of 2026-11-11. 423.7 h by 2026-12-28.
+  - No fall in 34 steps between snapshots, and never more than the time passed.
+  - Rest of the reply: bytes 0-43 are eight channels, each a set current and a running time; three of them are listed here (Provisional). Bytes 44-99 are not decoded.
 
 #### 1BB4 Right headlamp (HCMR)
 - `1BB4:4357`: 12 V supply at the module
   - Against the module's other supply reading: two readings, within 0.3 V in 35 snapshots on 13 days.
+- `1BB4:435F`, `1BB4:4362` byte 0: level of the daytime running and position light
+  - 15 after dark on 2026-11-10 and 2026-11-11. Not read by day.
+  - 0 with the car locked in 17 snapshots, and while that side indicates.
+  - Rest of `435F` and `4362`: bytes 1-6 hold the set current and two measured numbers, byte 10 is probably a temperature; not graded.
+- `1BB4:43A8` bytes 7-10: seconds the dipped beam has been lit, in total
+  - 539 s counted in 539 s lit on the drive of 2026-11-11. 133.9 h by 2026-12-28.
+  - No fall in 34 steps between snapshots, and never more than the time passed.
+  - Rest of the reply: bytes 0-43 are eight channels, each a set current and a running time; three of them are listed here (Provisional). Bytes 44-99 are not decoded.
+- `1BB4:43A8` bytes 18-21: seconds the main beam has been lit, in total
+  - 159 s counted in 159 s lit on the drive of 2026-11-11. 18.0 h by 2026-12-28.
+  - No fall in 34 steps between snapshots, and never more than the time passed.
+  - Rest of the reply: bytes 0-43 are eight channels, each a set current and a running time; three of them are listed here (Provisional). Bytes 44-99 are not decoded.
+- `1BB4:43A8` bytes 29-32: seconds the daytime running and position light has been lit, in total
+  - 820 s counted in 850 s lit on the drive of 2026-11-11. 422.6 h by 2026-12-28.
+  - No fall in 34 steps between snapshots, and never more than the time passed.
+  - Rest of the reply: bytes 0-43 are eight channels, each a set current and a running time; three of them are listed here (Provisional). Bytes 44-99 are not decoded.
 
 #### 1C01 Airbags (SRS)
 - `1C01:EE0B`: seconds the module has been awake, in total
@@ -503,11 +564,6 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 - What the module is: perhaps the sensor on the 12 V battery's negative cable
   - Its delivery part number is sold as that cable from a Volvo EX30.
   - One of its 16 readings changed in 39 snapshots, between three states. None holds a voltage or a current.
-
-#### 1BB3, 1BB4 Headlamps (HCML, HCMR)
-- `1BB3:43A8`, `1BB4:43A8`: perhaps running times, in seconds
-  - Several 4-byte counters in each reply rise by one a second in the watch logs (bytes 29-32: 56 of 72 pairs of readings on the left, 54 of 70 on the right).
-  - Four of them, checked on the left, never fell in 35 snapshots and stood still in several while the car was awake.
 
 **Not found**
 
