@@ -3,6 +3,13 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-31 - Scans keep clear of what the extended session found
+
+- `./p4 scan` skips DIDs that `./p4 xscan` recorded as suspect until a later scan has an answer for them, and a late refusal is no longer taken as the next DID's answer.
+- `./p4 xscan`: unanswered DIDs are read again, a run that never left the session is reported at the next one, and the return to the default session is asked for a second time if it did not take.
+- A snapshot taken again under the same name keeps the earlier one as `snap-<name>.1.json`.
+- `docs/did-map.csv`: a `session` column, with rows for the DIDs that answer, or are refused for access rights, only in the extended session.
+
 ## 2026-12-31 - Git in the test image, parking sensors without a value
 
 - `tool/Dockerfile`: git, so 36 tests (publishing check, rules check, the site's file list) are no longer skipped. Run `./p4 build` once.

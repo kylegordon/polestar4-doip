@@ -1412,7 +1412,7 @@ def xscan_summary(target: int, path: str) -> int:
     ext: dict[int, dict] = {}
     for r in store.read_jsonl(path):
         if "did" in r and ext.get(int(r["did"], 16), {}).get("status") != "ok" \
-                and (r.get("status") != "timeout" or int(r["did"], 16) not in ext):  # a later silence does not undo a refusal  # an answer once seen stays, as in load_scans
+                and (r.get("status") != "timeout" or int(r["did"], 16) not in ext):  # an answer stays, as in load_scans; a silence undoes no refusal
             ext[int(r["did"], 16)] = r
     default = store.load_scans(target)
     ok_ext = {d for d, r in ext.items() if r["status"] == "ok"}
