@@ -538,6 +538,8 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - `1301` E72083 (value of signal protection calculation incorrect): set on 2026-12-24, no longer confirmed on 2026-12-28.
   - `1344` 97FB29 (signal invalid): set again on 2026-12-27, cleared by 2026-12-29.
   - `1675` E65587 (missing message): set on 2026-12-24, cleared by 2026-12-29.
+- Driver assistance computer codes, and the dash:
+  - `1301` 948500, 939600, 92BE00, 92BD00 and 92BF00: failing in all 54 lists read from 2026-12-23 to 2026-12-31. 50C000 and 500101 were not failing in 8 of those lists, on 2026-12-25 and 2026-12-26, and were failing again on 2026-12-31. The owner saw no driver assistance warning on the dash on 2026-12-31.
 
 **Identification codes**
 
