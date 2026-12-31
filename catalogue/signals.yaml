@@ -1483,6 +1483,25 @@
 # Against 1656:D110 on 2026-12-18: 1029 paired reads, r 0.993, slope 1.002 (./p4 crosscheck; check closed 2026-12-21).
 - {id: supply_v_402a, module: "1A01", did: "402A", name: 12 V supply (0.1 V steps), type: u, scale: 0.1, unit: " V", confidence: C,
    examples: [{raw: "8e", value: 14.2}, {raw: "7c", value: 12.4}]}
+# 1A01 4304 (two), 4305, 432D, EE93, EE94, EE95 (P, 2026-12-31): each within 0.15 V of 402A (C) in all 122 snapshots on 16 days, 12.1 to 15.2 V, r 0.995 or 0.996.
+# C needs the DC-DC converter started and stopped twice with them polled (they were not in the 2026-12-18 step test).
+- {id: supply_mv_4304_1a01, module: "1A01", did: "4304", offset: 0, len: 2, name: "12 V supply at the central electronics, further reading (mV)", type: u, scale: 0.001, unit: " V", confidence: P,
+   examples: [{raw: "2fac2fb8", value: 12.204}]}
+- {id: supply_mv_4304_b2_1a01, module: "1A01", did: "4304", offset: 2, len: 2, name: "12 V supply at the central electronics, further reading (mV)", type: u, scale: 0.001, unit: " V", confidence: P,
+   examples: [{raw: "2fac2fb8", value: 12.216}]}
+- {id: supply_mv_4305_1a01, module: "1A01", did: "4305", offset: 0, len: 2, name: "12 V supply at the central electronics, further reading (mV)", type: u, scale: 0.001, unit: " V", confidence: P,
+   examples: [{raw: "2f2801", value: 12.072}]}
+- {id: supply_mv_432d_1a01, module: "1A01", did: "432D", offset: 1, len: 2, name: "12 V supply at the central electronics, further reading (mV)", type: u, scale: 0.001, unit: " V", confidence: P,
+   examples: [{raw: "042fb30000", value: 12.211}]}
+- {id: supply_mv_ee93_1a01, module: "1A01", did: "EE93", offset: 1, len: 2, name: "12 V supply at the central electronics, further reading (mV)", type: u, scale: 0.001, unit: " V", confidence: P,
+   examples: [{raw: "032f7d0000", value: 12.157}]}
+- {id: supply_mv_ee94_1a01, module: "1A01", did: "EE94", offset: 1, len: 2, name: "12 V supply at the central electronics, further reading (mV)", type: u, scale: 0.001, unit: " V", confidence: P,
+   examples: [{raw: "042f830000", value: 12.163}]}
+- {id: supply_mv_ee95_1a01, module: "1A01", did: "EE95", offset: 1, len: 2, name: "12 V supply at the central electronics, further reading (mV)", type: u, scale: 0.001, unit: " V", confidence: P,
+   examples: [{raw: "032fa70000", value: 12.199}]}
+# 1314 D992 (P, 2026-12-31): within 0.22 V of the module's own DD02 (0.25 V steps) in 42 snapshots on 15 days, 12.0 to 15.1 V, r 0.997.
+- {id: supply_mv_d992_1314, module: "1314", did: "D992", name: "12 V supply at the dash camera (mV)", type: u, scale: 0.001, unit: " V", confidence: P,
+   examples: [{raw: "3b08", value: 15.112}]}
 # 1A15 D110 (P, 2026-12-28): r 0.9988 with 1A01 402A over 35 snapshots and scans (12.1 to 15.1 V), 0.04 to 0.27 V above it at 0.01 V a count.
 # From the logs only: C needs the DC-DC converter started and stopped twice with it polled.
 - {id: supply_v_d110_1a15, module: "1A15", did: "D110", name: "12 V supply at the tailgate module", type: u, scale: 0.01, unit: " V", confidence: P,

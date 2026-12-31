@@ -143,6 +143,10 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - Went up over all 10 steps between snapshots in which the unit had restarted, and over none of the other 11.
   - It read 2,342 on 2026-12-25, up from 2,003 on 2026-11-11.
 
+#### 1314 Dash camera recorder (DVR 12V)
+- `1314:D992`: 12 V supply, mV
+  - Within 0.22 V of the module's other supply reading in 42 snapshots on 15 days, 12.0 to 15.1 V, r 0.997.
+
 #### 1316 Perhaps cabin occupant detection, left (?)
 - `1316:D901`: state after locking
   - Car on to a state of its own 18 times on 13 days, each within 1 s of the module's power mode reading locked; at rest 27 to 39 s later, median 31 (13 seen).
@@ -275,6 +279,14 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - Rose 43 times and never fell in 122 snapshots
   - 23 of 24 entries of one kind come with a lock: within 4 s of it, or about 30 or 53 s after it
   - Rest of the reply: bytes 0-1 look like the kind of event, meaning not known; the same layout repeats every 10 bytes for four older events; the other bytes are not decoded
+- `1A01:4304` bytes 0-1 and 2-3: 12 V supply, mV
+  - Within 0.15 V of the module's Confirmed supply reading in 122 snapshots on 16 days, 12.1 to 15.2 V.
+- `1A01:4305` bytes 0-1: 12 V supply, mV
+  - Within 0.15 V of the module's Confirmed supply reading in 122 snapshots on 16 days, 12.1 to 15.2 V.
+  - Rest of the reply: byte 2 read `01` every time, meaning not known.
+- `1A01:432D` bytes 1-2: 12 V supply, mV
+  - Within 0.15 V of the module's Confirmed supply reading in 122 snapshots on 16 days, 12.1 to 15.2 V.
+  - Rest of the reply: byte 0 read `01` or `04`, byte 4 mostly `00`, meaning not known.
 - `1A01:DD05`: outside temperature, 0.2 C steps
   - Within 1 C of the vehicle dynamics module's in 43 of 43 snapshots on 11 days, r 0.998.
 - `1A01:EDC0` byte 51: a copy of the 12 V supply in `DD02`
@@ -288,6 +300,15 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - bytes 7-10 within 20 counts (2 s) of the clock in 122 of 122 snapshots
   - bytes 13-14 and 24-25 equal the listed DIDs `417C` and `4026` in 122 of 122 snapshots
   - bytes 20-21 equal the listed DID `4028` in 113 of 122 snapshots, over 26 different values
+- `1A01:EE93` bytes 1-2: 12 V supply, mV
+  - Within 0.15 V of the module's Confirmed supply reading in 122 snapshots on 16 days, 12.1 to 15.2 V.
+  - Rest of the reply: byte 0 read `03`, meaning not known.
+- `1A01:EE94` bytes 1-2: 12 V supply, mV
+  - Within 0.15 V of the module's Confirmed supply reading in 122 snapshots on 16 days, 12.1 to 15.2 V.
+  - Rest of the reply: byte 0 read `04`, byte 4 mostly `00`, meaning not known.
+- `1A01:EE95` bytes 1-2: 12 V supply, mV
+  - Within 0.15 V of the module's Confirmed supply reading in 122 snapshots on 16 days, 12.1 to 15.2 V.
+  - Rest of the reply: byte 0 read `03`, meaning not known.
 
 #### 1A11 Climate (CCM)
 - `1A11:D924` bytes 0-3: recirculation (front air) flap movement count
@@ -567,6 +588,10 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - In the other two they held the odometer of the last stop, with the car switched on again there.
 - `1201:D93F`: 0 in all 77 snapshots, 12 of them with the car on and out of P; 6, 7 and 8 on the drive of 2026-12-31, the same as the minutes switched on.
 - `1201:D909`: 01 in the same 77 snapshots, 02 on the drive of 2026-12-31.
+
+#### 1314 Dash camera recorder (DVR 12V)
+- `1314:D960`: a log of ten times on the car's clock
+  - 420 times read in 42 snapshots, none later than the clock. What the events are is not known.
 
 #### 1316, 1317 Perhaps cabin occupant detection (?)
 - What the pair is: perhaps in-cabin radars that detect people left in the car
