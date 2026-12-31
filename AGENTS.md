@@ -124,6 +124,7 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   second day", short dates, a grade or hazard change without its discovery log bullet, a stale grade in `docs/`, an answered item left under Open questions, the layout of the unreleased
   entry, a lead or a `NEXT.md` ask left behind, the Pages workflow's pins). When a new rule can be checked by a script, add it there with a
   failing and a passing case in `tool/tests/test_rules_check.py` in the same commit; keep as prose only what needs judgement.
+- Names (owner 2026-12-31): what belongs to a front seat (front doors with their windows and mirrors, seats, belts, vents, climate flaps) is named driver or passenger; everything else (rear doors and seats, wheels, lamps, parking sensors) left or right. The first group is not named by side: the sides differ between right- and left-hand-drive cars.
 - One coherent change at a time.
 - Never commit `local/`, `runs/`, `captures/`, `external/` or `NEXT.md`, the VIN, or the name of any
   third-party diagnostic tool.

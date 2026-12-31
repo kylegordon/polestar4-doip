@@ -153,6 +153,6 @@ D §0-§11 and Sessions A/B/C are in [did-sessions.md](did-sessions.md); drafts 
 | T31 | `EE13` -> `1650` discharge counter | ruled-out | closed (D3: the charge pilot, `pilot_duty`) | [T31](did-ledger.md) |
 | T32 | `EE13` -> `1656` discharge counter | ruled-out | closed (D3: the charge pilot) | [T32](did-ledger.md) |
 | T33 | `EE13` -> `1601` discharge counter | ruled-out | closed | [T33](did-ledger.md) |
-| T34 | `FE0D` -> `1A13` left mirror fold current | integrated | done (`mirror_fold_current_left`, C, from the 2026-11-12 watch) | [T34](did-ledger.md) |
+| T34 | `FE0D` -> `1A13` passenger mirror fold current | integrated | done (`mirror_fold_current_left`, C, from the 2026-11-12 watch) | [T34](did-ledger.md) |
 | T35 | `DD0A` power mode -> all 40 modules | integrated | done (widening; `1691` added 2026-12-07) | [T35](did-ledger.md) |
 | T36 | `DD01` odometer -> all 40 modules | integrated | done with three exclusions (`1213`, `1615`, `1635`; `1691` added) | [T36](did-ledger.md) |

@@ -281,8 +281,8 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 - `1A11:D949`: 12 V supply at the module
   - Against the module's other supply reading: 0 to 0.1 V above it in 84 snapshots on 17 days.
 
-#### 1A12 Right front door (DDM)
-- `1A12:D938` bytes 3-4: right front window: end position of the newest logged run
+#### 1A12 Driver door (DDM)
+- `1A12:D938` bytes 3-4: driver window: end position of the newest logged run
   - All 7 changes came with a change of the front window status, in 2 logs on 2026-11-10 and 2026-11-14 (0.4 expected)
   - One stored run goes from 1000 to 5873, and the next newer one from 5891 back to 1000
   - Short openings end at 1277 to 1285, and the next newer run starts at 1303 to 1311 and ends at 1000
@@ -331,7 +331,7 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 
 #### 1A30 Interior lighting (ILCM)
 - `1A30:D111`: 12 V supply at the module, 0.1 V steps
-  - Against the right front door's supply reading: r 0.997, within 0.17 V in 34 snapshots.
+  - Against the driver door's supply reading: r 0.997, within 0.17 V in 34 snapshots.
   - Against the tailgate's in one log: 200 pairs from 12.5 to 14.4 V, median 0.07 V below it.
 
 #### 1BB3 Left headlamp (HCML)
@@ -437,7 +437,7 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 
 #### 1A11 Climate (CCM)
 - `1A11:D94F`: answers only in the extended diagnostic session
-  - 1 byte reading 00, in one read. The right front door answers the same code in the default session.
+  - 1 byte reading 00, in one read. The driver door answers the same code in the default session.
 
 **Corrections**
 

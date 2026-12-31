@@ -36,8 +36,8 @@
 - {addr: "1701", label: BSCM, role: "brake system (F80A reads BSCM-BrakeSystem, 2026-11-12): the brake master cylinder, its motor and its electronics in one unit, from a used part with this module's delivery part number", status: confirmed}
 - {addr: "1A01", label: CEM, role: central electronics / body, status: confirmed}
 - {addr: "1A11", label: CCM, role: climate, status: confirmed}
-- {addr: "1A12", label: DDM, role: right front door, status: confirmed}
-- {addr: "1A13", label: PDM, role: left front door, status: confirmed}
+- {addr: "1A12", label: DDM, role: driver door, status: confirmed}
+- {addr: "1A13", label: PDM, role: passenger door, status: confirmed}
 - {addr: "1A15", label: POT, role: tailgate, status: confirmed}
 - {addr: "1A21", label: RLDM, role: left rear door, status: confirmed}
 - {addr: "1A22", label: RRDM, role: right rear door, status: confirmed}
