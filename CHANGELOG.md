@@ -3,6 +3,10 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-31 - 1672: steering list and clock copy identified
+
+- `DISCOVERIES.md`, `docs/findings.md`: `1672`: `EDF0` all 17 bytes a list of `3019`, `301A`, `301B`, `301C` and `301D`, each followed by its value; bytes 2-3 are the steering wheel angle from `3019`; `D005` bytes 0-3 a copy of the clock in `DD00`; 1 lead.
+
 ## 2026-12-31 - Key card reads, and older data looked at again
 
 - `catalogue/signals.yaml`, `docs/findings.md`, `DISCOVERIES.md`: `key_card_result_d964` (`1023:D964` byte 0, P). `1650:EE50` counted over all charge ends to 2026-12-30. The mirror defrost copies on `1A01` stay Provisional. `1A01:440B` is no reading, so its lead is withdrawn.

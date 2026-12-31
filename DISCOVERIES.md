@@ -102,6 +102,16 @@ Two drives give six new Provisional speed readings: four wheel speeds on the bra
 - `1637:EEC4`: 12 V supply at the module
   - Against the module's other supply reading: 0.25 to 0.5 V above it in 52 snapshots on 13 days.
 
+#### 1672 Steering angle (SAS)
+- `1672:D005` bytes 0-3: a copy of the clock in `DD00`
+  - Within 20 counts (2 s) of the clock in 57 of 57 snapshots, with 57 different values
+  - Typically about 3 counts (0.3 s) behind the clock, with a slope of 1
+  - Rest of the reply: bytes 4-7 look like an earlier reading of the same clock; bytes 8-22 are not decoded
+- `1672:EDF0` all 17 bytes: a list of `3019`, `301A`, `301B`, `301C` and `301D`, each followed by its value; bytes 2-3 are the steering wheel angle from `3019`
+  - The five DID numbers sit at fixed places in every reply shown
+  - Bytes 2-3 equal the steering wheel angle in 53 of 60 snapshots, and the largest error of the fit is about 1 count
+  - In 3 logs with 278 pairs, r in each log is 0.997 or more with a slope of 1.001, and falls to 0.18 when shifted 60 s
+
 #### 1675 Second brake unit (?)
 - `1675:FD02`: 12 V supply at the module
   - Against the module's other supply reading: five readings, within 0.2 V in 41 snapshots on 12 days.
