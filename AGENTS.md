@@ -93,7 +93,7 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   the DID across `docs/`, `DISCOVERIES.md` and `catalogue/` before committing.
   The site build fails when a Leads bullet's subject (after any `**Leads**:` label, before the first `: ` outside brackets in
   its first sentence) opens with a catalogued signal id, alone or first in brackets, as in `` `E3B7` (`some_id`, C): ``; a
-  bullet with no such colon, a later mention, or naming only the DID is not caught, so keep that form.
+  bullet with no such colon, a later mention, or naming only a DID whose signals cover part of its reply is not caught, so keep that form.
 - DISCOVERIES.md is the project's purpose: any commit that adds or changes what we know about the car
   (catalogue signals or confidence, hazards, findings, corrections) adds or updates the matching
   DISCOVERIES.md entry in the same commit. One entry per session or release; update today's entry

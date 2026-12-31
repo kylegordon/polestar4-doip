@@ -1143,7 +1143,7 @@ r.hidden=!ok;if(ok)n++;});out.textContent=n+" of "+rows.length+" signals shown";
         ids = {str(s["id"]) for s in self.signals}
         whole: dict[tuple[str, str], list[str]] = {}
         for s in self.signals:
-            if "offset" not in s and "bits" not in s:
+            if not {"offset", "len", "bits"} & set(s):
                 for addr in s["module"].split(","):
                     whole.setdefault((addr.strip().upper(), str(s["did"]).upper()), []).append(str(s["id"]))
         skip_deeper = None

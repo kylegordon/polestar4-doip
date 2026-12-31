@@ -461,10 +461,10 @@ What has been learned about one car, module by module, including leads that are 
 - **Awake time**: `awake_seconds_sas` (`301F`, P) counts the seconds the module has been awake, in total: one a second in all five watch logs, less than the time passed between snapshots with a sleep between them.
 - **List of steering readings**: `EDF0` all 17 bytes is a list of `3019`, `301A`, `301B`, `301C` and `301D`, each followed by its value; bytes 2-3 are the steering wheel angle from `3019` (P).
 - **Clock copy**: `D005` bytes 0-3 is a copy of the clock in `DD00` (P).
+- **12 V supply**: `D112` (`srs_supply_v`, x 0.08 V, P) is the module supply voltage, as on `1C01`.
 - **Leads**:
   - `2017`: Three states seen: `02`, `06` and `09`. It was `02` in all 25 snapshots in power modes `01` and `02`, and `06` in the only one in power mode `0d`. It also moved with a 12 V supply reading in 3 logs, but r was still 0.50 after a 60 s shift, so the meaning is not known.
   - `301A` moves while steering (meaning not established).
-  - `D112` is module supply voltage (x 0.08 V), as on `1C01`.
 - **Extended diagnostic session** (2026-12-29, parked): all of 0000-FFFF read there; 41 DIDs answer, none only there. Fault codes unchanged.
 
 ## 1675 Second brake unit

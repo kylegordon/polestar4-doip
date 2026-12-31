@@ -1235,6 +1235,7 @@ def test_signals_from_another_car_are_labelled(site):
     ("  - `1601:EE13` (the outside voltage): rises with the pack.", True),
     ("  - `EE13` bytes 4-5: rise with the pack.", False),                             # other bytes may be a lead
     ("  - `EE13` against the pack: 2 V apart.", False),
+    ("  - `1BB3:4368`: the other bytes move.", False),                                 # its signal has a length but no offset
     ("  - `D39F`: moves with the pack.", False),                                     # its signal covers only two bytes
 ])
 def test_a_catalogued_signal_left_under_leads_fails_the_build(tmp_path, bullet, fails):
