@@ -1,0 +1,13 @@
+# Which reading follows a foot under the rear bumper with no key near, then the tailgate button as the control (watch 1A15:40F8,40FA,40FB,44FD,D09A,D0B5,D134,D902,D903,D905,D906,D907,D908,D90A,DD0C,E103
+# 1023:D976 1A12:4054). Parked, tailgate shut, car unlocked remotely, driver's door left open: it keeps the car from locking again and lets the voice out. Run it with --on-driver keep.
+Leave the driver's door open and stand behind the car. | wait 20
+repeat 2
+Kick once, slowly, under the rear bumper, then step back. The tailgate should stay shut. | pause 1 | hold 30
+end
+repeat 2
+Hold your foot still under the rear bumper. | pause 1 | hold 6 | release | gap 20
+end
+repeat 2
+Press the tailgate button once. The tailgate should move. | pause 1 | hold 40 | expect 1A15:D906=010c*,1A15:D906=0100000d34 | settle 10
+end
+All steps are done. Check that the tailgate is shut, then shut the driver's door. | wait 1

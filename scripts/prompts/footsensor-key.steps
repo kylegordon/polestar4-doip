@@ -1,0 +1,7 @@
+# The same with the key in the pocket: kicks that open and shut the tailgate (watch as in footsensor.steps). Parked, tailgate shut, a door or window open to hear the voice.
+# A kick opens or shuts, whichever is next, so a missed one does not put the later steps out. Run it with --on-driver keep.
+Stand behind the car with the key in your pocket. | wait 15
+repeat 4
+Kick once, slowly, under the rear bumper, then step back. The tailgate should move. | pause 1 | hold 40 | expect 1A15:D906=010c*,1A15:D906=0100000d34 | settle 10
+end
+All steps are done. Check that the tailgate is shut, then lock the car. | wait 1
