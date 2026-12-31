@@ -1762,3 +1762,6 @@
 # P: no marked lock has been read, and 00 -> 01 has one pass.
 - {id: after_lock_state, module: "1316", did: "D901", name: "State after locking", values: {"00": "at rest (locked, or not used since)", "01": "car on, or on since it was last locked", "03": "the first half minute or so after locking"}, confidence: P,
    examples: [{raw: "03", value: "the first half minute or so after locking"}, {raw: "00", value: "at rest (locked, or not used since)"}]}
+# 1701 D948: Follows brake pressure pair 1, word a, inside single logs: middle r 0.985 over 22 logs and 5186 pairs, and -0.05 when shifted by 60 s. The worst log is only 0.441. The unit is not known, and the data does not separate measured pressure from requested braking. A confirmed grade needs a recording beside a brake pressure with a known unit.
+- {id: "brake_pressure_raw_d948_1701", module: "1701", did: "D948", name: "Brake pressure or brake request? (raw, 10000 at rest)", type: "u", scale: 1, add: -10000, confidence: P,
+   examples: [{raw: "2710", value: 0}]}

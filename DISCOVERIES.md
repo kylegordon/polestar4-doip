@@ -124,6 +124,11 @@ Two drives give six new Provisional speed readings: four wheel speeds on the bra
 - `1701:D941`, `D942`, `D943`, `D944`: four wheel speeds
   - 614 to 620 readings each, 0 to 69 km/h: r 0.9990 to 0.9997 and slope 0.997 to 1.001 against the mean of the four confirmed wheel speeds.
   - Which wheel each one is, is not settled: 121 readings in turns did not separate them.
+- `1701:D948`: brake pressure or brake request? (raw, 10000 at rest)
+  - Lowest and most common value is 10000; highest seen is 19100
+  - Rises and falls with brake pressure pair 1, word a: r 0.931 over 6557 passes on 13 days, the same way in 35 of 35 logs
+  - The match goes away when one side is shifted by 60 s (r -0.05)
+  - In 49 snapshots it also follows the brake pressure read on another module (r 0.954)
 
 #### 1A11 Climate (CCM)
 - `1A11:D949`: 12 V supply at the module

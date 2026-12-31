@@ -3,6 +3,10 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-31 - 1701: brake value found, four leads
+
+- `catalogue/signals.yaml`, `DISCOVERIES.md`, `docs/findings.md`: `1701`: `D948` Brake pressure or brake request? (raw, 10000 at rest); 2 leads.
+
 ## 2026-12-31 - Gear stalk 1633: five readings, no new meanings
 
 - `docs/findings.md`: `1633`: 2 leads.
