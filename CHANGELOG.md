@@ -3,6 +3,11 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-31 - GitHub runs the tests in four processes
+
+- Both workflows run the suite with `pytest-xdist` (`-n 4`); most of its time is waiting on the simulated gateway.
+- `tool/tests/conftest.py`: a run in which any collected test did not finish fails, because `pytest-xdist` can report success then.
+
 ## 2026-12-31 - Scans keep clear of what the extended session found
 
 - `./p4 scan` skips DIDs that `./p4 xscan` recorded as suspect until a later scan has an answer for them, and a late refusal is no longer taken as the next DID's answer.

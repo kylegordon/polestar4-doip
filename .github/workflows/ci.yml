@@ -30,6 +30,7 @@ jobs:
       - name: Container image builds
         run: docker build -t p4doip:ci tool
       - name: Offline tests (simulated gateway)
-        run: pytest -p no:cacheprovider --cov=tool/p4doip --cov-report=term-missing --cov-fail-under=87 tool/tests
+        # Four workers: most of the suite's time is waiting on the simulated gateway. With 12 or more, timing tests fail.
+        run: pytest -p no:cacheprovider -n 4 --dist worksteal --cov=tool/p4doip --cov-report=term-missing --cov-fail-under=87 tool/tests
       - name: Public site builds and passes its output scan
         run: python -m p4doip.site build --out "$RUNNER_TEMP/_site"

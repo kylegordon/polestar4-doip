@@ -33,7 +33,8 @@ jobs:
       - name: Install (pinned)
         run: pip install -r tool/requirements.txt
       - name: Tests
-        run: pytest -p no:cacheprovider tool/tests
+        # Four workers: most of the suite's time is waiting on the simulated gateway. With 12 or more, timing tests fail.
+        run: pytest -p no:cacheprovider -n 4 --dist worksteal tool/tests
       - name: Build from the committed tree only
         shell: bash  # -eo pipefail: a failed git archive cannot hide behind tar
         run: |

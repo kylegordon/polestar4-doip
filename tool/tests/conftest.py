@@ -69,3 +69,22 @@ def privacy_key_state():
     privacy._keys.clear()
     privacy._warned.clear()
     assert os.path.exists(real) == before, "a test created %s" % real
+
+
+# -- every collected test has to finish ------------------------------------------
+_finished: set[str] = set()
+
+
+def pytest_runtest_logreport(report):
+    if report.when == "teardown":
+        _finished.add(report.nodeid)
+
+
+def pytest_sessionfinish(session, exitstatus):
+    """pytest-xdist can exit 0 with tests not run (workers that die while collecting, an internal error in a worker), and the
+    Pages workflow deploys on exit 0. Workers are left out: only the main process sees every report."""
+    if hasattr(session.config, "workerinput") or session.config.option.collectonly:
+        return
+    if exitstatus == 0 and len(_finished) != session.testscollected:
+        print("\nFAILED: %d of %d collected tests finished" % (len(_finished), session.testscollected))
+        session.exitstatus = pytest.ExitCode.TESTS_FAILED

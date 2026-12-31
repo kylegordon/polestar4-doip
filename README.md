@@ -198,6 +198,7 @@ The Now page (`/now.html`) shows what the unattended recorder is doing. Where `l
 ```sh
 python3 -m pip install -r tool/requirements-dev.txt
 pytest tool/tests                 # offline, simulated gateway (pyproject sets PYTHONPATH)
+pytest -n 4 --dist worksteal tool/tests   # the same in four processes, as GitHub runs it
 ruff check tool/p4doip web scripts
 mypy tool/p4doip
 shellcheck p4 scripts/*.sh web/start.sh
