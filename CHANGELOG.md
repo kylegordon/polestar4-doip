@@ -3,6 +3,10 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-31 - Key card reads, and older data looked at again
+
+- `catalogue/signals.yaml`, `docs/findings.md`, `DISCOVERIES.md`: `key_card_result_d964` (`1023:D964` byte 0, P). `1650:EE50` counted over all charge ends to 2026-12-30. The mirror defrost copies on `1A01` stay Provisional. `1A01:440B` is no reading, so its lead is withdrawn.
+
 ## 2026-12-30 - Three readings on the driver monitoring module
 
 - `catalogue/signals.yaml`, `docs/findings.md`, `DISCOVERIES.md`: `1012` 12 V supply (`D963`), module temperature (`D966`) and car on (`DA13`), all Provisional.

@@ -200,7 +200,7 @@
 - {id: speed_e47c, module: "1601", did: "E47C", name: "Vehicle speed, another copy", type: u, scale: 0.00390625, unit: " km/h", confidence: P,
    examples: [{raw: "7336", value: 115.2109375}, {raw: "0000", value: 0}]}
 # EF10 and EF11: whole m/s, 0.276 per km/h over 194 and 214 reads on 33 logs and 5 days. The four EF11 bytes are equal in 212 of 257 reads and never more than 1 apart.
-- {id: speed_ef10, module: "1601", did: "EF10", name: "Vehicle speed, whole m/s", type: u, unit: " m/s", confidence: P,
+- {id: speed_ef10, module: "1601", did: "EF10", name: "Vehicle speed, whole m/s, rounded down", type: u, unit: " m/s", confidence: P,
    examples: [{raw: "1c", value: 28}, {raw: "00", value: 0}]}
 - {id: speeds_ef11, module: "1601", did: "EF11", name: "Four speeds, whole m/s (possibly one per wheel)", repeat: {count: 4, len: 1, type: u, unit: " m/s"}, confidence: P,
    examples: [{raw: "1e1e1e1e", value: [30, 30, 30, 30]}]}
@@ -618,10 +618,11 @@
    examples: [{raw: "80", value: "on"}, {raw: "00", value: "off"}]}
 - {id: mirror_defrost_421a, module: "1A01", did: "421A", name: Mirror defrost on (second copy), values: {"00": "off", "80": "on"}, confidence: C,
    examples: [{raw: "80", value: "on"}, {raw: "00", value: "off"}]}
-# Same 3 ons / 2 offs, but on 2026-11-22 13:16 (4.2.11, remote climate on) read 80 with the door mirror heaters off: P.
+# Same 3 ons / 2 offs, but on 2026-11-22 13:16 and 2026-12-23 00:32 (remote climate on, parked, locked) read 80 with the door mirror heaters off;
+# four other snapshots with remote climate on read 00, and 136 of 138 snapshots are clear. What else sets it is not found: P.
 - {id: mirror_defrost_421e, module: "1A01", did: "421E", name: Set with mirror defrost, values: {"00": "off", "80": "on"}, confidence: P,
    examples: [{raw: "80", value: "on"}, {raw: "00", value: "off"}]}
-# 4443/4446 bit 40: same 3 ons / 2 offs and the same 2026-11-22 reading as 421E (4446 also read 4e in the 2026-11-10 scan);
+# 4443/4446 bit 40: same 3 ons / 2 offs and equal to 421E in all 138 snapshots (4446 also read 4e on a charge on 2026-11-10, 421E not read);
 # the other bits are the door lead in docs/findings.md.
 - {id: mirror_defrost_4443, module: "1A01", did: "4443", name: Set with mirror defrost, bits: {"40": mirror defrost}, confidence: P,
    examples: [{raw: "40", value: [mirror defrost]}, {raw: "00", value: []}]}
@@ -940,9 +941,10 @@
    examples: [{raw: "02", value: "charging from AC"}]}
 # EE50 C (2026-12-21 walltest2, watch-walltest2.log, wallbox stopped and started from Home Assistant): a 3-byte number that rose by one 1 s
 # after each of three marked stops and 8 s after each of three marked starts (00038b to 000391), and at nothing else in 39 minutes. In all
-# watches that read it across (charge state EE31, 2026-11-21 to 2026-12-21) it rose at all 6 starts and 14 of 18 ends. Not at four ends:
-# EE31 03 -> 01 on 2026-11-21 05:26 and 2026-12-19 22:00, 03 -> 00 on 2026-12-11 18:25 and 2026-12-20 12:47; no other 1650 value read at the
-# ends separates them. It also rose by six across the first 2026-12-21 walltest (three stops, two marked starts, one restart by the wallbox).
+# watches that read it across (charge state EE31, 2026-11-21 to 2026-12-30) it rose at all 6 starts read up to 2026-12-21 and at 16 of 24 ends. Not at
+# eight ends: cable left in on 2026-11-21, 2026-11-22, 2026-12-19, 2026-12-21 22:00, 2026-12-26 and 2026-12-28 (2026-11-22 and 2026-12-26 known only
+# from the count across a gap), cable taken out on 2026-12-11 and 2026-12-20. How long the log ran after the end does not explain them.
+# It also rose by six across the first 2026-12-21 walltest (three stops, two marked starts, one restart by the wallbox).
 - {id: ac_charge_start_stop_count, module: "1650", did: "EE50", name: "Count of AC charge starts and ends (+1 at each start seen and at most ends)", type: u, confidence: C,
    examples: [{raw: "000389", value: 905}]}
 # EE73 C (2026-12-21 walltest2): set in the same second as EE72 and EE74 at a charge end. Three marked stops after charges of 119.7, 13.8 and
@@ -1736,6 +1738,11 @@
 # Raw, as the catalogue has no form for part of a byte.
 - {id: speed_d960, module: "1023", did: "D960", offset: 1, len: 3, name: "Vehicle speed, key system copy (last 20 bits, 9/20480 km/h per count; the first 4 bits are the lock state)", encoding: raw, confidence: P,
    examples: [{raw: "aab2d7c0", value: "b2d7c0"}]}
+# D964 byte 0 at the card reader on the B pillar: 00 -> 04 on 2026-12-07 18:46:32 and 03 -> 04 on 2026-12-27 20:29:57, the first card unlock of each card test; 03, 05, 03
+# at the card held wrongly just before the second (20:29:47 to 20:29:56). No other value than 00 in 40 of 41 snapshots and in every watch of
+# other days. Not at a card lock, a walk-away lock or app locks. The return to 00 fell between logs: P. Byte 1 (00, 01, 02, 04, 05) not decoded.
+- {id: key_card_result_d964, module: "1023", did: "D964", offset: 0, len: 1, name: "Last key card read at the door", values: {"00": none, "03": not accepted, "04": accepted, "05": not accepted (second kind)}, confidence: P,
+   examples: [{raw: "000100", value: none}, {raw: "040100", value: accepted}]}
 # DA2B: 1,132 changes beside 1631 D003 in seven logs on 2026-12-28, 0 to 117 km/h: r 0.9996, slope 1.028 with 1.2 added; median 1.0 km/h above it below 20 km/h, 2.0 at 20 to 40, 2.7 at 40 to 60,
 # 3.2 at 60 to 80, 3.7 at 80 to 100, 3.8 above. 24 rises and 28 falls of 5 km/h or more. 0 in 74 parked snapshots. Not compared with the display: P.
 - {id: speed_da2b, module: "1201", did: "DA2B", name: "Vehicle speed, infotainment copy (whole km/h, 1 to 4 above the wheel-based speed)", type: u, unit: " km/h", confidence: P,

@@ -65,6 +65,11 @@ Two drives give six new Provisional speed readings: four wheel speeds on the bra
   - 411 readings from 20 to 117 km/h against the confirmed vehicle speed: r 1.0000, median difference 0.01 km/h, largest 1.14.
   - Followed two rises and three falls of 5 km/h or more. 0 in 38 parked snapshots.
   - Rest of the reply: the high half of byte 1 is the lock state (Confirmed); byte 0 not decoded.
+- `1023:D964` byte 0: last key card read at the door, 04 accepted, 03 or 05 not accepted
+  - 00 to 04 at the card unlock of 2026-12-07 and 03 to 04 at the card unlock of 2026-12-27; it stays at 04.
+  - 03, 05 and 03 in the 10 s before the second one, while the card was held wrongly.
+  - 00 in 40 of 41 snapshots and in every watch of other days. No change at a card lock, an app lock or a walk-away lock. Its return to 00 was not read.
+  - Rest of the reply: byte 1 not decoded; byte 2 always 00.
 
 #### 1201 Infotainment (IHU)
 - `1201:DA2B`: vehicle speed, whole km/h
@@ -164,6 +169,12 @@ Two drives give six new Provisional speed readings: four wheel speeds on the bra
   - About 232 with a 32 A cable and 1530 on a DC plug; the standard resistances are 220 and 1500 ohm.
   - No cable of another rating has been read.
 
+#### 1A01 Central electronics (CEM)
+- `1A01:421E`, `1A01:4443` bit `0x40`, `1A01:4446` bit `0x40`: set with mirror defrost
+  - The three agree in all 138 snapshots.
+  - Set with the mirror heaters off in two snapshots with remote climate on, parked and locked (2026-11-22 and 2026-12-23), and clear in four others with remote climate on. The third also read set on a charge on 2026-11-10.
+  - Rest of the reply of the last two: door bits, see the leads.
+
 **Tyre pressure sensors, by radio**
 
 - Radio message byte 6: moving or stopped (Provisional)
@@ -236,11 +247,23 @@ Two drives give six new Provisional speed readings: four wheel speeds on the bra
 - The wiper button is on the lighting stalk, not the gear stalk as the notes implied.
   - Single wipe and washer presses changed nothing on the gear stalk module. The wiper setting and washer request are on the central electronic module.
 
+#### 1650 Charger and charge inlet (CDD)
+- `1650:EE50`: count of AC charge starts and ends
+  - Over all watches to 2026-12-30 it rose at 16 of 24 charge ends (14 of 18 before). It did not at eight: six with the cable left in, two with the cable taken out.
+
 #### 1A01 Central electronics (CEM)
 - `1A01:4123` is not the odometer when last parked
   - It answers with bytes left over from other replies: in 65 values from watches the first two bytes were the reply just before it in 60, and the rest was the last long reply in 54.
+- `1A01:440B` is not a copy of the minutes in power mode 0d
+  - All of it is left over from earlier replies: 9,638 of 9,638 bytes in 122 snapshots and 2,185 of 2,185 bytes with an earlier reply to compare in 32 watch values. The same comparison fails on all 130 values of the odometer lead in that module.
 
 **Leads**
+
+#### 1023 Key system control module (BNCM)
+- `1023:D953`: perhaps a log of accepted key cards
+  - Ten time-stamped entries. A new one at each of three card unlocks; none at card, app or walk-away locks or at failed card reads.
+  - It also has entries at times with no card use on record, some just before a drive.
+- `1023:D962` bytes 0-1: 0000 to 0101 at the first card unlock of 2026-12-07 and of 2026-12-27, in no other reading
 
 #### 1316, 1317 Perhaps cabin occupant detection (?)
 - What the pair is: perhaps in-cabin radars that detect people left in the car
