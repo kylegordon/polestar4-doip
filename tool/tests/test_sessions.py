@@ -619,6 +619,8 @@ def test_xscan_of_the_gateway_marks_reads_for_their_own_test_when_nothing_else_a
     monkeypatch.setattr(sim, "_handle", real)
     sim.session.clear()
     sim.seen.clear()
+    p4("xscan", "1001", "--ranges", "D902", "--rescan", "--timeout", "0.05")
+    assert "22d902" not in [uds.hex() for _, uds in sim.seen]  # still waiting for its own test
     p4("scan", "1001", "--ranges", "D902", "--paced", "0", "--rescan")  # its own test: refused, so answered
     p4("xscan", "1001", "--ranges", "D902", "--rescan", "--timeout", "0.05")
     assert [uds.hex() for _, uds in sim.seen].count("22d902") == (2 if alone else 1)  # only a cleared "alone" is read again

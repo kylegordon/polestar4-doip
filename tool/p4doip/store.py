@@ -94,6 +94,7 @@ def scan_path(target: int, date: str | None = None) -> str:
 # 2026-12-15 except 1301:EE13 was the car or the link, and marking known-OK DIDs would empty the drive watches).
 # A suspect with "test": "alone" (TEST_ALONE) comes from a scan of the gateway itself that went quiet: with nothing else
 # to ask, a read that silenced it looks the same as the car going to sleep or the link failing (owner 2026-12-31).
+# With "paced" as well, it comes from that test itself: it does replace an earlier answer, and a second one is a hazard.
 RANK = {"hazard": 3, "ok": 2, "nrc": 1, "nack": 1, "timeout": 0, "suspect": 0}
 
 
@@ -166,7 +167,7 @@ def went_quiet_alone(target: int, did: int) -> bool:
             if rec.get("did") == "%04X" % did:
                 if rec["status"] == "suspect" and rec.get("test") == "alone":
                     quiet = quiet or bool(rec.get("paced"))
-                elif rec["status"] in ("ok", "nrc"):
+                elif rec["status"] in ("ok", "nrc", "hazard"):  # a hazard is only read again once the owner cleared it
                     quiet = False
     return quiet
 
@@ -246,7 +247,8 @@ def load_scans(target: int, day: str | None = None, cache: bool = True) -> dict[
             if did in out and out[did]["status"] == "suspect":
                 out[did] = rec  # any later record settles a suspect
             elif did in out and rec["status"] == "suspect":
-                if out[did]["status"] not in ("ok", "hazard") and not (out[did]["status"] == "nrc" and not retryable(out[did])):
+                # "paced": the gateway went quiet in this DID's own test, which an earlier answer does not outweigh
+                if rec.get("paced") and out[did]["status"] != "hazard" or out[did]["status"] not in ("ok", "hazard") and not (out[did]["status"] == "nrc" and not retryable(out[did])):
                     out[did] = rec
             elif did not in out or RANK.get(rec["status"], 0) >= RANK.get(out[did]["status"], 0):  # unknown status: as a timeout
                 out[did] = rec

@@ -1266,6 +1266,7 @@ def cmd_xscan(args):
             enter()
     finally:
         if marked:
+            ignore_stops()  # a stop here must not keep the module in the session
             print("%04X is the gateway: its silence may also be the car asleep or the connection. Test the suspects one at a time with the "
                   "car kept awake: %s" % (target, store.alone_command(target, marked)), file=sys.stderr, flush=True)
         try:
@@ -1511,12 +1512,13 @@ def paced_scan(args, target: int, link: "Link", todo: list[int], path: str, pace
         except (ConnectionLost, ActivationRefused, OSError):
             return False
 
-    def hazard(did: int, why: str, wait: bool = True):
+    def hazard(did: int, why: str, wait: bool = True, quiet: bool = True):
         rec = {"t": store.stamp(), "tgt": "%04X" % target, "did": "%04X" % did}
         advice = "add it to catalogue/hazards.yaml"
-        if target == gateway and not store.went_quiet_alone(target, did):
+        if target == gateway and quiet and not store.went_quiet_alone(target, did):
             # The car falling asleep or the link failing during this one read looks the same: a hazard takes two tests.
-            store.append_jsonl(path, {**rec, "status": "suspect", **store.TEST_ALONE, "paced": True})
+            store.append_jsonl(path, {**rec, "status": "suspect", **store.TEST_ALONE, "paced": True,
+                                      "why": why + "; it may also be the car asleep or the connection"})
             print("%s %04X %04X SUSPECT: %s; it may also be the car asleep or the connection" % (store.now(), target, did, why), flush=True)
             advice = "test it once more with the car awake (%s): if the gateway goes quiet again it is recorded as a hazard" \
                      % store.alone_command(target, ["%04X" % did])
@@ -1590,7 +1592,7 @@ def paced_scan(args, target: int, link: "Link", todo: list[int], path: str, pace
                 except KeyboardInterrupt:
                     stop_suspect(did, why)
         if problem is not None or r is None:
-            hazard(did, problem or "no answer to the read", wait=not interrupted)
+            hazard(did, problem or "no answer to the read", wait=not interrupted, quiet=r is None)  # a NACK is an answer
             raise AssertionError("hazard() always exits")
         if not module_ok:
             hazard(did, "no TesterPresent answer from %04X after the read" % target, wait=not interrupted)

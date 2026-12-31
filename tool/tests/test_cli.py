@@ -282,17 +282,57 @@ def test_another_module_that_drops_every_try_of_a_read_is_handled_as_before(p4, 
     assert not [r for r in scan_records(root, "1601") if r["status"] == "suspect"]
 
 
-def test_the_gateway_has_to_go_quiet_twice_in_its_own_test_before_a_read_is_a_hazard(p4, root, sim):
-    sim.set(0x1001, 0xD900, "01")
+@pytest.mark.parametrize("answered_before", [False, True])
+def test_the_gateway_has_to_go_quiet_twice_in_its_own_test_before_a_read_is_a_hazard(p4, root, sim, answered_before):
+    if answered_before:
+        sim.set(0x1001, 0xD901, "01")
+        p4("scan", "1001", "--ranges", "D901", "--timeout", "0.05")
     sim.knockout.add((0x1001, 0xD901))
     test = ("scan", "1001", "--ranges", "D901", *PACED, "--rescan", "--recover", "0.2")
     with pytest.raises(SystemExit, match="test it once more"):
         p4(*test)
     assert store.load_scans(0x1001)[0xD901]["status"] == "suspect"
     sim.silent.clear()
+    sim.seen.clear()
+    p4("scan", "1001", "--ranges", "D901", "--rescan", "--timeout", "0.05")
+    assert "22d901" not in reads_seen(sim) and 0xD901 not in store.known_ok(0x1001)
     with pytest.raises(SystemExit, match="hazards.yaml"):
         p4(*test)
     assert store.load_scans(0x1001)[0xD901]["status"] == "hazard"
+
+
+def test_the_scan_that_marked_a_gateway_read_does_not_count_as_one_of_its_two_tests(p4, root, sim):
+    sim.set(0x1001, 0xD900, "01")
+    sim.knockout.add((0x1001, 0xD901))
+    test = ("scan", "1001", "--ranges", "D901", *PACED, "--rescan", "--recover", "0.2")
+    with pytest.raises(SystemExit):
+        p4("scan", "1001", "--ranges", "D900-D901", "--timeout", "0.05")
+    assert store.load_scans(0x1001)[0xD901]["test"] == "alone"
+    sim.silent.clear()
+    with pytest.raises(SystemExit, match="test it once more"):
+        p4(*test)
+    sim.silent.clear()
+    sim.knockout.clear()
+    p4(*test)  # answered (refused): the count starts again
+    sim.knockout.add((0x1001, 0xD901))
+    with pytest.raises(SystemExit, match="test it once more"):
+        p4(*test)
+    assert "hazard" not in [r["status"] for r in scan_records(root, "1001")]
+
+
+def test_a_read_the_gateway_itself_refuses_is_a_hazard_at_once(p4, root, sim):
+    sim.nack_dids.add((0x1001, 0xD901))
+    with pytest.raises(SystemExit):
+        p4("scan", "1001", "--ranges", "D901", *PACED, "--recover", "0.2")
+    assert store.load_scans(0x1001)[0xD901]["status"] == "hazard"
+
+
+def test_a_cleared_hazard_of_the_gateway_takes_two_quiet_tests_again(root):
+    recs = [{"t": "2026-12-30T10:00:00+00:00", "status": "suspect", "test": "alone", "paced": True},
+            {"t": "2026-12-30T11:00:00+00:00", "status": "hazard"}]
+    for r in recs:
+        store.append_jsonl(store.scan_path(0x1001), {**r, "tgt": "1001", "did": "D901"})
+        assert store.went_quiet_alone(0x1001, 0xD901) == (r["status"] == "suspect")
 
 
 def test_a_gateway_that_never_answered_in_the_run_marks_nothing(p4, root, sim):
