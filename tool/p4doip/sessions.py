@@ -44,9 +44,10 @@ def load(path: str | None = None) -> dict[int, str]:
     if mtime is not None:
         try:
             with open(path) as f:
-                doc = yaml.safe_load(f) or []
+                doc = yaml.safe_load(f)
         except (OSError, yaml.YAMLError) as e:
             raise ValueError("cannot read %s: %s" % (path, e)) from e
+        doc = [] if doc is None else doc
         if not isinstance(doc, list):
             raise ValueError("%s must be a list of modules" % path)
         for n, raw in enumerate(doc, 1):
@@ -78,5 +79,7 @@ def refusal(target: int) -> str | None:
     if target in BUILTIN_NEVER:
         return "%04X can never be asked for the extended session: %s" % (target, BUILTIN_NEVER[target])
     if target not in load():
+        if not os.path.exists(catalogue_path()):
+            return "%04X is not listed: %s is missing" % (target, catalogue_path())
         return "%04X is not listed in catalogue/sessions.yaml" % target
     return None

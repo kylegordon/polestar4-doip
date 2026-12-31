@@ -92,3 +92,14 @@ def test_suspect_ranking_and_resume(root):
     assert store.done_dids(scans, rescan=True) == {0xE371, 0xE372, 0xE374}
     assert store.done_dids(scans, paced=True) == {0xE370, 0xE374}
     assert store.done_dids(scans, rescan=True, paced=True) == {0xE374}
+
+
+def test_load_scans_reloads_after_an_append_that_leaves_the_mtime(root):
+    """A coarse filesystem clock (the in-car laptop) can give two appends one mtime."""
+    path = store.scan_path(0x1601, "2026-11-12")
+    store.append_jsonl(path, {"tgt": "1601", "did": "E37B", "status": "ok", "data": "03"})
+    at = os.stat(path).st_mtime_ns
+    assert list(store.load_scans(0x1601)) == [0xE37B]
+    store.append_jsonl(path, {"tgt": "1601", "did": "E37A", "status": "ok", "data": "04"})
+    os.utime(path, ns=(at, at))
+    assert sorted(store.load_scans(0x1601)) == [0xE37A, 0xE37B]

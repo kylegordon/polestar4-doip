@@ -3003,3 +3003,11 @@ def test_watch_does_not_show_private_values(p4, sim, root):
     out = p4("watch", "1A01:F114", "--passes", "3", "--name", "t", "--baseline", "0", "--show-first")
     assert "a1b2c3" not in out and "1A01:F114 CHANGE [private] -> [private]" in out and "1A01:F114 [private]" in out
     assert "1A01:F114 CHANGE a1b2c3d4 -> a1b2c3d5" in next(root.glob("runs/*/watch-t.log")).read_text()
+
+
+def test_snapshot_keeps_an_earlier_one_of_the_same_name(p4, root):
+    store.append_jsonl(store.scan_path(0x1601, "2026-11-12"), {"tgt": "1601", "did": "E37B", "status": "ok", "data": "03"})
+    for _ in range(3):
+        p4("snapshot", "same", "1601")
+    names = sorted(p.name for p in root.glob("runs/*/snap-*.json"))
+    assert names == ["snap-same.1.json", "snap-same.2.json", "snap-same.json"]

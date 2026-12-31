@@ -1,6 +1,7 @@
 """catalogue/sessions.yaml, the session-request guard in the client, and ./p4 xscan."""
 import os
 import signal
+import struct
 
 import pytest
 import yaml
@@ -1321,3 +1322,186 @@ def test_xscan_refuses_when_the_module_goes_silent_in_the_snapshot_before(p4, ro
     with pytest.raises(SystemExit, match="refusing: 1212 left three of its known DIDs in a row unanswered"):
         p4("xscan", "1212", "--ranges", "D900-D905", "--timeout", "0.05", "--snapshot-check")
     assert session_requests(sim) == [], "no session request"
+
+
+# -- bookkeeping between scan and xscan (2026-12-31) ---------------------------
+def ext_suspect(root, did, t="2026-11-20T10:00:00+00:00", tgt="1212"):
+    d = root / "runs" / t[:10]
+    d.mkdir(parents=True, exist_ok=True)
+    store.append_jsonl(str(d / ("ext-%s.jsonl" % tgt)), {"t": t, "tgt": tgt, "did": did, "status": "suspect"})
+
+
+def sent(sim, did, tgt=0x1212):
+    return [uds.hex() for t, uds in sim.seen if t == tgt].count("22" + did.lower())
+
+
+@pytest.mark.parametrize("rescan", [(), ("--rescan",)])
+def test_scan_skips_what_xscan_recorded_as_suspect(p4, root, sim, rescan):
+    ext_suspect(root, "D905")
+    p4("scan", "1212", "--ranges", "D900,D905", *rescan)
+    assert sent(sim, "D905") == 0 and sent(sim, "D900") == 1
+    assert "skipping D905" in p4.err and "--paced" in p4.err
+
+
+def test_a_later_paced_scan_settles_an_xscan_suspect(p4, root, sim):
+    ext_suspect(root, "D905")
+    p4("scan", "1212", "--ranges", "D905", "--paced", "0")
+    assert sent(sim, "D905") == 1
+    sim.seen.clear()
+    p4("scan", "1212", "--ranges", "D905", "--rescan")
+    assert sent(sim, "D905") == 1
+
+
+def test_an_older_scan_answer_does_not_settle_an_xscan_suspect(p4, root, sim):
+    p4("scan", "1212", "--ranges", "D905")
+    ext_suspect(root, "D905", t="2099-01-01T00:00:00+00:00")
+    sim.seen.clear()
+    p4("scan", "1212", "--ranges", "D905", "--rescan")
+    assert sent(sim, "D905") == 0
+
+
+def late_refusal(sim, monkeypatch, first, then, tgt=0x1212):
+    """`first` gets no answer in time; its refusal (which names no DID) arrives just ahead of the answer to `then`."""
+    real = sim._handle
+
+    def handle(ptype, p):
+        out = real(ptype, p)
+        uds = p[4:] if ptype == 0x8001 else b""
+        if uds == bytes.fromhex("22" + first):
+            return out[:1]
+        if uds == bytes.fromhex("22" + then) and not getattr(sim, "_late_done", False):
+            sim._late_done = True
+            late = (0, client.frame(0x8001, struct.pack(">HH", tgt, 0x0E80) + b"\x7f\x22\x31"))
+            return out[:1] + [late] + out[1:]
+        return out
+    monkeypatch.setattr(sim, "_handle", handle)
+
+
+def test_scan_does_not_credit_a_late_refusal_to_the_next_did(p4, root, sim, monkeypatch):
+    late_refusal(sim, monkeypatch, "d900", "d905")
+    p4("scan", "1212", "--ranges", "D900,D905", "--timeout", "0.05")
+    assert store.load_scans(0x1212)[0xD905]["status"] == "ok"
+
+
+def test_xscan_does_not_credit_a_late_refusal_to_the_next_did(p4, root, sim, monkeypatch):
+    late_refusal(sim, monkeypatch, "d904", "d905")
+    p4("xscan", "1212", "--ranges", "D904-D905", "--timeout", "0.05")
+    assert {r["did"]: r["status"] for r in ext_records(root) if "did" in r}["D905"] == "ok"
+
+
+def test_xscan_reads_unanswered_dids_again_and_counts_them(p4, root, sim):
+    sim.ignore.add((0x1212, 0xD901))
+    out = p4("xscan", "1212", "--ranges", "D900-D902", "--timeout", "0.05")
+    assert "1 unanswered" in out
+    sim.ignore.clear()
+    sim.seen.clear()
+    out = p4("xscan", "1212", "--ranges", "D900-D902", "--timeout", "0.05")
+    assert [sent(sim, d) for d in ("D900", "D901", "D902")] == [0, 1, 0]
+    assert "unanswered" not in out
+
+
+@pytest.mark.parametrize("left", [False, True])
+def test_xscan_says_when_an_earlier_run_never_left(p4, root, sim, left):
+    d = root / "runs" / "2026-11-20"
+    d.mkdir(parents=True)
+    for what in ["enter"] + (["leave"] if left else []):
+        store.append_jsonl(str(d / "ext-1212.jsonl"), {"t": "2026-11-20T10:00:00+00:00", "tgt": "1212", "event": what})
+    p4("xscan", "1212", "--ranges", "D900", "--timeout", "0.05")
+    assert ("never recorded leaving" in p4.err) is not left
+
+
+def test_xscan_stopped_after_the_module_left_the_session_by_itself_marks_suspects(p4, root, sim, monkeypatch):
+    sim.ignore.add((0x1212, 0xD901))
+    real = DoIP.read_did
+
+    def stopped(self, target, did, timeout=1.0):
+        if (target, did) == (0x1212, 0xD903):
+            sim.session[0x1212] = 1
+            raise KeyboardInterrupt
+        return real(self, target, did, timeout)
+    monkeypatch.setattr(DoIP, "read_did", stopped)
+    with pytest.raises(KeyboardInterrupt):
+        p4("xscan", "1212", "--ranges", "D900-D905", "--timeout", "0.05")
+    assert "D901" in [r["did"] for r in ext_records(root) if r.get("status") == "suspect"]
+
+
+def test_xscan_sends_10_01_again_when_the_first_one_is_lost(p4, root, sim, monkeypatch):
+    real, lost = DoIP.session, []
+
+    def once(self, target, extended, *a, **kw):
+        if not extended and not lost:
+            lost.append(1)
+            return client.Result("timeout")
+        return real(self, target, extended, *a, **kw)
+    monkeypatch.setattr(DoIP, "session", once)
+    p4("xscan", "1212", "--ranges", "D900", "--timeout", "0.05")
+    assert session_requests(sim)[-1] == (0x1212, "1001") and sim.session[0x1212] == 1
+    assert "WARNING" not in p4.err
+
+
+def test_xscan_counts_03_read_while_leaving(p4, root, sim, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "XSCAN_LATE_S", 0.3)
+    real, after = sim._uds, []
+
+    def late(addr, uds):
+        out = real(addr, uds)
+        if uds == b"\x10\x01":
+            after.append(b"\x62\xf1\x86\x03")
+        if uds == bytes.fromhex("22f186"):
+            return after.pop() if after else b"\x62\xf1\x86\x01"
+        return out
+    monkeypatch.setattr(sim, "_uds", late)
+    with pytest.raises(SystemExit, match="accepted 10 03 but"):
+        p4("xscan", "1212", "--ranges", "D900", "--timeout", "0.05")
+    assert "never read session 03" not in capsys.readouterr().err
+
+
+def test_xscan_waits_through_a_busy_reply_to_the_session_read(p4, root, sim, monkeypatch):
+    real, busy = sim._uds, []
+
+    def answer(addr, uds):
+        out = real(addr, uds)
+        if uds == b"\x10\x03":
+            busy.extend([b"\x7f\x22\x21"] * 2)
+        if uds == bytes.fromhex("22f186") and busy:
+            return busy.pop()
+        return out
+    monkeypatch.setattr(sim, "_uds", answer)
+    out = p4("xscan", "1212", "--ranges", "D900", "--timeout", "0.05")
+    assert "back in the default session" in out
+
+
+def test_xscan_waits_after_a_dropped_connection_on_10_03(p4, root, sim, monkeypatch):
+    from p4doip.client import ConnectionLost
+    monkeypatch.setattr(cli, "XSCAN_LATE_S", 1.0)
+    sim.session_slow[0x1212] = 0.5
+    real = DoIP.session
+
+    def dropped(self, target, extended, *a, **kw):
+        r = real(self, target, extended, *a, **kw)
+        if extended:
+            self.close()
+            raise ConnectionLost("test")
+        return r
+    monkeypatch.setattr(DoIP, "session", dropped)
+    with pytest.raises(SystemExit, match="connection dropped while asking"):
+        p4("xscan", "1212", "--ranges", "D900", "--timeout", "0.05")
+    assert [r["session"] for r in ext_records(root) if r.get("event") == "leave"] == ["01"]
+    assert not sim._changing[0x1212]
+
+
+def test_the_listed_modules_are_exactly_these(root):
+    """A module is added only on the owner's word for that module: a change here has to be deliberate."""
+    assert " ".join("%04X" % m for m in sorted(sessions.load())) == "1001 1011 1012 1015 1023 1201 1202 1212 1213 1251 1314 1316 1317 1344 1601 1614 1615 1631 1633 1635 1637 1650 1656 1670 1672 1676 1691 1701 1A01 1A11 1A12 1A13 1A15 1A21 1A22 1A27 1A28 1A29 1A30 1B61 1BB3 1BB4 1C01"
+
+
+def test_a_missing_file_is_named_in_the_refusal(root):
+    write_sessions(root, "[]")
+    os.unlink(os.path.join(str(root), "catalogue", "sessions.yaml"))
+    assert "missing" in sessions.refusal(0x1212)
+
+
+def test_an_empty_mapping_is_not_a_list(root):
+    write_sessions(root, "{}")
+    with pytest.raises(ValueError, match="list of modules"):
+        sessions.load()

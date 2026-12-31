@@ -370,6 +370,15 @@ def read_with_retry(target: int, did: int, timeout: float) -> Steps:
     return r
 
 
+def not_late(target: int, did: int, timeout: float, r: Result) -> Steps:
+    """A refusal names no DID, so one that follows an unanswered read may be that read's, come late. A TesterPresent
+    answer is waited for, which throws away whatever was still on its way, and the DID is asked again."""
+    if r.status == "nrc":
+        yield "tester_present", target
+        r = yield from read_with_retry(target, did, timeout)
+    return r
+
+
 def scan_todo(args, target: int, dids: list[int], paced: float | None) -> tuple[list[int], str]:
     """Which of `dids` a scan reads, and the file it writes: skips DIDs already answered in any earlier run, blocked and
     caution ones, recorded hazards and suspects and, with --skip-silent-after, recently silent ones."""
@@ -377,10 +386,15 @@ def scan_todo(args, target: int, dids: list[int], paced: float | None) -> tuple[
     hazards = {d for d, r in scans.items() if r["status"] == "hazard"}  # never read again, even with --rescan
     done = store.done_dids(scans, rescan=getattr(args, "rescan", False),
                            skip_silent_after=getattr(args, "skip_silent_after", None), paced=paced is not None)
+    if paced is None:
+        extended = store.xscan_suspects(target) - hazards
+        for d in sorted(extended & set(dids)):
+            print("skipping %04X: suspect (recorded by xscan); only a --paced scan reads it again" % d, file=sys.stderr, flush=True)
+        done |= extended
     for d in sorted(hazards & set(dids)):
         print("skipping %04X: recorded as a hazard (%s)" % (d, scans[d].get("why", "")), file=sys.stderr, flush=True)
     if paced is None:
-        for d in sorted(d for d in dids if d in scans and scans[d]["status"] == "suspect"):
+        for d in sorted(d for d in dids if d in scans and scans[d]["status"] == "suspect" and d not in extended):
             print("skipping %04X: suspect (%s); only a --paced scan reads it again" % (d, scans[d].get("why", "")),
                   file=sys.stderr, flush=True)
     todo = [d for d in dids if d not in done]
@@ -513,12 +527,16 @@ def scan_steps(args, target: int, todo: list[int], path: str, timeout: float, se
 
     start = time.monotonic()
     cut: dict | None = None
+    silent = False  # the read before this one went unanswered
     try:
         for i, did in enumerate(todo, 1):
             tmo = adapt.next() if adapt else timeout
             sent.clear()
             cut = {"t": store.stamp(), "tgt": "%04X" % target, "did": "%04X" % did, "status": "timeout"}  # if stopped mid-read
             r = yield from read_with_retry(target, did, tmo)
+            if silent:
+                r = yield from not_late(target, did, tmo, r)
+            silent = r.status == "timeout"
             cut = None
             rec: dict = {"t": store.stamp(), "tgt": "%04X" % target, "did": "%04X" % did, "status": r.status}
             if adapt:
@@ -830,6 +848,18 @@ def xscan_path(target: int) -> str:
     return os.path.join(store.run_dir(), "ext-%04X.jsonl" % target)
 
 
+def warn_never_left(target: int) -> None:
+    """A run that was killed or lost power records an `enter` and no `leave`: said at the module's next extended scan."""
+    files = sorted(glob.glob(os.path.join(store.root(), "runs", "*", "ext-%04X.jsonl" % target)))
+    if not files:
+        return
+    events = [r.get("event") for r in store.read_jsonl(files[-1]) if r.get("event") in ("enter", "leave")]
+    if events and events[-1] == "enter":
+        print("WARNING: an earlier extended scan of %04X (%s) entered the session and never recorded leaving it: it was "
+              "killed or lost power. The block it was reading was not recorded; check the fault codes with ./p4 dtc %04X."
+              % (target, os.path.relpath(files[-1], store.root()), target), file=sys.stderr, flush=True)
+
+
 def cmd_xscan(args):
     """Scan one listed module in the extended diagnostic session and compare with its default-session scan.
 
@@ -852,8 +882,9 @@ def cmd_xscan(args):
     if why:
         raise SystemExit("refusing: %s" % why)
     path = xscan_path(target)
+    warn_never_left(target)
     old = store.read_jsonl(path) if os.path.exists(path) else []
-    done = set() if args.rescan else {int(r["did"], 16) for r in old if "did" in r}
+    done = set() if args.rescan else {int(r["did"], 16) for r in old if "did" in r and r.get("status") != "timeout"}
     # Never read again, on any day and even with --rescan: DIDs after which this module went silent in an earlier
     # extended scan, and hazards or suspects recorded by the ordinary scans.
     never = {d for d, r in store.load_scans(target).items() if r["status"] in ("hazard", "suspect")}
@@ -895,6 +926,7 @@ def cmd_xscan(args):
         raise KeyboardInterrupt  # leave through the finally below, which sends 10 01
 
     link = Link(args)
+    unseen = False  # 10 03 was not refused, and 03 has not been read since
 
     def read_twice(addr: int, did: int, direct: bool):
         """One more try after a lost or busy reply. `direct`: a dropped connection is raised, not hidden by a reconnect."""
@@ -905,7 +937,10 @@ def cmd_xscan(args):
 
     def session_byte(direct: bool = False) -> str:
         """The active session as hex, or the failure text."""
+        nonlocal unseen
         r = read_twice(target, SESSION_DID, direct)
+        if r.status == "ok" and r.payload == b"\x03":
+            unseen = False
         return r.payload.hex() if r.status == "ok" else r.text()
 
     def settled_session(old: str) -> str:
@@ -913,7 +948,8 @@ def cmd_xscan(args):
         reads `old`; any other answer, or none, is returned as it is."""
         until = time.monotonic() + XSCAN_LATE_S
         now = session_byte()
-        while now == old and time.monotonic() < until:
+        busy = Result("nrc", code=0x21).text()
+        while now in (old, busy) and time.monotonic() < until:
             time.sleep(0.2)
             now = session_byte()
         return now
@@ -995,7 +1031,6 @@ def cmd_xscan(args):
     store.append_jsonl(path, head)
     entered = False
     pending = 0.0  # until then a 10 03 whose effect has not been seen may still take the module into the session
-    unseen = False  # 10 03 was not refused, and 03 has not been read since
     ok = losses = busy = i = 0
     lost_at = -1
     problems: list[str] = []
@@ -1023,7 +1058,7 @@ def cmd_xscan(args):
             raise SystemExit("%04X did not enter the extended session: %s%s" % (target, r.text(), name))
         now = settled_session("01")
         if now == "03":
-            pending, unseen = 0.0, False
+            pending = 0.0
         else:
             event("not-extended", session=now)
             raise SystemExit("%04X accepted 10 03 but %04X reads %s, not 03" % (target, SESSION_DID, now))
@@ -1051,7 +1086,7 @@ def cmd_xscan(args):
         """blame(), and say so, where the message that ends the scan is about something else."""
         n = blame(recs)
         if n > 0:
-            print("%04X stopped answering: %d reads of this block are recorded as suspect and xscan will not read them again"
+            print("%04X stopped answering or left the session: %d reads of this block are recorded as suspect and xscan will not read them again"
                   % (target, n), file=sys.stderr, flush=True)
         return n
 
@@ -1100,6 +1135,9 @@ def cmd_xscan(args):
                     cur = rec
                     try:
                         r = link.c.read_did(target, did, args.timeout)  # sent once: never repeated after a dropped connection
+                        if r.status == "nrc" and recs and recs[-1]["status"] == "timeout":  # may be that read's: see not_late
+                            link.c.tester_present(target)
+                            r = link.c.read_did(target, did, args.timeout)
                     except ConnectionLost as e:
                         # Recorded whatever the gateway does next: a read that drops the connection is never sent again.
                         # The drop may only be noticed one read later, so the read before it is recorded too.
@@ -1138,8 +1176,11 @@ def cmd_xscan(args):
                 ignore_stops()
                 if cur is not None:
                     recs.append({**cur, "status": "timeout"})  # cut short: it had no time to answer
+                unanswered = any(q["status"] == "timeout" for q in (recs if cur is None else recs[:-1]))
                 try:
-                    unsettled = bool(recs) and not alive(target, direct=True) and settle(recs) < 0 and cur is not None
+                    gone = bool(recs) and (not alive(target, direct=True)
+                                           or (unanswered and session_byte(direct=True) != "03"))  # it restarted
+                    unsettled = gone and settle(recs) < 0 and cur is not None
                 except ConnectionLost:  # the read in flight, or one just before it, may have dropped the connection
                     unsettled = True
                 if unsettled:  # also when the gateway is gone, though the car may only be asleep
@@ -1190,6 +1231,9 @@ def cmd_xscan(args):
                         time.sleep(wait)
                     r = link.do("session", target, False)
                     back = settled_session("03") if r.status == "ok" else session_byte()
+                    if back != "01":  # the request or its effect was lost: asked once more
+                        r = link.do("session", target, False)
+                        back = settled_session("03") if r.status == "ok" else session_byte()
                     event("leave", status=r.status, session=back)
                     if unseen and back == "01":
                         problems.append("%04X never read session 03 after 10 03, so 01 now does not show that it cannot still "
@@ -1367,15 +1411,17 @@ def xscan_summary(target: int, path: str) -> int:
         return 0
     ext: dict[int, dict] = {}
     for r in store.read_jsonl(path):
-        if "did" in r and ext.get(int(r["did"], 16), {}).get("status") != "ok":  # an answer once seen stays, as in load_scans
+        if "did" in r and ext.get(int(r["did"], 16), {}).get("status") != "ok" \
+                and (r.get("status") != "timeout" or int(r["did"], 16) not in ext):  # a later silence does not undo a refusal  # an answer once seen stays, as in load_scans
             ext[int(r["did"], 16)] = r
     default = store.load_scans(target)
     ok_ext = {d for d, r in ext.items() if r["status"] == "ok"}
     ok_def = {d for d, r in default.items() if r["status"] == "ok"}
     new = sorted(ok_ext - ok_def)
     lost = sorted(d for d in ok_def & set(ext) if ext[d]["status"] == "nrc")  # a refusal, not a missed reply
-    print("%04X extended session: %d DIDs read, %d answer; %d answer only there, %d answer only in the default session"
-          % (target, len(ext), len(ok_ext), len(new), len(lost)))
+    unanswered = sum(1 for r in ext.values() if r["status"] == "timeout")
+    print("%04X extended session: %d DIDs read, %d answer; %d answer only there, %d answer only in the default session%s"
+          % (target, len(ext), len(ok_ext), len(new), len(lost), "; %d unanswered" % unanswered if unanswered else ""))
     for d in new:
         was = default.get(d)
         private = private_key("%04X:%04X" % (target, d))
@@ -1880,6 +1926,12 @@ def cmd_snapshot(args):
     if not snap:
         raise SystemExit("nothing to snapshot")
     path = os.path.join(store.run_dir(), "snap-%s.json" % args.name)
+    if os.path.exists(path):  # the earlier one is moved aside, so the name still means the newest
+        n = 1
+        while os.path.exists(kept := "%s.%d.json" % (path[:-5], n)):
+            n += 1
+        os.replace(path, kept)
+        print("kept the earlier snapshot of that name as %s" % kept, file=sys.stderr)
     with open(path, "w") as f:
         json.dump({"t": store.stamp(), "values": snap}, f, indent=1, sort_keys=True)
     print("%d values -> %s" % (len(snap), path))
