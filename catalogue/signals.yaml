@@ -652,15 +652,15 @@
    examples: [{raw: "80", value: "on"}, {raw: "00", value: "off"}]}
 - {id: mirror_defrost_421a, module: "1A01", did: "421A", name: Mirror defrost on (second copy), values: {"00": "off", "80": "on"}, confidence: C,
    examples: [{raw: "80", value: "on"}, {raw: "00", value: "off"}]}
-# Same 3 ons / 2 offs, but on 2026-11-22 13:16 and 2026-12-23 00:32 (remote climate on, parked, locked) read 80 with the door mirror heaters off;
-# four other snapshots with remote climate on read 00, and 136 of 138 snapshots are clear. What else sets it is not found: P.
-- {id: mirror_defrost_421e, module: "1A01", did: "421E", name: Set with mirror defrost, values: {"00": "off", "80": "on"}, confidence: P,
+# 421E, 4443 bit 40 and 4446 bit 40 (C 2026-12-31): set and cleared with the marked mirror defrost presses of 2026-12-20, and with two marked remote climate starts and stops
+# on 2026-12-31 (3 C outside, watch-mirrordefrost, all three in the same pass each time; 4219, 421A and the mirror heaters 4051 stayed off). Not every remote climate
+# start sets them: clear in four snapshots with it on at 9 C or more (EE07), set in two at 5.0 and 8.5 C. The rule for that is not known.
+- {id: mirror_defrost_421e, module: "1A01", did: "421E", name: "Set by mirror defrost and by some remote climate starts", values: {"00": "off", "80": "on"}, confidence: C,
    examples: [{raw: "80", value: "on"}, {raw: "00", value: "off"}]}
-# 4443/4446 bit 40: same 3 ons / 2 offs and equal to 421E in all 138 snapshots (4446 also read 4e on a charge on 2026-11-10, 421E not read);
-# the other bits are the door lead in docs/findings.md.
-- {id: mirror_defrost_4443, module: "1A01", did: "4443", name: Set with mirror defrost, bits: {"40": mirror defrost}, confidence: P,
+# 4443/4446 bit 40: equal to 421E in all 138 snapshots (4446 also read 4e on a charge on 2026-11-10, 421E not read); the other bits are the door lead in docs/findings.md.
+- {id: mirror_defrost_4443, module: "1A01", did: "4443", name: "Set by mirror defrost and by some remote climate starts", bits: {"40": mirror defrost}, confidence: C,
    examples: [{raw: "40", value: [mirror defrost]}, {raw: "00", value: []}]}
-- {id: mirror_defrost_4446, module: "1A01", did: "4446", name: Set with mirror defrost (second copy), bits: {"40": mirror defrost}, confidence: P,
+- {id: mirror_defrost_4446, module: "1A01", did: "4446", name: "Set by mirror defrost and by some remote climate starts (second copy)", bits: {"40": mirror defrost}, confidence: C,
    examples: [{raw: "40", value: [mirror defrost]}, {raw: "00", value: []}]}
 
 # -- suspension 1614 (drives 2026-11-11; P) and outside temperature (issue #2 offset, checked here) ------------------
@@ -806,7 +806,8 @@
    examples: [{raw: "01", value: none}, {raw: "04", value: right side}, {raw: "03", value: left side}]}
 # 1C01 D112 was published as a driver-belt bit (2026-11-12). It is the module supply voltage: x 0.08 V tracks 1701 F442 at r 0.98-1.00
 # whenever the 12 V rail swings. The same DID reads the supply on 1316, 1317, 1344 and 1672; 1316/1317 update in coarse steps (af parked, bb on).
-- {id: srs_supply_v, module: "1C01,1316,1317,1344,1672", did: "D112", name: "Module supply voltage", type: u, scale: 0.08, unit: " V", confidence: P,
+# 1301 added 2026-12-31: within 0.25 V of its own DD02 in 27 snapshots on 11 days, 11.8 to 14.9 V, r 0.997.
+- {id: srs_supply_v, module: "1C01,1301,1316,1317,1344,1672", did: "D112", name: "Module supply voltage", type: u, scale: 0.08, unit: " V", confidence: P,
    examples: [{raw: "b2", value: 14.24}]}
 
 # -- added 2026-11-13 (offline integration: decodes established in docs/findings.md, raws quoted there) ------------------
@@ -1029,6 +1030,11 @@
    examples: [{raw: "80", value: "sounding"}, {raw: "00", value: "off"}]}
 - {id: mobileye_uptime, module: "1301", did: "EE04", name: Mobileye unit uptime, type: u, scale: 0.001, unit: " s", confidence: P,
    examples: [{raw: "0000a248", value: 41.544}]}
+# 1301 EE08 (P, 2026-12-31): went up over each of the 10 steps between snapshots in which the unit had restarted (by its uptime EE04) and stood still over the other 11.
+- {id: mobileye_starts, module: "1301", did: "EE08", name: "Mobileye unit start count", type: u, confidence: P,
+   examples: [{raw: "00000926", value: 2342}]}
+- {id: supply_v_d018_1301, module: "1301", did: "D018", offset: 0, len: 4, name: "12 V supply at the Mobileye unit (first of 45 voltages)", type: u, scale: 0.001, unit: " V", confidence: P,
+   examples: [{raw: "00003721", value: 14.113}]}
 # E4AF (P, 2026-12-28): 10,581 reads fall on 30 start times, those of one start mostly within 1 to 6 s; steady at 9.996 counts a second in 65 of 70 logs.
 # 1301's own uptime starts 29 to 41 s after it. From the logs only: C needs two marked wakes read from the first second.
 - {id: vddm_uptime, module: "1601", did: "E4AF", name: Time since the module started, type: u, scale: 0.1, unit: " s", confidence: P,
@@ -1533,6 +1539,18 @@
    examples: [{raw: "008d", value: 14.1}]}
 - {id: supply_v_220a_seats, module: "1A27,1A28,1A29", did: "220A", name: "12 V supply at the seat modules", type: u, scale: 0.1, unit: " V", confidence: P,
    examples: [{raw: "8b", value: 13.9}]}
+# FD00, FD01 and FD04 (P, 2026-12-31): each follows the module's own 220A at r 0.997 to 0.999, 12.2 to 15.2 V, 60 to 73 snapshots a module. Scale and offset are the fitted line.
+# 1A29 FD00 never changed.
+- {id: supply_v_fd00_seats, module: "1A27,1A28", did: "FD00", name: "12 V supply at the seat modules, further reading (scale fitted)", type: u, scale: 0.0785, add: 0.85, unit: " V", confidence: P,
+   examples: [{raw: "ab", value: 14.2735}]}
+- {id: supply_v_fd01_seats, module: "1A27,1A28", did: "FD01", name: "12 V supply at the seat modules, further reading (scale fitted)", type: u, scale: 0.0783, add: 1.13, unit: " V", confidence: P,
+   examples: [{raw: "a8", value: 14.2844}]}
+- {id: supply_v_fd04_seats, module: "1A27,1A28", did: "FD04", name: "12 V supply at the seat modules, further reading (scale fitted)", type: u, scale: 0.078, add: 1.18, unit: " V", confidence: P,
+   examples: [{raw: "a8", value: 14.284}]}
+- {id: supply_v_fd01_1a29, module: "1A29", did: "FD01", name: "12 V supply at the seat modules, further reading (scale fitted)", type: u, scale: 0.0773, add: 1.02, unit: " V", confidence: P,
+   examples: [{raw: "ab", value: 14.2383}]}
+- {id: supply_v_fd04_1a29, module: "1A29", did: "FD04", name: "12 V supply at the seat modules, further reading (scale fitted)", type: u, scale: 0.077, add: 1.08, unit: " V", confidence: P,
+   examples: [{raw: "ab", value: 14.247}]}
 - {id: supply_v_4357_lamps, module: "1BB3,1BB4", did: "4357", name: "12 V supply at the headlamps, two readings", repeat: {count: 2, len: 1, type: u, scale: 0.1}, unit: " V", confidence: P,
    examples: [{raw: "7a7a", value: [12.2, 12.2]}]}
 # 430F: nine 3-byte counters. Three went up one count a minute while the car stayed in one power mode (DD0A) and held while it was in the others:

@@ -21,6 +21,18 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - Within 4 km of the app's odometer in 36 of 37 pairs on seven days, 5 km in the other.
   - Seven rises, and it held while parked.
 
+#### 1A01 Central electronics (CEM)
+- `1A01:421E`: set by mirror defrost and by some remote climate starts
+  - Two marked remote climate starts and stops on 2026-12-31 at 3 C outside: set at both starts, clear at both stops, with the mirror heaters off.
+  - Set and cleared with the marked mirror defrost presses of 2026-12-20.
+  - Clear in four snapshots with remote climate on at 9 C or more, set in two at 5.0 and 8.5 C.
+- `1A01:4443` bit `0x40`: second copy of it
+  - The same in all 138 snapshots and at every marked change.
+  - Rest of the reply: the other bits are door bits, see the leads.
+- `1A01:4446` bit `0x40`: third copy of it
+  - The same in all 138 snapshots and at every marked change. Also set on a charge on 2026-11-10.
+  - Rest of the reply: the other bits are door bits, see the leads.
+
 **New Confirmed**
 
 #### 1011 Telematics (TEM)
@@ -120,6 +132,16 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - 1,132 changes in seven logs, 0 to 117 km/h, r 0.9996 against the confirmed vehicle speed.
   - Reads 1 km/h above it below 20 km/h, and 4 above it at 100 km/h.
   - 24 rises and 28 falls of 5 km/h or more. 0 in 74 parked snapshots.
+
+#### 1301 Mobileye SuperVision ECU (ADCU3)
+- `1301:D018` bytes 0-3: 12 V supply at the unit, mV
+  - Within 0.2 V of the unit's other supply reading in 27 snapshots on 11 days, 12.0 to 15.0 V, r 0.996.
+  - Rest of the reply: 44 more numbers of 4 bytes, probably the unit's internal voltages; not graded.
+- `1301:D112`: 12 V supply at the unit, 0.08 V steps
+  - Within 0.25 V of the unit's other supply reading in 27 snapshots on 11 days, 11.8 to 14.9 V, r 0.997.
+- `1301:EE08`: number of times the unit has started
+  - Went up over all 10 steps between snapshots in which the unit had restarted, and over none of the other 11.
+  - It read 2,342 on 2026-12-25, up from 2,003 on 2026-11-11.
 
 #### 1316 Perhaps cabin occupant detection, left (?)
 - `1316:D901`: state after locking
@@ -349,14 +371,30 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 #### 1A27 Driver seat (SMD)
 - `1A27:220A`: 12 V supply at the module
   - Against the module's other supply reading: within 0.35 V in 57 snapshots on 17 days.
+- `1A27:FD00`: 12 V supply, further reading
+  - r 0.999 with the module's other supply reading over 60 snapshots, 12.2 to 15.2 V.
+- `1A27:FD01`: 12 V supply, further reading
+  - r 0.999 with the module's other supply reading over 60 snapshots, 12.2 to 15.2 V.
+- `1A27:FD04`: 12 V supply, further reading
+  - r 0.998 with the module's other supply reading over 60 snapshots, 12.2 to 15.2 V.
 
 #### 1A28 Passenger seat (SMP)
 - `1A28:220A`: 12 V supply at the module
   - Against the module's other supply reading: within 0.35 V in 62 snapshots on 17 days.
+- `1A28:FD00`: 12 V supply, further reading
+  - r 0.999 with the module's other supply reading over 65 snapshots, 12.2 to 15.2 V.
+- `1A28:FD01`: 12 V supply, further reading
+  - r 0.999 with the module's other supply reading over 65 snapshots, 12.2 to 15.2 V.
+- `1A28:FD04`: 12 V supply, further reading
+  - r 0.997 with the module's other supply reading over 65 snapshots, 12.2 to 15.2 V.
 
 #### 1A29 Rear seat (SMB)
 - `1A29:220A`: 12 V supply at the module
   - Against the module's other supply reading: within 0.2 V in 70 snapshots on 16 days.
+- `1A29:FD01`: 12 V supply, further reading
+  - r 0.998 with the module's other supply reading over 73 snapshots.
+- `1A29:FD04`: 12 V supply, further reading
+  - r 0.997 with the module's other supply reading over 73 snapshots.
 
 #### 1A30 Interior lighting (ILCM)
 - `1A30:D111`: 12 V supply at the module, 0.1 V steps
@@ -432,12 +470,6 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - 6,143 one-minute readings while AC charging: the inlet voltage ran from about 224 to 244 V, this kept a mean of 231.8 to 232.9 in every 2 V band (r -0.19).
   - About 232 with a 32 A cable and 1530 on a DC plug; the standard resistances are 220 and 1500 ohm.
   - No cable of another rating has been read.
-
-#### 1A01 Central electronics (CEM)
-- `1A01:421E`, `1A01:4443` bit `0x40`, `1A01:4446` bit `0x40`: set with mirror defrost
-  - The three agree in all 138 snapshots.
-  - Set with the mirror heaters off in two snapshots with remote climate on, parked and locked (2026-11-22 and 2026-12-23), and clear in four others with remote climate on. The third also read set on a charge on 2026-11-10.
-  - Rest of the reply of the last two: door bits, see the leads.
 
 **Tyre pressure sensors, by radio**
 
@@ -559,6 +591,10 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 - `1A15:D907` bytes 2-3 and `1A15:D908`: perhaps the lock motor
   - Large values only as the tailgate leaves the lock and as it reaches it again, at one marked opening and shutting.
   - The earlier note that the second one takes only four values held for a tailgate at rest.
+
+#### 1A27, 1A28, 1A29 Seats (SMD, SMP, SMB)
+- `1A27:FD02`, `1A28:FD02`, `1A29:FD02`: switches between the supply level and about 0 all the time
+  - High in 26 of 60, 36 of 65 and 35 of 73 snapshots, with the seat heater on or off.
 
 #### 1B61 Perhaps the 12 V battery sensor (?)
 - What the module is: perhaps the sensor on the 12 V battery's negative cable

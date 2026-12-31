@@ -104,7 +104,7 @@ fix the scale: `./p4 watch 1670:3019 1672:3019 1676:3019 --interval 0.2 --baseli
 
 ## Module supply voltage (`D112`)
 
-### T12 — srs_supply_v gains 1301 — AFTER-SESSION
+### T12 — srs_supply_v gains 1301 — DONE as P (2026-12-31)
 
 Comment for `signals.yaml`:
 
@@ -293,7 +293,7 @@ Integrated (2026-12-07) as `mirror_fold_current_left` (C) from the 2026-11-12 wa
 |---|---|
 | Drive-unit drive watch (`1631`/`1637`, `D003`+`E307`+`E319`) — Session A | 2 — T01 vehicle_speed+1637; T04 torque_direction+1631 |
 | Seat parked session (move driver seat, hold switches) — Session B2 | 3 — T13 pass_seat_slide+1A27; T15 pass_seat_switches+1A27, T16 +1A29 |
-| Parked rail-swing pass (`1301:D112`) — Session B3 | 1 — T12 srs_supply_v+1301 (snapshots point to ruled-out) |
+| Parked rail-swing pass (`1301:D112`) — Session B3 | 1 — T12 srs_supply_v+1301 (in the catalogue as P) |
 | EPB parked session (five P<->D shifts) — Session B1 | 3 — T17 epb_position_bscm; T18 epb_lamp+1701; T19 epb_operations+1701 |
 
 Total (2026-12-07): 9 rows still need a session; 16 ruled out (5 by length, 11 by the recorded data), 3

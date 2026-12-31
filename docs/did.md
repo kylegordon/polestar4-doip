@@ -131,7 +131,7 @@ D §0-§11 and Sessions A/B/C are in [did-sessions.md](did-sessions.md); drafts 
 | T09 | `D112` -> `1317` supply | integrated | done | [T09](did-ledger.md) |
 | T10 | `D112` -> `1344` supply | integrated | done | [T10](did-ledger.md) |
 | T11 | `D112` -> `1672` supply | integrated | done | [T11](did-ledger.md) |
-| T12 | `D112` -> `1301` supply | needs-session | Session B3 (snapshots point to ruled-out) | [T12](did-ledger.md) |
+| T12 | `D112` -> `1301` supply | P since 2026-12-31 | Session B3 for C | [T12](did-ledger.md) |
 | T13 | `40A3` -> `1A27` seat slide | needs-session | Session B2 (nothing recorded) | [T13](did-ledger.md) |
 | T14 | `40A3` -> `1A29` seat slide | superseded | `1A29:40A3` is rear recline | [T14](did-ledger.md) |
 | T15 | `40A8` -> `1A27` seat switches | needs-session | Session B2 (nothing recorded) | [T15](did-ledger.md) |

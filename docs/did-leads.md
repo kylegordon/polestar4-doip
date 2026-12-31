@@ -13,7 +13,7 @@ Citations: `findings.md:N` = `docs/findings.md`; otherwise the file is named.
 
 All landed: `window_direction`, `ambient_light_state`, `ambient_light_level`, `headlamp_scene`,
 `welcome_lamp`, `obd_speed_1675`, the four `stalk_push_*` and two `stalk_hold_*` entries; `low_volt_rail`
-lists `1635,1656` and `srs_supply_v` lists `1C01,1316,1317,1344,1672`. `1631:E307` is its own entry,
+lists `1635,1656` and `srs_supply_v` lists `1C01,1301,1316,1317,1344,1672`. `1631:E307` is its own entry,
 `front_drive_engaged` (P), rather than a widening of `drive_engaged`. See the ids in `catalogue/signals.yaml`.
 
 Still open:
