@@ -110,7 +110,7 @@ Comment for `signals.yaml`:
 
     # D112 behaves as supply x 0.08 V on 1316, 1317, 1344 and 1672 (findings.md § 1316, 1317, 1344, 1672;
     # DISCOVERIES.md entry 2026.11.13); 1301 answers, 1 B (did-map.csv 1301,D112), behaviour not yet noted — safe there,
-    # only EE13 is refused (findings.md § 1301). Confirmed on the parked rail-swing pass.
+    # EE13 and EE14 are refused (findings.md § 1301). Confirmed on the parked rail-swing pass.
 
 Replace the existing `srs_supply_v` entry with:
 

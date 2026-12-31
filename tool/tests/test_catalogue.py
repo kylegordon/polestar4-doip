@@ -102,6 +102,14 @@ def test_unavailable_needs_len_and_is_not_allowed_in_repeat(tmp_path):
         decode.load(str(p))
 
 
+def test_parking_sensor_511_is_not_shown_as_a_distance():
+    sensors = [s for s in SIGNALS if s["id"].startswith("park_dist_")]
+    assert len(sensors) == 10
+    for s in sensors:
+        assert decode.decode(s, bytes.fromhex("01ff")) == decode.NOT_AVAILABLE, s["id"]
+        assert decode.decode(s, bytes.fromhex("0059")) == 89, s["id"]
+
+
 def test_signal_without_unavailable_still_decodes_ffff_as_a_number():
     sig = next(s for s in SIGNALS if s["id"] == "vddm_speed")
     assert decode.decode(sig, bytes.fromhex("ffff")) == pytest.approx(65535 * 0.00390625)

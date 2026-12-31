@@ -1008,27 +1008,27 @@
 # From the logs only: C needs two marked changes out of mode 0d with it polled.
 - {id: seconds_since_mode_0d, module: "1A01", did: "41CF", name: "Seconds since the car left power mode 0d (0 while in it, stops at 65535)", type: u, unit: " s", confidence: P,
    examples: [{raw: "58e6", value: 22758}, {raw: "0000", value: 0}]}
-- {id: park_dist_b112, module: "1015", did: "B112", name: "Parking sensor distance, rear left corner (cm; 511 = nothing seen)", type: u, unit: " cm", confidence: P,
+- {id: park_dist_b112, module: "1015", did: "B112", len: 2, name: "Parking sensor distance, rear left corner (cm; 511 = nothing seen)", type: u, unit: " cm", unavailable: ["01ff"], confidence: P,
    examples: [{raw: "0059", value: 89}]}
 # B113 C: 01ff -> 0059/005a -> 01ff at marked rear-right objects (2026-11-14 16:10, 16:20-16:22) and 01ff -> 002b -> 01ff at the canister (2026-11-20 19:17-19:18).
-- {id: park_dist_b113, module: "1015", did: "B113", name: "Parking sensor distance, rear right corner (cm; 511 = nothing seen)", type: u, unit: " cm", confidence: C,
+- {id: park_dist_b113, module: "1015", did: "B113", len: 2, name: "Parking sensor distance, rear right corner (cm; 511 = nothing seen)", type: u, unit: " cm", unavailable: ["01ff"], confidence: C,
    examples: [{raw: "005a", value: 90}]}
-- {id: park_dist_b114, module: "1015", did: "B114", name: "Parking sensor distance, rear left inner (cm; 511 = nothing seen)", type: u, unit: " cm", confidence: P,
+- {id: park_dist_b114, module: "1015", did: "B114", len: 2, name: "Parking sensor distance, rear left inner (cm; 511 = nothing seen)", type: u, unit: " cm", unavailable: ["01ff"], confidence: P,
    examples: [{raw: "0027", value: 39}]}
-- {id: park_dist_b115, module: "1015", did: "B115", name: "Parking sensor distance, rear right inner (cm; 511 = nothing seen)", type: u, unit: " cm", confidence: P,
+- {id: park_dist_b115, module: "1015", did: "B115", len: 2, name: "Parking sensor distance, rear right inner (cm; 511 = nothing seen)", type: u, unit: " cm", unavailable: ["01ff"], confidence: P,
    examples: [{raw: "0024", value: 36}]}
-- {id: park_dist_b116, module: "1015", did: "B116", name: "Parking sensor distance, front left corner (cm; 511 = nothing seen)", type: u, unit: " cm", confidence: P,
+- {id: park_dist_b116, module: "1015", did: "B116", len: 2, name: "Parking sensor distance, front left corner (cm; 511 = nothing seen)", type: u, unit: " cm", unavailable: ["01ff"], confidence: P,
    examples: [{raw: "0050", value: 80}]}
-- {id: park_dist_b117, module: "1015", did: "B117", name: "Parking sensor distance, front right corner (cm; 511 = nothing seen)", type: u, unit: " cm", confidence: C,
+- {id: park_dist_b117, module: "1015", did: "B117", len: 2, name: "Parking sensor distance, front right corner (cm; 511 = nothing seen)", type: u, unit: " cm", unavailable: ["01ff"], confidence: C,
    examples: [{raw: "0053", value: 83}]}
-- {id: park_dist_b118, module: "1015", did: "B118", name: "Parking sensor distance, front left inner (cm; 511 = nothing seen)", type: u, unit: " cm", confidence: P,
+- {id: park_dist_b118, module: "1015", did: "B118", len: 2, name: "Parking sensor distance, front left inner (cm; 511 = nothing seen)", type: u, unit: " cm", unavailable: ["01ff"], confidence: P,
    examples: [{raw: "0046", value: 70}]}
-- {id: park_dist_b119, module: "1015", did: "B119", name: "Parking sensor distance, front right inner (cm; 511 = nothing seen)", type: u, unit: " cm", confidence: P,
+- {id: park_dist_b119, module: "1015", did: "B119", len: 2, name: "Parking sensor distance, front right inner (cm; 511 = nothing seen)", type: u, unit: " cm", unavailable: ["01ff"], confidence: P,
    examples: [{raw: "0059", value: 89}]}
-- {id: park_dist_b120, module: "1015", did: "B120", name: "Parking sensor distance channel, never seen to change (511 = nothing seen in every record; which sensor is not known)", type: u, unit: " cm", confidence: P,
-   examples: [{raw: "01ff", value: 511}]}
-- {id: park_dist_b121, module: "1015", did: "B121", name: "Parking sensor distance channel, never seen to change (511 = nothing seen in every record; which sensor is not known)", type: u, unit: " cm", confidence: P,
-   examples: [{raw: "01ff", value: 511}]}
+- {id: park_dist_b120, module: "1015", did: "B120", len: 2, name: "Parking sensor distance channel, never seen to change (511 = nothing seen in every record; which sensor is not known)", type: u, unit: " cm", unavailable: ["01ff"], confidence: P,
+   examples: [{raw: "01ff", value: "not available"}]}
+- {id: park_dist_b121, module: "1015", did: "B121", len: 2, name: "Parking sensor distance channel, never seen to change (511 = nothing seen in every record; which sensor is not known)", type: u, unit: " cm", unavailable: ["01ff"], confidence: P,
+   examples: [{raw: "01ff", value: "not available"}]}
 
 # -- added 2026-11-15 (long drive, ~600 km with a DC charge; turns watch at the end) ------------------
 # 1614 D92D, 3 bytes. Byte 0 = road speed in m/s (r 0.99 with 1631 D003, x 0.964: truncated). Byte 2 (signed) against yaw from the rear

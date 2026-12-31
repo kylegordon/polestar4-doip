@@ -191,7 +191,7 @@ Evidence: answers, 1 B (`did-map.csv 1301,D112`); `findings.md § 1301` notes it
 Result (2026-12-07): snapshots show `1301:D112` not following the rail (2026-11-22 post-update: `1C01` `9c`,
 `1301` `ae`); in all 9 paired snapshots `1301` reads only `ae`/`af` while `1C01` spans `9c`-`b3`. Expect
 ruled-out; the Session B3 rail swing would confirm it.
-Procedure: Session B3 — the rail-swing pass with `1301` added (safe: only `EE13` is refused there,
+Procedure: Session B3 — the rail-swing pass with `1301` added (safe: `EE13` and `EE14` are refused there and this pass reads neither,
 `findings.md § 1301`); pass = tracks `1701:F442` x 0.08 twice each way, loads on then off. Offline pre-check:
 Session D §8 (BOTH*).
 Entry: [did-entries.md](did-entries.md) T12 (AFTER-SESSION).

@@ -1669,6 +1669,10 @@ def test_paced_scan_reports_recovery_time(p4, root, sim):
             time.sleep(0.01)
         # Counted from the record, not from the knockout: how long the scan takes to notice the silence (a timeout,
         # three TesterPresent attempts, a pause before each) is not this test's business, and it varies with the machine.
+        # The clock starts a little after the record: the first request after it is a recovery poll, so it is running.
+        before = len(sim.seen)
+        while not any(t == 0x1601 for t, _ in sim.seen[before:]) and time.monotonic() < deadline:
+            time.sleep(0.01)
         time.sleep(1.5)
         sim.silent.discard(0x1601)
     t = threading.Thread(target=revive)

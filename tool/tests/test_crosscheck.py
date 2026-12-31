@@ -89,6 +89,14 @@ def test_tracked_checks_are_valid_and_name_real_signals():
         assert "confidence" not in c  # signals.yaml owns confidence
 
 
+def test_tracked_checks_name_dids_that_are_in_the_did_map():
+    """A mistyped DID would leave its check without pairs for ever."""
+    with open(os.path.join(crosscheck.store.root(), "docs", "did-map.csv")) as f:
+        mapped = {":".join(line.split(",")[:2]) for line in f}
+    named = {c[side]["did"] for c in crosscheck.load_checks() for side in ("a", "b") if "did" in c[side]}
+    assert named and named <= mapped, sorted(named - mapped)
+
+
 GOOD = """
 - id: x
   signal: front_motor_speed_1631
