@@ -3,6 +3,13 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-31 - Git in the test image, parking sensors without a value
+
+- `tool/Dockerfile`: git, so 36 tests (publishing check, rules check, the site's file list) are no longer skipped. Run `./p4 build` once.
+- `catalogue/signals.yaml`: 511 on the parking sensors (`1015:B112`-`B121`) reads "not available".
+- `tool/p4doip/__init__.py`: the version follows the newest release, and a test checks it: a release commit has to change it.
+- `docs/did.md`, `docs/did-ledger.md`, `docs/did-entries.md`: signal count and the refused DIDs of `1301` brought up to date.
+
 ## 2026-12-31 - Public site: every lead is listed
 
 - Help wanted lists numbered, `+` and `__` lead bullets, and the build fails when its count differs from the badges on Findings.
