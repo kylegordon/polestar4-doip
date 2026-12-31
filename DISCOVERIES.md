@@ -12,7 +12,7 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 
 ## 2026.12.28.2 - Speed on three more modules; tyre sensor status bytes
 
-Two drives give six new Provisional speed readings: four wheel speeds on the brake system, one on the infotainment and one that shares a reply with the key system's lock state. Sixteen modules turn out to carry a 12 V supply reading of their own. One of the two unidentified modules beside the front radar runs through a state of about half a minute after every lock. More of the tyre sensors' own radio message is decoded, and some notes are corrected.
+Two drives give six new Provisional speed readings: four wheel speeds on the brake system, one on the infotainment and one that shares a reply with the key system's lock state. Seventeen modules turn out to carry a 12 V supply reading of their own. One of the two unidentified modules beside the front radar runs through a state of about half a minute after every lock. More of the tyre sensors' own radio message is decoded, and some notes are corrected.
 
 **Now Confirmed**
 
@@ -165,6 +165,11 @@ Two drives give six new Provisional speed readings: four wheel speeds on the bra
 #### 1A29 Rear seat (SMB)
 - `1A29:220A`: 12 V supply at the module
   - Against the module's other supply reading: within 0.2 V in 70 snapshots on 16 days.
+
+#### 1A30 Interior lighting (ILCM)
+- `1A30:D111`: 12 V supply at the module, 0.1 V steps
+  - Against the right front door's supply reading: r 0.997, within 0.17 V in 34 snapshots.
+  - Against the tailgate's in one log: 200 pairs from 12.5 to 14.4 V, median 0.07 V below it.
 
 #### 1BB3 Left headlamp (HCML)
 - `1BB3:4357`: 12 V supply at the module
@@ -340,6 +345,9 @@ Two drives give six new Provisional speed readings: four wheel speeds on the bra
 - Extra readings in the extended diagnostic session: none, now across all of 0000-FFFF.
   - The same 29 codes answer as in the default session.
   - 27 of its 28 fault codes went from status 40 to 00, as in the first try on 2026-12-26. None failed or confirmed.
+- A lock state, lamp state or light level: none in its 30 codes.
+  - 73 snapshots parked, locked, unlocked and on drives: only the power mode, clock, odometer, two supply readings and the event log change.
+  - The newest event log record stayed the same across a lock and an unlock, D and R, and switching on.
 
 **Fault codes**
 

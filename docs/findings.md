@@ -671,6 +671,10 @@ What has been learned about one car, module by module, including leads that are 
 ## 1A30 Interior lighting
 
 - **What it is**: the interior lighting module. Confirmed 2026-12-27: the label on a used unit carries its part number and the name ILCM ([siblings](siblings.md#part-numbers-matched-to-used-parts)). 30 DIDs.
+- **Locking, unlocking and driving**: of the 30 DIDs only the power mode (`DD0A`), the clock, the odometer, two supply readings and the event log ever change, over 73 snapshots parked, locked, unlocked and on drives. The power mode reads `01` with the car locked and left, `02` with someone in it and `0d` switched on. It does not follow the lock itself (it stayed `02` through an unlocked, a locked and an unlocked snapshot on 2026-11-14) and does not tell P from D. No light level, lamp state or lock state is among them.
+- **12 V**: `supply_v_d111_1a30` (`D111`, x 0.1 V, P) is the module's own 12 V supply reading, within 0.17 V of the right front door's in 34 snapshots.
+- **Event log**: `D214` holds ten records, each a code (`02`, `04` or `06`) and a `DD00` clock stamp, newest first. The newest `06` is replaced rather than kept. It stayed the same across a lock and an unlock on 2026-11-14, across D and R that day, and across switching on on 2026-12-18, so it logs none of those. What writes it is not known.
+- **Fault code F00362** (battery voltage): status `00` in reads after drives and back to `50` (test not completed) in later reads parked. It had not failed in any of the lists read.
 - **Extended diagnostic session** (parked): read twice. On 2026-12-26, default ranges only (8,191 DIDs): the same 29 DIDs answer as in the default session, none only there. 27 of its 28 supported fault codes read status 40 (test not completed) before, 00 on leaving the session and 40 again 6 seconds later; none failed or confirmed. Taken off the list for that session. On 2026-12-29, all of 0000-FFFF: 29 DIDs answer, none only there, and again 27 of its 28 fault codes went from status 40 to 00; none failed.
 
 ## 1B61 Perhaps the 12 V battery sensor

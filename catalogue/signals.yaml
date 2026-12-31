@@ -1464,6 +1464,10 @@
    examples: [{raw: "0079", value: 12.1}]}
 - {id: supply_v_d111_1015, module: "1015", did: "D111", name: "12 V supply at the park assist module", type: u, scale: 0.25, unit: " V", confidence: P,
    examples: [{raw: "39", value: 14.25}]}
+# 1A30 D111 (P, 2026-12-31), 0.1 V a count: r 0.997 with 1A12 D110 over 34 snapshots (-0.07 to +0.17 V from it), 0 to 0.5 V above the module's own DD02 in all 73, and
+# 200 pairs with 1A15 D110 in one log on 2026-12-25 (12.5 to 14.4 V, median -0.07 V). From the logs only, as the others here.
+- {id: supply_v_d111_1a30, module: "1A30", did: "D111", name: "12 V supply at the interior lighting module", type: u, scale: 0.1, unit: " V", confidence: P,
+   examples: [{raw: "8e", value: 14.2}]}
 - {id: supply_v_7001_1023, module: "1023", did: "7001", name: "12 V supply at the key system module", type: u, scale: 0.1, unit: " V", confidence: P,
    examples: [{raw: "78", value: 12.0}]}
 - {id: supply_v_d905_1614, module: "1614", did: "D905", name: "12 V supply at the suspension module, three readings", repeat: {count: 3, len: 2, type: u, scale: 0.1}, unit: " V", confidence: P,
