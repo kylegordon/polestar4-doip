@@ -3,6 +3,13 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-31 - Public site: every lead is listed
+
+- Help wanted lists numbered, `+` and `__` lead bullets, and the build fails when its count differs from the badges on Findings.
+- The build catches more graded signals left under Leads, among them a bullet that names only a DID whose signal covers the whole reply.
+- Markdown copies link to Markdown pages; a short commit id such as `dec5cc7` no longer fails the output scan as a date.
+- `docs/findings.md`: supply voltage of `1672` moved out of its leads.
+
 ## 2026-12-31 - Crosscheck counts only time that was polled
 
 - `./p4 crosscheck`, `timein`, `ledger`: a silent stall in a watch with pass lines no longer counts as polled time.
