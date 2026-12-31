@@ -597,7 +597,7 @@ def test_xscan_does_not_blame_reads_when_the_whole_car_stops_answering(p4, root,
 
 
 @pytest.mark.parametrize("others, alone", [({0x1601}, True), (set(), False)])
-def test_xscan_of_the_gateway_marks_reads_for_their_own_test_when_nothing_else_answers(p4, root, sim, monkeypatch, others, alone):
+def test_xscan_of_the_gateway_marks_reads_for_their_own_test_when_nothing_else_answers(p4, root, sim, monkeypatch, capsys, others, alone):
     write_sessions(root, '- {module: "1001", approved: "test", why: "test"}\n')
     sim.set(0x1001, 0xF186, "01")
     sim.xscanned = 0x1001
@@ -613,6 +613,27 @@ def test_xscan_of_the_gateway_marks_reads_for_their_own_test_when_nothing_else_a
     marked = [r for r in ext_records(root, "1001") if r.get("status") == "suspect"]
     assert "D902" in [r["did"] for r in marked]
     assert {r.get("test") for r in marked} == ({"alone"} if alone else {None})
+    err = capsys.readouterr().err
+    assert ("./p4 scan 1001 --ranges" in err) == alone
+    sim.silent.clear()
+    monkeypatch.setattr(sim, "_handle", real)
+    sim.session.clear()
+    sim.seen.clear()
+    p4("scan", "1001", "--ranges", "D902", "--paced", "0", "--rescan")  # its own test: refused, so answered
+    p4("xscan", "1001", "--ranges", "D902", "--rescan", "--timeout", "0.05")
+    assert [uds.hex() for _, uds in sim.seen].count("22d902") == (2 if alone else 1)  # only a cleared "alone" is read again
+
+
+def test_xscan_of_the_gateway_that_drops_the_connection_gives_the_test_command(p4, root, sim, capsys):
+    write_sessions(root, '- {module: "1001", approved: "test", why: "test"}\n')
+    sim.set(0x1001, 0xF186, "01")
+    sim.xscanned = 0x1001
+    sim.drop_on.add(bytes.fromhex("22d902"))
+    with pytest.raises(SystemExit, match="until their own test has had an answer"):
+        p4("xscan", "1001", "--ranges", "D900-D90F", "--timeout", "0.05")
+    marked = {r["did"]: r.get("test") for r in ext_records(root, "1001") if r.get("status") == "suspect"}
+    assert "D902" in marked and set(marked.values()) == {"alone"}
+    assert "D902" in capsys.readouterr().err.split("--ranges ")[1].split()[0]
 
 
 def test_xscan_refuses_without_a_fault_code_baseline(p4, sim, monkeypatch):

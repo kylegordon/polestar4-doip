@@ -493,10 +493,11 @@ def scan_steps(args, target: int, todo: list[int], path: str, timeout: float, se
         except SystemExit:  # no reconnecting any more: the car is gone, not just the module
             return False
 
-    def settle_held(at_did: int, inflight: dict | None = None) -> Steps:
+    def settle_held(at_did: int, inflight: dict | None = None, dropped: bool = False) -> Steps:
         """inflight: the held read that was cut short by a stop. Never a timeout (it had no time to answer), but a
         suspect with the rest if the module is found silent. A read leaves `held` once it is written, so a settling
-        that was interrupted can be done again."""
+        that was interrupted can be done again. dropped: the connection went on every try of that read, which for the
+        gateway itself counts against the read even when it answers again."""
         if not held:
             return
         own = answered and target == (yield ("gateway",))
@@ -510,6 +511,11 @@ def scan_steps(args, target: int, todo: list[int], path: str, timeout: float, se
             while held:
                 if held[0] is not inflight:
                     store.append_jsonl(path, held[0])
+                elif own and dropped:
+                    store.append_jsonl(path, {**held[0], "status": "suspect", **store.TEST_ALONE})
+                    print("%04X is the gateway and dropped the connection each time DID %s was read. It is recorded as suspect. Test it on "
+                          "its own with the car kept awake: %s" % (target, held[0]["did"], store.alone_command(target, [held[0]["did"]])),
+                          file=sys.stderr, flush=True)
                 del held[0]
             return
         other = beside.note() if beside else ""
@@ -596,7 +602,7 @@ def scan_steps(args, target: int, todo: list[int], path: str, timeout: float, se
             again = not isinstance(why, KeyboardInterrupt)  # the first Ctrl-C does not end the settling, a second does
             while True:
                 try:
-                    yield from settle_held(at_did, cut)
+                    yield from settle_held(at_did, cut, isinstance(why, SystemExit) and not isinstance(why, OtherFailed))
                 except KeyboardInterrupt:
                     if again:
                         again = False
@@ -901,12 +907,16 @@ def cmd_xscan(args):
     path = xscan_path(target)
     warn_never_left(target)
     old = store.read_jsonl(path) if os.path.exists(path) else []
-    done = set() if args.rescan else {int(r["did"], 16) for r in old if "did" in r and r.get("status") != "timeout"}
+    done = set() if args.rescan else {int(r["did"], 16) for r in old if "did" in r and r.get("status") != "timeout" and r.get("test") != "alone"}
     # Never read again, on any day and even with --rescan: DIDs after which this module went silent in an earlier
     # extended scan, and hazards or suspects recorded by the ordinary scans.
+    # The exception: one marked to be tested on its own is read again once that test has had an answer.
     never = {d for d, r in store.load_scans(target).items() if r["status"] in ("hazard", "suspect")}
+    waiting = store.xscan_suspects(target)
     for p in glob.glob(os.path.join(store.root(), "runs", "*", "ext-%04X.jsonl" % target)):
-        never |= {int(r["did"], 16) for r in store.read_jsonl(p) if r.get("status") == "suspect"}
+        for r in store.read_jsonl(p):
+            if r.get("status") == "suspect" and (r.get("test") != "alone" or int(r["did"], 16) in waiting):
+                never.add(int(r["did"], 16))
     todo = []
     for d in parse_ranges(args.ranges):
         if d in done or d == SESSION_DID:
@@ -1088,9 +1098,16 @@ def cmd_xscan(args):
         except SystemExit:  # Link.do gave up reconnecting
             return False
 
+    marked: list[str] = []  # DIDs recorded as to be tested on their own
+
+    def once() -> str:
+        return "xscan will not read them again" + (" until their own test has had an answer" if marked else "")
+
     def suspect(recs: list[dict], sure: bool = False) -> None:
         """`sure`: another module still answered. Without that, a silent gateway may be the car asleep or the link."""
         mark = store.TEST_ALONE if target == (link.c.gateway or GATEWAY) and not sure else {}
+        if mark:
+            marked.extend(q["did"] for q in recs if q["did"] not in marked)
         for q in recs:
             store.append_jsonl(path, {"t": q["t"], "tgt": q["tgt"], "did": q["did"], "status": "suspect", **mark})
 
@@ -1105,8 +1122,8 @@ def cmd_xscan(args):
         """blame(), and say so, where the message that ends the scan is about something else."""
         n = blame(recs)
         if n > 0:
-            print("%04X stopped answering or left the session: %d reads of this block are recorded as suspect and xscan will not read them again"
-                  % (target, n), file=sys.stderr, flush=True)
+            print("%04X stopped answering or left the session: %d reads of this block are recorded as suspect and %s"
+                  % (target, n, once()), file=sys.stderr, flush=True)
         return n
 
     alone = False  # blame() could not tell a silenced gateway from a sleeping car
@@ -1125,11 +1142,7 @@ def cmd_xscan(args):
             alone = True
         suspects = [q for n, q in enumerate(recs) if q["status"] == "timeout" or n + 1 == len(recs)
                     or recs[n + 1]["status"] == "timeout"] + ([extra] if extra else [])
-        suspect(suspects, sure=not alone)
-        if alone:
-            print("%04X is the gateway: its silence may also be the car asleep or the connection. Test the suspects one at a time with the "
-                  "car kept awake: %s" % (target, store.alone_command(target, sorted("%04X" % d for d in store.xscan_suspects(target)))),
-                  file=sys.stderr, flush=True)
+        suspect(suspects, sure=not alone and not marked)  # marked: its connection dropped, which may be the link
         return len(suspects)
 
     def gone_silent(recs: list[dict], did: int, extra: dict | None = None, what: str = "stopped answering") -> NoReturn:
@@ -1138,9 +1151,9 @@ def cmd_xscan(args):
             raise SystemExit("the car stopped answering near DID %04X (the gateway too); the block in progress was not "
                              "recorded. Wake the car and run again to resume." % did)
         raise SystemExit("%04X %s near DID %04X in the extended session; %s. %d reads of this block "
-                         "are recorded as suspect and xscan will not read them again; the rest of the block was not recorded. "
+                         "are recorded as suspect and %s; the rest of the block was not recorded. "
                          "Check the car before any further read."
-                         % (target, what, did, "no other module answers either" if alone else "the gateway still answers", n))
+                         % (target, what, did, "no other module answers either" if alone else "the gateway still answers", n, once()))
 
     old_stops = {sig: signal.getsignal(sig) for sig in XSCAN_STOPS}
     try:
@@ -1217,7 +1230,7 @@ def cmd_xscan(args):
                 if unsettled:  # also when the gateway is gone, though the car may only be asleep
                     suspect(latest(recs))
                     print("%04X: stopped at DID %s with the connection or the gateway gone; the last reads are recorded as "
-                          "suspect and xscan will not read them again" % (target, recs[-1]["did"]), file=sys.stderr, flush=True)
+                          "suspect and %s" % (target, recs[-1]["did"], once()), file=sys.stderr, flush=True)
                 raise
             if now == "03":
                 for q in recs:
@@ -1252,6 +1265,9 @@ def cmd_xscan(args):
                   % (store.now(), target, span, now), file=sys.stderr, flush=True)
             enter()
     finally:
+        if marked:
+            print("%04X is the gateway: its silence may also be the car asleep or the connection. Test the suspects one at a time with the "
+                  "car kept awake: %s" % (target, store.alone_command(target, marked)), file=sys.stderr, flush=True)
         try:
             if entered:
                 ignore_stops()  # finish leaving: the container is given 30 s to stop
@@ -1496,22 +1512,31 @@ def paced_scan(args, target: int, link: "Link", todo: list[int], path: str, pace
             return False
 
     def hazard(did: int, why: str, wait: bool = True):
-        store.append_jsonl(path, {"t": store.stamp(), "tgt": "%04X" % target, "did": "%04X" % did, "status": "hazard", "why": why})
-        print("%s %04X %04X HAZARD: %s; recorded, scan will never read it again" % (store.now(), target, did, why), flush=True)
-        print('  propose a catalogue entry: - {module: "%04X", did: "%04X", action: caution, why: "%s"}'
-              % (target, did, why.replace('"', "'")), file=sys.stderr, flush=True)
+        rec = {"t": store.stamp(), "tgt": "%04X" % target, "did": "%04X" % did}
+        advice = "add it to catalogue/hazards.yaml"
+        if target == gateway and not store.went_quiet_alone(target, did):
+            # The car falling asleep or the link failing during this one read looks the same: a hazard takes two tests.
+            store.append_jsonl(path, {**rec, "status": "suspect", **store.TEST_ALONE, "paced": True})
+            print("%s %04X %04X SUSPECT: %s; it may also be the car asleep or the connection" % (store.now(), target, did, why), flush=True)
+            advice = "test it once more with the car awake (%s): if the gateway goes quiet again it is recorded as a hazard" \
+                     % store.alone_command(target, ["%04X" % did])
+        else:
+            store.append_jsonl(path, {**rec, "status": "hazard", "why": why})
+            print("%s %04X %04X HAZARD: %s; recorded, scan will never read it again" % (store.now(), target, did, why), flush=True)
+            print('  propose a catalogue entry: - {module: "%04X", did: "%04X", action: caution, why: "%s"}'
+                  % (target, did, why.replace('"', "'")), file=sys.stderr, flush=True)
         c.close()
         if not wait:
-            raise SystemExit("%04X did not answer after DID %04X. Stopped (interrupted, recovery not timed); add it to catalogue/hazards.yaml."
-                             % (target, did))
+            raise SystemExit("%04X did not answer after DID %04X. Stopped (interrupted, recovery not timed); %s."
+                             % (target, did, advice))
         t0 = time.monotonic()
         while time.monotonic() - t0 < args.recover:
             time.sleep(args.recover_poll)
             if fresh_answers(target) and fresh_answers(gateway):
-                raise SystemExit("%04X answered again %.0f s after DID %04X. Stopped; add it to catalogue/hazards.yaml before going on."
-                                 % (target, time.monotonic() - t0, did))
-        raise SystemExit("%04X still silent %.0f s after DID %04X. Stopped; add it to catalogue/hazards.yaml."
-                         % (target, args.recover, did))
+                raise SystemExit("%04X answered again %.0f s after DID %04X. Stopped; %s before going on."
+                                 % (target, time.monotonic() - t0, did, advice))
+        raise SystemExit("%04X still silent %.0f s after DID %04X. Stopped; %s."
+                         % (target, args.recover, did, advice))
 
     if not (answers(target) and answers(gateway)):
         raise SystemExit("%04X or the gateway does not answer TesterPresent before the first read; nothing read" % target)

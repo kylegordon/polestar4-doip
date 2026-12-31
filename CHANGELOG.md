@@ -3,12 +3,11 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
-- `scan` and `xscan` of the gateway (`1001`): when it goes quiet or drops the connection, the reads it did not answer are recorded as suspect with `"test": "alone"`, and the message gives the command that tests them one at a time. With the gateway silent, a read that caused it looks the same as the car going to sleep; `scan` used to record nothing. Other modules are handled as before.
-
 ## 2026-12-31 - Scans keep clear of what the extended session found
 
 - `./p4 scan` skips DIDs that `./p4 xscan` recorded as suspect until a later scan has an answer for them, and a late refusal is no longer taken as the next DID's answer.
 - `./p4 xscan`: unanswered DIDs are read again, a run that never left the session is reported at the next one, and the return to the default session is asked for a second time if it did not take.
+- `scan` and `xscan` of the gateway (`1001`): when it goes quiet, or drops the connection on every try of a read, those reads are recorded as suspect with `"test": "alone"`, because the car going to sleep or a failing link looks the same. The message gives the command that tests them one at a time. In that test the gateway has to go quiet twice before the read becomes a hazard; an answer clears it for `xscan` too.
 - A snapshot taken again under the same name keeps the earlier one as `snap-<name>.1.json`.
 - `docs/did-map.csv`: a `session` column, with rows for the DIDs that answer, or are refused for access rights, only in the extended session.
 

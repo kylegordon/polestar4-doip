@@ -231,8 +231,11 @@ def test_a_scan_of_the_gateway_that_goes_quiet_marks_its_reads_for_a_test_on_the
     sim.set(0x1001, 0xD900, "01")
     sim.set(0x1001, 0xD904, "01")
     sim.knockout.add((0x1001, 0xD901))
-    with pytest.raises(SystemExit, match="scan 1001 --ranges D901,D902,D903,D904,D905 --paced --rescan"):
+    with pytest.raises(SystemExit) as e:
         p4("scan", "1001", "--ranges", "D900-D90F", "--timeout", "0.05")
+    command = str(e.value).split("./p4 ")[1].split()
+    del e  # it holds the first run's connection open, and the gateway takes one tester
+    assert command[:4] == ["scan", "1001", "--ranges", "D901,D902,D903,D904,D905"]
     marked = [r for r in scan_records(root, "1001") if r["status"] == "suspect"]
     assert [r["did"] for r in marked] == ["D901", "D902", "D903", "D904", "D905"] and {r["test"] for r in marked} == {"alone"}
     sim.silent.clear()  # the car is awake again
@@ -240,7 +243,8 @@ def test_a_scan_of_the_gateway_that_goes_quiet_marks_its_reads_for_a_test_on_the
     sim.seen.clear()
     p4("scan", "1001", "--ranges", "D900-D905", "--rescan", "--timeout", "0.05")
     assert reads_seen(sim) == ["22d900"]
-    p4("scan", "1001", "--ranges", "D904", "--paced", "0", "--rescan")
+    assert command[4:] == ["--paced", "2", "--rescan"]
+    p4(*["0" if w == "2" else w for w in command])  # as printed, without the pauses
     assert store.load_scans(0x1001)[0xD904]["status"] == "ok"  # its own test clears it
 
 
@@ -259,6 +263,36 @@ def test_a_gateway_that_drops_the_connection_and_stays_away_marks_the_read_in_fl
         p4("scan", "1001", "--ranges", "D900-D90F", "--timeout", "0.05")
     marked = [r for r in scan_records(root, "1001") if r["status"] == "suspect"]
     assert [(r["did"], r["test"]) for r in marked] == [("D901", "alone")]
+
+
+def test_a_gateway_that_drops_every_try_of_a_read_and_comes_back_marks_it(p4, root, sim, capsys):
+    sim.set(0x1001, 0xD900, "01")
+    sim.drop_on.add(bytes.fromhex("22d901"))
+    with pytest.raises(SystemExit):
+        p4("scan", "1001", "--ranges", "D900-D90F", "--timeout", "0.05")
+    marked = [r for r in scan_records(root, "1001") if r["status"] == "suspect"]
+    assert [(r["did"], r["test"]) for r in marked] == [("D901", "alone")]
+    assert "--ranges D901 --paced 2 --rescan" in capsys.readouterr().err
+
+
+def test_another_module_that_drops_every_try_of_a_read_is_handled_as_before(p4, root, sim):
+    sim.drop_on.add(bytes.fromhex("22e37b"))
+    with pytest.raises(SystemExit):
+        p4("scan", "1601", "--ranges", "E37A-E37F", "--timeout", "0.05")
+    assert not [r for r in scan_records(root, "1601") if r["status"] == "suspect"]
+
+
+def test_the_gateway_has_to_go_quiet_twice_in_its_own_test_before_a_read_is_a_hazard(p4, root, sim):
+    sim.set(0x1001, 0xD900, "01")
+    sim.knockout.add((0x1001, 0xD901))
+    test = ("scan", "1001", "--ranges", "D901", *PACED, "--rescan", "--recover", "0.2")
+    with pytest.raises(SystemExit, match="test it once more"):
+        p4(*test)
+    assert store.load_scans(0x1001)[0xD901]["status"] == "suspect"
+    sim.silent.clear()
+    with pytest.raises(SystemExit, match="hazards.yaml"):
+        p4(*test)
+    assert store.load_scans(0x1001)[0xD901]["status"] == "hazard"
 
 
 def test_a_gateway_that_never_answered_in_the_run_marks_nothing(p4, root, sim):

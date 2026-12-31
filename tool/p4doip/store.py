@@ -155,7 +155,20 @@ TEST_ALONE = {"test": "alone", "why": "the gateway went quiet at or just after t
 
 def alone_command(target: int, dids: list[str]) -> str:
     """The command that reads TEST_ALONE suspects again, one at a time with the gateway checked after each."""
-    return "./p4 scan %04X --ranges %s --paced --rescan" % (target, ",".join(dids))
+    return "./p4 scan %04X --ranges %s --paced 2 --rescan" % (target, ",".join(dids))
+
+
+def went_quiet_alone(target: int, did: int) -> bool:
+    """Whether the last test of this DID on its own also ended with the gateway quiet (no answer recorded since)."""
+    quiet = False
+    for path, *_ in _stamped(os.path.join(root(), "runs", "*", "scan-%04X.jsonl" % target)):
+        for rec in read_jsonl(path):
+            if rec.get("did") == "%04X" % did:
+                if rec["status"] == "suspect" and rec.get("test") == "alone":
+                    quiet = quiet or bool(rec.get("paced"))
+                elif rec["status"] in ("ok", "nrc"):
+                    quiet = False
+    return quiet
 
 
 def xscan_suspects(target: int) -> set[int]:
