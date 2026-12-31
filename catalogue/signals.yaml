@@ -1765,3 +1765,6 @@
 # 1701 D948: Follows brake pressure pair 1, word a, inside single logs: middle r 0.985 over 22 logs and 5186 pairs, and -0.05 when shifted by 60 s. The worst log is only 0.441. The unit is not known, and the data does not separate measured pressure from requested braking. A confirmed grade needs a recording beside a brake pressure with a known unit.
 - {id: "brake_pressure_raw_d948_1701", module: "1701", did: "D948", name: "Brake pressure or brake request? (raw, 10000 at rest)", type: "u", scale: 1, add: -10000, confidence: P,
    examples: [{raw: "2710", value: 0}]}
+# 1A15 D904: Follows the module's finer supply reading (D110) at r 0.998 over 59 snapshots and r 0.996 over 20 pairs in one log on 2026-12-25. The slope is about 0.01 per D110 count, which fits one count per volt. Only 2 changes were caught inside a log, so a confirmed grade still needs a recording beside D110 with more voltage steps.
+- {id: "supply_whole_v_d904_1a15", module: "1A15", did: "D904", name: "12 V supply at the tailgate module, whole volts", offset: 0, len: 1, type: "u", scale: 1, unit: " V", confidence: P,
+   examples: [{raw: "0e0e", value: 14}]}

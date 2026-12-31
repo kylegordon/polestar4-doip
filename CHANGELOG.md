@@ -3,6 +3,10 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2026-12-31 - Tailgate module: whole-volt supply and copied readings
+
+- `catalogue/signals.yaml`, `DISCOVERIES.md`, `docs/findings.md`: `1A15`: `D904` byte 0 12 V supply at the tailgate module, whole volts; `D005` five copies of the clock in `DD00`; `2000` a list of `DD00` (clock), `DD01` (odometer), `DD02` (12 V supply), `DD0A` (power mode) and `DD0C`, each followed by its value; 1 lead.
+
 ## 2026-12-31 - 1701: brake value found, four leads
 
 - `catalogue/signals.yaml`, `DISCOVERIES.md`, `docs/findings.md`: `1701`: `D948` Brake pressure or brake request? (raw, 10000 at rest); 2 leads.

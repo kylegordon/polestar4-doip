@@ -134,6 +134,21 @@ Two drives give six new Provisional speed readings: four wheel speeds on the bra
 - `1A11:D949`: 12 V supply at the module
   - Against the module's other supply reading: 0 to 0.1 V above it in 84 snapshots on 17 days.
 
+#### 1A15 Tailgate (POT)
+- `1A15:2000`: a list of `DD00` (clock), `DD01` (odometer), `DD02` (12 V supply), `DD0A` (power mode) and `DD0C`, each followed by its value
+  - clock part within 20 counts (2 s) in 46 of 46 snapshots
+  - 12 V supply part equal in 46 of 46 snapshots, 3 different values
+  - power mode part equal in 46 of 46 snapshots, 3 different values
+- `1A15:D005`: five copies of the clock in `DD00`
+  - all five within 20 counts (2 s) of the clock in 59 of 59 snapshots
+  - 59 different values, never falling
+- `1A15:D904` byte 0: 12 V supply at the tailgate module, whole volts
+  - Four values seen, 12 to 15, while the finer supply reading at this module ran from 1229 to 1535 counts
+  - r 0.998 over 59 snapshots, largest error 0.21
+  - r 0.996 over 20 pairs in one log on 2026-12-25, falling to 0.895 when one side is read 60 s later
+  - Always 15 in the 11 snapshots in power mode 0d, and 12 or 14 in power mode 01
+  - Rest of the reply: byte 1 held the same value as byte 0 in every read
+
 #### 1A27 Driver seat (SMD)
 - `1A27:220A`: 12 V supply at the module
   - Against the module's other supply reading: within 0.35 V in 57 snapshots on 17 days.

@@ -613,9 +613,12 @@ What has been learned about one car, module by module, including leads that are 
 - **What it is**: powered tailgate (POT). 47 DIDs.
 - **Position**: `tailgate_position` (`D906`, 0 closed, ~3198 open; C since 2026-12-05: a second open and close, about 5 s each way). A remote tailgate unlock from the app only unlocks it: `D906` stays 0 until the tailgate is opened by hand, and the first unlock lapsed before the owner reached it (a single hazard blink 45 s after that unlock may mark the lapse; one pass).
 - **12 V**: `supply_v_d110_1a15` (`D110`, P) is the 12 V supply in 0.01 V steps: r 0.9988 with `1A01:402A` over 35 snapshots and scans, 12.1 to 15.1 V.
+- **12 V supply, whole volts**: `supply_whole_v_d904_1a15` (`D904` byte 0, P). `D904` holds the 12 V supply in whole volts, 12 to 15. It follows the finer supply reading `D110` at r 0.998 over 59 snapshots.
+- **Clock copies**: `D005` is five copies of the clock in `DD00` (P).
+- **List of common readings**: `2000` is a list of `DD00` (clock), `DD01` (odometer), `DD02` (12 V supply), `DD0A` (power mode) and `DD0C`, each followed by its value (P).
 - **Leads**:
+  - `D908`: Bytes 0-1 take only four values: `0000`, `fff6`, `fff5` and `8000`. Bytes 2-3 of `D907` take the same small negative values (-10 and -11 if signed), so the two may be related; meaning not known.
   - `D907` reads about `0x0877` while moving and near 0 at rest: it moves only while the tailgate moves.
-  - `2000` and `2100` (20 bytes; found 2026-11-21) each hold a small list of DID/value pairs: `DD00` (clock, still ticking between reads), `DD01` (odometer, km), `DD02`, `DD0A` (power mode), `DD0C`. The layout of a fault-snapshot header; no other module's recorded reads start this way.
 - **Extended diagnostic session** (2026-12-27, parked): all of 0000-FFFF read there; 46 DIDs answer, none only there. Fault codes unchanged.
 
 ## 1A21 Left rear door
