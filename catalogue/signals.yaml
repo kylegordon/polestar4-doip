@@ -1777,3 +1777,79 @@
 # From the logs only: C needs two marked applies and releases with both polled.
 - {id: epb_position_bscm, module: "1701", did: "2B1A", name: "Parking brake position, brake system copy", values: {"0042": applied, "0084": applying, "0108": released}, confidence: P,
    examples: [{raw: "0042", value: applied}]}
+# 1A01 40EF: ten records of 28 bytes, newest first, one for each time the car was locked. Byte 1 says how, bytes 15-18 hold the car's 0.1 s clock,
+# bytes 24-26 the odometer. C for the time (2026-12-31): 55 of the 58 records from 2026-12-20 to 2026-12-27 fall within 5.1 s of the app showing the car
+# locked, against 0.3 of 58 when the records are moved by 10 minutes to 2 hours; two of the other three come 18 and 24 s before the app. Every marked
+# lock from Home Assistant inside a list's span has its record (2026-12-11 to 2026-12-27, three rounds of unlock and lock on 2026-12-27 and five on
+# 2026-12-25) and no marked unlock has one. Two app locks out of 59 have no record (2026-12-22 17:25 and 17:27).
+- {id: "last_lock_time_1a01", module: "1A01", did: "40EF", name: "Time of the last locking (car clock; newest of ten records)", offset: 15, len: 4, type: "u", scale: 0.1, unit: " s", confidence: C,
+   examples: [{raw: "0303020202020202020202020202021715f98e031803208d0042c0020309000000000202020202020202011715d43e032003208e0042c0020309020202020202020202020202021715d41d032003208e0042c00203040202020202020202020202020d1715b78203200320960042ba020309000000000202020202020202011715a57b032003207a0042ba020309020202020202020202020202011715893c0322032a7a0042ba0203090202020202020202020202020217157103031703208e0042ba0203040202020202020202020202020d171551e2030d0316970042b702030902020202020202020202020202171546280304030c8e0042b70203040202020202020202020202020d171531bc02fa0302970042b302", value: 38731611.0}]}
+# C (2026-12-31): equal to the app's odometer at the time of the record in 57 of 58 records at 21 different distances, 1 km more in the other.
+- {id: "last_lock_odometer_1a01", module: "1A01", did: "40EF", name: "Odometer at the last locking", offset: 24, len: 3, type: "u", unit: " km", confidence: C,
+   examples: [{raw: "0303020202020202020202020202021715f98e031803208d0042c0020309000000000202020202020202011715d43e032003208e0042c0020309020202020202020202020202021715d41d032003208e0042c00203040202020202020202020202020d1715b78203200320960042ba020309000000000202020202020202011715a57b032003207a0042ba020309020202020202020202020202011715893c0322032a7a0042ba0203090202020202020202020202020217157103031703208e0042ba0203040202020202020202020202020d171551e2030d0316970042b702030902020202020202020202020202171546280304030c8e0042b70203040202020202020202020202020d171531bc02fa0302970042b302", value: 17088}]}
+# P: 07 at every marked lock from the app or Home Assistant, 05 at both marked times the car locked itself again after a remote unlock with no door opened
+# (2026-12-11), and within a minute of two other remote unlocks (2026-12-05, 2026-12-16). 03 at the one marked press of the inside lock button (2026-11-14). 04 (51 records) and 09 (70) are the
+# common ones and are not told apart yet: missing is a marked lock with the key's button, one at the door handle and one by walking away. 01 seen once.
+- {id: "last_lock_method_1a01", module: "1A01", did: "40EF", name: "How the car was last locked (04, 09: at the car, which way is not known)", offset: 1, len: 1, values: {"03": "inside lock button (one test)", "05": "locked itself again", "07": "from the app"}, confidence: P,
+   examples: [{raw: "0303020202020202020202020202021715f98e031803208d0042c0020309000000000202020202020202011715d43e032003208e0042c0020309020202020202020202020202021715d41d032003208e0042c00203040202020202020202020202020d1715b78203200320960042ba020309000000000202020202020202011715a57b032003207a0042ba020309020202020202020202020202011715893c0322032a7a0042ba0203090202020202020202020202020217157103031703208e0042ba0203040202020202020202020202020d171551e2030d0316970042b702030902020202020202020202020202171546280304030c8e0042b70203040202020202020202020202020d171531bc02fa0302970042b302", value: "inside lock button (one test)"}]}
+# 1A01 4262: The reply is five records of 10 bytes, newest first, each with a time on the car's 0.1 s clock. Two new times on 2026-11-14 agree, to about a minute, with when the change was seen. Still missing for a confirmed grade: which event at the car writes a record.
+- {id: "newest_event_time_4262_1a01", module: "1A01", did: "4262", name: "Time of the newest event in a five-event log (car clock)", offset: 5, len: 4, type: "u", scale: 0.1, unit: " s", confidence: P,
+   examples: [{raw: "06000000001716144eff060000000017161428ff060000000017161402ff0600000000171613dbff0600000000171613acff", value: 38732295.8}]}
+# 1601 E38F: Equals the battery's own discharge power limit rounded down to whole kW in 30 of 31 snapshots on 10 days; the other read 423 against 422.3. In logs r is 0.999 over 194 passes on 3 days, the same way in 14 of 14 logs. Still missing for a confirmed grade: proof of the battery's own limit reading, which is itself Provisional.
+- {id: "discharge_power_limit_e38f_1601", module: "1601", did: "E38F", name: "Battery discharge power limit, whole kW", type: "u", scale: 1, unit: " kW", confidence: P,
+   examples: [{raw: "01a5", value: 421}]}
+# 1601 E4CE: Follows the confirmed vehicle speed from another module at r 0.999 in 2 logs (737 pairs), and -0.30 when shifted 60 s. The slope against the whole m/s speed gives about 0.0078 km/h per count, which fits 1/128. Still missing for a confirmed grade: a check of the scale against the confirmed speed over a full drive.
+- {id: "speed_e4ce_1601", module: "1601", did: "E4CE", name: "Vehicle speed, inside a longer record", offset: 1, len: 2, type: "u", scale: 0.0078125, unit: " km/h", confidence: P,
+   examples: [{raw: "002b1181002b1181", value: 86.1328125}]}
+# 1631 E309: Equal to the front drive unit active reading (E307) in 13 of 13 watch passes and 55 of 56 snapshots and scans. In the one mismatch E307 was 00 and this read 01. It takes its meaning from E307, which is itself Provisional; a confirmed grade needs both recorded through pull-aways in Performance, with the front motor speed beside them.
+- {id: "front_drive_engaged_copy_1631", module: "1631", did: "E309", name: "Front drive unit active (second reading)", offset: 0, len: 1, values: {"01": "not active", "02": "active"}, confidence: P,
+   examples: [{raw: "01", value: "not active"}]}
+# 1A11 D924: Rose 80 times and never fell. 30 of its 32 paired changes came together with a change of the front air flap moved by recirculation, in 6 logs, against 4.2 expected by chance. Still missing: a counted set of recirculation switches that shows what one count stands for.
+- {id: "flap_move_count_d924_1a11", module: "1A11", did: "D924", name: "Recirculation (front air) flap movement count", offset: 0, len: 4, type: "u", confidence: P,
+   examples: [{raw: "00001e7b0e760175", value: 7803}]}
+# 1A11 D926: Rose 377 times and never fell. 285 of its 294 changes came together with a change of the front-left temperature flap, in 7 logs, against 110 expected by chance. Still missing: a counted set of flap moves that shows what one count stands for.
+- {id: "flap_move_count_d926_1a11", module: "1A11", did: "D926", name: "Front-left (passenger) temperature flap movement count", offset: 0, len: 4, type: "u", confidence: P,
+   examples: [{raw: "00016b4103050cfb", value: 92993}]}
+# 1A11 D928: Rose 233 times and never fell. 161 of its 166 changes came together with a change of the front-right temperature flap, in 7 logs, against 49 expected by chance. Still missing: a counted set of flap moves that shows what one count stands for.
+- {id: "flap_move_count_d928_1a11", module: "1A11", did: "D928", name: "Front-right (driver) temperature flap movement count", offset: 0, len: 4, type: "u", confidence: P,
+   examples: [{raw: "00015c6902fa0d03", value: 89193}]}
+# 1A11 D92A: Rose 91 times and never fell. All 40 of its paired changes came together with a change of the driver-side front air distribution flap, in 5 logs, against 4.8 expected by chance. The passenger-side flap often moves at the same time, so a move of the driver-side flap alone is still missing.
+- {id: "flap_move_count_d92a_1a11", module: "1A11", did: "D92A", name: "Driver-side front air distribution flap movement count", offset: 0, len: 4, type: "u", confidence: P,
+   examples: [{raw: "0000188601020f0d", value: 6278}]}
+# 1A11 D92C: Rose 253 times and never fell. 172 of its 174 changes came together with a change of the rear temperature flap, in 6 logs, against 51 expected by chance. Still missing: a counted set of flap moves that shows what one count stands for.
+- {id: "flap_move_count_d92c_1a11", module: "1A11", did: "D92C", name: "Rear temperature flap movement count", offset: 0, len: 4, type: "u", confidence: P,
+   examples: [{raw: "0000ec33045b0b4f", value: 60467}]}
+# 1635 49DE: Equals the discharge power limit in `489E` rounded down to whole kW in 47 of 47 snapshots on 13 days (139 to 429 kW). 12 of its changes in watches came with a change of `489E`, where 0.9 were expected by chance. `489E` is itself Provisional, so a confirmed grade needs that limit compared with the battery power in a full-power pull.
+- {id: "discharge_power_limit_whole_kw_1635", module: "1635", did: "49DE", name: "Discharge power limit, in whole kW", type: "u", scale: 1, add: 0, unit: " kW", confidence: P,
+   examples: [{raw: "0190", value: 400}]}
+# 1650 EEE1: C (2026-12-31) against the wallbox's own record of when it gave power: +12.4 h against 12.51, +9.6 against 9.58, +3.8 against 3.61, +1.0
+# against 0.94 and +0.9 against 0.85, and no rise in 15 stretches with no charging (2026-12-23 to 2026-12-31). One count every 6 minutes in the watches.
+# The wallbox has no power history for most of the charge of 2026-12-30 (+4.3 h, +17.8 kWh on EE71). Whether it counts a DC charge is not known.
+- {id: "charge_time_eee1_1650", module: "1650", did: "EEE1", name: "Lifetime charging time (wallbox charging; DC not known)", type: "u", scale: 0.1, add: 0, unit: " h", confidence: C,
+   examples: [{raw: "0047cc", value: 1838.0}]}
+# 1650 EEE7: The reply is six 3-byte counters, and their sum follows the lifetime charging time with a gap of 72 to 77 counts over seven weeks. The third counter takes most of the new charging time: r 1.00 with the charge energy over 56 snapshots, also on the steps. What sorts the time into classes is not known, and a confirmed grade needs a charge in which another class rises, with current, voltage and temperature recorded.
+- {id: "charge_time_class3_eee7_1650", module: "1650", did: "EEE7", name: "Charging time, third class", offset: 6, len: 3, type: "u", scale: 0.1, add: 0, unit: " h", confidence: P,
+   examples: [{raw: "0018cf001e5d001055000001000000000000", value: 418.1}]}
+# 1650 EEE9: Rose by one about every 6 minutes on 2026-12-11 between 11:50 and 12:19, while the car was not charging. The reply is eleven 3-byte counters whose sum matches the sums of two other replies within 2 counts. Missing for a confirmed grade: what the classes stand for, and which car state starts and stops the count.
+- {id: "running_time_class2_eee9_1650", module: "1650", did: "EEE9", name: "Module running time, second class", offset: 3, len: 3, type: "u", scale: 0.1, add: 0, unit: " h", confidence: P,
+   examples: [{raw: "0000050070ad0005ca00007600001c000000000000000000000000000000000000", value: 2884.5}]}
+# 1650 EEEA: Rose by one about every 6 minutes on 2026-12-11 between 11:49 and 12:05. The reply is seven 3-byte counters whose sum matches the sums of two other replies within 2 counts, on 2026-11-22 and 2026-12-11. The match with rear window stops is an accident of two rising counts. Missing for a confirmed grade: what the classes stand for, and which car state starts and stops the count.
+- {id: "running_time_class1_eeea_1650", module: "1650", did: "EEEA", name: "Module running time, first class", offset: 0, len: 3, type: "u", scale: 0.1, add: 0, unit: " h", confidence: P,
+   examples: [{raw: "00526900239d000108000000000000000000000000", value: 2109.7}]}
+# 1023 D91B: Follows the module's own supply reading in 7001 with a slope near 1: r 0.9971 over 65 watch passes and r 0.9990 over 33 snapshots. It is not an exact copy: equal in 38 of 65 passes and 28 of 33 snapshots, and on 2026-12-26 r was only 0.4127. For a confirmed grade, compare it with an independent voltage measurement while the supply steps between its low and high levels.
+- {id: "supply_v_d91b_1023", module: "1023", did: "D91B", name: "12 V supply at the key system module, second reading", type: "u", scale: 0.1, unit: " V", confidence: P,
+   examples: [{raw: "8d", value: 14.1}]}
+# 1201 D927: in 11 of 12 pairs of snapshots with the car on (0d) at both ends it rose by the minutes that had passed, within one (the other: 3 in 5.3 minutes),
+# and in 32 of 33 with the car off at both ends (01, 02) it held; in the other it rose by 1 and a watch shows the car on for 2 minutes in between. On 2026-12-31 it rose twice, 60 s apart. It is 0 again on a later outing, not at every stop:
+# it held 35 over a 40-minute stop. Still missing for a confirmed grade: when it goes back to 0, and a watch from switching on to switching off.
+- {id: "trip_minutes_on_1201", module: "1201", did: "D927", name: "Minutes switched on this outing (goes back to 0 after a longer stop)", type: "u", scale: 1, add: 0, unit: " min", confidence: P,
+   examples: [{raw: "0008", value: 8}]}
+# 1201 D110: Raw 48 to 60 gives 12.0 to 15.0 V. In 47 of 48 snapshots it is within 0.2 V of the confirmed 12 V reading on another module; the other one shows 14.25 V against 12.6 V. The match rests on snapshots, so a confirmed grade needs a watch of both readings together while the voltage changes.
+- {id: "supply_v_d110_1201", module: "1201", did: "D110", name: "12 V supply, second reading (0.25 V steps)", type: "u", scale: 0.25, add: 0, unit: " V", confidence: P,
+   examples: [{raw: "38", value: 14.0}]}
+# 1A12 D938: The reply is a list of window runs, newest first, in 10-byte entries. The newest entry changed 7 times in 2 logs on 2 days, each time together with the front window status (0.4 expected by chance). About 1000 is closed and about 5900 is open; 0 means no run is stored. Still missing for a confirmed grade: a marked full opening and full closing, with this list read straight after each.
+- {id: "window_last_run_end_1a12", module: "1A12", did: "D938", name: "Driver window: end position of the newest logged run", offset: 3, len: 2, type: "u", confidence: P,
+   examples: [{raw: "11051f03e80618d809061103e805050218d8072811051d03e80818d7ff1e1103e805030218d7feec000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000", value: 1000}]}
+# 1637 E309: Equal to the drive engaged reading `E307` in 51 of 52 snapshots, and for all 676 s of the one log that holds both. `E307` has a third value that this reading has not shown. It changed only 2 times in the logs, so a confirmed grade needs repeated changes between P, R and D recorded beside `E307`.
+- {id: "drive_engaged_copy_1637", module: "1637", did: "E309", name: "Inverter drive engaged (second reading)", values: {"01": "not engaged", "02": "engaged (R or D)"}, confidence: P,
+   examples: [{raw: "01", value: "not engaged"}]}

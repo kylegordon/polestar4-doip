@@ -12,7 +12,7 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 
 ## 2026.12.28.2 - Speed on three more modules; tyre sensor status bytes
 
-Two drives give six new Provisional speed readings: four wheel speeds on the brake system, one on the infotainment and one that shares a reply with the key system's lock state. Seventeen modules turn out to carry a 12 V supply reading of their own. One of the two unidentified modules beside the front radar runs through a state of about half a minute after every lock. More of the tyre sensors' own radio message is decoded, and some notes are corrected.
+The car keeps a log of its last ten lockings and a counter of its charging hours. The time and odometer of each locking and the charging hours are now Confirmed; how it was locked is Provisional. Two drives give six new Provisional speed readings: four wheel speeds on the brake system, one on the infotainment and one that shares a reply with the key system's lock state. Seventeen modules turn out to carry a 12 V supply reading of their own. One of the two unidentified modules beside the front radar runs through a state of about half a minute after every lock. More of the tyre sensors' own radio message is decoded, and some notes are corrected.
 
 **Now Confirmed**
 
@@ -29,6 +29,22 @@ Two drives give six new Provisional speed readings: four wheel speeds on the bra
   - Left the same area as the owner's phone on three drives and came back into it on three, within four minutes each time.
   - The same at a second area about 12 km away, once in and once out, within ten minutes.
   - Rest of the reply: bytes 8-9 are the height (Provisional).
+
+#### 1650 Charger and charge inlet (CDD)
+- `1650:EEE1`: lifetime charging time
+  - Rose by 12.4, 9.6, 3.8, 1.0 and 0.9 h where the wallbox gave power for 12.51, 9.58, 3.61, 0.94 and 0.85 h.
+  - No rise in 15 stretches without charging, from 2026-12-23 to 2026-12-31.
+  - One count (0.1 h) every 6 minutes while charging; 1,924.9 h by 2026-12-31.
+
+#### 1A01 Central electronics (CEM)
+- `1A01:40EF` bytes 15-18: time of the last locking (car clock)
+  - The reply is ten records of 28 bytes, newest first, one for each time the car was locked.
+  - 55 of 58 records within 5.1 s of the app showing the car locked; 0.3 of 58 with the records moved by 10 minutes to 2 hours.
+  - A record for every marked remote lock, none for a marked unlock.
+  - Rest of the reply: byte 1 is how the car was locked (Provisional), bytes 24-26 the odometer (Confirmed). The other bytes are not decoded. The nine older records have the same layout.
+- `1A01:40EF` bytes 24-26: odometer at the last locking
+  - Equal to the app's odometer at that time in 57 of 58 records, 1 km more in the other, at 21 different distances.
+  - Rest of the reply: byte 1 is how the car was locked (Provisional), bytes 15-18 the time (Confirmed). The other bytes are not decoded. The nine older records have the same layout.
 
 **New Provisional**
 
@@ -61,6 +77,19 @@ Two drives give six new Provisional speed readings: four wheel speeds on the bra
 #### 1023 Key system control module (BNCM)
 - `1023:7001`: 12 V supply at the module
   - Against the module's other supply reading: within 0.2 V in 33 snapshots on 12 days.
+- `1023:7004` byte 0: a copy of the module's 12 V supply reading in `7001`
+  - equal in 33 of 33 snapshots, over 9 different values
+  - r 1.000 in each of 2 logs, 70 pairs; 0.43 when shifted 60 s
+  - Rest of the reply: bytes 1-2 are not decoded; they take 3 values, mostly `3104`
+- `1023:7204` byte 0: a copy of the module's 12 V supply reading in `7001`
+  - equal in 33 of 33 snapshots, over 9 different values
+  - r 1.000 in 1 log, 30 pairs; 0.14 when shifted 60 s
+  - Rest of the reply: bytes 1-30 never changed and are not decoded
+- `1023:D91B`: 12 V supply at the key system module, second reading
+  - Against the module's supply reading: slope 0.984, r 0.9971 over 65 watch passes, 0.9002 when shifted 60 s
+  - Snapshots: slope 1.018, r 0.9990 over 33, equal in 28, both from 12.0 to 15.1 V
+  - 2026-12-07: r 0.9987 over 30 passes; 2026-12-26: r 0.4127 over 35 passes, largest error about 0.1 V
+  - 12 values from 11.8 to 15.1 V in all
 - `1023:D960` byte 1 (low half) to byte 3: vehicle speed, 20 bits, 9/20480 km/h per count
   - 411 readings from 20 to 117 km/h against the confirmed vehicle speed: r 1.0000, median difference 0.01 km/h, largest 1.14.
   - Followed two rises and three falls of 5 km/h or more. 0 in 38 parked snapshots.
@@ -72,6 +101,15 @@ Two drives give six new Provisional speed readings: four wheel speeds on the bra
   - Rest of the reply: byte 1 not decoded; byte 2 always 00.
 
 #### 1201 Infotainment (IHU)
+- `1201:D110`: 12 V supply, second reading (0.25 V steps)
+  - Within 0.2 V of the confirmed 12 V reading on another module in 47 of 48 snapshots
+  - Raw 49 (12.25 V) beside 12.2 and 12.4 V; raw 56 (14.0 V) beside 14.1 and 14.2 V; raw 60 (15.0 V) beside 15.0 and 15.1 V
+  - One outlier: 14.25 V beside 12.6 V
+  - 7 different values in 77 snapshots, 12.0 to 15.0 V
+- `1201:D927`: minutes switched on this outing
+  - Rose by the minutes that had passed in 11 of 12 pairs of snapshots with the car on, and by 3 in 5.3 minutes in the other.
+  - Held in 32 of 33 pairs with the car off; in the other the car had been on for 2 minutes in between.
+  - Two rises 60 s apart on the drive of 2026-12-31. Held 35 through a 40-minute stop; 0 again on later outings.
 - `1201:DA2B`: vehicle speed, whole km/h
   - 1,132 changes in seven logs, 0 to 117 km/h, r 0.9996 against the confirmed vehicle speed.
   - Reads 1 km/h above it below 20 km/h, and 4 above it at 100 km/h.
@@ -85,6 +123,19 @@ Two drives give six new Provisional speed readings: four wheel speeds on the bra
   - Per the Polestar 4 manual, the car sounds the alarm if it detects people or pets inside after locking.
   - The same reading on its pair stays at rest throughout.
 
+#### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:E38F`: battery discharge power limit, whole kW
+  - Equal to the battery's discharge power limit rounded down to whole kW in 30 of 31 snapshots on 10 days, from 172 to 429 kW
+  - r 0.999 against that limit over 194 passes on 3 days, the same way in 14 of 14 logs
+  - Displayed charge and energy left fit less well: r 0.847 and 0.853 in logs
+  - 122 values seen, from 172 to 461
+- `1601:E4CE` bytes 1-2: vehicle speed, inside a longer record
+  - r 0.999 against the confirmed vehicle speed in each of 2 logs, 737 pairs; -0.30 when shifted 60 s
+  - r 0.99 against this module's own confirmed speed in earlier steady reads on 5 days
+  - Slope against the whole m/s speed is 0.002176 m/s per count, about 0.0078 km/h
+  - Highest value 15744, which is 123 km/h at this scale
+  - Rest of the reply: Bytes 5-6 hold the speed again. Bytes 0 and 4 are flags (0 or 8). Bytes 3 and 7 move with `E3C9`, meaning not known
+
 #### 1614 Suspension (SUM)
 - `1614:D905`: 12 V supply at the module
   - Against the module's other supply reading: three equal readings, 0 to 0.2 V above it in 36 snapshots on 12 days.
@@ -94,13 +145,49 @@ Two drives give six new Provisional speed readings: four wheel speeds on the bra
   - 0.25 V a count, the same as the gear stalk's own supply reading in 21 of 21 snapshots on eight days, 12.0 to 15.0 V.
   - Rose from 14 to 15 V within 2 s of leaving park and went back after it; rose from 12.25 to 14 V as the car woke.
 
+#### 1631 Front drive motor controller (BCM)
+- `1631:E309`: front drive unit active (second reading)
+  - Equal to the front drive unit active reading in 13 of 13 watch passes
+  - Equal in 55 of 56 snapshots and scans; the odd one had 00 there and 01 here
+  - The match goes away when one side is moved 60 s (r 0.16)
+  - `02` seen 9 times from 2026-11-11 to 2026-11-14, `01` seen 59 times
+
 #### 1633 Gear stalk (EGSM)
 - `1633:D904`: 12 V supply at the module
   - Against the module's other supply reading: 0 to 0.2 V above it in 40 snapshots on 13 days.
 
+#### 1635 HV battery (BECM)
+- `1635:49DE`: discharge power limit, in whole kW
+  - equal to the discharge power limit rounded down to whole kW in 47 of 47 snapshots on 13 days, 139 to 429 kW
+  - 12 changes together with the discharge power limit in 4 logs on 2 days, 0.9 expected by chance
+  - r 0.993 with the discharge power limit over 52 passes on 2 days, the same direction in 4 of 4 single logs
+  - in one log of 22 pairs, r 0.986 with the discharge power limit, 0.87 when shifted 60 s
+
 #### 1637 Rear inverter / e-machine (IEM)
+- `1637:E309`: inverter drive engaged (second reading)
+  - Equal to the drive engaged reading in 51 of 52 snapshots
+  - In the one shared log, both read 01 for 41 s and both read 02 for 635 s, with no mismatch
+  - 02 was seen only in power mode 0d (12 of 15 snapshots); all 37 snapshots in modes 01 and 02 read 01
+  - Only 2 changes in the logs
 - `1637:EEC4`: 12 V supply at the module
   - Against the module's other supply reading: 0.25 to 0.5 V above it in 52 snapshots on 13 days.
+
+#### 1650 Charger and charge inlet (CDD)
+- `1650:EEE7` bytes 6-8: charging time, third class
+  - r 1.00 with the lifetime AC charge energy over 56 snapshots, 1.00 on the steps, 0.23 to 0.24 shifted by one
+  - Moves one for one with the charging time: slope 0.99998, r 0.9999 over 489 passes on 2026-12-12
+  - The six counters add up to 17613, 18306 and 19129, against a charging time of 17685, 18380 and 19206
+  - Rest of the reply: Bytes 0-2, 3-5 and 9-17 are the other five class counters in the same form; what the classes stand for is not decoded
+- `1650:EEE9` bytes 3-5: module running time, second class
+  - 28843 to 28847 in five steps from 11:50 to 12:19 on 2026-12-11, one about every 6 minutes
+  - Never fell in 643 rises, 26453 to 30909
+  - All its counters add up to 30478 near 12:02 on 2026-12-11; two other class replies add up to 30480 within minutes of that
+  - Rest of the reply: Bytes 0-2 and 6-32 are the other ten class counters in the same form; what the classes stand for is not decoded
+- `1650:EEEA` bytes 0-2: module running time, first class
+  - 21097, 21098 and 21099 in turn from 11:49 to 12:05 on 2026-12-11, about 6 minutes each
+  - Never fell in 625 rises, 18762 to 23067
+  - All its counters add up to 29228 on 2026-11-22 and 30480 on 2026-12-11; another class reply gives 29226 and 30480 within minutes
+  - Rest of the reply: Bytes 3-20 are the other six class counters in the same form; what the classes stand for is not decoded
 
 #### 1672 Steering angle (SAS)
 - `1672:D005` bytes 0-3: a copy of the clock in `DD00`
@@ -135,9 +222,66 @@ Two drives give six new Provisional speed readings: four wheel speeds on the bra
   - The match goes away when one side is shifted by 60 s (r -0.05)
   - In 49 snapshots it also follows the brake pressure read on another module (r 0.954)
 
+#### 1A01 Central electronics (CEM)
+- `1A01:40EF` byte 1: how the car was last locked
+  - 07 at every marked lock from the app, 05 at both marked times the car locked itself again after a remote unlock and within a minute of two other remote unlocks, 03 at one press of the inside button.
+  - 04 in 51 records and 09 in 70: locks at the car, not told apart.
+  - Rest of the reply: bytes 15-18 are the time and bytes 24-26 the odometer at the last locking (Confirmed). The other bytes are not decoded.
+- `1A01:4262` bytes 5-8: time of the newest event in a five-event log (car clock)
+  - 50 bytes split into five equal records of 10 bytes, with a time at the same place in each
+  - On 2026-11-14 it changed between the 13:31 and 13:33 snapshots; the new time works out at about 13:32
+  - It changed again between the 14:09 and 14:16 snapshots; the new time works out at about 14:15
+  - Rose 43 times and never fell in 122 snapshots
+  - 23 of 24 entries of one kind come with a lock: within 4 s of it, or about 30 or 53 s after it
+  - Rest of the reply: bytes 0-1 look like the kind of event, meaning not known; the same layout repeats every 10 bytes for four older events; the other bytes are not decoded
+- `1A01:EDC0` byte 51: a copy of the 12 V supply in `DD02`
+  - equal in 114 of 122 snapshots, over 9 different values
+  - other DID codes stand in front of their values in the same reply
+  - Rest of the reply: a list of other DIDs with their values: the codes `41CE`, `40D7`, `40CD` and `417D` can be seen in it; the values are not decoded
+- `1A01:EDC2`: a list of other DIDs with their values, including `4094`, `40CE`, `40D0`, `40CF`, `417E`, `40D4`, `42E3` and `42E4`
+  - bytes 16-17, 20-21, 58-59 and 62-63 equal the listed DIDs `40CE`, `40D0`, `42E3` and `42E4` in 122 of 122 snapshots
+  - those four had 28, 18, 19 and 40 different values
+- `1A01:EDC3`: a list of other DIDs with their values, including `417C`, `4028` and `4026`, with a copy of the clock in `DD00` in bytes 7-10
+  - bytes 7-10 within 20 counts (2 s) of the clock in 122 of 122 snapshots
+  - bytes 13-14 and 24-25 equal the listed DIDs `417C` and `4026` in 122 of 122 snapshots
+  - bytes 20-21 equal the listed DID `4028` in 113 of 122 snapshots, over 26 different values
+
 #### 1A11 Climate (CCM)
+- `1A11:D924` bytes 0-3: recirculation (front air) flap movement count
+  - 30 of 32 changes came with a change of the recirculation flap position, 4.2 expected by chance, in 6 logs
+  - Rose 80 times, never fell, from 7647 to 9235
+  - Same 8-byte layout as the counters of the other flaps
+  - Rest of the reply: bytes 4-5 did not change and bytes 6-7 took two values, not decoded
+- `1A11:D926` bytes 0-3: front-left (passenger) temperature flap movement count
+  - 285 of 294 changes came with a change of the front-left temperature flap position, 110 expected by chance, in 7 logs
+  - Rose 377 times, never fell, from 77348 to 99958
+  - Same 8-byte layout as the counters of the other flaps
+  - Rest of the reply: bytes 4-5 and 6-7 took two values each, not decoded
+- `1A11:D928` bytes 0-3: front-right (driver) temperature flap movement count
+  - 161 of 166 changes came with a change of the front-right temperature flap position, 49 expected by chance, in 7 logs
+  - Rose 233 times, never fell, from 75609 to 94731
+  - Same 8-byte layout as the counters of the other flaps
+  - Rest of the reply: bytes 4-5 and 6-7 took two values each, not decoded
+- `1A11:D92A` bytes 0-3: driver-side front air distribution flap movement count
+  - 40 of 40 changes came with a change of the driver-side front air distribution flap position, 4.8 expected by chance, in 5 logs
+  - Rose 91 times, never fell, from 6146 to 8144
+  - The passenger-side distribution flap also changed with it, but matched less well
+  - Rest of the reply: bytes 4-5 and 6-7 took two values each, not decoded
+- `1A11:D92C` bytes 0-3: rear temperature flap movement count
+  - 172 of 174 changes came with a change of the rear temperature flap position, 51 expected by chance, in 6 logs
+  - Rose 253 times, never fell, from 59657 to 75974
+  - Same 8-byte layout as the counters of the other flaps
+  - Rest of the reply: bytes 4-5 took two values and bytes 6-7 did not change, not decoded
 - `1A11:D949`: 12 V supply at the module
   - Against the module's other supply reading: 0 to 0.1 V above it in 84 snapshots on 17 days.
+
+#### 1A12 Driver door (DDM)
+- `1A12:D938` bytes 3-4: driver window: end position of the newest logged run
+  - All 7 changes came with a change of the front window status, in 2 logs on 2026-11-10 and 2026-11-14 (0.4 expected)
+  - One stored run goes from 1000 to 5873, and the next newer one from 5891 back to 1000
+  - Short openings end at 1277 to 1285, and the next newer run starts at 1303 to 1311 and ends at 1000
+  - The newest entries first seen on 2026-12-18 and 2026-12-28 are 10.2 days apart by their stored clock, counted in 0.1 s
+  - Rest of the reply: Bytes 1-2 are the start position and bytes 6-9 the clock of the same run, in 0.1 s. Bytes 0 and 5 are not decoded. Older runs follow in the same 10-byte layout. The whole list is zero in some reads
 
 #### 1A15 Tailgate (POT)
 - `1A15:2000`: a list of `DD00` (clock), `DD01` (odometer), `DD02` (12 V supply), `DD0A` (power mode) and `DD0C`, each followed by its value
@@ -304,6 +448,13 @@ Two drives give six new Provisional speed readings: four wheel speeds on the bra
   - Ten time-stamped entries. A new one at each of three card unlocks; none at card, app or walk-away locks or at failed card reads.
   - It also has entries at times with no card use on record, some just before a drive.
 - `1023:D962` bytes 0-1: 0000 to 0101 at the first card unlock of 2026-12-07 and of 2026-12-27, in no other reading
+
+#### 1201 Infotainment (IHU)
+- `1201:D91C`, `1201:D91D`, `1201:D91E`, `1201:D91F`: perhaps the odometer at the start of the last finished drive
+  - Equal to the odometer at the stop before the last one in 12 of 14 cases at different distances; on two drives still under way they kept the start of the drive before.
+  - In the other two they held the odometer of the last stop, with the car switched on again there.
+- `1201:D93F`: 0 in all 77 snapshots, 12 of them with the car on and out of P; 6, 7 and 8 on the drive of 2026-12-31, the same as the minutes switched on.
+- `1201:D909`: 01 in the same 77 snapshots, 02 on the drive of 2026-12-31.
 
 #### 1316, 1317 Perhaps cabin occupant detection (?)
 - What the pair is: perhaps in-cabin radars that detect people left in the car

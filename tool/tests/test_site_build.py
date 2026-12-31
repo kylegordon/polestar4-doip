@@ -621,7 +621,7 @@ def test_words_from_another_module_or_a_link_to_it():
 
 
 def test_a_row_whose_words_call_it_a_lead_is_unconfirmed(site):
-    for addr, did in (("1201", "D91C"), ("1A11", "D924"), ("1650", "EE51"), ("1650", "EE6A"), ("1650", "EE78")):
+    for addr, did in (("1201", "D91C"), ("1650", "EE51"), ("1650", "EE6A"), ("1650", "EE78")):
         cell = answered_cells(site, addr)[did]
         assert site_build.unconfirmed() in cell and "Read the lead" in cell and "Not graded" not in cell, (addr, did)
 

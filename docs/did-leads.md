@@ -27,7 +27,7 @@ Still open:
 |---|---|---|---|---|---|
 | `1001` | `D0D0` | customer software release ("4.2.11", now "4.3.0"), ASCII digits stored as ASCII (P) | `encoding: ascii-hex` plus trimming the trailing `20` padding | `{id: software_release, module: "1001", did: "D0D0", encoding: ascii-hex}`; snapshots hold the raw (`333432453333324533303230…` for 4.3.0, runs/2026-11-22 snap-post430), but the decoder keeps the padding spaces, so the example would not equal "4.3.0" | findings.md § 1001; DISCOVERIES.md entry 2026.11.19 |
 | `1635` | `EE06` | ambient temperature, same encoding as `EE83`; not yet seen to change | array (or scalar) | if scalar: type u, scale 0.01, add -50, as `outside_temp_becm` (signals.yaml id outside_temp_becm) | findings.md § 1635 |
-| `1A12` | `D938` | window-run log, newest first: 10-byte entries = start, end, a byte, timestamp; positions ~1000 closed, ~5900 open | array of fixed records | 10-byte structs, u16 positions; same DID as `1201` `park_selected` (section 4) | findings.md § 1A12 |
+| `1A12` | `D938` | end position of the newest run catalogued as `window_last_run_end_1a12` (P, 2026-12-31); window-run log, newest first: 10-byte entries = start, end, a byte, timestamp; positions ~1000 closed, ~5900 open | array of fixed records | 10-byte structs, u16 positions; same DID as `1201` `park_selected` (section 4) | findings.md § 1A12 |
 | `1601` | `EExx`/`EFxx` blocks | rolling logs or history buffers (change on almost every read parked; guess) | array / log | per-DID records; structures not yet established | findings.md § 1601 |
 
 Also needing the same support once their structure is known: `1316`/`1317` `D237` heartbeat log (type byte + `DD00` clock little-endian; findings.md `1317` section), `1A11` `FDE1` 100-byte structured block (findings.md § 1A01).
@@ -66,7 +66,7 @@ Decode rests on values seen on the car; no full payload hex in the docs (or labe
 | `1A12,1A13` | `4096` | changes with the window drive command, not position | findings.md § 1A12, 214 |
 | `1A12,1A13,1A21,1A22` | `400E` (front), `4019` (rear) | one level on all four doors, `00` to `22`; goes with the car being in use and the light outside | findings.md § 1A21 |
 | `1A15` | `D907` | tailgate motion: ~`0x0877` while moving, near 0 at rest | findings.md § 1A15 |
-| `1650` | `EEE1` | counter, +1 during a charge | findings.md § 1650 |
+| `1650` | `EEE1` | catalogued as `charge_time_eee1_1650` (C, 2026-12-31): lifetime charging time, 0.1 h steps | findings.md § 1650 |
 
 ## 4. Divergence warnings
 

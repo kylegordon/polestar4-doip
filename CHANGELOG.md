@@ -8,6 +8,12 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 - Both workflows run the suite with `pytest-xdist` (`-n 4`); most of its time is waiting on the simulated gateway.
 - `tool/tests/conftest.py`: a run in which any collected test did not finish fails, because `pytest-xdist` can report success then.
 - The simulated gateway frees its one tester slot before it closes a connection; a tester that connected again at once could be refused.
+## 2026-12-31 - Lock log, charging time and 18 more readings
+
+- `catalogue/signals.yaml`, `DISCOVERIES.md`, `docs/findings.md`: the lock log of `1A01` (`40EF`) and the lifetime charging time (`1650:EEE1`) Confirmed; how the car was locked and the minutes switched on (`1201:D927`) Provisional.
+- The same files: new Provisional readings on `1023`, `1201`, `1601`, `1631`, `1635`, `1637`, `1650`, `1A01`, `1A11` and `1A12`, and new leads on ten modules, from the first full run of the daily decoding.
+- `docs/did.md`, `docs/did-leads.md`: signal count and the entries now graded.
+- `tool/tests/test_site_build.py`: `1A11:D924` is no longer an example of a lead.
 
 ## 2026-12-31 - Scans keep clear of what the extended session found
 
