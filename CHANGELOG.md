@@ -6,6 +6,7 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 ## 2026-12-30 - Three readings on the driver monitoring module
 
 - `catalogue/signals.yaml`, `docs/findings.md`, `DISCOVERIES.md`: `1012` 12 V supply (`D963`), module temperature (`D966`) and car on (`DA13`), all Provisional.
+- `scripts/prompts/drivercam.steps`: spoken steps for covering the driver camera while `1012` is watched. `docs/siblings.md`: the supplier code on its label.
 - `OWNER.md`: undecoded DIDs are taken module by module from a list made after each drive.
 
 ## 2026-12-30 - A reading that follows each lock on 1316

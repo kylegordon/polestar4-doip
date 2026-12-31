@@ -40,7 +40,7 @@ labels and used by sellers; `F1AB` is the 10-digit number beside it.
 | Module | `F1AB` / `F12B` | The used part | Settles |
 |---|---|---|---|
 | `1011` | 6608226966 / 80029407 | [label](https://www.partan.eu/en/catalogue/polestar-6608226967-80029406-111003-240701-4-2025-interface-box-control-unit-bluetooth_279971/) 6608226967 / 80029406, supplier 111003, Neusoft, "Telematics Module" | telematics (next number, same supplier code) |
-| `1012` | 6608030450 / 80009201 | [finned box](https://www.partan.eu/en/catalogue/polestar-6608030450-4-2025-control-unit_262724/) with one camera socket | not enough to confirm driver monitoring |
+| `1012` | 6608030450 / 80009201 | [finned box](https://www.partan.eu/en/catalogue/polestar-6608030450-4-2025-control-unit_262724/) with one camera socket; label P417, supplier 777007 | not enough to confirm driver monitoring |
 | `1212` | 6608194830 / 80020453 | [amplifier](https://www.partan.eu/en/catalogue/polestar-p6608194830-4-2025-audio-amplifier_280085/) by Harman, marked harman/kardon | audio amplifier |
 | `1251` | 6608130135 / 80016877 | [head-up display](https://www.partan.eu/en/catalogue/polestar-80011345-2305050050-p66080900936-4-2025-control-unit-for-front-windshield-projection-heads-up-display_260370/) with another number (left-hand drive), same supplier code 512035 | not confirmed |
 | `1314` | 6608153219 / 80016634 | [control box](https://www.partan.eu/en/catalogue/polestar-6608153219-80016634-4-2025-control-unit_280095/), supplier 210518, the code on the [camera](https://www.partan.eu/en/catalogue/polestar-8889021213-4-2025-camera_262350/) labelled DVR CAMERA | supports the dash camera recorder |

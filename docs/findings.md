@@ -43,15 +43,15 @@ What has been learned about one car, module by module, including leads that are 
 
 ## 1012 Driver monitoring
 
-- **What it is**: label guess (DMM) from related cars. A used part with its part number is a finned control box with one camera socket ([siblings](siblings.md#part-numbers-matched-to-used-parts)), which fits but does not prove it. 53 DIDs; a full `0000`-`FFFF` scan on 2026-11-15 found no more.
+- **What it is**: label guess (DMM) from related cars. A used part with its part number is a finned control box with one camera socket ([siblings](siblings.md#part-numbers-matched-to-used-parts)), which fits but does not prove it. Per the [Polestar 4 manual](https://www.polestar.com/au/manual/polestar-4/2026/article/47d2c97fd33effd3c0a8cc3718c999b7-2d47f76eac587475c0a8b0c1648accba-8664b2fa77a7e089c0a8296870d1a409/), one camera between the windscreen and the driver's door watches the driver, and the car can show a message when it is covered; no test here has covered it yet. 53 DIDs; a full `0000`-`FFFF` scan on 2026-11-15 found no more.
 - **12 V supply**: `supply_v_d963_1012` (`D963`, x 0.1 V, P) is the module's own supply reading, beside `DD02` in 0.25 V steps. It follows the Confirmed reading `1656:D110` in 38 logs (r 0.962), and fell from 13.4 to 12.4 V with the gateway's reading when the DC-DC converter stopped on 2026-12-25.
 - **Temperature**: `module_temp_1012` (`D966`, raw - 40 in degrees C, P) climbs one degree at a time while the module runs: up in 37 of 40 logs. Read 10 to 50 C. The offset is not proven.
 - **Car on**: `car_on_1012` (`DA13`, P) is `01` with the power mode at on and `00` otherwise, in 20 of 20 snapshots.
 - **Event log**: `D237` has the layout of the heartbeat log on `1316` and `1317`: 5-byte records of a type (`06`, `04`, `02`, `07`) and a `DD00` clock stamp.
 - **Leads**:
-  - `D965`: not decoded. It tends to rise with the module's temperature (r 0.63). It is not simply the module's supply current: at three supply steps of about 1 V it went up 4 %, stayed, and went down 15 %.
-  - `D964`: not decoded; stays between 240 and 246.
-  - `D962`: not decoded; `01` with the car on, `01` or `02` otherwise.
+  - `D965`: meaning unknown. It tends to rise with the module's temperature (r 0.63). It is not simply the module's supply current: at three supply steps of about 1 V it went up 4 %, stayed, and went down 15 %.
+  - `D964`: meaning unknown; stays between 240 and 246.
+  - `D962`: meaning unknown; `01` with the car on, `01` or `02` otherwise.
 - **Not found**: driver attention. A 10-minute watch of its 34 non-identity DIDs while driving (2026-11-15) saw no change at a yawn, hands off the wheel (the car warned), mirror checks, a head turn or an eye rub. The hands-off warning probably comes from steering torque, not this module.
 
 ## 1015 Park assist / 360 camera
