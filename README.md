@@ -10,7 +10,7 @@ Read-only mapping of a Polestar 4's diagnostic data over DoIP (ISO 13400) throug
 git ls-files > .site-files && docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/w -w /w -e PYTHONPATH=tool --entrypoint python p4doip:local -m p4doip.site build --manifest .site-files --out _site
 ```
 
-The image has no git, so the tracked-file list is passed in (`.site-files` and `_site/` are git-ignored). This reads the working-tree copies of tracked files; CI builds from `git archive HEAD`. After pulling this change, `./p4 build` once so the image has the Markdown package.
+The tracked-file list is passed in (`.site-files` and `_site/` are git-ignored). This reads the working-tree copies of tracked files; CI builds from `git archive HEAD`. After pulling this change, `./p4 build` once so the image has the Markdown package and git (without git, 36 tests are skipped).
 
 ## The data
 

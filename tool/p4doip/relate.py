@@ -154,6 +154,8 @@ def need_number(runs: loader.Archive, ref: Ref) -> None:
         return
     need_bytes(ref, [p.hex() for p in replies])
     longest = max(len(p) for p in replies)
+    if longest <= SHOW:
+        raise SystemExit("%s: every reply means \"not available\" (or is too short), so there is no number to compare" % ref.text)
     raise SystemExit("%s: a value of more than %d bytes is no number; name some of its %d bytes, as in %s@0+2" % (ref.text, SHOW, longest, ref.key))
 
 

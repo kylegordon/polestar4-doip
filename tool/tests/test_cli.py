@@ -1677,7 +1677,7 @@ def test_paced_scan_reports_recovery_time(p4, root, sim):
         sim.silent.discard(0x1601)
     t = threading.Thread(target=revive)
     t.start()
-    with pytest.raises(SystemExit, match=r"answered again [1-9]\d* s after DID E37B"):
+    with pytest.raises(SystemExit, match=r"answered again [1-9] s after DID E37B"):
         p4("scan", "1601", "--ranges", "E37A-E37C", *PACED, "--recover", "10")
     t.join()
     assert scan_records(root, "1601")[-1]["status"] == "hazard"

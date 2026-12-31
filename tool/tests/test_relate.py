@@ -619,3 +619,9 @@ def test_empty_runs_say_so(root, run):
     assert "0 snapshot(s) have a value" in run("findseries", A)
     assert "it is in no snapshot or watch log" in run("copies", A)
     assert "read in 0 watch log(s)" in run("refsweep", A)
+
+
+def test_a_signal_that_never_had_a_value_says_so(root, run):
+    snap(root, 1, {"1015:B120": "01ff"})
+    with pytest.raises(SystemExit, match='every reply means "not available"'):
+        run("findseries", "park_dist_b120")

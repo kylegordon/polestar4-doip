@@ -1,4 +1,4 @@
-"""Shell scripts in scripts/. Kept out of test_prepublish.py, which is skipped where git is missing (the tool image)."""
+"""Shell scripts in scripts/. Kept out of test_prepublish.py, which is skipped where git is missing."""
 import re
 from pathlib import Path
 
