@@ -9,6 +9,7 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 - `./p4 xscan`: unanswered DIDs are read again, a run that never left the session is reported at the next one, and the return to the default session is asked for a second time if it did not take.
 - `scan` and `xscan` of the gateway (`1001`): when it goes quiet, or drops the connection on every try of a read, those reads are recorded as suspect with `"test": "alone"`, because the car going to sleep or a failing link looks the same. The message gives the command that tests them one at a time. In that test the gateway has to go quiet twice before the read becomes a hazard; an answer clears it for `xscan` too.
 - A snapshot taken again under the same name keeps the earlier one as `snap-<name>.1.json`.
+- The simulated gateway ends its threads when it closes: they added up over the test run until GitHub refused to start another process.
 - `docs/did-map.csv`: a `session` column, with rows for the DIDs that answer, or are refused for access rights, only in the extended session.
 
 ## 2026-12-31 - Git in the test image, parking sensors without a value

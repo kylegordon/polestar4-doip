@@ -867,7 +867,7 @@ def test_a_fixture_from_a_day_leaves_out_what_would_identify_it(tmp_path: Path) 
 def test_the_gate_takes_the_position_from_the_log_of_a_real_watch(p4, sim, root, tmp_path):
     """The watch does not show a position; the runner needs it for the home and arrival zones."""
     sim.modules[0x1011] = {0xFD50: bytes.fromhex("0123456789abcdef0000")}
-    out = p4("watch", "1011:FD50", "--passes", "1", "--show-first", "--baseline", "0", "--name", "gate")
+    out = p4("watch", "1011:FD50", "--passes", "1", "--show-first", "--baseline", "0", "--name", "gate-of-a-test")  # not "gate": in a checkout with runs/ mounted at /w that is a real one
     assert "0123456789abcdef" not in out and "[private]" in out
     f = tmp_path / "gate.out"
     f.write_text(out)

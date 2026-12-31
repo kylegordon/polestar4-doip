@@ -4,6 +4,7 @@ import pytest
 
 from p4doip import client
 from p4doip.client import ConnectionLost, DoIP, ReadOnlyViolation, check_read_only
+from p4doip.sim import SimGateway
 
 
 @pytest.fixture
@@ -521,3 +522,12 @@ def test_a_stop_while_connecting_gives_the_tester_slot_back(sim, monkeypatch):
     with pytest.raises(KeyboardInterrupt):
         c.connect()
     assert c.sock is None and socks[0].fileno() == -1
+
+
+def test_sim_leaves_no_thread_waiting_once_closed():
+    with SimGateway({"1601": {"DD0A": "0d"}}) as s:
+        with DoIP("127.0.0.1", s.port) as c:
+            c.read_did(0x1601, 0xDD0A)
+        waiting = (s._thread, s._udp_thread)
+        assert all(t.is_alive() for t in waiting)
+    assert not any(t.is_alive() for t in waiting)

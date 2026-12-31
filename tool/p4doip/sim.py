@@ -100,7 +100,8 @@ class SimGateway:
         self._thread.start()
         self._udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self._udp.bind(("127.0.0.1", self.port))     # the car's gateway uses one number, 13400, for both
-        threading.Thread(target=self._serve_udp, daemon=True).start()
+        self._udp_thread = threading.Thread(target=self._serve_udp, daemon=True)
+        self._udp_thread.start()
 
     def set(self, target: int, did: int, value: str) -> None:
         self.modules[target][did] = bytes.fromhex(value)
@@ -109,9 +110,13 @@ class SimGateway:
         self._stop = True
         for sock in (self._srv, self._udp):
             try:
-                sock.close()
-            except OSError:
+                sock.shutdown(socket.SHUT_RDWR)  # wakes the thread waiting on it; close() alone leaves it there for good
+            except OSError:  # an unconnected UDP socket says so, and wakes all the same
                 pass
+        for t in (self._thread, self._udp_thread):  # the full suite starts over a thousand simulators in one process
+            t.join(2)
+        for sock in (self._srv, self._udp):
+            sock.close()
 
     def __enter__(self):
         return self
