@@ -65,7 +65,7 @@ Decode rests on values seen on the car; no full payload hex in the docs (or labe
 | `1A01` | `411D` | `90` -> `00` after locking, alongside `4222`: home-safe lighting (weak) | findings.md § 1A01 |
 | `1A12,1A13` | `4096` | changes with the window drive command, not position | findings.md § 1A12, 214 |
 | `1A12,1A13,1A21,1A22` | `400E` (front), `4019` (rear) | one level on all four doors, `00` to `22`; goes with the car being in use and the light outside | findings.md § 1A21 |
-| `1A15` | `D907` | tailgate motion: ~`0x0877` while moving, near 0 at rest | findings.md § 1A15 |
+| `1A15` | `D907` | catalogued as `tailgate_movement` (C, 2026-12-31): positive opening, negative shutting | findings.md § 1A15 |
 | `1650` | `EEE1` | catalogued as `charge_time_eee1_1650` (C, 2026-12-31): lifetime charging time, 0.1 h steps | findings.md § 1650 |
 
 ## 4. Divergence warnings

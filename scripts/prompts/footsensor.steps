@@ -8,6 +8,6 @@ repeat 2
 Hold your foot still under the rear bumper. | pause 1 | hold 6 | release | gap 20
 end
 repeat 2
-Press the tailgate button once. The tailgate should move. | pause 1 | hold 40 | expect 1A15:D906=010c*,1A15:D906=0100000d34 | settle 10
+Press the outside button to open the tailgate, or the inside one if it is open. | pause 1 | hold 40 | expect 1A15:D906=010c*,1A15:D906=0100000d34 | settle 10
 end
 All steps are done. Check that the tailgate is shut, then shut the driver's door. | wait 1

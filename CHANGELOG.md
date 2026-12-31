@@ -8,6 +8,12 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 - Both workflows run the suite with `pytest-xdist` (`-n 4`); most of its time is waiting on the simulated gateway.
 - `tool/tests/conftest.py`: a run in which any collected test did not finish fails, because `pytest-xdist` can report success then.
 - The simulated gateway frees its one tester slot before it closes a connection; a tester that connected again at once could be refused.
+
+## 2026-12-31 - Tailgate movement, direction and state
+
+- `catalogue/signals.yaml`, `DISCOVERIES.md`, `docs/findings.md`, `docs/did-leads.md`, `docs/modules.md`: `1A15`: `D907` bytes 0-1 tailgate movement Confirmed; `D905` position counter, speed and direction and `D902` shut or open Provisional; the foot sensor not found with no key in range.
+- `scripts/prompts/footsensor.steps`, `footsensor-key.steps`, `tailgatebuttons.steps`, `tailgateheight.steps`: spoken tests for the foot sensor, the two tailgate buttons and the saved opening height.
+
 ## 2026-12-31 - Lock log, charging time and 18 more readings
 
 - `catalogue/signals.yaml`, `DISCOVERIES.md`, `docs/findings.md`: the lock log of `1A01` (`40EF`) and the lifetime charging time (`1650:EEE1`) Confirmed; how the car was locked and the minutes switched on (`1201:D927`) Provisional.

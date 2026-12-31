@@ -1,0 +1,17 @@
+# Which reading holds the saved opening height: set low, then back to full, twice (watch 1A15:40F8,40FA,40FB,44FD,D03A,D09A,D0B5,D134,D900,D902,D903,D905,D906,D90A,E103).
+# The height is set with the inside button held until it chimes, per the Polestar 4 manual, for the driver profile in use. Parked, tailgate shut, car unlocked, driver's door left
+# open. It ends at the full height. Run it with --on-driver keep.
+Leave the driver's door open and stand behind the car. | wait 20
+repeat 2
+Press the outside button once, to open the tailgate fully. | pause 1 | hold 40 | expect 1A15:D906=010c* | settle 10
+Pull the tailgate down by hand to about head height, then press the inside button once to stop it. | wait 25
+Press and hold the inside button until it chimes. | pause 1 | hold 12
+Press the inside button once, to shut the tailgate. | pause 1 | hold 40 | expect 1A15:D906=0100000d34 | settle 10
+Press the outside button once. The tailgate should stop lower than before. | pause 1 | hold 20
+Push the tailgate up by hand until it is fully open. | pause 1 | hold 40 | expect 1A15:D906=010c* | settle 5
+Press and hold the inside button until it chimes. | pause 1 | hold 12
+Press the inside button once, to shut the tailgate. | pause 1 | hold 40 | expect 1A15:D906=0100000d34 | settle 10
+end
+Press the outside button once, to open the tailgate fully. | pause 1 | hold 40 | expect 1A15:D906=010c* | settle 10
+Press the inside button once, to shut the tailgate. | pause 1 | hold 40 | expect 1A15:D906=0100000d34 | settle 10
+All steps are done. Check that the tailgate is shut, then shut the driver's door. | wait 1

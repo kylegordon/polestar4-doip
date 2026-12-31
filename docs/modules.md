@@ -36,7 +36,7 @@ All 45 modules that answer on this car, with the answering DIDs listed in `did-m
 | `1A01` | Body / central electronics | lamps, doors |
 | `1A11` | Climate | flap positions |
 | `1A12` / `1A13` | Driver / passenger door | windows, mirrors, locks (`4054`), blind-spot lights |
-| `1A15` | Tailgate | position |
+| `1A15` | Tailgate | position, movement |
 | `1A21` / `1A22` | Rear doors | windows, locks (`4056`) |
 | `1A27` / `1A28` / `1A29` | Seats: driver / passenger / rear | seat heating on all three (`983E`, `FD03`); slide on `1A28`, backrest recline on `1A29` |
 | `1A30` | Interior lighting | guess |

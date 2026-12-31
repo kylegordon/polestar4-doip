@@ -264,6 +264,25 @@
 # -- tailgate (POT 1A15) ---------------------------------------------------
 - {id: tailgate_position, module: "1A15", did: "D906", name: "Tailgate position (0 closed, ~3198 open)", offset: 1, len: 2, type: u, confidence: C,
    examples: [{raw: "010c7e0d34", value: 3198}, {raw: "0100000d34", value: 0}]}
+# 1A15 D907 bytes 0-1, signed: C from two marked openings and two shuttings. 2026-11-10: opened from the dash 21:38:09 (0877 while D906 rose), shut 21:39:26 to 21:39:34 (f542 while
+# D906 fell; the owner's note "closed tailgate" is from 21:40:08). 2026-12-31 (watch-footsensor.log, 0.73 s a pass): button 16:02:36 (+1745 to +6334), button for the shutting that
+# ran 16:02:55 to 16:03:00 (-3272 to -1061 while moving). An unmarked opening and shutting at 15:59:37 the same day fit too. At rest 0, sometimes -4; 8000 (-32768) comes
+# for single reads at rest and is taken as no value. Not a speed in known units: the ratio to the change of D906 is not the same both ways.
+- {id: tailgate_movement, module: "1A15", did: "D907", name: "Tailgate movement (positive opening, negative shutting, about 0 at rest)", offset: 0, len: 2, type: s, confidence: C,
+   examples: [{raw: "08770000", value: 2167}, {raw: "f542ffeb", value: -2750}, {raw: "00000000", value: 0}]}
+# 1A15 D905 and D902, from watch-footsensor.log (2026-12-31): one marked opening (outside button) and one marked shutting (inside button),
+# and one of each unmarked, which the owner confirmed. The log begins during that opening, so its start was not seen. P: C needs one more opening and shutting seen whole.
+# D905 bytes 0-1 and 2-3: two counters, 8000 shut, about 7061 open, never more than 14 apart; r -0.9996 with D906 over 26 pairs. 7fff also read when shut.
+# Bytes 4-5 and 6-7: equal in 28 of 28 changes; r 0.98 with the rate of bytes 0-1 over 18 steps, about 6.4 per count a second, no sign. Bytes 8 and 9: equal, the direction.
+- {id: tailgate_drive_position_d905, module: "1A15", did: "D905", name: "Tailgate position counter (32768 shut, about 28770 open; bytes 2-3 are a second one)", offset: 0, len: 2, type: u, confidence: P,
+   examples: [{raw: "8000800000000000030300", value: 32768}, {raw: "7061706900000000030300", value: 28769}]}
+- {id: tailgate_drive_speed_d905, module: "1A15", did: "D905", name: "Tailgate speed (raw, no sign; bytes 6-7 are a second copy)", offset: 4, len: 2, type: u, confidence: P,
+   examples: [{raw: "795b7956197e197e010100", value: 6526}, {raw: "8000800000000000030300", value: 0}]}
+- {id: tailgate_direction_d905, module: "1A15", did: "D905", name: "Tailgate direction (byte 9 is a second copy)", offset: 8, len: 1, values: {"01": opening, "02": shutting, "03": at rest}, confidence: P,
+   examples: [{raw: "795b7956197e197e010100", value: opening}, {raw: "79b279a4160c160c020200", value: shutting}, {raw: "8000800000000000030300", value: at rest}]}
+# D902 byte 0. 04 for one read as the opening began and 01 for two reads as the shutting ended (positions 3 to 0), once each; the unmarked shutting went 03 -> 02 between two reads. 0254 in 65 of 65 snapshots, all shut.
+- {id: tailgate_state_d902, module: "1A15", did: "D902", name: "Tailgate shut or open", offset: 0, len: 1, values: {"01": "last part of shutting (one test)", "02": shut, "03": open or moving, "04": "start of opening (one test)"}, confidence: P,
+   examples: [{raw: "0254", value: shut}, {raw: "0304", value: open or moving}]}
 
 # -- passenger seat (SMP 1A28) ---------------------------------------------
 - {id: pass_seat_slide, module: "1A28", did: "40A3", name: Passenger seat slide position (rises moving forward), offset: 6, len: 2, type: u, confidence: P,

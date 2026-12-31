@@ -46,6 +46,12 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - Equal to the app's odometer at that time in 57 of 58 records, 1 km more in the other, at 21 different distances.
   - Rest of the reply: byte 1 is how the car was locked (Provisional), bytes 15-18 the time (Confirmed). The other bytes are not decoded. The nine older records have the same layout.
 
+#### 1A15 Tailgate (POT)
+- `1A15:D907` bytes 0-1: tailgate movement, positive opening and negative shutting
+  - Two marked openings (2,167 on 2026-11-10, 1,745 to 6,334 on 2026-12-31) and two shuttings (-2,750, and -1,061 to -3,272).
+  - 0 or -4 at rest. Single reads of -32,768 at rest are taken as no value.
+  - Rest of the reply: bytes 2-3 are not decoded; see Leads.
+
 **New Provisional**
 
 #### 1001 Gateway (VGM)
@@ -291,12 +297,25 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 - `1A15:D005`: five copies of the clock in `DD00`
   - all five within 20 counts (2 s) of the clock in 59 of 59 snapshots
   - 59 different values, never falling
+- `1A15:D902` byte 0: tailgate shut or open
+  - 02 shut and 03 open at one marked opening and one marked shutting, and at one more unmarked shutting. 04 for one read as it began to open, 01 for two as it finished shutting.
+  - 02 in 65 of 65 snapshots, all with the tailgate shut.
+  - Rest of the reply: byte 1 is not decoded. It was 54 shut and 04 open, with other values in between.
 - `1A15:D904` byte 0: 12 V supply at the tailgate module, whole volts
   - Four values seen, 12 to 15, while the finer supply reading at this module ran from 1229 to 1535 counts
   - r 0.998 over 59 snapshots, largest error 0.21
   - r 0.996 over 20 pairs in one log on 2026-12-25, falling to 0.895 when one side is read 60 s later
   - Always 15 in the 11 snapshots in power mode 0d, and 12 or 14 in power mode 01
   - Rest of the reply: byte 1 held the same value as byte 0 in every read
+- `1A15:D905` bytes 0-1: tailgate position counter
+  - 32,768 shut, about 28,770 open. r 0.9996 in size with the Confirmed position over 26 pairs.
+  - Rest of the reply: bytes 2-3 are a second counter, never more than 14 away, bytes 4-7 the speed and bytes 8-9 the direction (Provisional). Byte 10 was always 0.
+- `1A15:D905` bytes 4-5: tailgate speed, without a sign
+  - r 0.98 with the rate of the position counter over 18 steps. 0 at rest.
+  - Rest of the reply: bytes 6-7 were equal to it in all 28 changes. The others are the position counters and the direction (Provisional).
+- `1A15:D905` byte 8: tailgate direction
+  - 01 opening, 02 shutting, 03 at rest, at one marked opening and shutting and one unmarked of each.
+  - Rest of the reply: byte 9 was always equal to it. The others are the position counters and the speed (Provisional).
 
 #### 1A27 Driver seat (SMD)
 - `1A27:220A`: 12 V supply at the module
@@ -475,6 +494,11 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - Two entries at state 3 in all seven snapshots in which the four wheel speeds read not available, all on 2026-11-14.
   - No entry at state 3 in the other 34 snapshots.
 
+#### 1A15 Tailgate (POT)
+- `1A15:D907` bytes 2-3 and `1A15:D908`: perhaps the lock motor
+  - Large values only as the tailgate leaves the lock and as it reaches it again, at one marked opening and shutting.
+  - The earlier note that the second one takes only four values held for a tailgate at rest.
+
 #### 1B61 Perhaps the 12 V battery sensor (?)
 - What the module is: perhaps the sensor on the 12 V battery's negative cable
   - Its delivery part number is sold as that cable from a Volvo EX30.
@@ -491,6 +515,11 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 - Extra readings in the extended diagnostic session: none.
   - All of 0000-FFFF read there on each, apart from nine codes on the head-up display and three on the charging controller.
   - No new failed or confirmed fault code on the 18 that give a fault code list. On the right headlamp and the airbags, 44 and 114 stored codes at status 40 (test not completed) went off the list.
+
+#### 1A15 Tailgate (POT)
+- The foot sensor under the rear bumper, with no key in range: nothing in 16 codes.
+  - Two kicks and two holds of 6 s, read every 0.73 s on 2026-12-31. The tailgate stayed shut.
+  - Not tried yet with the key in range.
 
 #### 1A30 Interior lighting (ILCM)
 - Extra readings in the extended diagnostic session: none, now across all of 0000-FFFF.
