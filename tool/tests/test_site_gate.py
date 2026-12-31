@@ -276,6 +276,6 @@ def test_a_commit_id_that_cannot_be_a_date_passes(patterns, text):
 
 
 @pytest.mark.parametrize("text", ["on dec5", "Dec5cc7", "DEC5CC7", "dec5th", "dec5cc", "dec 5cc7ab", "dec-5cc7ab",
-                                  "dec5cc7x", "dec5b2026", "5dec", "1 Feb", "feb12"])
+                                  "dec5cc7x", "dec5b2026", "5dec", "1 Feb", "feb12", "dec24dec25"])
 def test_anything_that_could_be_a_date_still_fails(patterns, text):
     assert gate.scan_text(text, patterns)

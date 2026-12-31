@@ -1137,10 +1137,10 @@ r.hidden=!ok;if(ok)n++;});out.textContent=n+" of "+rows.length+" signals shown";
         `E3B7` (`some_id`, C): ... on the label's own line or nested. Only an id that opens the subject or opens a bracket
         group in it, or any id in the bold label, counts. Not checked: a bullet whose first sentence has no such colon, mentions
         after it or later inside the subject (leads about, or references to, catalogued signals), and Not found bullets
-        nested in the block. An id straight after "byte N:" counts although that colon ends the subject. A DID counts when
+        nested in the block. An id of the same DID straight after "byte N:" counts although that colon ends the subject. A DID counts when
         it is all the subject says (but for a bracket after it) and a catalogued signal covers its whole reply; a DID
         whose signals cover only bytes or bits of it may still have leads."""
-        ids = {str(s["id"]) for s in self.signals}
+        dids = {str(s["id"]): str(s["did"]).upper() for s in self.signals}
         whole: dict[tuple[str, str], list[str]] = {}
         for s in self.signals:
             if not {"offset", "len", "bits"} & set(s):
@@ -1169,7 +1169,7 @@ r.hidden=!ok;if(ok)n++;});out.textContent=n+" of "+rows.length+" signals shown";
                 if text.startswith(": ", i):
                     subject = text[:i]
                     break
-                if text.startswith(". ", i) and not text[:i].endswith("vs") or text.startswith("; ", i):
+                if text.startswith(". ", i) and not re.search(r"\bvs$", text[:i]) or text.startswith("; ", i):
                     break
             # The signal itself is written first, or first inside a bracket: `E3B7` (`some_id`, C) or Health (`some_id`, P).
             # A signal named later inside the subject (bytes 0-1 are `other_id`) is a reference, not the lead's subject.
@@ -1177,11 +1177,14 @@ r.hidden=!ok;if(ok)n++;});out.textContent=n+" of "+rows.length+" signals shown";
             heads = re.findall(r"(?:^|[(\[])\s*`([A-Za-z][A-Za-z0-9_]*)`", subject or "")
             heads += re.findall(r"`([A-Za-z][A-Za-z0-9_]*)`", label)
             # "`E3B7` byte 0: `some_id`": the colon ends the subject before the signal is named.
-            heads += re.findall(r"^(?:`[^`]*`|[^:.;`])*?\bbytes? [0-9][0-9-]*:\s*`([A-Za-z][A-Za-z0-9_]*)`", text)
+            # Only a signal of that DID: "`2047` bytes 4-5: `hv_soc` moved too" is a lead that mentions another one.
+            part = re.match(r"((?:`[^`]*`|[^:.;`])*?)\bbytes? [0-9][0-9-]*:\s*`([A-Za-z][A-Za-z0-9_]*)`", text)
+            if part and dids.get(part.group(2)) in {c.split(":")[-1] for c in re.findall(r"`([^`]*)`", part.group(1))}:
+                heads.append(part.group(2))
             did = re.fullmatch(r"(?:\*\*)?`(?:([0-9A-F]{4}):)?([0-9A-F]{4})`(?:\s*\([^()]*\))?(?:\*\*)?", subject or "")
             if did:
                 heads += whole.get((did.group(1) or head[:4], did.group(2)), [])
-            named = sorted(set(heads) & ids)
+            named = sorted(set(heads) & set(dids))
             if named:
                 raise ValueError("docs/findings.md, %s: a Leads bullet names catalogued signal %s; move it to a Signals "
                                  "line (AGENTS.md, a grade change touches every record)" % (head, ", ".join(named)))

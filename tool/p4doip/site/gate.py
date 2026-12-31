@@ -44,8 +44,8 @@ TIME = re.compile(r"(?<![A-Za-z0-9:])([01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?"
 _MONTH_NAMES = "|".join(MONTHS + tuple(m[:3] for m in MONTHS) + ("Sept",))
 _DAY = r"\d{1,2}(?:st|nd|rd|th)?"
 # A short commit id such as dec5cc7 is not a date: seven or more lowercase hex digits standing alone, with a letter straight
-# after the "day" and no year anywhere in them. Anything spaced, capitalised, shorter or ending at the day is still a date.
-_COMMIT_ID = r"(?-i:(?=[0-9a-f]{7,40}(?![A-Za-z0-9]))(?![0-9a-f]*20\d\d)(?:dec|feb)\d{1,2}[a-f])"
+# after the "day" and no year or second month anywhere in them. Anything spaced, capitalised, shorter or ending at the day is still a date.
+_COMMIT_ID = r"(?-i:(?=[0-9a-f]{7,40}(?![A-Za-z0-9]))(?![0-9a-f]*20\d\d)(?![0-9a-f]+(?:dec|feb)\d)(?:dec|feb)\d{1,2}[a-f])"
 DAY_MONTH = re.compile(r"%s%s(?:\s+of)?[\s-]*(?:%s)\b|\b(?!%s)(?:%s)\.?[\s-]*%s(?!\d)"
                        % (_L, _DAY, _MONTH_NAMES, _COMMIT_ID, _MONTH_NAMES, _DAY), re.I)
 # What is left of a date list once its first date is reduced: "November 2026 to 11-25", "November 2026, 11-23 and
