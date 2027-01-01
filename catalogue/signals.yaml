@@ -745,10 +745,9 @@
 # 2B00: C since 2026-11-19 (three noted press/release rounds parked, six more presses on a drive, both directions).
 - {id: brake_pedal_switch, module: "1701", did: "2B00", name: Brake pedal switch, values: {"00": released, "42": pressed}, confidence: C,
    examples: [{raw: "42", value: pressed}, {raw: "00", value: released}]}
-# E30F P (2026-12-22 reference sweep, no marked test): 01 in all 7 snapshots in D, 02 in both in R (2026-11-14, one reversing session), 03 in all 36
-# in P and the one in N (tow mode). In 56 watches it changed 6 times, each at a shift between P and D: four against the gear DIDs (2026-11-19,
-# 2026-11-20) and two at the owner's noted short spell in D on 2026-11-12.
-- {id: gear_direction, module: "1601", did: "E30F", name: "Gear direction", values: {"01": "forward (D)", "02": "reverse (R)", "03": "neither (P or N)"}, confidence: P,
+# E30F C (2027-01-01, watch-gears.log, parked): marked R, N, D, P twice: 02, 03, 01, 03 both times, each in the same pass as the gear or one before it. Before that
+# 01 in all 7 snapshots in D, 02 in both in R, 03 in all 36 in P and the one in N.
+- {id: gear_direction, module: "1601", did: "E30F", name: "Gear direction", values: {"01": "forward (D)", "02": "reverse (R)", "03": "neither (P or N)"}, confidence: C,
    examples: [{raw: "01", value: "forward (D)"}, {raw: "03", value: "neither (P or N)"}]}
 # 4218 C (2026-12-22, watch-wipers.log, parked): the owner stepped Off, Auto, 1x, 3x, 1x, Auto, Off twice, naming each step in the first round:
 # 00, 40, 60, 80, 60, 40, 00 both times. Two short presses of the wiper button in Off read 20 for under a second to a second, then 00.
@@ -854,20 +853,29 @@
 - {id: window_direction_driver, module: "1A12", did: "D008", name: "Window motor request, driver door", values: {"00": stopped, "01": manual up, "02": manual down, "03": auto up, "04": auto down}, confidence: C,
    examples: [{raw: "04", value: auto down}, {raw: "03", value: auto up}, {raw: "02", value: manual down}, {raw: "01", value: manual up}, {raw: "00", value: stopped}]}
 # D914/D915/D919/DA03: C on 2026-12-22, P -> R -> N -> D -> P twice with the brake held (watch-geartow.log, about 2 reads/s): 02 at each R push, 04
-# (DA03 03) at each N and D push, 01 between. The N push was held 2 to 3 s. D920 and DA02 were not in that watch: still P.
-# Their one test is 2026-11-11 (watch-gear.log, 22:35): D920 read 04 with D915 and D919 at both pushes caught (one direction not noted), DA02 03 with DA03 at the push from R to N.
+# (DA03 03) at each N and D push, 01 between. The N push was held 2 to 3 s. D920 and DA02 were not in that watch.
+# They are C since 2027-01-01 (watch-gears.log): marked R, N, D, P twice. D920 02 at both R pushes and 04 at all four N and D pushes, 01 between; DA02 03 at all four
+# and 02 at the second R push and at one unplanned R push, not at the first, which D920 showed for 0.4 s.
 - {id: stalk_push_d914, module: "1633", did: "D914", name: Gear stalk push switch 1, values: {"01": idle, "02": "pushed towards R", "04": "pushed towards N or D"}, confidence: C,
    examples: [{raw: "01", value: idle}, {raw: "02", value: pushed towards R}, {raw: "04", value: pushed towards N or D}]}
 - {id: stalk_push_d915, module: "1633", did: "D915", name: Gear stalk push switch 2, values: {"01": idle, "02": "pushed towards R", "04": "pushed towards N or D"}, confidence: C,
    examples: [{raw: "01", value: idle}, {raw: "02", value: pushed towards R}, {raw: "04", value: pushed towards N or D}]}
 - {id: stalk_push_d919, module: "1633", did: "D919", name: Gear stalk push switch 3, values: {"01": idle, "02": "pushed towards R", "04": "pushed towards N or D"}, confidence: C,
    examples: [{raw: "01", value: idle}, {raw: "02", value: pushed towards R}, {raw: "04", value: pushed towards N or D}]}
-- {id: stalk_push_d920, module: "1633", did: "D920", name: Gear stalk push switch 4, values: {"01": idle, "04": "pushed towards N or D"}, confidence: P,
+- {id: stalk_push_d920, module: "1633", did: "D920", name: Gear stalk push switch 4, values: {"01": idle, "02": "pushed towards R", "04": "pushed towards N or D"}, confidence: C,
    examples: [{raw: "01", value: idle}, {raw: "04", value: pushed towards N or D}]}
-- {id: stalk_hold_da02, module: "1633", did: "DA02", name: Gear stalk push switch 6, values: {"01": idle, "03": "pushed towards N or D"}, confidence: P,
+- {id: stalk_hold_da02, module: "1633", did: "DA02", name: Gear stalk push switch 6, values: {"01": idle, "02": "pushed towards R", "03": "pushed towards N or D"}, confidence: C,
    examples: [{raw: "01", value: idle}, {raw: "03", value: pushed towards N or D}]}
 - {id: stalk_hold_da03, module: "1633", did: "DA03", name: Gear stalk push switch 5, values: {"01": idle, "02": "pushed towards R", "03": "pushed towards N or D"}, confidence: C,
    examples: [{raw: "01", value: idle}, {raw: "02", value: pushed towards R}, {raw: "03", value: pushed towards N or D}]}
+# D917, D921 and D910 C (2027-01-01, watch-parkbutton.log, in P throughout): the button held three times, marked: 00 to 01 and back at each on D917 and D921, D910 e8c2 to
+# a283 and back in the same pass. Each still 00 (D910 e8c1 or e8c2) in the 41 snapshots before. 30 other DIDs of 1633 were watched and did not follow it, apart from the log D211.
+- {id: park_button, module: "1633", did: "D917", name: Park button on the gear stalk, values: {"00": released, "01": pressed}, confidence: C,
+   examples: [{raw: "00", value: released}, {raw: "01", value: pressed}]}
+- {id: park_button_d921, module: "1633", did: "D921", name: "Park button on the gear stalk, second reading", values: {"00": released, "01": pressed}, confidence: C,
+   examples: [{raw: "00", value: released}, {raw: "01", value: pressed}]}
+- {id: park_button_level, module: "1633", did: "D910", name: "Park button on the gear stalk, raw level (falls when pressed)", type: u, confidence: C,
+   examples: [{raw: "e8c2", value: 59586}, {raw: "a283", value: 41603}]}
 # C: ratio 0.997 to 1631 D003 over 1,483 paired reads on the same five drive days.
 - {id: obd_speed_1675, module: "1675", did: "F40D", name: OBD PID 0D vehicle speed, type: u, unit: " km/h", confidence: C,
    examples: [{raw: "00", value: 0}]}
@@ -1351,9 +1359,9 @@
 # Exchanging any two of the three loses the fit. Rear size while driving against (E301 - 8188) / motor speed: r 0.996 and 0.998 over 12 groups (464 and 416 passes).
 # Left out: passes in which one of the three alone read about 65 to 105 high (96 rear, 89 front, mostly parked; cause not known).
 # EE9D and EE9E C: 2026-11-11 gear test, marked P, D, P, R, N: EE9D 5, 50, -4, 41, -4 (rest range -10 to 10), EE9E -8, -24, 5, -25, -3 (-8 to 18); again D, P, D on 2026-11-20.
-# EE9C P: the rotor stood where this one carries little in the gear test; one marked change each way (2026-11-20, 26, 3, 26). Needs one more marked D or R to P with
-# 1637:E358 near 56 or 236 degrees in D (130 or 310 in R). The size in amps is not known.
-- {id: rear_motor_phase_current_1, module: "1637", did: "EE9C", name: "Rear motor phase current, first of three (counts, 0 = none)", type: u, add: -8186, confidence: P,
+# EE9C C (2027-01-01, watch-gears.log, E358 at 43 degrees in D and 299 in R): marked P, R, N, D, P twice, medians 3, 49, -4, 41, 4 and 4, 41, -4, 49, 4. In the 2026-11-11
+# test the rotor stood where this one carries little. The size in amps is not known.
+- {id: rear_motor_phase_current_1, module: "1637", did: "EE9C", name: "Rear motor phase current, first of three (counts, 0 = none)", type: u, add: -8186, confidence: C,
    examples: [{raw: "2014", value: 26}, {raw: "1ffd", value: 3}]}
 - {id: rear_motor_phase_current_2, module: "1637", did: "EE9D", name: "Rear motor phase current, second of three (counts, 0 = none)", type: u, add: -8186, confidence: C,
    examples: [{raw: "202c", value: 50}, {raw: "1ff6", value: -4}]}

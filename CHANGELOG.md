@@ -3,6 +3,11 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2027-01-01 - Gear direction, two stalk readings and a phase current Confirmed
+
+- `catalogue/signals.yaml`, `docs/findings.md`, `DISCOVERIES.md`: `1601:E30F`, `1633:D920`, `1633:DA02` and `1637:EE9C` are Confirmed from two marked rounds of R, N, D, P. The two stalk readings have a value for a push towards R.
+- The same files: the park button on the gear stalk, `1633:D917`, `D921` and its raw level `D910`, Confirmed from three marked presses.
+
 ## 2027-01-01 - 12 V supply readings Confirmed
 
 - `catalogue/signals.yaml`, `docs/findings.md`, `DISCOVERIES.md`: 41 entries for the 12 V supply, on 39 modules, are Confirmed from two starts and two stops of the 12 V converter. `DD02` on `1676` did not answer and stays Provisional, as an entry of its own.

@@ -34,6 +34,17 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 - `D112`: 12 V supply at the module, 0.08 V steps
   - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.0 to 12.4 V with it off, 13.9 to 14.1 V with it on, on all five.
 
+#### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:E30F`: gear direction (01 forward, 02 reverse, 03 neither)
+  - Marked R, N, D, P twice on 2027-01-01: 02, 03, 01, 03 both times, within 0.4 s of the gear reading.
+  - 01 in all 7 snapshots in D, 02 in both in R, and 03 in all 36 in P and the one in N.
+
+#### 1633 Gear stalk (EGSM)
+- `1633:D920`: gear stalk push, fourth channel (01 idle, 02 towards R, 04 towards N or D)
+  - Marked R, N, D, P twice on 2027-01-01: 02 at both pushes towards R, 04 at all four towards N or D, 01 between.
+- `1633:DA02`: gear stalk push, sixth channel (01 idle, 02 towards R, 03 towards N or D)
+  - The same rounds: 03 at all four pushes towards N or D; 02 at the second push towards R and at one extra push, not at the first, a short one.
+
 #### 1701 Brake system (BSCM)
 - `1701:F442`: module supply voltage
   - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.19, 14.27, 12.44, 14.29, 12.43 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
@@ -146,8 +157,20 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 - `1633:D904`: 12 V supply at the module
   - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.10, 14.20, 12.35, 14.20, 12.40 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
   - Against the module's other supply reading: 0 to 0.2 V above it in 40 snapshots on 13 days.
+- `1633:D910`: park button, raw level
+  - Three marked presses in P on 2027-01-01: 59585 or 59586 released, 41603 pressed, each time.
+  - 59585 or 59586 in all 41 snapshots.
+- `1633:D917`: park button on the gear stalk (00 released, 01 pressed)
+  - Three marked presses in P on 2027-01-01: 01 while held, 00 after each.
+  - 00 in all 41 snapshots.
+- `1633:D921`: park button, second reading
+  - The same as the first at all three presses and in all 41 snapshots.
 
 #### 1637 Rear inverter / e-machine (IEM)
+- `1637:EE9C`: rear motor phase current, first of three
+  - Marked P, R, N, D, P twice on 2027-01-01, counts from rest: 3, 49, -4, 41, 4 and 4, 41, -4, 49, 4.
+  - 26 in D, 3 in P, 26 in D again at marked gear changes on 2026-11-20.
+  - It balances the other two: the three add up to between -12 and 22 counts at eight stops.
 - `1637:EE9D`: rear motor phase current, second of three
   - Marked gear changes on 2026-11-11, in counts from rest: 5 in P, 50 in D, -4 in P, 41 in R, -4 in N.
   - It stayed within -10 to 10 in 39 snapshots with the drive not engaged.
@@ -587,10 +610,6 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 - `1637:E358`: rear motor rotor angle
   - 0 to 360.00 electrical degrees: the phase currents turn once for each 360 of it.
   - Their direction averaged 48 to 62 degrees behind it at five stops in D (the gear not read at one), 48 to 52 ahead at three in R.
-- `1637:EE9C`: rear motor phase current, first of three
-  - 26 counts from rest in D, 3 in P, 26 in D again at marked gear changes on 2026-11-20.
-  - In the marked gear changes of 2026-11-11 it stayed within -14 to 17: the rotor stood where this one carries little.
-  - It balances the other two: the three add up to between -12 and 22 counts at eight stops.
 - `1637:EEB7`: follows the battery's charge power limit
   - 1026 less 1.85 counts per kW: r -0.9999 over 40 snapshots on 11 days, 61 to 171 kW.
 - `1637:EEC3`: 12 V supply, second reading
