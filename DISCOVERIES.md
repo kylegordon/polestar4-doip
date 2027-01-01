@@ -154,11 +154,33 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - 24 rises and 28 falls of 5 km/h or more. 0 in 74 parked snapshots.
 
 #### 1301 Mobileye SuperVision ECU (ADCU3)
+- `1301:9007`: date and time, UTC, packed in bits
+  - A valid time in all 23 reads on nine days, 0 to 218 s behind the time the reading was filed.
+- `1301:D017`: ten temperatures inside the unit, about 0.1 C a count
+  - Their mean follows the battery cooling loop: r 0.985 over 26 snapshots, 3.9 to 5.7 C above it.
+  - 7.4 to 22.4 C. A second reading holds the same ten.
 - `1301:D018` bytes 0-3: 12 V supply at the unit, mV
   - Within 0.2 V of the unit's other supply reading in 27 snapshots on 11 days, 12.0 to 15.0 V, r 0.996.
-  - Rest of the reply: 44 more numbers of 4 bytes, probably the unit's internal voltages; not graded.
+  - Rest of the reply: 44 more voltages inside the unit (Provisional).
+- `1301:D018`: 45 voltages inside the unit, mV
+  - Three follow the 12 V supply. Most of the others stay within 1 % in 585 reads on 12 days.
+  - A second reading holds the same 45.
 - `1301:D112`: 12 V supply at the unit, 0.08 V steps
   - Within 0.25 V of the unit's other supply reading in 27 snapshots on 11 days, 11.8 to 14.9 V, r 0.997.
+- `1301:D911`: build time of the unit's software package
+  - Both values, one for each car software release, are within 36 s of the packaging time in the package name.
+- `1301:D92B` bytes 0-7: seconds awake with the car not on, since the last read
+  - Equal to the time since the last read within 11 s in 13 parked intervals of 4 to 38 minutes.
+  - Rest of the reply: bytes 8-15 time with the car on (Provisional), bytes 32-39 number of periods and bytes 40-47 their mean length (Provisional); bytes 16-31 not decoded.
+- `1301:D92B` bytes 8-15: seconds with the car on, since the last read
+  - Equal to the time since the last read to the second in two intervals of a drive, 378 and 275 s, and 0 in the 13 parked ones.
+  - Rest of the reply: bytes 0-7 time with the car not on (Provisional), bytes 32-39 number of periods and bytes 40-47 their mean length (Provisional); bytes 16-31 not decoded.
+- `1301:D92B` bytes 32-39: number of periods awake, since the last read
+  - The two times together, divided by it, give the last number of the reply in all 213 reads.
+  - Rest of the reply: bytes 0-7 and 8-15 the two times and bytes 40-47 the mean length (Provisional); bytes 16-31 not decoded.
+- `1301:D92B` bytes 40-47: mean length of those periods, s
+  - Equal to the two times together divided by the number of periods in all 213 reads.
+  - Rest of the reply: bytes 0-7 and 8-15 the two times and bytes 32-39 the number of periods (Provisional); bytes 16-31 not decoded.
 - `1301:EE08`: number of times the unit has started
   - Went up over all 10 steps between snapshots in which the unit had restarted, and over none of the other 11.
   - It read 2,342 on 2026-12-25, up from 2,003 on 2026-11-11.
@@ -663,6 +685,14 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - In the other two they held the odometer of the last stop, with the car switched on again there.
 - `1201:D93F`: 0 in all 77 snapshots, 12 of them with the car on and out of P; 6, 7 and 8 on the drive of 2026-12-31, the same as the minutes switched on.
 - `1201:D909`: 01 in the same 77 snapshots, 02 on the drive of 2026-12-31.
+
+#### 1301 Mobileye SuperVision ECU (ADCU3)
+- `1301:D05B`: ten states of three bits each
+  - All ten in one state in 28 of 30 reads with the car not driving. On one drive six, then nine, then all ten had reached another state, over 11 minutes.
+- `1301:D365`, `1301:D9FE`: perhaps states of the unit while the car charges
+  - The second split 23 reads into charging and not charging without a miss; the first 25 reads with one miss, early in a charge.
+- `1301:D92B` bytes 16-23: part of the time with the car on, 0 to 47 % of it
+  - Not the time moving, nor the time over one speed. Driver assistance was not recorded beside it.
 
 #### 1314 Dash camera recorder (DVR 12V)
 - `1314:D960`: a log of ten times on the car's clock

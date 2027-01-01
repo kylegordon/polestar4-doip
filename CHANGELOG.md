@@ -3,6 +3,10 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2027-01-01 - Mobileye unit: every reading worked through
+
+- `catalogue/signals.yaml`, `DISCOVERIES.md`, `docs/findings.md`: eight new Provisional signals on `1301` (packed clock, ten temperatures, 45 voltages, use since the last read, software build time), and new or reworded leads.
+
 ## 2027-01-01 - Telematics module worked through
 
 - `catalogue/signals.yaml`, `docs/findings.md`, `DISCOVERIES.md`: three Provisional readings on `1011` (`D901`, `D949`, `D9A0`), its constant settings, and four new leads.
