@@ -346,6 +346,8 @@ class Span(NamedTuple):
     start: float
     end: float
     value: str      # hex; a single read has start == end
+    gap: float = 0.0    # most seconds between two reads while the value stood: inside the span the last read can be that old
+    early: float = 0.0  # a single read that can have been made up to this many seconds before `start` (a snapshot has one time)
 
 
 def _word(sig: dict, p: bytes) -> bytes | None:
@@ -424,6 +426,54 @@ def _timeline(rs: list, break_info: list, keys: set[str]) -> tuple[Runs, dict[st
     return Runs(runs, max((b[3] or 0 for b in break_info), default=0)), seqs
 
 
+class Passes:
+    """How far apart a DID's reads were in one watch log: the passes of each stretch of polling. A log with pass lines gives the time between
+    them, and what came before the first and after the last. One without has the time its first pass took and its reads per pass at
+    READS_PER_S, whichever is longer (a pause between passes is not in it)."""
+
+    def __init__(self, rs: list, st: dict, runs: Runs):
+        self.edges = [[a] for a in runs.starts]
+        lined = [False] * len(runs.runs)
+        for p in st["passes"]:   # a stretch ends at its last reading line, and the pass lines after it are still its own
+            if (k := bisect.bisect_right(runs.starts, epoch(p.t)) - 1) >= 0:
+                self.edges[k].append(max(epoch(p.t), self.edges[k][-1]))
+                lined[k] = True
+        for k, (_, end) in enumerate(runs.runs):
+            self.edges[k].append(max(end, self.edges[k][-1]))
+        first = [0.0] * len(runs.runs)
+        for r in rs:
+            if r.kind == "first" and (n := runs.at(t := epoch(r.t))) is not None:
+                first[n] = max(first[n], t - runs.starts[n])
+        connected = [(epoch(b[0]), b[3]) for b in st["break_info"] if b[3]]
+        self.flat: list[float | None] = []   # per stretch without pass lines, the seconds of a pass
+        before = (0, 0.0)
+        for k, start in enumerate(runs.starts):
+            reads = next((count for at, count in reversed(connected) if at <= start), 0)
+            took = max(first[k], reads / READS_PER_S, before[1] if before[0] == reads else 0.0)   # a resumed watch logs no first pass, or the rest of it
+            before = (reads, took)
+            self.flat.append(None if lined[k] else took)
+
+    def gap(self, k: int, start: float, end: float) -> float:
+        """The most seconds between two reads of a DID from `start` to `end`, in stretch k."""
+        if (flat := self.flat[k]) is not None:
+            return flat
+        edges = self.edges[k]
+        i = max(bisect.bisect_right(edges, start) - 1, 0)
+        j = min(bisect.bisect_left(edges, end, i), len(edges) - 1)
+        return max((b - a for a, b in zip(edges[i:j + 1], edges[i + 1:j + 1])), default=0.0)
+
+    def spans(self, k: int, start: float, end: float, value: str) -> list[Span]:
+        """The span of a value, cut after a first pass that took much longer than the rest: a watch with --multi reads its first pass
+        one DID at a time, and that says nothing about how old the value is hours later. Only if it outlived the second pass, in which it was then read again."""
+        if self.flat[k] is None:
+            first, second = self.edges[k][1:3]   # with a pass line there are three: the start, the line and the end
+            if start < first and second < end:
+                slow, rest = self.gap(k, start, first), self.gap(k, first, end)
+                if slow > max(SETTLED, 2 * rest):
+                    return [Span(start, first, value, slow), Span(first, end, value, rest)]
+        return [Span(start, end, value, self.gap(k, start, end))]
+
+
 def read_watch(want: Wanted, item: tuple[str, str]) -> dict:
     """One watch log: per wanted DID the spans in which each value was current, and per Provisional signal its marked
     and unmarked changes and its moves after on/off steps and in control windows."""
@@ -435,6 +485,7 @@ def read_watch(want: Wanted, item: tuple[str, str]) -> dict:
     if not rs:
         return out
     runs, seqs = _timeline(rs, st["break_info"], set(want.signals) | want.keys)
+    passes = Passes(rs, st, runs)
     for key, seq in seqs.items():
         if key in want.keys:
             spans = []
@@ -442,7 +493,8 @@ def read_watch(want: Wanted, item: tuple[str, str]) -> dict:
                 if p is not None:
                     k = runs.at(t)
                     till = runs.runs[k][1] if k is not None else t
-                    spans.append(Span(t, max(t, min(till, seq[i + 1][0]) if i + 1 < len(seq) else till), text))
+                    end = max(t, min(till, seq[i + 1][0]) if i + 1 < len(seq) else till)
+                    spans += passes.spans(k, t, end, text) if k is not None else [Span(t, end, text)]
             out["spans"][key] = spans
         live = _live(seq, runs) if key in want.signals else []
         for sig in want.signals.get(key, ()):
@@ -644,9 +696,10 @@ def read_scan(want: Wanted, item: tuple[str, str]) -> dict:
 
 def read_snapshot(want: Wanted, item: tuple[str, str]) -> dict:
     """One snapshot: its values (counted) and the wanted DIDs' values, all at the snapshot's one time. `untimed`: no
-    usable time, so its values pair with each other but not with an outside measure."""
+    usable time, so its values pair with each other but not with an outside measure. `took`: the seconds from its first read to
+    that time, which is when it was saved; one from before 2027-01-01 does not say when it began (nor does one whose clock was set back), so its reads at READS_PER_S."""
     day, path = item
-    out: dict = {"day": day, "name": "%s/%s" % (day, os.path.basename(path)), "n": 0, "spans": {}, "untimed": 0, "broken": 0}
+    out: dict = {"day": day, "name": "%s/%s" % (day, os.path.basename(path)), "n": 0, "spans": {}, "untimed": 0, "broken": 0, "took": 0.0}
     try:
         with open(path) as f:
             snap = json.load(f)
@@ -656,6 +709,8 @@ def read_snapshot(want: Wanted, item: tuple[str, str]) -> dict:
     t = _utc(snap.get("t"))
     out["n"] = sum(_is_hex(v) for _, v in items)
     out["untimed"] = int(t is None and out["n"] > 0)
+    began = _utc(snap.get("started"))
+    out["took"] = t - began if t is not None and began is not None and began <= t else len(items) / READS_PER_S
     for k, v in items:
         if k.upper() in want.keys and _is_hex(v):
             out["spans"][k.upper()] = [Span(t or 0.0, t or 0.0, screen_partly(k, v))]
@@ -725,54 +780,103 @@ class Match(NamedTuple):
     ok: bool = False
 
 
+class Matched(NamedTuple):
+    matches: list[Match]
+    holds: int     # different levels at which both stood still
+    old: int       # outside values not paired: the nearest reading can be older than max_age, by its watch's pass or its snapshot's length
+    repeated: int  # outside values not paired: the source gave the same value again
+    short: int     # outside values not paired: the nearest reply is too short for the word
+
+
+def _age(s: Span, t: float, standing: bool) -> float:
+    """The most seconds between t and the nearest read of a span. `standing`: a value counts as read for as long as it stood."""
+    outside = max(s.start - t, t - s.end, 0.0)
+    if standing:
+        return outside
+    if s.early:
+        return max(s.start - t, t - s.start + s.early)
+    return outside if t < s.start else min(t - s.start, outside + s.gap)
+
+
+def _read_since(s: Span) -> float:
+    """A time at or after which the value was certainly read."""
+    return s.start - s.early if s.early else max(s.start, s.end - s.gap)
+
+
 class Nearest:
-    """The reading nearest in time among spans; a time inside a span is 0 s away."""
+    """The reading nearest in time among spans. A time inside a span is 0 s away, or as far as the span's `gap` and `early` allow."""
 
     def __init__(self, spans: Iterable[Span]):
         self.spans = sorted(spans)
         self.starts = [s.start for s in self.spans]
-        self.longest: list[int] = []  # per position, the span so far that ends last
-        for i, s in enumerate(self.spans):
-            self.longest.append(i if not i or s.end >= self.spans[self.longest[-1]].end else self.longest[-1])
+        # Apart from the others: a snapshot next to t can be older than a reading further on.
+        self.single = [s for s in self.spans if s.early]
+        self.known = [s for s in self.spans if not s.early]
+        self.at = [s.start for s in self.single], [s.start for s in self.known]
+        self.longest: list[int] = []  # per position in `known`, the span so far that ends last
+        for i, s in enumerate(self.known):
+            self.longest.append(i if not i or s.end >= self.known[self.longest[-1]].end else self.longest[-1])
 
-    def __call__(self, t: float, max_age: float, since: float = -math.inf, until: float = math.inf) -> Span | None:
-        """`since`, `until`: a reading that ended before or starts after them is not used."""
-        i = bisect.bisect_right(self.starts, t) - 1
-        near = ([self.spans[i], self.spans[self.longest[i]]] if i >= 0 else []) + self.spans[i + 1:i + 2]
-        best = min((s for s in near if s.end >= since and s.start <= until), key=lambda s: max(s.start - t, t - s.end, 0.0), default=None)
-        return best if best and max(best.start - t, t - best.end, 0.0) <= max_age else None
+    def __call__(self, t: float, max_age: float, since: float = -math.inf, until: float = math.inf, standing: bool = False) -> Span | None:
+        """`since`, `until`: a reading that can be from before or starts after them is not used (`standing`: that ended before)."""
+        i, k = bisect.bisect_right(self.at[1], t) - 1, bisect.bisect_right(self.at[0], t)
+        near = ([self.known[i], self.known[self.longest[i]]] if i >= 0 else []) + self.known[i + 1:i + 2] + self.single[max(k - 3, 0):k + 3]
+        best = min((s for s in near if (s.end if standing else _read_since(s)) >= since and s.start <= until), key=lambda s: _age(s, t, standing), default=None)
+        return best if best and _age(best, t, standing) <= max_age else None
 
 
-def match_outside(check: dict, spans: list[Span], values: list[tuple[float, float | None]]) -> tuple[list[Match], int]:
+def match_outside(check: dict, spans: list[Span], values: list[tuple[float, float | None]]) -> Matched:
     """Each outside value with the car's nearest reading within max_age, taken after the outside value before it had come
     and before this one was replaced or ended, and at how many different levels both held: the outside value stood for at
     least HOLD seconds, and the car's value was read for that long, by one watch that polled throughout or by two readings
     at least that far apart, with no other value in between. A value stands until the next row, for STANDS seconds
-    at most; the last row says nothing about later times."""
-    number = crosscheck.transform(check["a"])
+    at most; the last row says nothing about later times. A reading's age is counted from when it was last read (see Span).
+    The app's and the charger's rows are changes, so one equal to the value before it is no new reading: Home Assistant gives the old value again
+    at midnight and after a gap. With no gap between, the value just went on; after a gap it is neither paired nor held."""
+    number = crosscheck.number_or_none(check["a"])
+    changes_only = check["b"].get("outside", "").startswith(("app.", "charger."))
     near, age = Nearest(spans), float(check.get("max_age", crosscheck.OUTSIDE_MAX_AGE))
     tol = check["bar"].get("tolerance", 0.0)
     out: list[Match] = []
     held: set[float] = set()
+    old = repeated = short = 0
+    if changes_only:
+        kept = [v for i, v in enumerate(values) if v[1] is None or not i or v[1] != values[i - 1][1]]
+        values, repeated = kept, len(values) - len(kept)
+    given: float | None = None   # the last value that was one
     for i, (t, b) in enumerate(values):
+        again = changes_only and b is not None and b == given
+        given = given if b is None else b
         following = values[i + 1][0] if i + 1 < len(values) else None
         since, until = values[i - 1][0] if i else -math.inf, math.inf if following is None else following
-        s = near(t, age, since, until) if b is not None else None
-        if s is None or b is None:
+        if again:
+            repeated += 1
+        if b is None or again:
             continue
-        m = Match(t, number(bytes.fromhex(s.value)), b)
-        m = m._replace(ok=abs(m.a - m.b) <= tol + 1e-9)
+        s = near(t, age, since, until)
+        if s is None:
+            old += near(t, age, since, until, standing=True) is not None or any(x.start - x.early <= t <= x.start for x in near.single)
+            continue
+        a = number(bytes.fromhex(s.value))
+        if a is None:   # another reading is not used in its place: it can be one that this reply replaced
+            short += 1
+            continue
+        m = Match(t, a, b, abs(a - b) <= tol + 1e-9)
         out.append(m)
         till = min(t if following is None else following, t + STANDS)
         if not m.ok or t + HOLD > till:
             continue
         goal = max(t, s.start) + HOLD
         k = bisect.bisect_left(near.starts, goal)
-        again = near(goal, 0) or (near.spans[k] if k < len(near.spans) else None)
+        while k < len(near.spans) and near.spans[k].start - near.spans[k].early < goal:
+            k += 1
+        later = near(goal, 0, standing=True)
+        if later is None or later.early:
+            later = near.spans[k] if k < len(near.spans) else None
         between = near.spans[bisect.bisect_right(near.starts, t):k]
-        if goal <= till and again and again.start <= till and all(number(bytes.fromhex(x.value)) == m.a for x in [again, *between]):
+        if goal <= till and later and later.start <= till and all(number(bytes.fromhex(x.value)) == m.a for x in [later, *between]):
             held.add(b)
-    return out, len(held)
+    return Matched(out, len(held), old, repeated, short)
 
 
 def drop_outliers(matches: list[Match], tol: float) -> list[Match]:
@@ -849,7 +953,8 @@ class Evidence(NamedTuple):
     unused: collections.Counter  # kind of file -> how many under runs/<date>/ nothing here reads
 
     def spans(self, key: str) -> list[Span]:
-        return [s for f in self.watch + self.scans + [x for x in self.snaps if not x["untimed"]] for s in f["spans"].get(key, ())]
+        return [s for f in self.watch + self.scans for s in f["spans"].get(key, ())] + [
+            s._replace(early=f["took"]) for f in self.snaps if not f["untimed"] for s in f["spans"].get(key, ())]
 
 
 def gather(root: str, days: list[str], checks: list[dict], sigs_by_key: dict[str, list[dict]]) -> Evidence:
@@ -875,12 +980,13 @@ def _unused(root: str, days: list[str], watch: set[str]) -> collections.Counter:
     return out
 
 
-def same_file_pairs(check: dict, files: list[dict]) -> tuple[list, int]:
-    """Both of a check's DIDs read in one snapshot (one time for all values), or in one scan within max_age."""
+def same_file_pairs(check: dict, files: list[dict]) -> tuple[list, int, int]:
+    """Both of a check's DIDs read in one snapshot (one time for all values), or in one scan within max_age; the files that gave a pair, and
+    the pairs left out because a reply was too short for the word."""
     a, b = check["a"]["did"], check["b"]["did"]
-    ta, tb = crosscheck.transform(check["a"]), crosscheck.transform(check["b"])
+    ta, tb = crosscheck.number_or_none(check["a"]), crosscheck.number_or_none(check["b"])
     age, floor = float(check.get("max_age", crosscheck.DEFAULT_MAX_AGE)), check.get("active_above")
-    pairs, used = [], 0
+    pairs, used, short = [], 0, 0
     for f in files:
         if a not in f["spans"] or b not in f["spans"]:
             continue
@@ -889,12 +995,16 @@ def same_file_pairs(check: dict, files: list[dict]) -> tuple[list, int]:
         for s in f["spans"][a]:
             o = near(s.start, age)
             if o:
-                p = crosscheck.Pair(datetime.datetime.fromtimestamp(s.start), ta(bytes.fromhex(s.value)), tb(bytes.fromhex(o.value)), 0.0)
+                x, y = ta(bytes.fromhex(s.value)), tb(bytes.fromhex(o.value))
+                if x is None or y is None:
+                    short += 1
+                    continue
+                p = crosscheck.Pair(datetime.datetime.fromtimestamp(s.start), x, y, 0.0)
                 if floor is None or abs(p.a) > floor or abs(p.b) > floor:
                     got.append(p)
         pairs += got
         used += bool(got)
-    return pairs, used
+    return pairs, used, short
 
 
 # -- the "Marked steps" section ----------------------------------------------

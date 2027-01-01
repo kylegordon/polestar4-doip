@@ -41,6 +41,7 @@ BAR_KEYS = {
     "equal": ({"min_pairs", "tolerance", "min_rises", "min_levels"}, {"min_falls", "min_holds", "max_mismatch"}),
 }
 DEFAULT_MAX_AGE = 3.0
+SHORT = "%d reply value(s) too short for the word, left out"
 OUTSIDE_MAX_AGE = 3600.0  # against an outside measure: a parked car's value stands until it is read again
 MEETS = "meets bar: ready for owner review for C"
 MEETS_LEAD = "new lead: meets bar, owner review for a P entry"
@@ -204,6 +205,12 @@ def transform(spec: dict) -> Callable[[bytes], float]:
     return number
 
 
+def number_or_none(spec: dict) -> Callable[[bytes], float | None]:
+    """transform(), with None for a payload too short for the word, so that one such reply costs only itself."""
+    cut, number = word(spec), transform(spec)
+    return lambda b: number(b) if cut(b) is not None else None
+
+
 # -- runs/ -------------------------------------------------------------------
 class Log(NamedTuple):
     day: str
@@ -324,7 +331,7 @@ def watches(readings: list[analysis.Reading], break_info=()) -> list[tuple[int, 
 
 def pair_reads(readings: list[analysis.Reading], a_key: str, b_key: str, ta, tb, max_age: float,
                breaks=(), passes=(), break_info=(), skip_apart: bool = False) -> list[Pair]:
-    """Paired reads of a and b in one log (see the module docstring). Failures clear a side until it reads again.
+    """Paired reads of a and b in one log (see the module docstring). Failures, and values ta or tb gives None for, clear a side until it reads again.
     `held` stops at the next break (a connected: or ERROR line, or a stall), so time with no polling is not counted.
     A new watch appended to the file is paired by itself (see watches): no value carries over. skip_apart leaves out a
     watch that reads the two DIDs further apart than max_age. Two lines with a pass line between them (`passes`: the readings before each) are not of one pass,
@@ -460,7 +467,8 @@ def passes(check: dict, st: dict) -> tuple[bool | None, str]:
 def evaluate(check: dict, logs: list[Log], new_days: set[str]) -> dict:
     """Per-day and overall results of one check over all logs up to the newest new day."""
     a, b = check["a"]["did"], check["b"]["did"]
-    ta, tb = transform(check["a"]), transform(check["b"])
+    ta, tb = number_or_none(check["a"]), number_or_none(check["b"])
+    short = 0
     age = float(check.get("max_age", DEFAULT_MAX_AGE))
     floor = check.get("active_above")
     per_day: dict[str, list[Pair]] = {}
@@ -486,6 +494,7 @@ def evaluate(check: dict, logs: list[Log], new_days: set[str]) -> dict:
         if gaps:
             # read too far apart within a pass: a held value could be a pass old, so pair_reads leaves that watch out
             apart.append("%s (%gs apart)" % (log.name, max(gaps)))
+        short += sum((ta if r.key == a else tb)(p) is None for r in log.readings if r.key in (a, b) and (p := analysis.payload(r.value)))
         ps = pair_reads(log.readings, a, b, ta, tb, age, log.breaks, log.passes, log.break_info, skip_apart=True)
         if floor is not None:
             ps = [p for p in ps if abs(p.a) > floor or abs(p.b) > floor]
@@ -507,7 +516,7 @@ def evaluate(check: dict, logs: list[Log], new_days: set[str]) -> dict:
             "met": bool(good) and not bad and overall["pass"] is True,
             "new_bad": [d for d in bad if d in new_days], "new_good": [d for d in good if d in new_days],
             "new_days_paired": [d for d in days if d in new_days],
-            "read_new": read_new, "together_new": together_new, "apart": apart, "left_out": sorted(left_out), "logs": [n for d in sorted(day_logs) if d in new_days for n in day_logs[d]]}
+            "read_new": read_new, "together_new": together_new, "apart": apart, "short": short, "left_out": sorted(left_out), "logs": [n for d in sorted(day_logs) if d in new_days for n in day_logs[d]]}
 
 
 def evaluate_outside(check: dict, ev, new_days: set[str]) -> dict:
@@ -519,7 +528,8 @@ def evaluate_outside(check: dict, ev, new_days: set[str]) -> dict:
     start = check["since"] + "-01" if "since" in check else ""
     left_out = sorted({sources.day_of(t) for t, _ in values if sources.day_of(t) < start})
     values = [v for v in values if sources.day_of(v[0]) >= start]
-    matches, holds = sources.match_outside(check, ev.spans(key), values) if values else ([], 0)
+    got = sources.match_outside(check, ev.spans(key), values) if values else sources.Matched([], 0, 0, 0, 0)
+    matches, holds = got.matches, got.holds
     if check["kind"] == "linear":
         st = linear_stats([Pair(datetime.datetime.fromtimestamp(m.t), m.a, m.b, 0.0) for m in matches])
     else:
@@ -535,6 +545,7 @@ def evaluate_outside(check: dict, ev, new_days: set[str]) -> dict:
            (datetime.date.fromisoformat(d) - datetime.timedelta(days=1)).isoformat() in new_days]
     return {"overall": st, "days": days, "left_out": left_out, "met": st["pass"] is True, "new_days_paired": new, "new_good": new if st["pass"] else [],
             "new_bad": new if st["pass"] is False else [], "logs": [], "values": sum(v is not None for _, v in values),
+            "old": got.old, "repeated": got.repeated, "short": got.short,
             "worst": sorted((m for m in matches if not m.ok), key=lambda m: -abs(m.a - m.b))[:3]}
 
 
@@ -745,6 +756,13 @@ def _outside_detail(c: dict, res: dict, sigs: dict) -> list[str]:
     if res["left_out"]:
         out += ["", "Left out (before since %s): %s." % (c["since"], ", ".join(res["left_out"]))]
     o = res["overall"]
+    skipped = [text % n for n, text in (
+        (res["old"], "%%d outside value(s) not paired: the nearest reading can be more than %gs away or from before the value before it (a slow watch or a long snapshot)"
+         % c.get("max_age", OUTSIDE_MAX_AGE)),
+        (res["repeated"], "%d not paired: the same value given again"),
+        (res["short"], "%d not paired: the nearest reply is too short for the word")) if n]
+    if skipped:
+        out += ["", "; ".join(skipped) + "."]
     if not o["n"]:
         return out + ["", "No pairs (%d outside value(s))." % res["values"], ""]
     out += ["", "%s of %d outside value(s). Pairs per day: %s." % (
@@ -761,7 +779,9 @@ def _same_file_lines(c: dict, ev) -> list[str]:
     from . import sources
     out = []
     for label, files in (("Snapshots", ev.snaps), ("Scans", ev.scans)):
-        pairs, used = sources.same_file_pairs(c, files)
+        pairs, used, short = sources.same_file_pairs(c, files)
+        if short:
+            out.append("%s: %d pair(s) left out, a reply too short for the word." % (label, short))
         if not pairs:
             continue
         if c["kind"] == "linear":
@@ -788,6 +808,8 @@ def _check_detail(c: dict, res: dict, sigs: dict, new_days: set[str]) -> list[st
         out += ["Left out (before since %s): %s." % (c["since"], ", ".join(res["left_out"])), ""]
     if res["apart"]:
         out += ["Not paired (the two DIDs are read too far apart in one pass): %s." % ", ".join(res["apart"]), ""]
+    if res["short"]:
+        out += [SHORT % res["short"] + ".", ""]
     if not res["days"]:
         out.append("No paired reads on any day.")
         return out + [""]

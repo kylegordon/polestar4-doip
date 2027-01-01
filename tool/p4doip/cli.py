@@ -1982,6 +1982,7 @@ def cmd_snapshot(args):
     """Read every known-OK DID of the given modules once and save it under a name."""
     link = Link(args)
     snap = {}
+    started = store.stamp()
     for tgt in targets(args):
         dids = store.known_ok(tgt, getattr(args, "allow_caution", False))
         if not dids:
@@ -2000,7 +2001,7 @@ def cmd_snapshot(args):
         os.replace(path, kept)
         print("kept the earlier snapshot of that name as %s" % kept, file=sys.stderr)
     with open(path, "w") as f:
-        json.dump({"t": store.stamp(), "values": snap}, f, indent=1, sort_keys=True)
+        json.dump({"t": store.stamp(), "started": started, "values": snap}, f, indent=1, sort_keys=True)
     print("%d values -> %s" % (len(snap), path))
 
 
