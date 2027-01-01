@@ -3,6 +3,13 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2027-01-01 - Replies that are private in part
+
+- `tool/p4doip/privacy.py`: new `PARTLY_PRIVATE`, by module and DID. The ID of a software update (`1011:FD47`, `FD48`, `FD4A`, `FD4D` to `FD4F`, `D9AE` to `D9B7`, and the copies in `1001:D901` and `D904`) and everything but the text in the camera replies `1015:E30D` to `E310` are saved as stand-ins. Every command and the private status site give zeros for those bytes, also from runs saved before; those files are not rewritten. The rest of each reply stays readable. An export made before today holds them.
+- `1001:D90B`, another 36-character ID, is private.
+- `./p4 diff` names the DIDs that differ only in hidden bytes. `read --json` marks such replies `partly_private`.
+- `docs/private-data.md`: a second table for them, kept in step with the code by a test.
+
 ## 2027-01-01 - No reply is written off unread
 
 - `AGENTS.md`: what a write-up of a DID has to say before the DID counts as worked through.

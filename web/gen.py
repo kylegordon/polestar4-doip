@@ -23,7 +23,7 @@ for _p in (os.path.join(_REPO, "tool"), os.path.join(W, "tool")):
     if os.path.isdir(os.path.join(_p, "p4doip")):
         sys.path.insert(0, _p)
         break
-from p4doip.privacy import private_key, text_of  # noqa: E402
+from p4doip.privacy import private_key, screen_line, screen_partly, text_of  # noqa: E402
 from p4doip.render import CSS, DID_SPACE, coverage_bar, e  # noqa: E402
 
 
@@ -63,7 +63,8 @@ def scans():
                 continue
             d = res.setdefault(r["tgt"].upper(), {})
             cur = d.get(r["did"])
-            new = (r["status"], r.get("data", r.get("code", "")), r["t"])
+            data = screen_partly("%s:%s" % (r["tgt"], r["did"]), r["data"]) if r["status"] == "ok" and "data" in r else r.get("data", r.get("code", ""))
+            new = (r["status"], data, r["t"])
             if cur is None or rank.get(new[0], 0) >= rank.get(cur[0], 0):
                 d[r["did"]] = new
     return res
@@ -75,7 +76,7 @@ FRACTION = re.compile(r"^((?:\d{4}-\d\d-\d\dT)?\d\d:\d\d:\d\d)\.\d+")
 
 def log_lines(p):
     """A watch log's lines for its page: changes, connections and errors."""
-    return [FRACTION.sub(r"\1", ln) for ln in open(p).read().splitlines() if " CHANGE " in ln or "connected" in ln or "ERROR" in ln]
+    return [FRACTION.sub(r"\1", screen_line(ln)) for ln in open(p).read().splitlines() if " CHANGE " in ln or "connected" in ln or "ERROR" in ln]
 
 
 def watch_last():
@@ -87,7 +88,7 @@ def watch_last():
             lines = open(p).read().splitlines()
         except OSError:
             continue
-        for ln in lines:
+        for ln in map(screen_line, lines):
             m = re.match(r"(?:\d{4}-\d\d-\d\dT)?(\d\d:\d\d:\d\d)(?:\.\d+)?(?:[+-]\d\d:\d\d)? ([0-9A-F]{4}:[0-9A-F]{4}) (.*)", ln)
             if not m:
                 continue
@@ -280,6 +281,7 @@ def latest_values(keys, wl):
         t = str(d.get("t", ""))[:19].replace("T", " ")
         for k in keys:
             v = d["values"].get(k)
+            v = screen_partly(k, v) if isinstance(v, str) else v
             if isinstance(v, str) and hexval(v) is not None and (k not in out or t > out[k][1]):
                 out[k] = (v, t, os.path.basename(p))
     return out

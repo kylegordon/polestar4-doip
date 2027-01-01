@@ -140,10 +140,13 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
 - Saved readings: `privacy.stored_value` writes zeros for `MASKED_DIDS` and, in `ED20`, `EDA0` and `F13F`
   (`privacy.EMBEDDED_ID_DIDS`), replaces only the identifier bytes (the `F18C` copy, each `F13F` entry) with a keyed
   stand-in that keeps "same or different", and replaces the whole value of the leftover reply buffers (`privacy.BUFFER_DIDS`) the
-  same way (README, What's here). The key is `local/privacy-key`: never print, copy into a
+  same way (README, What's here). Replies of which only some bytes are private are in `privacy.PARTLY_PRIVATE`, by module and DID: those bytes are
+  saved as stand-ins, so `stored_value` gets the module, and any code that reads `runs/` itself passes values through `privacy.screen_partly` or
+  `screen_line`, which give zeros, also for the real bytes in older runs. The key is `local/privacy-key`: never print, copy into a
   tracked file, export or publish it. Each install
   makes its own. `./p4 export` writes zeros for those bytes. A DID made private goes into `PRIVATE_KEYS`, `catalogue/dids.yaml` and the
-  table in `docs/private-data.md` in the same commit (a test compares the three).
+  table in `docs/private-data.md` in the same commit (a test compares the three); one private in part goes into `PARTLY_PRIVATE` and
+  that page's second table instead.
 - Two sites. `web/` is the PRIVATE status site (raw `runs/`/`local/` data, GPS, VIN-bearing records): trusted
   local network only, never published or port-forwarded. The PUBLIC GitHub Pages site (builder under
   `tool/p4doip/site/`, design in `docs/site-design.md`) is anonymised:

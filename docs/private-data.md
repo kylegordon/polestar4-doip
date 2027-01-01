@@ -1,6 +1,6 @@
 # Private data: what is hidden, and what is not
 
-Some replies identify the car, its owner or where it is. This page lists every DID the tool treats as private, for owners who scan their own car and for anyone who works on the code. It gives names only, never values.
+Some replies identify the car, its owner or where it is. This page lists every DID the tool treats as private, for owners who scan their own car and for anyone who works on the code. It gives names only, never values. A second table lists the replies of which only some bytes are private.
 
 ## Before you share anything
 
@@ -8,7 +8,7 @@ Some replies identify the car, its owner or where it is. This page lists every D
 - **Share `./p4 export --format csv --no-data`.** It gives which DIDs answered and how long the replies are, with no values. `export` without `--no-data` writes zeros for the DIDs below but gives every other value as read, so it is only as safe as this list is complete.
 - **An export is as old as the list it was made with.** Delete exports made before the newest change to this page, or make them again.
 - **Never share `local/privacy-key`.** With it a short serial number can be worked out from its stand-in.
-- Do not paste what any other command prints, apart from `./p4 discover`, without checking every value in it. `scan`, `read`, `watch`, `known --list`, `diff`, `dtc --freeze` and others print values. They hide the DIDs below, but not the ones under "Not hidden yet", and another car may hold an identifier somewhere this one does not.
+- Do not paste what any other command prints, apart from `./p4 discover`, without checking every value in it. `scan`, `read`, `watch`, `known --list`, `diff`, `dtc --freeze` and others print values. They hide the DIDs and bytes below, but not the ones under "Not hidden yet", and another car may hold an identifier somewhere this one does not.
 
 ## How each kind is kept
 
@@ -18,7 +18,7 @@ Some replies identify the car, its owner or where it is. This page lists every D
 | stand-in | The identifier is replaced by a scrambled value of the same length, made with the key in `local/privacy-key`. Equal identifiers stay equal, so modules and days can still be compared. Part numbers next to an identifier are kept. Without a usable key the bytes are zeros. Runs from before 2026-12-18 (`ED20`, `EDA0`, `F13F`) and 2026-12-31 (the four whole-value ones) still hold the real values. |
 | **as read** | The real value is in the file. |
 
-Whatever the file holds, `export` and `known --json` give zeros for the private bytes, `known --list` gives only the length, `strings` leaves the private value out, and the other commands show `[private]` or `[hidden]`, give only the length, or refuse the DID. The public site gives the name and says that the value is withheld. Two things can still show a saved value: `diff` and `crosscheck` on runs from before 2026-12-18 (`ED20`, `EDA0`, `F13F`), and the private status site in `web/`, which is for a trusted home network only.
+Whatever the file holds, `export` and `known --json` give zeros for the private bytes, `known --list` gives only the length, `strings` leaves the private value out, and the other commands show `[private]` or `[hidden]`, give only the length, or refuse the DID. For the partly private replies the commands and the private status site give zeros in place of the hidden bytes and the rest as read, or hide the whole reply (`events`, for one). The public site gives the name and says that the value is withheld. Two things can still show a saved value of the DIDs in the first table: `diff` and `crosscheck` on runs from before 2026-12-18 (`ED20`, `EDA0`, `F13F`), and the private status site in `web/`, which is for a trusted home network only.
 
 ## The list
 
@@ -62,6 +62,7 @@ The same code can be private on one module and an ordinary reading on another: `
 | `FD81` | `1201` | text shaped like a serial number (extended session only) | may identify the car | **as read** |
 | `FD82` | `1201` | text shaped like a serial number (extended session only) | may identify the car | **as read** |
 | `D03A` | 41 modules | 32 random-looking bytes that never change (meaning not known) | may identify the car | **as read** |
+| `D90B` | `1001` | a 36-character ID (meaning not known) | may identify the car | **as read** |
 | `C006` | `1001` | 32 random-looking bytes that never change (meaning not known) | may identify the car | **as read** |
 | `C02B` | `1011`, `1A01` | 32 random-looking bytes that never change (meaning not known) | may identify the car | **as read** |
 | `D9C1` | `1011` | 32 random-looking bytes that never change (meaning not known) | may identify the car | **as read** |
@@ -84,12 +85,26 @@ The same code can be private on one module and an ordinary reading on another: `
 
 "May identify the car" means the value looks like a serial number, a key or a random number that never changes, or can hold pieces of one. What it is has not been shown, so it is hidden to be safe.
 
+## Partly private
+
+The rest of these replies is useful and not private: dates, states, package names, the type of camera. Only the bytes named here are hidden, counted from 0. A field that is all zeros is empty and stays as it is.
+
+| DID | What is hidden | Bytes | Why it is private |
+|---|---|---|---|
+| `1011:FD47`, `1011:FD48`, `1011:FD4A`, `1011:FD4D` to `1011:FD4F`, `1011:D9AE` to `1011:D9B7` | the ID of a software update assigned to the car | 0-35 | may identify the car |
+| `1001:D904` | the same ID | 0-35 | may identify the car |
+| `1001:D901` | the same ID, twice | 0-35, 60-95 | may identify the car |
+| `1015:E30D` to `1015:E310` | numbers that look like the lens calibration of the four cameras, and everything else that is not text | all but 4-19, 24-28, 36-67 | may identify the cameras fitted |
+
+- Any other text in the form of such an ID (`xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`) in the first three rows' replies is hidden too, wherever it is.
+- A camera reply of another length, or without text where this car has it, is hidden whole.
+- Saved in `runs/` as a stand-in for the hidden bytes. An ID at another place than the bytes above is saved as zeros. Runs saved before this was added on 2027-01-01, or on a machine not updated since, hold them **as read**; they are not rewritten, and the commands give zeros for them as well.
+- A change in the hidden bytes alone is not seen by the commands that compare or search (`diff` names the DID; the ones asked about such a DID as `MODULE:DID` say which bytes were left out). `changes`, `correlate`, `events` and the private status site list it, with the same value on both sides.
+
 ## Not hidden yet
 
 These are in an `export` made without `--no-data`, so do not take one as clean:
 
-- `1011`: `FD47`, `FD48`, `FD4A`, `FD4D` to `FD4F` and `D9AE` to `D9B7` start with a 36-character ID of a software update. Whether it is unique to the car is not known. The rest of each reply is useful, and the tool cannot yet hide part of these replies.
-- `1015`: `E30D` to `E310` hold what look like the lens calibration numbers of the four cameras, which could be particular to the cameras fitted.
 - `1011`: `D94C` bytes 4-7 might follow the mobile cell or band the car is using, which would hint at where it was. Not proven.
 - Anything on your car that this car does not have. The list comes from one 2026 UK car.
 
@@ -101,6 +116,8 @@ Open an issue with the module, the DID and the length, and say why you think it 
 
 1. its `MODULE:DID` in `PRIVATE_KEYS` in `tool/p4doip/privacy.py`;
 2. an entry with `private:` in `catalogue/dids.yaml` (the fields are explained at the top of that file);
-3. its row in the table above.
+3. its row in the first table above.
 
-The tests fail when the three do not match.
+If only some bytes of the reply are private, it needs its `MODULE:DID` and those bytes in `PARTLY_PRIVATE` in `tool/p4doip/privacy.py`, and a row in the second table, instead.
+
+The tests fail when the code and this page do not match.

@@ -7,7 +7,7 @@ import re
 import sys
 
 from .client import blocked_reason, caution_reason, is_transient
-from .privacy import hides_text, stored_value
+from .privacy import hides_text, partly_private, screen_partly, stored_value
 
 
 def root() -> str:
@@ -254,6 +254,10 @@ def load_scans(target: int, day: str | None = None, cache: bool = True) -> dict[
                 out[did] = rec
             elif retryable(out[did]) and rec["status"] == "nrc" and not retryable(rec):
                 out[did] = rec  # a definitive refusal replaces an older transient one
+    for did, rec in out.items():  # no reader sees the private bytes that older runs hold
+        name = "%04X:%04X" % (target, did)
+        if partly_private(name) and isinstance(rec.get("data"), str):
+            out[did] = {**rec, "data": screen_partly(name, rec["data"])}
     if cache:
         _SCANS_CACHE[key] = (files + clear_files, out)
     return out
@@ -299,9 +303,9 @@ def import_legacy(paths: list[str], date: str) -> dict[str, int]:
                     continue
                 seen.add((rec["tgt"], rec["did"]))
                 did = int(rec["did"], 16)
-                if rec.get("data") and hides_text(did):
+                if rec.get("data") and (hides_text(did) or partly_private("%s:%s" % (rec["tgt"], rec["did"]))):
                     try:
-                        rec["data"] = stored_value(did, bytes.fromhex(rec["data"]))
+                        rec["data"] = stored_value(did, bytes.fromhex(rec["data"]), int(rec["tgt"], 16))
                     except ValueError:  # odd-length hex: nothing of it is kept, and what is stored still reads as hex
                         rec["data"] = "00" * ((len(rec["data"]) + 1) // 2)
                 rec.update(t=date, src=os.path.basename(path))
@@ -340,7 +344,7 @@ def legacy_watch(lines) -> tuple[list[str], int]:
         mod, did = (m[2] or module, m[3] or only) if m else (None, None)
         if m is None or not mod or not did:
             bad += 1
-        elif not hides_text(int(did, 16)):
+        elif not hides_text(int(did, 16)) and not partly_private("%s:%s" % (mod, did)):
             out.append("%s %s:%s %s" % (m[1], mod, did, m[4]))
     return out, bad
 

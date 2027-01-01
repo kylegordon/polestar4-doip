@@ -3,7 +3,8 @@
 One implementation, one set of tests: the VIN, serials, emails, phone numbers and long
 digit runs (except Android build IDs) are hidden the same way wherever a DID value is shown. `stored_value` is also
 the single definition of which DIDs may never be written to `runs/` in the clear: the masked DIDs as zeros, and
-the identifiers inside `ED20`, `EDA0` and `F13F` as keyed stand-ins (see `EMBEDDED_ID_DIDS`).
+the identifiers inside `ED20`, `EDA0` and `F13F` as keyed stand-ins (see `EMBEDDED_ID_DIDS`), and so the hidden bytes of the
+replies in `PARTLY_PRIVATE`.
 """
 import errno
 import hashlib
@@ -39,13 +40,28 @@ PRIVATE_KEYS = {"1011:FD50", "1A01:281F", "1601:EFE8", "1691:EFE8", "1601:F802",
                 "1601:E331", "1631:E331", "1637:E331", "1650:E331", "1691:E331", "1015:D0B4", "1301:D0B4", "1344:D0B4",
                 "1301:D945", "1656:CF46", "1C01:FA11",
                 "1023:FD86", "1201:FD80", "1201:FD81", "1201:FD82", "1201:FEFF", "1A01:4123", "1A01:440B",
-                "1001:F1F1", "1011:D912", "1301:EE05",
+                "1001:D90B", "1001:F1F1", "1011:D912", "1301:EE05",
                 "1011:C02B", "1011:D907", "1011:D9BA", "1011:D9C1", "1011:FEA0", "1301:D01C", "1301:D970", "1001:C006",
                 "1BB3:437C", "1BB4:437C", "1023:52AC", "1023:7204", "1023:D913", "1023:D957", "1023:D973", "1023:D995", "1023:D999",
                 "1A01:C01F", "1A01:C021", "1A01:C024", "1A01:C02B", *(m + ":D03A" for m in _D03A_MODULES)}
 # Codes of PRIVATE_KEYS that are an unrelated reading on other modules (1A15:D907 is the tailgate's movement):
 # `p4 events` hides these only on the module they are private on, every other private code on all modules.
-UNRELATED_ELSEWHERE = {0xD907, 0xD957, 0xD970, 0xD973, 0xD995, 0xD999}
+UNRELATED_ELSEWHERE = {0xD907, 0xD90B, 0xD957, 0xD970, 0xD973, 0xD995, 0xD999}
+
+# Replies of which only some bytes are private (owner 2027-01-01), by module and DID: the same codes are other readings elsewhere (1601:E30F
+# is the gear direction). "ids": a 36-character ID starts at each of these bytes, and any other text of that form in the reply is hidden
+# too. "text": a reply of exactly this length keeps these ranges, which are text, and hides the rest; any other layout is hidden whole.
+# A field that is all zeros is empty and stays. Unlike PRIVATE_KEYS the rest of the reply is used everywhere, so the bytes are hidden at
+# both ends: stored_value saves stand-ins, and everything that reads runs/ passes values through screen_partly (or screen_line), which
+# gives zeros, also for the real bytes in runs from before. docs/private-data.md has a table of these; a test compares the two.
+_ASSIGNMENT = ("ids", (0,))
+_CAMERA = ("text", 248, ((4, 20), (24, 29), (36, 68)))
+PARTLY_PRIVATE: dict[str, tuple] = {
+    "1001:D901": ("ids", (0, 60)), "1001:D904": _ASSIGNMENT,
+    **{"1011:" + d: _ASSIGNMENT for d in ("FD47 FD48 FD4A FD4D FD4E FD4F D9AE D9AF D9B0 D9B1 D9B2 D9B3 D9B4 D9B5 D9B6 D9B7").split()},
+    **{"1015:" + d: _CAMERA for d in ("E30D", "E30E", "E30F", "E310")}}
+_ID_LEN = 36
+_ID_TEXT = re.compile(rb"(?=([0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}))")  # lookahead: overlapping matches count too
 
 
 def private_key(key: str) -> bool:
@@ -179,7 +195,7 @@ def stand_in_key() -> bytes | None:
     if key is None:
         if path not in _warned:
             _warned.add(path)
-            print("warning: %s %s; identifiers inside ED20, EDA0 and F13F, and FEFF, FD86, 440B and 4123, are stored as zeros" % (path, why),
+            print("warning: %s %s; identifiers inside ED20, EDA0 and F13F, the private bytes of partly private replies, and FEFF, FD86, 440B and 4123, are stored as zeros" % (path, why),
                   file=sys.stderr)
         return None
     _keys[path] = key
@@ -270,6 +286,77 @@ def _buffer_stand_in(payload: bytes, key: bytes | None) -> bytes:
     return b"".join(blocks)[:len(payload)]
 
 
+def _hidden_spans(rule: tuple, payload: bytes) -> list[tuple[int, int]]:
+    """Byte ranges of a PARTLY_PRIVATE reply that are hidden, without the ones that are empty (all zeros)."""
+    n = len(payload)
+    if rule[0] == "ids":
+        spans = [(a, min(a + _ID_LEN, n)) for a in rule[1]]
+        # one that overlaps a fixed place (an ID that sits a byte or two further on) is hidden to its own end too
+        spans += [m.span(1) for m in _ID_TEXT.finditer(payload)]
+    else:
+        _, size, kept = rule
+        if n != size or not all(32 <= c < 127 for a, b in kept for c in payload[a:b]):
+            spans = [(0, n)]
+        else:
+            edges = [0, *(x for ab in kept for x in ab), n]
+            spans = list(zip(edges[::2], edges[1::2]))
+    merged: list[tuple[int, int]] = []
+    for a, b in sorted(s for s in spans if s[0] < s[1]):
+        if merged and a < merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(b, merged[-1][1]))
+        else:
+            merged.append((a, b))
+    return [(a, b) for a, b in merged if any(payload[a:b])]
+
+
+def partly_private(key: str) -> bool:
+    """True for a "MOD:DID" of which some bytes are private and the rest is an ordinary reading."""
+    return key.upper() in PARTLY_PRIVATE
+
+
+def hidden_note(key: str) -> str:
+    """One line for a command that was asked about a partly private "MOD:DID": without it, "it never changed" would be wrong."""
+    rule = PARTLY_PRIVATE[key.upper()]
+    where = ("bytes " + " and ".join("%d-%d" % (a, a + _ID_LEN - 1) for a in rule[1]) if rule[0] == "ids"
+             else "all but bytes " + ", ".join("%d-%d" % (a, b - 1) for a, b in rule[2]))
+    return "%s: %s are private and given as zeros; a change in them alone is not shown as a difference (docs/private-data.md)" % (key.upper(), where)
+
+
+def withheld_key(key: str) -> bool:
+    """True when any byte of the "MOD:DID" is private: its raw reply is not shown, and a test read of it is not asked."""
+    return private_key(key) or partly_private(key) or hides_text(int(key.split(":")[1], 16))
+
+
+def screen_partly(key: str, value: str) -> str:
+    """A saved value of "MOD:DID" with the private bytes of a PARTLY_PRIVATE reply as zeros, whether the file holds the real bytes (runs/
+    saved before this was added on 2027-01-01) or stand-ins. Every other DID, and a failed read, is given back as it is."""
+    rule = PARTLY_PRIVATE.get(key.upper())
+    if rule is None or FAILURE_TEXT.fullmatch(value):
+        return value
+    try:
+        out = bytearray.fromhex(value)
+    except ValueError:  # cut short while it was written: nothing of it is kept
+        return "00" * ((len(value) + 1) // 2)
+    for a, b in _hidden_spans(rule, bytes(out)):
+        out[a:b] = bytes(b - a)
+    return out.hex()
+
+
+_KEYED = re.compile(r"(?<![0-9A-Fa-f])([0-9A-F]{4}:[0-9A-F]{4}) ")
+_LOGGED = re.compile(r"(?:NRC|NACK) [0-9a-fA-F]{2}\b|\b[0-9a-fA-F]{2,}\b")
+
+
+def screen_line(line: str) -> str:
+    """A line of a watch log with its values passed through screen_partly. The decoded text of a PARTLY_PRIVATE reading is dropped."""
+    m = _KEYED.search(line)
+    if not m or not partly_private(m[1]):
+        return line
+    body = line[m.end():].rstrip("\n")
+    values, remark = re.match(r"(.*?)((?: \(changing .*)?)$", body.split("  [", 1)[0], re.S).groups()  # type: ignore[union-attr]
+    shown = _LOGGED.sub(lambda v: screen_partly(m[1], v[0]), values)
+    return line[:m.end()] + shown + remark + ("\n" if line.endswith("\n") else "")
+
+
 def screen_value(key: str, value: str) -> str:
     """A logged value of "MOD:DID" as the offline commands print it: private readings are not shown, and identifiers
     inside other values are zeros (runs/ from before 2026-12-18 hold them as read). A failed read is not a value."""
@@ -277,12 +364,16 @@ def screen_value(key: str, value: str) -> str:
         return value
     if private_key(key):
         return "[private]"
+    if partly_private(key):
+        return screen_partly(key, value)
     return export_value(int(key.split(":")[1], 16), value)
 
 
 def screen_change(key: str, rest: str) -> str:
     """What follows the key (and CHANGE) on a watch line, "old -> new  [decoded]", as it may be shown. For a private
     reading or one with identifiers inside, the decoded text and any remark are dropped."""
+    if partly_private(key):
+        return screen_line("%s %s" % (key, rest))[len(key) + 1:]
     if not identifier_key(key):
         return rest
     values = re.split(r"\s+[\[(]", rest, maxsplit=1)[0]
@@ -310,9 +401,10 @@ def export_value(did: int, hexdata: str) -> str:
         return "00" * (len(hexdata) // 2)
 
 
-def stored_value(did: int, payload: bytes) -> str:
+def stored_value(did: int, payload: bytes, module: int | None = None) -> str:
     """Hex of a DID value as written to runs/ and logs. Masked DIDs are recorded as zeros of the same length;
-    the identifiers inside ED20, EDA0 and F13F as stand-ins (zeros when this install's key is unavailable).
+    the identifiers inside ED20, EDA0 and F13F, and the private bytes of PARTLY_PRIVATE replies, as stand-ins (zeros when this
+    install's key is unavailable). Without `module` a DID that is partly private on any module is treated as that one.
     For a payload as read from the car only: a value that already went through here must not be passed again
     (the stand-ins would be replaced a second time and no longer compare with the stored ones)."""
     if did in MASKED_DIDS:
@@ -321,6 +413,19 @@ def stored_value(did: int, payload: bytes) -> str:
         return _buffer_stand_in(payload, stand_in_key()).hex()
     if did in EMBEDDED_ID_DIDS and _id_spans(did, payload):  # no identifier in it: no key needed or made
         return mask_embedded(did, payload, stand_in_key()).hex()
+    code = "%04X" % did
+    rule = (PARTLY_PRIVATE.get("%04X:%s" % (module, code)) if module is not None
+            else next((r for k, r in PARTLY_PRIVATE.items() if k[5:] == code), None))
+    if rule is not None and (spans := _hidden_spans(rule, payload)):
+        out, secret = bytearray(payload), stand_in_key()
+        for a, b in spans:
+            out[a:b] = bytes(b - a)
+            # Stand-ins only where screen_partly finds them again: an ID found by its text is no longer text once it is replaced.
+            for c, d in (((x, x + _ID_LEN) for x in rule[1]) if rule[0] == "ids" else ((a, b),)):
+                c, d = max(a, c), min(b, d)
+                if c < d and any(payload[c:d]):
+                    out[c:d] = _buffer_stand_in(payload[c:d], secret)
+        return out.hex()
     return payload.hex()
 
 

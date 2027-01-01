@@ -15,6 +15,11 @@ W = os.environ.get("P4_WEB_W", "/w")
 SRV = os.environ.get("P4_WEB_OUT", "/srv")
 HOST = os.environ.get("P4_WEB_HOST", "127.0.0.1")  # localhost by default: the pages hold car data
 PORT = int(os.environ.get("P4_WEB_PORT", "8088"))
+for _p in (os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tool"), os.path.join(W, "tool")):  # as in gen.py
+    if os.path.isdir(os.path.join(_p, "p4doip")):
+        sys.path.insert(0, _p)
+        break
+from p4doip.privacy import screen_line  # noqa: E402
 HIST = 600  # points kept per DID
 # The drive and charge table (./p4 trips) reads all of runs/: it is made by its own process, at most this often.
 TRIPS_EVERY = 600
@@ -471,7 +476,7 @@ def update():
         chunk = f.read()
         state["pos"] = f.tell()
     day = newest.split("/")[-2]
-    for ln in chunk.splitlines():
+    for ln in map(screen_line, chunk.splitlines()):
         m = LINE.match(ln)
         if not m:
             if " connected" in ln or "ERROR" in ln or "baseline" in ln:

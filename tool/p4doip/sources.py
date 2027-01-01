@@ -41,7 +41,7 @@ from functools import partial
 from typing import Any, Callable, Iterable, Literal, NamedTuple
 
 from . import analysis, crosscheck, decode
-from .privacy import mask, private_key
+from .privacy import mask, private_key, screen_partly
 
 BEFORE, AFTER = 2, 60        # a change counts for a mark up to AFTER s after it; BEFORE is the slack of the two clocks
 SAME_CHANGE = 30
@@ -638,7 +638,7 @@ def read_scan(want: Wanted, item: tuple[str, str]) -> dict:
             untimed += t is None
             key = "%s:%s" % (str(r.get("tgt")).upper(), str(r.get("did")).upper())
             if key in want.keys and t is not None:
-                spans.setdefault(key, []).append(Span(t, t, r["data"]))
+                spans.setdefault(key, []).append(Span(t, t, screen_partly(key, r["data"])))
     return {"day": day, "name": "%s/%s" % (day, os.path.basename(path)), "n": n, "spans": spans, "broken": broken, "untimed": untimed}
 
 
@@ -658,7 +658,7 @@ def read_snapshot(want: Wanted, item: tuple[str, str]) -> dict:
     out["untimed"] = int(t is None and out["n"] > 0)
     for k, v in items:
         if k.upper() in want.keys and _is_hex(v):
-            out["spans"][k.upper()] = [Span(t or 0.0, t or 0.0, v)]
+            out["spans"][k.upper()] = [Span(t or 0.0, t or 0.0, screen_partly(k, v))]
     return out
 
 

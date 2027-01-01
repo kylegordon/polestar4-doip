@@ -4,6 +4,7 @@ import os
 import shutil
 import re
 import signal
+from types import SimpleNamespace
 
 import pytest
 
@@ -3175,3 +3176,194 @@ def test_didmap_takes_the_extended_session_scans(p4, root):
     assert (root / "docs" / "coverage.csv").read_text().splitlines()[1] == "1212,5,1,1"  # the default session only
     from p4doip.cli import load_didmap
     assert load_didmap() == {"1212": [("D900", "ok", 1), ("D906", "nrc", 0)]}
+
+
+# -- replies of which only some bytes are private ------------------------------------------------------------
+PART_ID, PART_ID2 = b"0a1b2c3d-1111-4222-8333-44445555aaaa", b"9f8e7d6c-1111-4222-8333-44445555bbbb"  # made up
+PART_NUMBERS = b"\x5a\x5b\x5c\x5d"
+PART_CAMERA = (PART_NUMBERS + b"CAM0000610000000" + PART_NUMBERS + b"194OF" + PART_NUMBERS + b"\x5a\x5b\x5c" + b"OX03C10".ljust(32, b"x")
+               + PART_NUMBERS * 45)
+PART_KEYS = {"1011:FD4A": PART_ID + b"PACKAGE_A", "1001:D904": PART_ID + b"state1", "1001:D901": PART_ID + bytes(24) + PART_ID2 + b"tail", "1015:E30D": PART_CAMERA}
+
+
+def no_part(text):
+    low = text.lower()
+    return not any(x in low for x in ("0a1b2c3d", "9f8e7d6c", b"0a1b2c3d".hex(), b"9f8e7d6c".hex(), "5a5b5c5d", "z[\\]"))
+
+
+def test_partly_private_replies_are_hidden_when_read_and_saved(p4, root, sim):
+    assert len(PART_CAMERA) == 248
+    for key, raw in PART_KEYS.items():
+        sim.modules.setdefault(int(key[:4], 16), {})[int(key[5:], 16)] = raw
+    (root / "docs").mkdir()
+    (root / "docs" / "did-map.csv").write_text("module,did,status,length_bytes,nrc\n1001,D901,ok,%d,\n1001,D904,ok,%d,\n"
+                                               % (len(PART_KEYS["1001:D901"]), len(PART_KEYS["1001:D904"])))
+    out = [p4("read", "1011:FD4A"), p4("read", "1015:E30D"), p4("read", "1001:D901,D904", "--multi"), p4("read", "1001:D901,D904", "--multi", "--json"),
+           p4("read", "1011:FD4A", "--json"), p4("watch", "1001:D901,D904", "--passes", "2", "--name", "w", "--baseline", "0", "--show-first")]
+    for key in PART_KEYS:
+        out.append(p4("scan", key[:4], "--ranges", key[5:]))
+    out += [p4("scan", "1011", "--ranges", "FD4A", "--rescan", *PACED), p4("snapshot", "s", "1001", "1011", "1015")]
+    assert all(no_part(x) for x in out), [x[:200] for x in out if not no_part(x)]
+    zeros = "00" * 36 + b"PACKAGE_A".hex()  # on screen and in JSON: zeros, not the stand-ins that are saved
+    assert zeros in out[0] and zeros in out[4] and b"OX03C10".hex() in out[1]
+    assert all("00" * 36 + b"state1".hex() in x for x in (out[2], out[3], out[5]))
+    assert out[3].count('"partly_private": true') == 2 and '"partly_private": true' in out[4]
+    saved = written(root)
+    assert no_part(saved) and b"PACKAGE_A".hex() in saved and b"OX03C10".hex() in saved and b"tail".hex() in saved
+
+
+def test_partly_private_replies_of_older_runs_are_hidden_everywhere(p4, root):
+    """Runs from before hold the real bytes; no offline command gives them out, and the rest of the reply is still there."""
+    day = root / "runs" / "2026-11-20"
+    after = {k: v.replace(PART_ID, PART_ID2).replace(b"state1", b"state2").replace(b"PACKAGE_A", b"PACKAGE_B") for k, v in PART_KEYS.items()}
+    after["1015:E30D"] = PART_CAMERA[:-1] + b"\x01"  # differs in a hidden byte only
+    for key, raw in PART_KEYS.items():
+        store.append_jsonl(store.scan_path(int(key[:4], 16), "2026-11-20"), {"t": "2026-11-20T09:00:00+00:00", "tgt": key[:4], "did": key[5:], "status": "ok", "data": raw.hex()})
+    for name, values in (("a", PART_KEYS), ("b", after), ("c", PART_KEYS)):
+        (day / ("snap-%s.json" % name)).write_text(json.dumps({"t": "2026-11-20T10:00:00+00:00", "values": {k: v.hex() for k, v in values.items()}}))
+    lines = ["2026-11-20T10:00:00+00:00 connected: 4 reads per pass -> x"]
+    lines += ["2026-11-20T10:00:01+00:00 %s %s" % (k, v.hex()) for k, v in PART_KEYS.items()]
+    lines += ["2026-11-20T10:00:05+00:00 %s CHANGE %s -> %s  [x=%s]" % (k, v.hex(), after[k].hex(), PART_ID.decode()) for k, v in PART_KEYS.items()]
+    (day / "watch-x.log").write_text("\n".join(lines) + "\n")
+    (day / "marks.jsonl").write_text(json.dumps({"t": "2026-11-20T10:00:04+00:00", "mark": "step"}) + "\n")
+    mods = ["1001", "1011", "1015"]
+    out = {" ".join(a): p4(*a) + p4.err for a in (
+        ("export",), ("export", "--format", "csv"), ("known", *mods, "--list"), ("known", *mods, "--json"), ("strings", *mods), ("strings", *mods, "--json"),
+        ("diff", "a", "b"), ("diff", "a", "b", "--json"), ("flips", "a", "b", "c"), ("changes", "watch-x.log"), ("correlate", "2026-11-20"),
+        ("events", "D904"), ("events", "D904", "--json"), ("events", "FD4A"), ("timein", "1001:D904", "--by", "1011:FD4A"),
+        ("stepsize", "1001:D904", "--byte", "36"), ("crosscheck", "--date", "2026-11-20"))}
+    for name, text in out.items():
+        assert no_part(text), (name, text[:300])
+    assert b"PACKAGE_A".hex() in out["export"] and "PACKAGE_A" in out["strings 1001 1011 1015"] and "OX03C10" in out["strings 1001 1011 1015"]
+    assert b"state2".hex() in out["diff a b"] and "differ only in bytes that are hidden, and are not listed: 1001:D901 1015:E30D." in out["diff a b"] and "1 module: 1001" in out["events D904"]
+    assert "1001:D904" in out["flips a b c"] and "1001:D901" not in out["flips a b c"]
+    assert "1011:FD4A: bytes 0-35" in p4("timein", "1001:D904", "--by", "1601:E36E,1011:FD4A") + p4.err
+    assert "1001:D904: bytes 0-35 are private" in out["timein 1001:D904 --by 1011:FD4A"] and "1011:FD4A: bytes 0-35" in out["timein 1001:D904 --by 1011:FD4A"]
+    from p4doip import analysis, crosscheck, sources
+    with open(day / "watch-x.log") as f:
+        assert all(no_part(c.old) and no_part(c.new) for c in analysis.did_changes(f, datetime.date(2026, 11, 20), "D904", "x"))
+    assert all(no_part(v) for _, v in crosscheck.other_values(str(root), "2026-11-20")[0])
+    want = SimpleNamespace(keys=set(PART_KEYS))
+    for fn, name in ((sources.read_scan, "scan-1011.jsonl"), (sources.read_snapshot, "snap-a.json")):
+        spans = fn(want, ("2026-11-20", str(day / name)))["spans"]
+        assert spans and all(no_part(str(x)) for x in spans.values())
+    from p4doip import loader
+    runs = loader.Archive(str(root))
+    got = [v for s in runs.snapshots() for v in s.values.values()] + [v for s in runs.scans() for rs in s.reads.values() for _, v in rs]
+    got += [r.value for w in runs.watches() for r in w.readings()]
+    assert len(got) == 12 + 4 + 8 and all(map(no_part, got)) and any(b"state2".hex() in v for v in got)
+    assert all(no_part(p.read_bytes().decode("latin-1")) for p in (root / "local").rglob("*") if p.is_file())  # the index too
+
+
+def test_diff_names_what_differs_in_hidden_bytes_only(p4, root):
+    day = root / "runs" / "2026-11-20"
+    day.mkdir(parents=True)
+    for name, ident in (("a", PART_ID), ("b", PART_ID2)):
+        (day / ("snap-%s.json" % name)).write_text(json.dumps({"t": "x", "values": {"1011:FD4A": (ident + b"same").hex()}}))
+    out = p4("diff", "a", "b")
+    err = p4.err
+    assert "0 changed" in out and "1 differ only in bytes that are hidden" in err + out and "1011:FD4A" in err + out and no_part(err + out)
+
+
+def test_import_legacy_hides_partly_private_bytes(p4, root, tmp_path):
+    src = tmp_path / "old.txt"
+    src.write_text("1011 FD4A OK %s\n1601 E30F OK 01\n" % PART_KEYS["1011:FD4A"].hex())
+    store.import_legacy([str(src)], "2026-11-10")
+    saved = written(root)
+    assert no_part(saved) and b"PACKAGE_A".hex() in saved and '"01"' in saved
+    lines, _ = store.legacy_watch(["10:00:00 1011:FD4A %s" % PART_KEYS["1011:FD4A"].hex(), "10:00:00 1601:E30F 01"])
+    assert lines == ["10:00:00 1601:E30F 01"]
+
+
+def test_a_real_change_counts_against_a_history_from_before_the_stand_ins(root):
+    """xscan's health check: an old real value and its stand-in are one value, so the camera reply has only ever shown one."""
+    from p4doip import cli, privacy
+    day = root / "runs" / "2026-11-20"
+    day.mkdir(parents=True)
+    (day / "snap-a.json").write_text(json.dumps({"values": {"1015:E30D": PART_CAMERA.hex()}}))
+    before = {"E30D": privacy.stored_value(0xE30D, PART_CAMERA, 0x1015)}
+    after = {"E30D": privacy.stored_value(0xE30D, PART_CAMERA[:-1] + b"\x01", 0x1015)}
+    assert "E30D" in cli.xscan_snapshot_verdict(0x1015, before, after)[0][0]
+    (day / "snap-a.json").unlink()  # the same when the history is a scan
+    store.append_jsonl(store.scan_path(0x1015, "2026-11-20"), {"tgt": "1015", "did": "E30D", "status": "ok", "data": PART_CAMERA.hex()})
+    other = {"E30D": privacy.stored_value(0xE30D, PART_CAMERA[:4] + b"XAM" + PART_CAMERA[7:], 0x1015)}
+    assert "E30D" in cli.xscan_snapshot_verdict(0x1015, before, other)[0][0]
+
+
+def test_the_same_codes_on_other_modules_are_saved_and_shown_as_read(p4, root, sim):
+    """A hidden byte is lost for good: 1601:E30F is the gear direction, and a module without private bytes keeps every one."""
+    gear, other = "01", "ab" * 40
+    sim.set(0x1601, 0xE30F, gear)
+    sim.set(0x1601, 0xD904, other)
+    (root / "docs").mkdir()
+    (root / "docs" / "did-map.csv").write_text("module,did,status,length_bytes,nrc\n1601,E30F,ok,1,\n1601,D904,ok,40,\n")
+    for out in (p4("read", "1601:E30F,D904"), p4("read", "1601:E30F,D904", "--multi"), p4("read", "1601:E30F,D904", "--json"),
+                p4("watch", "1601:E30F,D904", "--passes", "1", "--name", "w", "--baseline", "0", "--show-first")):
+        assert other in out
+    p4("scan", "1601", "--ranges", "D904,E30F")
+    p4("snapshot", "s", "1601")
+    for path in root.glob("runs/*/scan-1601.jsonl"):
+        assert other in path.read_text() and '"data": "01"' in path.read_text()
+        path.unlink()
+    p4("scan", "1601", "--ranges", "D904,E30F", *PACED)
+    for pattern in ("scan-1601.jsonl", "snap-s.json", "watch-w.log"):
+        assert other in next(root.glob("runs/*/" + pattern)).read_text(), pattern
+
+
+def test_partly_private_dids_are_never_read_together_with_others(p4, root, sim):
+    sim.modules[0x1001] = {0xD904: PART_KEYS["1001:D904"], 0xD111: b"\x7b", 0xD112: b"\x7c"}
+    p4("watch", "1001:D904,D111,D112", "--passes", "3", "--multi", "8", "--name", "m", "--baseline", "0")
+    together = [dids for _, dids in reads_sent(sim) if len(dids) > 1]
+    assert together and not any("D904" in dids for dids in together)
+    assert "left out: D904 (identifier or private)" in p4("multitest", "1001:D904,D111,D112", "--sizes", "2", "--rounds", "1")
+    with pytest.raises(SystemExit, match="1001:D904 holds an identifier or is private"):
+        p4("pairtest", "1001:D904,D111", "1601:E37B,2B15")
+    (root / "docs").mkdir()  # a length that does not fit: nothing of the reply is shown or saved
+    (root / "docs" / "did-map.csv").write_text("module,did,status,length_bytes,nrc\n1001,D904,ok,40,\n1001,D111,ok,1,\n")
+    out = p4("read", "1001:D904,D111", "--multi")
+    assert no_part(out) and "raw not shown" in out
+
+
+def test_xscan_summary_and_verdict_with_partly_private_bytes(root, capsys):
+    from p4doip import cli, privacy
+    path = str(root / "runs" / "2026-11-20" / "ext-1011.jsonl")
+    os.makedirs(os.path.dirname(path))
+    store.append_jsonl(path, {"tgt": "1011", "did": "FD4A", "status": "ok", "data": PART_KEYS["1011:FD4A"].hex()})
+    cli.xscan_summary(0x1011, path)
+    out = capsys.readouterr().out
+    assert no_part(out) and "new FD4A " + "00" * 36 in out
+    a, b = ({"FD4A": privacy.stored_value(0xFD4A, x + b"same", 0x1011)} for x in (PART_ID, PART_ID2))
+    assert "FD4A" in cli.xscan_snapshot_verdict(0x1011, a, b)[0][0]  # never seen to change before
+    zeros = root / "runs" / "2026-11-20" / "snap-z.json"  # saved when there was no key: says nothing about the ID
+    zeros.write_text(json.dumps({"values": {"1011:FD4A": "00" * 36 + b"same".hex()}}))
+    store.append_jsonl(store.scan_path(0x1011, "2026-11-20"), {"tgt": "1011", "did": "FD4A", "status": "ok", "data": "012"})  # odd length, as an import can leave it
+    assert "FD4A" in cli.xscan_snapshot_verdict(0x1011, a, b)[0][0]
+    for name, ident in (("x", PART_ID), ("y", b"77777777" + PART_ID[8:])):  # two IDs in older files: this reply changes by itself
+        (root / "runs" / "2026-11-20" / ("snap-%s.json" % name)).write_text(json.dumps({"values": {"1011:FD4A": (ident + b"same").hex()}}))
+    bad, note, same = cli.xscan_snapshot_verdict(0x1011, a, b)
+    assert not bad and same == 0 and "1 that change by themselves differ" in note
+    zeros.write_text(json.dumps({"values": {"1011:FD4A": b["FD4A"]}}))
+    for name in "xy":
+        (root / "runs" / "2026-11-20" / ("snap-%s.json" % name)).unlink()
+    assert not cli.xscan_snapshot_verdict(0x1011, a, b)[0]  # the value after the scan was seen before it: changes by itself
+    zeros.write_text(json.dumps({"values": {"1011:FD4A": a["FD4A"]}}))
+    assert "FD4A" in cli.xscan_snapshot_verdict(0x1011, a, b)[0][0]  # a history of one stand-in is one value
+
+
+def test_every_saved_value_names_its_module():
+    """Without the module a code that is partly private elsewhere is hidden on every module, and its bytes are lost."""
+    import ast
+    from p4doip import cli
+    with open(cli.__file__) as f:
+        calls = [n for n in ast.walk(ast.parse(f.read())) if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "stored_value"]
+    assert len(calls) > 5 and [n.lineno for n in calls if len(n.args) + len(n.keywords) < 3] == []
+
+
+def test_a_watch_writes_no_decoded_text_for_a_partly_private_did(p4, root, sim, monkeypatch):
+    from p4doip import cli
+    sim.modules.setdefault(0x1011, {})[0xFD4A] = PART_KEYS["1011:FD4A"]
+    monkeypatch.setattr(cli.decode, "index", lambda sigs: {(0x1011, 0xFD4A): ["x"], (0x1601, 0xE37B): ["x"]})
+    monkeypatch.setattr(cli.decode, "describe", lambda sigs, payload, *a: "text=" + payload[:36].decode("latin-1"))
+    p4("watch", "1011:FD4A", "1601:E37B", "--passes", "1", "--name", "t", "--baseline", "0")
+    text = next(root.glob("runs/*/watch-t.log")).read_text()
+    assert text.count("text=") == 1 and no_part(text)

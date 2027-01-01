@@ -25,7 +25,7 @@ from . import __version__, analysis, census, decode, doipudp, faults, hazards, i
 from .client import (NACK_UNKNOWN_TARGET, ActivationRefused, BlockedRead, CautionedRead, ConnectionLost, DoIP, FunctionalTarget,
                      Lanes, Result, blocked_reason, caution_reason, is_functional, is_transient, nrc_name, split_reply)
 from .privacy import MASKED_DIDS  # noqa: F401 - re-exported (see below)
-from .privacy import FAILURE_TEXT, KEY_FILE, PRIVATE_KEYS, UNRELATED_ELSEWHERE, decodes_to_identifier, export_value, hides_text, identifier_key, mask, private_key, readable_runs, readable_text, screen_change, screen_value, stand_in_key, stored_value
+from .privacy import FAILURE_TEXT, KEY_FILE, PRIVATE_KEYS, UNRELATED_ELSEWHERE, decodes_to_identifier, export_value, hidden_note, hides_text, identifier_key, mask, partly_private, private_key, readable_runs, readable_text, screen_change, screen_partly, screen_value, stand_in_key, stored_value, withheld_key
 
 IDENTITY_DIDS = [0xF180, 0xF181, 0xF182, 0xF183, 0xF184, 0xF186, 0xF187, 0xF188, 0xF189, 0xF18A, 0xF18B,
                  0xF18C, 0xF18E, 0xF18F, 0xF191, 0xF192, 0xF193, 0xF194, 0xF195, 0xF196, 0xF197, 0xF198,
@@ -178,8 +178,10 @@ def printable(b: bytes) -> str:
 
 
 def on_screen(target: int, did: int, data: str) -> str:
-    """A value just read, as it may be printed: a private reading shows only its length. Masked DIDs are zeros already."""
-    return "[private, %d bytes]" % (len(data) // 2) if "%04X:%04X" % (target, did) in PRIVATE_KEYS else data
+    """A value just read, as it may be printed: a private reading shows only its length, one of which some bytes are private has zeros
+    there. Masked DIDs are zeros already."""
+    key = "%04X:%04X" % (target, did)
+    return "[private, %d bytes]" % (len(data) // 2) if key in PRIVATE_KEYS else screen_partly(key, data)
 
 
 def explain_nack(code: int, target: int) -> str:
@@ -235,7 +237,7 @@ def cmd_identify(args):
         for did in IDENTITY_DIDS:
             r = link.do("read_did", tgt, did)
             if r.status == "ok":
-                res["%04X" % did] = stored_value(did, r.payload)
+                res["%04X" % did] = stored_value(did, r.payload, tgt)
                 print("%04X %04X %s %s" % (tgt, did, res["%04X" % did],
                                            "" if hides_text(did) else printable(r.payload)))
         if not res:
@@ -267,7 +269,7 @@ def cmd_whois(args):
             continue
         text = "" if hides_text(did) else printable(r.payload)
         doc["identity"].append({"did": "%04X" % did, "name": names.get(did, {}).get("name", "?"),
-                                "data": stored_value(did, r.payload), "text": text})
+                                "data": stored_value(did, r.payload, tgt), "text": text})
         say("  %04X %-40s %s%s" % (did, doc["identity"][-1]["name"], doc["identity"][-1]["data"],
                                    "  " + text if text else ""))
     for kind, req in (("stored", b"\x19\x02\xff"), ("supported", b"\x19\x0a")):
@@ -577,7 +579,7 @@ def scan_steps(args, target: int, todo: list[int], path: str, timeout: float, se
                 held.clear()
                 if r.status == "ok":
                     # F190 is the VIN: record that it answers, not its value (runs/ may be shared).
-                    rec["data"] = stored_value(did, r.payload)
+                    rec["data"] = stored_value(did, r.payload, target)
                     ok += 1
                     print("%04X %04X OK %s%s" % (target, did, on_screen(target, did, rec["data"]),
                                                  "  " + names[did].get("name", "") if did in names else ""), flush=True)
@@ -1004,7 +1006,7 @@ def cmd_xscan(args):
                 snap_cut = True
                 break
             r = read_twice(target, did, False)
-            out["%04X" % did] = stored_value(did, r.payload) if r.status == "ok" else r.text()
+            out["%04X" % did] = stored_value(did, r.payload, target) if r.status == "ok" else r.text()
             silent = silent + 1 if r.status == "timeout" else 0
             if silent >= 3:
                 snap_silent = True
@@ -1194,7 +1196,7 @@ def cmd_xscan(args):
                         gone_silent(recs, did, None, "was refused by the gateway (%s; that read is recorded as suspect)"
                                     % explain_nack(r.code or 0, target))
                     if r.status == "ok":
-                        rec["data"] = stored_value(did, r.payload)
+                        rec["data"] = stored_value(did, r.payload, target)
                     elif r.status == "nrc":
                         rec["code"] = "%02X" % (r.code or 0)
                         if is_transient(r.code):
@@ -1419,7 +1421,7 @@ def default_values(target: int) -> dict[int, set[str]]:
                     seen[int(key[5:], 16)].add(v)
     for p in glob.glob(os.path.join(store.root(), "runs", "*", "scan-%04X.jsonl" % target)):
         for r in store.read_jsonl(p):
-            if r.get("status") == "ok" and isinstance(r.get("data"), str) and "did" in r:
+            if r.get("status") == "ok" and isinstance(r.get("data"), str) and xscan_value(r["data"]) and "did" in r:
                 with contextlib.suppress(ValueError):
                     seen[int(r["did"], 16)].add(r["data"])
     return seen
@@ -1430,8 +1432,15 @@ def xscan_snapshot_verdict(target: int, before: dict[str, str], after: dict[str,
     how many DIDs read the same).
     Wrong: a DID that answered before and does not after, and a changed value on a DID that has only ever shown one
     value in the default session (saved snapshots and scans). A DID that has shown several values changes by itself,
-    so its difference is counted and not held against the scan."""
+    so its difference is counted and not held against the scan.
+    A value saved before some of its bytes were hidden is the same as the one that now holds stand-ins for them."""
     history = default_values(target)
+
+    def is_value(did_s: str, v: str, b: str) -> bool:
+        """True when a saved value is the one read before the scan: as read, as its stand-in, or saved as zeros without a key."""
+        key = "%04X:%s" % (target, did_s)
+        return b in (v, stored_value(int(did_s, 16), bytes.fromhex(v), target)) or screen_partly(key, v) == v == screen_partly(key, b)
+
     same, varies, gone, changed = 0, [], [], []
     for did_s, b in sorted(before.items()):
         if not xscan_value(b):
@@ -1441,7 +1450,7 @@ def xscan_snapshot_verdict(target: int, before: dict[str, str], after: dict[str,
             gone.append("%s (%s)" % (did_s, a or "not read"))
         elif a == b:
             same += 1
-        elif len(history.get(int(did_s, 16), set()) | {b}) >= 2:
+        elif any(not is_value(did_s, v, b) for v in history.get(int(did_s, 16), ())):
             varies.append(did_s)
         else:
             changed.append(did_s)
@@ -1473,8 +1482,7 @@ def xscan_summary(target: int, path: str) -> int:
           % (target, len(ext), len(ok_ext), len(new), len(lost), "; %d unanswered" % unanswered if unanswered else ""))
     for d in new:
         was = default.get(d)
-        private = private_key("%04X:%04X" % (target, d))
-        print("  new %04X %s (default: %s)" % (d, "[private, %d bytes]" % (len(ext[d]["data"]) // 2) if private else ext[d]["data"], "not read" if was is None else
+        print("  new %04X %s (default: %s)" % (d, on_screen(target, d, ext[d]["data"]), "not read" if was is None else
                                                "NRC " + was["code"] if was.get("code") else was["status"]))
     for d in lost:
         print("  gone %04X: %s%s" % (d, ext[d]["status"], " " + ext[d]["code"] if ext[d].get("code") else ""))
@@ -1600,7 +1608,7 @@ def paced_scan(args, target: int, link: "Link", todo: list[int], path: str, pace
             hazard(did, "no TesterPresent answer from the gateway after the read", wait=not interrupted)
         rec: dict = {"t": store.stamp(), "tgt": "%04X" % target, "did": "%04X" % did, "status": r.status}
         if r.status == "ok":
-            rec["data"] = stored_value(did, r.payload)
+            rec["data"] = stored_value(did, r.payload, target)
             ok += 1
             print("%04X %04X OK %s%s" % (target, did, on_screen(target, did, rec["data"]),
                                          "  " + names[did].get("name", "") if did in names else ""), flush=True)
@@ -1751,12 +1759,12 @@ def sweep_watch(args, target: int, dids: list[int], secs: float, should_stop=Non
                 if r.status == "ok":
                     raw[key] = r.payload
                     answered += 1
-                val = stored_value(key[1], r.payload) if r.status == "ok" else r.text()
+                val = stored_value(key[1], r.payload, key[0]) if r.status == "ok" else r.text()
                 if val == last.get(key):
                     continue
                 name = "%04X:%04X" % key
                 extra = ("  [%s]" % decode.describe(sigs[key], r.payload, sibling_context(raw, key[0]))
-                         if r.status == "ok" and key in sigs else "")
+                         if not partly_private(name) and r.status == "ok" and key in sigs else "")
                 if key in last:
                     emit("%s CHANGE %s -> %s%s" % (name, last[key], val, extra))
                 else:
@@ -1980,7 +1988,7 @@ def cmd_snapshot(args):
             print("%04X: no known OK DIDs (run scan first)" % tgt, file=sys.stderr)
         for did in dids:
             r = link.do("read_did", tgt, did)
-            snap["%04X:%04X" % (tgt, did)] = stored_value(did, r.payload) if r.status == "ok" else r.text()
+            snap["%04X:%04X" % (tgt, did)] = stored_value(did, r.payload, tgt) if r.status == "ok" else r.text()
     link.close()
     if not snap:
         raise SystemExit("nothing to snapshot")
@@ -2015,8 +2023,13 @@ def cmd_diff(args):
         with open(find_snapshot(name)) as f:
             return json.load(f)["values"]
     sigs = decode.index(decode.load()) if args.labels else {}
+    a, b = load(args.a), load(args.b)
     changes = [(k, *("[private]" if v is not None and private_key(k) and not FAILURE_TEXT.fullmatch(v) else v for v in (old, new)))
-               for k, old, new in diff_snapshots(load(args.a), load(args.b))]  # that it changed, never the value
+               for k, old, new in diff_snapshots(screen_snapshot(a), screen_snapshot(b))]  # that it changed, never the value
+    if unseen := sorted({k for k, _, _ in diff_snapshots(a, b)} - {c[0] for c in changes}):
+        print("%d differ only in bytes that are hidden, and are not listed: %s. A run from before "
+              "these bytes were hidden (2027-01-01) and a later one differ there even when nothing changed, and so do runs saved with "
+              "another privacy key or without one." % (len(unseen), " ".join(unseen)), file=sys.stderr)
     if getattr(args, "json", False):
         out = []
         for key, old, new in changes:
@@ -2032,9 +2045,14 @@ def cmd_diff(args):
     print("%d changed" % len(changes))
 
 
+def screen_snapshot(values: dict) -> dict:
+    """A snapshot's values with the private bytes of partly private replies as zeros."""
+    return {k: screen_partly(k, v) if isinstance(v, str) else v for k, v in values.items()}
+
+
 def load_snapshot_values(name: str) -> dict:
     with open(find_snapshot(name)) as f:
-        return json.load(f)["values"]
+        return screen_snapshot(json.load(f)["values"])
 
 
 def label_for(key: str, sigs: dict, dids: dict) -> str:
@@ -2411,7 +2429,7 @@ class WatchLog:
             f.write("%s %s\n" % (stamp, line))
         if show:  # the log keeps the values; the screen does not show a private reading
             m = WATCH_KEY.match(line)
-            if m and private_key(m[1]):
+            if m and (private_key(m[1]) or partly_private(m[1])):
                 line = "%s %s%s" % (m[1], m[2] or "", screen_change(m[1], m[3]))
             print("%s %s" % (stamp, line), flush=True)
 
@@ -2477,7 +2495,7 @@ class MultiReads:
         self.length: dict[tuple[int, int], int] = {}          # value length at the DID's last single read, if that was good
         self.known: dict[tuple[int, int], int] = {}           # ...and at its last good single read, however long ago
         self.alone = {(tgt, did) for tgt, did in pairs
-                      if caution_reason(tgt, did) or hides_text(did) or private_key("%04X:%04X" % (tgt, did))}
+                      if caution_reason(tgt, did) or withheld_key("%04X:%04X" % (tgt, did))}
         self.once = {key for key in self.alone if caution_reason(*key)}
         self.left_out: dict[tuple[int, int], int] = {}        # replies that left the DID out though it answered alone
         self.strikes: dict[tuple, int] = {}                   # request (its DIDs) -> failures in a row with single reads answering
@@ -2675,7 +2693,7 @@ def cmd_watch(args):
                 if r.status == "ok":
                     raw[key] = r.payload
                     answered += 1
-                val = stored_value(key[1], r.payload) if r.status == "ok" else r.text()
+                val = stored_value(key[1], r.payload, key[0]) if r.status == "ok" else r.text()
                 if not baseline_done and time.monotonic() - started >= args.baseline:
                     baseline_done = True
                     emit("baseline over: %d noisy values hidden. Go." % len(noisy))
@@ -2683,7 +2701,7 @@ def cmd_watch(args):
                     continue
                 name = "%04X:%04X" % key
                 extra = ("  [%s]" % decode.describe(sigs[key], r.payload, sibling_context(raw, key[0]))
-                         if r.status == "ok" and key in sigs else "")
+                         if not partly_private(name) and r.status == "ok" and key in sigs else "")
                 if key not in last:
                     emit("%s %s%s" % (name, val, extra), show=args.show_first)
                 elif key in noisy:
@@ -2919,7 +2937,7 @@ def cmd_read(args):
                             break
                         split.append((did, body[pos + 2:pos + 2 + ln]))
                         pos += 2 + ln
-                    withheld = any(hides_text(d) or private_key("%04X:%04X" % (tgt, d)) for d in dids)
+                    withheld = any(withheld_key("%04X:%04X" % (tgt, d)) for d in dids)
                     if split is not None and withheld and pos != len(body):
                         split = None  # lengths that do not fit the reply could put identifier bytes in a neighbour
                     if split is None:
@@ -2940,11 +2958,13 @@ def cmd_read(args):
                     else:
                         for did, payload in split:
                             rec = {"module": "%04X" % tgt, "did": "%04X" % did, "status": "ok",
-                                   "data": stored_value(did, payload), "multi": True}
-                            rec["text"] = "" if private_key("%04X:%04X" % (tgt, did)) or hides_text(did) else printable(payload)
+                                   "data": stored_value(did, payload, tgt), "multi": True}
+                            rec["text"] = "" if withheld_key("%04X:%04X" % (tgt, did)) else printable(payload)
                             shown = on_screen(tgt, did, rec["data"])
                             if "%04X:%04X" % (tgt, did) in PRIVATE_KEYS:
                                 rec["data"], rec["private"] = "00" * len(payload), True
+                            elif partly_private("%04X:%04X" % (tgt, did)):
+                                rec["data"], rec["partly_private"] = shown, True
                             out.append(rec)
                             if not getattr(args, "json", False):
                                 print("%04X %04X OK %s%s" % (tgt, did, shown,
@@ -2957,14 +2977,16 @@ def cmd_read(args):
                         raise SystemExit(str(e))
                     rec = {"module": "%04X" % tgt, "did": "%04X" % did, "status": r.status}
                     if r.status == "ok":
-                        rec["data"] = stored_value(did, r.payload)
-                        rec["text"] = "" if private_key("%04X:%04X" % (tgt, did)) or hides_text(did) else printable(r.payload)
+                        rec["data"] = stored_value(did, r.payload, tgt)
+                        rec["text"] = "" if withheld_key("%04X:%04X" % (tgt, did)) else printable(r.payload)
                     elif r.code is not None:
                         rec["code"] = "%02X" % r.code
                         rec["nrc"] = nrc_name(r.code) if r.status == "nrc" else ""
                     shown = "OK " + on_screen(tgt, did, rec["data"]) if r.status == "ok" else r.text()
                     if r.status == "ok" and "%04X:%04X" % (tgt, did) in PRIVATE_KEYS:
                         rec["data"], rec["private"] = "00" * len(r.payload), True  # zeros, as export and known give it
+                    elif r.status == "ok" and partly_private("%04X:%04X" % (tgt, did)):
+                        rec["data"], rec["partly_private"] = on_screen(tgt, did, rec["data"]), True
                     out.append(rec)
                     if not getattr(args, "json", False):
                         print("%04X %04X %s%s" % (tgt, did, shown, "  " + rec["text"] if rec.get("text") else ""))
@@ -3349,7 +3371,7 @@ def cmd_multitest(args):
     # Never a caution DID here, whatever --allow-caution says.
     pairs = list(dict.fromkeys(parse_watch_specs([args.spec], hint="a caution DID is never part of a multitest")))
     tgt = pairs[0][0]
-    private = [did for _, did in pairs if hides_text(did) or private_key("%04X:%04X" % (tgt, did))]
+    private = [did for _, did in pairs if withheld_key("%04X:%04X" % (tgt, did))]
     dids = [did for _, did in pairs if did not in private][:None if args.spec.partition(":")[2].strip() else args.max_dids]
     say = (lambda *a, **k: None) if getattr(args, "json", False) else print
     c = connect(args)
@@ -3459,7 +3481,7 @@ def cmd_multitest(args):
                         differed.add(did)
                         z["differs"] += 1
                         z["stopped"] = z["stopped"] or "%04X:%04X read %s with others, %s alone before and after" % (
-                            tgt, did, stored_value(did, got[did]), stored_value(did, b))
+                            tgt, did, stored_value(did, got[did], tgt), stored_value(did, b, tgt))
                     else:
                         z["moved"] += 1  # the two single reads differ: the value was changing, so it could not be checked
                 if z["stopped"]:
@@ -3541,7 +3563,7 @@ def cmd_pairtest(args):
         if len(set(pairs)) != 2:
             raise SystemExit("%s: two different DIDs that may be read are needed" % spec)
         tgt = pairs[0][0]
-        private = [did for _, did in pairs if hides_text(did) or private_key("%04X:%04X" % (tgt, did))]
+        private = [did for _, did in pairs if withheld_key("%04X:%04X" % (tgt, did))]
         if private:
             raise SystemExit("%04X:%04X holds an identifier or is private: choose another DID" % (tgt, private[0]))
         want[tgt] = (pairs[0][1], pairs[1][1])
@@ -3567,7 +3589,7 @@ def cmd_pairtest(args):
         doc["fatal"] = "%s. %s" % (doc["fatal"], why) if doc["fatal"] else why
 
     def show(r: Result, tgt: int, did: int) -> str:
-        return "%04X:%04X %s" % (tgt, did, "OK " + stored_value(did, r.payload) if r.status == "ok" else r.text())
+        return "%04X:%04X %s" % (tgt, did, "OK " + stored_value(did, r.payload, tgt) if r.status == "ok" else r.text())
 
     def alone(tgt: int, did: int) -> tuple[Result, float]:
         t0 = time.monotonic()
@@ -4736,7 +4758,8 @@ def stored_release() -> tuple[str | None, str | None]:
 def cmd_export(args):
     """Export recorded DID facts as JSON or CSV (offline). Values for masked DIDs and the private readings
     (privacy.PRIVATE_KEYS: position, tyre sensor IDs, values holding parts of the VIN) are always zeros.
-    The identifiers inside ED20, EDA0 and F13F (privacy.EMBEDDED_ID_DIDS) are zeros too; the rest of those values is kept.
+    The identifiers inside ED20, EDA0 and F13F (privacy.EMBEDDED_ID_DIDS) and the private bytes of privacy.PARTLY_PRIVATE replies are
+    zeros too; the rest of those values is kept.
 
     JSON is {"export_schema", "release", "release_read_on", "tool", "commit", "rows"}: release is the latest stored
     1001:D0D0 read (null when none is stored) and applies to the car at that day, not to every row (rows can span days). --no-data leaves out every DID value (module, DID, status and length only)."""
@@ -5278,6 +5301,10 @@ def main(argv=None):
         args.fn(args)
     except FunctionalTarget as e:
         raise SystemExit(str(e))
+    asked = {"%s:%s" % (m.upper(), d.upper()) for a in (sys.argv[1:] if argv is None else argv)
+             for m, ds in re.findall(r"\b([0-9a-fA-F]{4}):([0-9a-fA-F]{4}(?:,[0-9a-fA-F]{4}(?!:))*)", a) for d in ds.split(",")}
+    for key in sorted(k for k in asked if partly_private(k)):
+        print(hidden_note(key), file=sys.stderr)
 
 
 if __name__ == "__main__":

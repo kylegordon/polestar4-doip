@@ -298,3 +298,14 @@ def test_now_status_reports_a_damaged_job_queue(tmp_path, monkeypatch):
     q = server.now_status()["queue"]  # odd values inside a job are dropped, not passed on
     assert q["jobs"][0]["waits"] is None and q["jobs"][0]["tries"] is None and q["recorder"] is None and q["ended"] == []
     assert q["supervisor_age"] is None  # the file does not say: the page shows the supervisor as not running
+
+
+def test_the_live_page_gives_zeros_for_partly_private_bytes(tmp_path, monkeypatch):
+    ident = b"0a1b2c3d-1111-4222-8333-44445555aaaa"  # made up
+    day = tmp_path / "runs" / "2026-11-12"
+    day.mkdir(parents=True)
+    (day / "watch-x.log").write_text("2026-11-12T10:00:00+00:00 1001:D904 CHANGE %s -> %s\n" % ((ident + b"a").hex(), (ident + b"b").hex()))
+    monkeypatch.setattr(server, "W", str(tmp_path))
+    monkeypatch.setattr(server, "state", {"file": None, "pos": 0, "keys": {}, "events": []})
+    server.update()
+    assert server.state["keys"]["1001:D904"]["value"] == "00" * 36 + "62"

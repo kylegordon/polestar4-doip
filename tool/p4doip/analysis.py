@@ -8,6 +8,7 @@ import re
 from statistics import median_low
 from typing import NamedTuple
 
+from . import privacy
 from .client import DRAIN_LIMIT_S
 
 # DIDs that tick on their own: clocks and counters (DD00-DD02), the rolling logs (D200-D2FF) and 9007.
@@ -232,7 +233,7 @@ def readings(lines, day: datetime.date, stats: dict | None = None, utc: bool = F
             st["unparsed"] += 1
             continue
         seen.append((t, "read", len(out), len(st["break_info"]), conn))
-        out.append(Reading(t, m.group(1), value, kind))
+        out.append(Reading(t, m.group(1), privacy.screen_partly(m.group(1), value), kind))
     _stalls(seen, passes, st)
     return out
 
@@ -283,7 +284,7 @@ def changes(lines, since: str | None = None, until: str | None = None, keys: set
     for k in ("hidden", "unparsed", "jitter"):
         st.setdefault(k, 0)
     for line in lines:
-        m = CHANGE_LINE.match(line.rstrip("\n"))
+        m = CHANGE_LINE.match(privacy.screen_line(line).rstrip("\n"))
         if not m:
             if HIDDEN_LINE.search(line):
                 st["hidden"] += 1
@@ -778,7 +779,7 @@ def did_changes(lines, day: datetime.date, did: str, log: str, stats: dict | Non
                                    gap_from.pop(mod, None), sp["bare"], conn_end.get(k), conn_pp.get(k), sp["conns"],
                                    sp.get("lines", 0)))
 
-    for raw in lines:
+    for raw in map(privacy.screen_line, lines):
         line = raw.rstrip("\n")
         t = clock(line)
         body = CLOCK.sub("", line, count=1) if t is not None and (needle in line or " ERROR " in line

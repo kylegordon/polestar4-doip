@@ -19,6 +19,7 @@
 #             as knowledge. Not together with basis.
 #   note      free text: evidence, coverage.
 # ED20, EDA0 and F13F are not masked: only the identifier bytes inside them are replaced (privacy.EMBEDDED_ID_DIDS).
+# Replies of which some bytes are private and the rest is used (privacy.PARTLY_PRIVATE) have no `private` here: docs/private-data.md lists them.
 # "not observed" = defined by the standard, no module answers it yet; kept here so identify probes and labels stay in
 # step with docs/did-identity.md.
 - {did: "F180", name: boot software ID, family: identity, basis: standard}
@@ -121,6 +122,7 @@
 - {did: "FD81", module: "1201", name: "text shaped like a serial number (extended session only)", private: possible, note: privacy.PRIVATE_KEYS}
 - {did: "FD82", module: "1201", name: "text shaped like a serial number (extended session only)", private: possible, note: privacy.PRIVATE_KEYS}
 - {did: "D03A", module: "1001,1011,1012,1015,1023,1201,1212,1213,1301,1314,1316,1317,1344,1601,1614,1631,1633,1635,1637,1650,1656,1670,1672,1675,1676,1691,1701,1A01,1A11,1A12,1A13,1A15,1A21,1A22,1A27,1A28,1A29,1A30,1BB3,1BB4,1C01", name: "32 random-looking bytes that never change (meaning not known)", private: possible, note: "privacy.PRIVATE_KEYS; different on every unit (1601 and 1691 are one unit) and the same before and after a software update on 22 modules; all zero on 1301; checked 2027-01-01"}
+- {did: "D90B", module: "1001", name: "a 36-character ID (meaning not known)", private: possible, note: "privacy.PRIVATE_KEYS; the form of ID that is made from a name (version 5), so it could be made from something of the car; changed once, between 2026-11-22 and 2026-12-05"}
 - {did: "C006", module: "1001", name: "32 random-looking bytes that never change (meaning not known)", private: possible, note: "privacy.PRIVATE_KEYS; one value in every read, checked 2027-01-01"}
 - {did: "C02B", module: "1011,1A01", name: "32 random-looking bytes that never change (meaning not known)", private: possible, note: "privacy.PRIVATE_KEYS; one value in every read, checked 2027-01-01; 1023:D973 is a copy of the one on 1011"}
 - {did: "D9C1", module: "1011", name: "32 random-looking bytes that never change (meaning not known)", private: possible, note: "privacy.PRIVATE_KEYS; one value in every read, checked 2027-01-01; 1A01:C021 is a copy"}

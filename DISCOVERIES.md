@@ -875,6 +875,12 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 
 **Leads**
 
+#### 1001 Gateway (VGM)
+- `1001:D901` bytes 0-35 and 60-95, `1001:D904` bytes 0-35: the ID of the software update assigned to the car, as on the telematics module
+  - The same ID as the telematics module's latest package in every snapshot of both, before and after the update of 2026-11-22.
+  - The first holds it twice, each time with a date and time. Values are not published.
+  - Rest of `D901`: the dates and times, the other bytes not decoded. Rest of `D904`: not decoded.
+
 #### 1011 Telematics (TEM)
 - `1011:D94C` bytes 4-7: might follow the mobile cell or band in use
   - Three fixed values in 41 snapshots, all three seen with the car parked in one place.

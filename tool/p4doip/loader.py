@@ -23,7 +23,8 @@ what each script used to settle for itself:
 - noisy, baseline-noise and MUTED lines are readings like any other;
 - bare HH:MM:SS stamps roll over at midnight and count as UTC, stamps with an offset are turned into UTC;
 - DIDs that hold an identifier or a position (privacy.identifier_key) are dropped before anything is kept. Their number is
-  given (`private`), never their names or values.
+  given (`private`), never their names or values. A reply of which only some bytes are private (privacy.PARTLY_PRIVATE) is kept, with
+  zeros for those bytes: a change in them alone is not seen;
 
 Times are UTC, in seconds since 1970, cut to the whole second so that old logs and those with millisecond stamps read the same.
 Archive(exact=True) keeps the milliseconds.
@@ -325,7 +326,7 @@ def _snap(day: str, path: str) -> tuple[dict, dict[str, list]]:
         snap = json.load(f)
     values = {str(k).upper(): v for k, v in snap["values"].items()}
     kept = {k: v for k, v in values.items() if _usable(k) and not privacy.identifier_key(k)}
-    good = {k: v.lower() for k, v in kept.items() if _is_hex(v)}
+    good = {k: privacy.screen_partly(k, v.lower()) for k, v in kept.items() if _is_hex(v)}
     return ({"t": sources._utc(snap.get("t")), "failed": len(kept) - len(good), "private": len([k for k in values if _usable(k)]) - len(kept)},
             {k: [v] for k, v in good.items()})
 
@@ -358,7 +359,7 @@ def _scan(day: str, path: str) -> tuple[dict, dict[str, list]]:
             elif privacy.identifier_key(key):
                 private.add(key)
             else:
-                reads.setdefault(key, []).append([sources._utc(r.get("t")), r["data"].lower()])
+                reads.setdefault(key, []).append([sources._utc(r.get("t")), privacy.screen_partly(key, r["data"].lower())])
     return {"status": status, "broken": broken, "private": len(private)}, reads
 
 

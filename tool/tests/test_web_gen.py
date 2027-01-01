@@ -88,3 +88,21 @@ def test_private_readings_keep_their_row_but_show_no_text(tmp_path, monkeypatch)
     assert "BOOT v1.2.3" in pages["text.html"] and "BOOT v1.2.3" in pages["m-1601.html"]
     assert "EFE8" in pages["m-1601.html"]
     assert not [n for n, body in pages.items() if "SECRETTAIL7" in body]
+
+
+def test_partly_private_bytes_are_on_no_page(tmp_path, monkeypatch):
+    """Older runs hold the update's ID; the rest of the reply stays on the pages."""
+    monkeypatch.setattr(gen, "W", str(tmp_path))
+    monkeypatch.setattr(gen, "OUT", str(tmp_path / "out"), raising=False)
+    (tmp_path / "catalogue").mkdir()
+    (tmp_path / "catalogue" / "modules.yaml").write_text('- {addr: "1011", label: X, role: r, status: confirmed}\n')
+    (tmp_path / "catalogue" / "signals.yaml").write_text("[]\n")
+    ident, rest = b"0a1b2c3d-1111-4222-8333-44445555aaaa", b"PACKAGE_A"
+    day = tmp_path / "runs" / "2026-11-12"
+    day.mkdir(parents=True)
+    (day / "scan-1011.jsonl").write_text(json.dumps({"t": "2026-11-12T10:00:00+00:00", "tgt": "1011", "did": "FD4A", "status": "ok", "data": (ident + rest).hex()}) + "\n")
+    (day / "watch-x.log").write_text("2026-11-12T10:00:00+00:00 1011:FD4A CHANGE %s -> %s\n" % ((ident + b"old").hex(), (ident + rest).hex()))
+    gen.main()
+    pages = {p.name: p.read_text() for p in (tmp_path / "out").glob("*.html")}
+    assert not [n for n, body in pages.items() if "0a1b2c3d" in body or b"0a1b2c3d".hex() in body]
+    assert "PACKAGE_A" in pages["text.html"] and rest.hex() in pages["m-1011.html"] and rest.hex() in pages["log-2026-11-12-watch-x.html"]

@@ -500,7 +500,7 @@ def test_d03a_is_private_on_every_module_that_answers_it():
 
 def test_codes_unrelated_elsewhere_are_hidden_by_module():
     from p4doip import cli
-    private_on = {"D907": "1011", "D957": "1023", "D970": "1301", "D973": "1023", "D995": "1023", "D999": "1023"}
+    private_on = {"D907": "1011", "D90B": "1001", "D957": "1023", "D970": "1301", "D973": "1023", "D995": "1023", "D999": "1023"}
     assert privacy.UNRELATED_ELSEWHERE == {int(d, 16) for d in private_on}
     for did, module in private_on.items():
         assert not cli.private_did(did, {"1601"}) and cli.private_did(did, {"1601", module})
@@ -526,3 +526,116 @@ def test_the_private_data_page_lists_every_private_did():
     with open(os.path.join(os.path.dirname(__file__), "..", "..", "docs", "private-data.md")) as f:
         listed = [line for line in f.read().splitlines() if re.match(r"\| `[0-9A-F]{4}` \|", line)]
     assert listed == private_rows()  # a new private DID needs its row: copy it from this message
+
+
+# -- replies of which only some bytes are private -------------------------------------------------------------
+NEW_ID = b"0a1b2c3d-1111-4222-8333-44445555aaaa"  # made up
+OTHER_ID = b"0a1b2c3d-1111-4222-8333-44445555aaab"
+
+
+def camera(hidden: int = 0x5A) -> bytes:
+    """A 1015 camera reply as the car lays it out: text at 4-19, 24-28 and 36-67, numbers around it."""
+    raw = bytearray([hidden]) * 248
+    raw[4:20], raw[24:29], raw[36:68] = b"CAM0000610000000", b"194OF", b"OX03C10".ljust(32, b"x")
+    return bytes(raw)
+
+
+def test_an_update_id_is_hidden_and_the_rest_of_the_reply_kept(keyroot):
+    raw = NEW_ID + b"PACKAGE_4.3.0" + bytes(5)
+    for module, key in ((0x1011, "1011:FD4A"), (0x1001, "1001:D904")):
+        did = int(key[5:], 16)
+        saved = bytes.fromhex(privacy.stored_value(did, raw, module))
+        assert len(saved) == len(raw) and saved[36:] == raw[36:] and NEW_ID not in saved and any(saved[32:36])  # filled past one digest
+        assert privacy.stored_value(did, raw, module) == saved.hex()
+        assert privacy.stored_value(did, OTHER_ID + raw[36:], module) != saved.hex()  # different stays different
+        for value in (saved.hex(), raw.hex(), raw.hex().upper()):  # a stand-in, and the real bytes of an older run
+            assert bytes.fromhex(privacy.screen_partly(key, value)) == bytes(36) + raw[36:]
+            assert privacy.screen_value(key, value) == privacy.screen_partly(key, value)
+
+
+def test_every_place_of_an_id_is_hidden(keyroot):
+    raw = NEW_ID + b"\x00 2026  " + bytes(16) + OTHER_ID + b"tail"
+    assert bytes.fromhex(privacy.screen_partly("1001:D901", raw.hex())) == bytes(36) + raw[36:60] + bytes(36) + b"tail"
+    moved = b"\x01\x02" + NEW_ID + b"rest" + OTHER_ID + b"end"  # an entry count before it, and a second entry
+    for out in (privacy.stored_value(0xFD47, moved, 0x1011), privacy.screen_partly("1011:FD47", moved.hex())):
+        out = bytes.fromhex(out)
+        assert out[:38] == bytes(38) or privacy.screen_partly("1011:FD47", out.hex())[:76] == "00" * 38
+        assert NEW_ID[-12:] not in out and OTHER_ID not in out and out[38:42] == b"rest" and out[-3:] == b"end"
+    assert privacy.screen_partly("1011:FD47", NEW_ID[:20].hex()) == "00" * 20  # cut short
+    assert privacy.screen_partly("1011:FD47", NEW_ID.hex()[:-1]) == "00" * 36  # half a byte missing
+
+
+@pytest.mark.parametrize("key,raw", [
+    ("1011:FD47", b"\x01\x02" + NEW_ID + b"rest" + OTHER_ID + b"end"), ("1011:FD47", bytes(36) + b"zz" + NEW_ID + b"end"), ("1011:FD4A", NEW_ID + b"PACK"),
+    ("1001:D901", bytes(2) + NEW_ID + bytes(21) + OTHER_ID + b"x"), ("1011:FD47", b"\x05"), ("1015:E30D", camera()), ("1015:E30D", camera()[:9]),
+    ("1001:D904", NEW_ID[:35] + OTHER_ID), ("1011:FD47", NEW_ID + b"ab" + NEW_ID[:35] + OTHER_ID)])
+def test_a_saved_reply_reads_back_as_the_old_file_does(keyroot, key, raw):
+    saved = privacy.stored_value(int(key[5:], 16), raw, int(key[:4], 16))
+    assert privacy.screen_partly(key, saved) == privacy.screen_partly(key, raw.hex()) and len(saved) == 2 * len(raw)
+    for text in (saved, privacy.screen_partly(key, raw.hex())):
+        assert NEW_ID[-12:].hex() not in text and OTHER_ID[-12:].hex() not in text
+
+
+def test_an_empty_field_stays_empty_and_needs_no_key(keyroot):
+    raw = bytes(36) + b"20261101120000"
+    assert privacy.stored_value(0xD9AE, raw, 0x1011) == raw.hex() == privacy.screen_partly("1011:D9AE", raw.hex())
+    assert privacy.stored_value(0xFD47, b"", 0x1011) == "" == privacy.screen_partly("1011:FD47", "")
+    assert not (keyroot / "local").exists()
+    for failure in ("NRC 22", "NACK 06", "no response"):
+        assert privacy.screen_partly("1015:E30D", failure) == failure
+
+
+def test_a_camera_reply_keeps_its_text_only(keyroot):
+    raw = camera()
+    saved = bytes.fromhex(privacy.stored_value(0xE30D, raw, 0x1015))
+    shown = bytes.fromhex(privacy.screen_partly("1015:E30D", saved.hex()))
+    for out in (saved, shown):
+        assert len(out) == 248 and all(out[a:b] == raw[a:b] for a, b in ((4, 20), (24, 29), (36, 68)))
+        assert b"\x5a" * 4 not in out
+    assert sum(map(bool, shown)) == 16 + 5 + 32 and any(saved[200:])
+    for odd in (raw[:-1], raw + b"\x01", raw[:40] + b"\x07" + raw[41:]):  # another length, or a number where the text was: hidden whole
+        assert privacy.screen_partly("1015:E30D", odd.hex()) == "00" * len(odd)
+
+
+def test_partly_private_goes_by_module_and_is_safe_without_one(keyroot):
+    assert privacy.stored_value(0xE30F, b"\x01", 0x1601) == "01" == privacy.screen_partly("1601:E30F", "01")  # the gear direction
+    assert privacy.stored_value(0xE30F, b"\x01", 0x1015) != "01"
+    assert NEW_ID.hex() not in privacy.stored_value(0xFD4A, NEW_ID)  # no module given: hidden
+    assert not privacy.PRIVATE_KEYS & set(privacy.PARTLY_PRIVATE) and not any(privacy.identifier_key(k) for k in privacy.PARTLY_PRIVATE)
+    assert all(privacy.withheld_key(k) for k in ("1011:FD4A", "1011:FD50", "1601:ED20", "1A01:F18C")) and not privacy.withheld_key("1601:E30F")
+
+
+def test_without_a_key_the_hidden_bytes_are_zeros(keyroot, capsys):
+    (keyroot / "local").mkdir()
+    (keyroot / "local" / "privacy-key").write_text("not a key\n")
+    assert privacy.stored_value(0xFD4A, NEW_ID + b"rest", 0x1011) == (bytes(36) + b"rest").hex()
+
+
+def test_watch_lines_are_screened(keyroot):
+    old, new = (NEW_ID + b"a").hex(), (OTHER_ID + b"b").hex()
+    zero = "00" * 36
+    head = "2026-11-20T10:00:00.123+00:00 1001:D904 "
+    for body, want in ((old, zero + "61"), ("CHANGE %s -> %s  [x=%s]" % (old, new, NEW_ID.decode()), "CHANGE %s61 -> %s62" % (zero, zero)),
+                       ("MUTED after %s -> %s (changing more than 20 times)" % (old, new), "MUTED after %s61 -> %s62 (changing more than 20 times)" % (zero, zero)),
+                       ("CHANGE NRC 22 (conditionsNotCorrect) -> " + old, "CHANGE NRC 22 (conditionsNotCorrect) -> " + zero + "61"),
+                       ("noisy NRC 22 -> " + old, "noisy NRC 22 -> " + zero + "61"), ("CHANGE no response -> " + old[:-3], "CHANGE no response -> " + "00" * 36)):
+        assert privacy.screen_line(head + body + "\n") == head + want + "\n", body
+    other = head.replace("1001", "1601") + "CHANGE 01 -> 02  [gear=D]\n"
+    assert privacy.screen_line(other) == other and privacy.screen_line("connected: 2 reads per pass -> x\n") == "connected: 2 reads per pass -> x\n"
+
+
+def test_the_private_data_page_lists_every_partly_private_did():
+    with open(os.path.join(os.path.dirname(__file__), "..", "..", "docs", "private-data.md")) as f:
+        rows = [line.split("|") for line in f.read().splitlines() if re.match(r"\| `[0-9A-F]{4}:", line)]
+    hidden = {}
+    for row in rows:
+        for a, b in re.findall(r"`([0-9A-F]{4}:[0-9A-F]{4})`(?: to `([0-9A-F]{4}:[0-9A-F]{4})`)?", row[1]):
+            for did in range(int(a[5:], 16), int((b or a)[5:], 16) + 1):
+                hidden["%s:%04X" % (a[:4], did)] = re.sub(r"\s", "", row[3])
+    want = {}
+    for key, rule in privacy.PARTLY_PRIVATE.items():
+        if rule[0] == "ids":
+            want[key] = ",".join("%d-%d" % (a, a + 35) for a in rule[1])
+        else:
+            want[key] = "allbut" + ",".join("%d-%d" % (a, b - 1) for a, b in rule[2])
+    assert hidden == want

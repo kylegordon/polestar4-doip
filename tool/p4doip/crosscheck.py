@@ -29,7 +29,7 @@ from typing import Callable, NamedTuple
 import yaml
 
 from . import analysis, decode, store
-from .privacy import mask, private_key
+from .privacy import mask, private_key, screen_partly
 
 KINDS = {"linear", "zero_together", "equal"}
 CHECK_REQUIRED = {"id", "signal", "hypothesis", "kind", "a", "b", "bar", "opened"}
@@ -270,7 +270,8 @@ def other_values(root: str, day: str) -> tuple[list[tuple[str, str]], list[str]]
                     tgt, did, data = r.get("tgt"), r.get("did"), r.get("data")
                     if (isinstance(tgt, str) and isinstance(did, str) and isinstance(data, str)
                             and re.fullmatch(r"[0-9A-Fa-f]{4}", tgt) and re.fullmatch(r"[0-9A-Fa-f]{4}", did)):
-                        out.append(("%s:%s" % (tgt.upper(), did.upper()), data))
+                        key = "%s:%s" % (tgt.upper(), did.upper())
+                        out.append((key, screen_partly(key, data)))
                     else:
                         bad += 1  # an answered read missing its module, DID or data
         if bad:
@@ -284,7 +285,7 @@ def other_values(root: str, day: str) -> tuple[list[tuple[str, str]], list[str]]
         except (OSError, ValueError, AttributeError) as e:
             problems.append("%s/%s: not read (%s)" % (day, os.path.basename(p), type(e).__name__))
             continue
-        out += [(k, v) for k, v in vals.items() if isinstance(v, str)]
+        out += [(k, screen_partly(k, v)) for k, v in vals.items() if isinstance(v, str)]
     return out, problems
 
 
