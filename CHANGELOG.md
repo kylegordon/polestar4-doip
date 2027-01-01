@@ -3,6 +3,10 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2027-01-01 - Readings from the day's drives graded
+
+- `catalogue/signals.yaml`, `docs/findings.md`, `DISCOVERIES.md`: 18 new Provisional entries from five watches on the drives of 2027-01-01 (`1012`, `1201`, `1601`, `1614`, `1631`, `1637`, `1701`), and a second look at the corner movements on `1614`.
+
 ## 2027-01-01 - Gear direction, two stalk readings and a phase current Confirmed
 
 - `catalogue/signals.yaml`, `docs/findings.md`, `DISCOVERIES.md`: `1601:E30F`, `1633:D920`, `1633:DA02` and `1637:EE9C` are Confirmed from two marked rounds of R, N, D, P. The two stalk readings have a value for a push towards R.

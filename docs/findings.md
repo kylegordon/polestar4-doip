@@ -41,7 +41,7 @@ What has been learned about one car, module by module, including leads that are 
 - **Temperature**: `module_temp_1011` (`D949`, whole degrees C, P) and `module_temp_2_1011` (`D9A0`, x 0.1, P) move together (r 0.961), the second 2 to 8 degrees lower. Read 10 to 39 C and 7 to 35 C. The offsets are not proven.
 - **Settings that never changed** (all snapshots and scans): the brand name (`D910`), the country `GB` (`D932`, `D933`), the emergency number `112` (`D081`, `D908`, `D931`), and two dates, 2025-07-24 (`D916`) and 2024-11-07 (`D9B8`), whose meaning is not known.
 - **Leads**:
-  - `D99F` might be the mobile signal level: 2 or 3 in 38 snapshots with the car parked in one place, 4, 4 and 3 in three on drives, and short drops from 3 to 2 while parked. Missing: a phone's signal level read beside it on a drive through strong and weak coverage.
+  - `D99F` might be the mobile signal level: 2 or 3 in 38 snapshots with the car parked in one place, 4, 4 and 3 in three on drives, and short drops from 3 to 2 while parked. On the drive of 2027-01-01 it changed 48 times in 10 minutes, one step at a time, between 1 and 4. Missing: a phone's signal level read beside it on a drive through strong and weak coverage.
   - `D94C` bytes 4-7 might follow the mobile cell or band in use: three fixed values, all seen with the car parked in one place. The other bytes never changed.
   - `FD4A` names the latest update package (`P417_4.3.0_Market_EMEA_Customer_…`), with the time it was assigned to the car: installed since 2026-11-22, and still named after the install. Bytes 76-79 might be the package's size: 3,897,520,130 for 4.2.11 and 4,092,714,502 for 4.3.0, about 3.9 and 4.1 GB. `FD4B` and `FD4C` are the same size and have always been empty.
   - `FD47` and `FD48` list the assignments that `FD4A` and the logs name, each with a 2-byte number whose meaning is not known. `FD49` has the same layout and has always been empty.
@@ -53,8 +53,8 @@ What has been learned about one car, module by module, including leads that are 
   - `D03A`: 32 bytes, different on each of the 40 modules where it is filled except `1601` and `1691`, which are one unit. It never changed, the install included, so it belongs to the unit and not to its software.
   - `D0B5`: reads like a version number, `023400` before the 4.3.0 install and `023409` since. 26 other modules have one in the same form.
   - A server entry for GB/T 32960 (the Chinese national standard for remote monitoring of electric vehicles) is configured on this UK car. Whether it ever sends anything is not known.
-  - `FE81`: not zero (`20` or `02`) only in the nine snapshots with the car on. What the two bits mean is not known.
-  - `D07E`: the day and time, in UTC+8, of something that keeps happening. It was 6 to 18 s old in the three snapshots taken on drives and up to 75 minutes old in those taken parked; three pairs of parked times are 60.3, 60.6 and 60.7 minutes apart. So perhaps once an hour when parked and all the time on a drive. The event is not known.
+  - `FE81`: not zero (`20` or `02`) only in the nine snapshots with the car on. On the drive of 2027-01-01 it went to `20` with the gear into D, then to `02` as the car pulled away, and back to `20` ten times for 1 to 6 s; it looks like standing and moving, but at two of the ten the car was drawing over 100 A.
+  - `D07E`: the day and time, in UTC+8, of something that keeps happening. It was 6 to 18 s old in the three snapshots taken on drives and up to 75 minutes old in those taken parked; three pairs of parked times are 60.3, 60.6 and 60.7 minutes apart. On the drive of 2027-01-01 it took a new time 90 times in 9 minutes, 1 to 24 s apart, each 0.4 to 2 s old when read. So about once an hour when parked and every few seconds on a drive. The event is not known.
   - `D915`: a date that went from 2026-03-04 to 2026-11-22, the day the car software 4.3.0 was installed.
   - `D9A1`, `D9A2`: two slow numbers, 2558 to 2602 and 41 to 42, that rise together.
 - **Not found**: tyre pressures. The phone app shows them; a scan of the whole range found none here.
@@ -66,6 +66,7 @@ What has been learned about one car, module by module, including leads that are 
 - **12 V supply**: `supply_v_d963_1012` (`D963`, x 0.1 V, C) is the module's own supply reading, beside `DD02` in 0.25 V steps. It follows the Confirmed reading `1656:D110` in 38 logs (r 0.962), and fell from 13.4 to 12.4 V with the gateway's reading when the DC-DC converter stopped on 2026-12-25.
 - **Temperature**: `module_temp_1012` (`D966`, raw - 40 in degrees C, P) climbs one degree at a time while the module runs: up in 37 of 40 logs. Read 10 to 50 C. The offset is not proven.
 - **Car on**: `car_on_1012` (`DA13`, P) is `01` with the power mode at on and `00` otherwise, in 20 of 20 snapshots.
+- **Driving state**: `driving_state_1012` (`F1F2`, P): `02` in P and R, `04` standing in D, `03` on a drive, `01` with the car off and nobody in the seat.
 - **Event log**: `D237` has the layout of the heartbeat log on `1316` and `1317`: 5-byte records of a type (`06`, `04`, `02`, `07`) and a `DD00` clock stamp.
 - **Leads**:
   - `D965`: meaning unknown. It tends to rise with the module's temperature (r 0.63). It is not simply the module's supply current: at three supply steps of about 1 V it went up 4 %, stayed, and went down 15 %.
@@ -114,12 +115,11 @@ What has been learned about one car, module by module, including leads that are 
   - No DID holds the distance to service. The app's figure plus the odometer was 29,000 km at every reading from 2026-12-16 to 2026-12-23. Whether the second odometer (`DA1E`, below) restarts at a service needs a serviced car.
 - **Odometers**: `odometer_da1e` (`DA1E`, C) is a second odometer: equal to the app's at 12 of 12 paired readings with six rises, and to `DD01` in all 76 snapshots. `odometer_d91b` (`D91B`, C since 2026-12-30: within 4 km of the app's odometer in 36 of 37 pairs, with seven rises) equals `DD01` in 73 of the 76, is 3 or 4 km behind in the others, and moves in steps of 4 km on drives. `D91C`-`D91F` lag the odometer by up to 20 km (lead): in 12 of 14 cases they equal the odometer at the stop before the last one, by the lock log of `1A01`, so perhaps the start of the last finished drive. In the other two they held the last stop's, with the car switched on again there.
 - **Speed**: `speed_da2b` (`DA2B`, P) is the speed in whole km/h, 1 km/h above `1631:D003` below 20 km/h and 4 above it at 100 (1.0276 x + 1.2, r 0.9996, 1,132 changes in seven logs). Not compared with the display.
-- **Minutes switched on**: `trip_minutes_on_1201` (`D927`, P) counts the minutes the car is on, holds while it is off and starts again from 0 on a later outing. It held through a stop of 40 minutes.
+- **Minutes switched on**: `trip_minutes_on_1201` (`D927`, P) counts the minutes the car is on, holds while it is off and starts again from 0 on a later outing. It held through a stop of 40 minutes. `trip_minutes_2_1201` (`D93F`, P) reads the same on a drive and 0 when parked.
 - **12 V supply, second reading**: `supply_v_d110_1201` (`D110`, C). `D110` is the 12 V supply in steps of 0.25 V, the same step as `DD02`. It is within 0.2 V of `1A01:402A` in 47 of 48 snapshots, from 12.25 to 15.0 V.
 - **Car on**: `car_on_1201` (`D93A`, P) reads `03` only with the car on (power mode 0d), 20 of 20 snapshots.
 - **Leads**:
-  - `D93F`: 0 in all 77 snapshots, 12 of them with the car on and out of P. On the drive of 2026-12-31 it read 6, 7 and 8, the same as the minutes in `D927`; what sets it going is not known.
-  - `D909`: `01` in the same 77 snapshots and `02` for the four minutes it was read on the drive of 2026-12-31.
+  - `D909`: `01` in the same 77 snapshots and `02` for the four minutes it was read on the drive of 2026-12-31, `00` for the eight on the drive of 2027-01-01.
   - `D92A`: Looks like two separate one-byte values, not one counter. Byte 2 follows `D928` (r 1.000 over 77 snapshots), and byte 3 equals the low byte of `D91C` in the five most frequent values of each, so it is probably the low byte of an odometer copy. The apparent speed match in the other bytes fits bytes that are nearly always 0 and is not evidence of speed.
 - **Not found**: the displayed SoC and range (no value matching 59 % or 161 mi when shown); three distance-to-empty-like DIDs read `00`. `D931` reads `02` at each new connection then `00` (connection artefact).
 - **Extended diagnostic session**: all of 0000-FFFF read there, parked, on 2026-12-27; 134 DIDs answer, four only there: `FD05` (20 bytes, text shaped like a version) and `FD80`, `FD81`, `FD82` (16, 24 and 24 bytes, letters and digits, treated as private). `FEF9` and `FEFC` are refused there (NRC 31) and answered in the default session on 2026-12-29. 28 DIDs refused with NRC 31 in the default session get NRC 33 there. Fault codes unchanged.
@@ -281,12 +281,12 @@ What has been learned about one car, module by module, including leads that are 
 - **Pilot Assist level**: `pilot_assist_level_e3c5` and `pilot_assist_level_e3c6` (`E3C5`, `E3C6`, P) read 17384 with Pilot Assist off and 20,824 to 21,456 with it requested or active, equal to each other in 148 of 148 passes. What the number is, is not known; it does not follow the steering angle.
 - **Climate copy**: `climate_d902_copy` (`D287` bytes 0 and 2, P) is `D902` again, equal in 57 snapshots and 79 log passes.
 - **Four more speed readings**: `speed_e4ca_1601`, `speed_e4cb_1601`, `speed_e4cc_1601` and `speed_e4cd_1601` (bytes 1-2 of each, x 1/128 km/h, P).
+- **Positions in the climate system**: `position_asked_d908_1601` (`D908`, P) and `position_d995_1601` (`D995` byte 0, P): something the climate system moves between 0 and 100 %. The first jumps, the second follows it at about 15 % a second, with its byte 2 at `80` on the way and `40` at rest. `D916` equals both in 57 of 57 snapshots. Which part it is, is not known.
 - **Leads**:
   - `E423` byte 2 bit `01`: set when `E422` starts with `0e` in all 57 snapshots, but not in step with it in the logs (r 0.25).
   - `E4D0`, `EFA2` to `EFAB`, `EFD0` and `EFFD`: long replies of state words; single bits in them switch with AC charging, with climate or with the supply at 14 V in every snapshot. Which bit means what is not worked out.
   - `E454`, `E474`, `E3F5`, `E3F6`: one family around 16384. `E454` follows `E474` (r 0.986, slope 0.98), `E3F6` (r 0.970, 11.3 times it) and `E3F5` (r 0.959) over about 1,160 passes: perhaps one torque at the motor and at the wheels.
   - `D3A3`: bytes 3-4 follow `D94B` and `D94C` (r 0.985, one for one); bytes 16-23 move with the drive torque (r 0.64 to 0.69).
-  - `D995`: Byte 0 runs from 0 to 100 and equals `D908` and `D916` in 57 of 57 snapshots, though with only 3 different values. It rested at 0, 80 or 100 with byte 2 at `40`; the four in-between values (11, 55, 74, 98) were each seen once, all with byte 2 at `80`. It often changes with `E389` (10 changes together, 2.1 expected); meaning not known.
   - `E314`, `E316`, `E31D`, `E3C1`, `E3CE` and `E3F7` have one value in P and in N and another in D and R (snapshots with the gear read; N only once, in tow mode). `E3CE` follows the gear most closely in the drive logs; the others also change before D is selected.
   - `E420` byte 0 and `EF07` byte 2 carry the gear in their upper four bits: `E420` 4 in P and N, 5 in D, 6 in R; `EF07` 0 or 1 in P, 1 in N, 9 in D (8 also seen on drives), 5 in R. R rests on one reversing session.
   - `E3A6` last byte, bit `40`: on for about 6 s after a left pad press that changed One Pedal Drive (2 of 2) or the speed limit warnings (3 of 3), with quick presses merging into one. Holding the unused button did not set it. It may mean "a setting was just changed".
@@ -321,7 +321,10 @@ What has been learned about one car, module by module, including leads that are 
 - **What it is**: suspension/chassis control (SUM label). 52 DIDs.
 - **Suspension feel**: `chassis_mode` (`D90F`, C) is the screen setting "Suspension feel": `00` Standard, `40` Firm, `30` Nimble. C from two marked rounds through all three on 2026-12-18.
 - **Corners**: `damper_cmd_c1`-`c4` (`D93A`, P) are four per-corner bytes in equal pairs: about `0x28` in Standard, `0x30`-`0x57` in one Firm interval, with spikes on road inputs (Standard also spikes to `0x55`). In Firm the front reads 3-5 counts above the rear. In Nimble (one interval, 2026-11-11) it read mostly `0x2e`-`0x3b`, front and rear equal (one read `56 56 52 52`).
-  - `corner_motion_c1`-`c4` (`D902`, P) are four signed per-corner values that move constantly while driving: ride height or body motion, + = corner extends.
+  - `damper_cmd2_c1`-`c4` (`D901` bytes 1-4, P) repeat them.
+  - By speed, on two drives: 40 standing and from 30 to 60 km/h, 90 to 98 from 15 to 30 km/h, 0 with the car off.
+  - `corner_motion_c1`-`c4` (`D902`, P) are four signed per-corner values that move constantly while driving: body movement, + = corner extends. Nose up when pulling away, leaning out in a bend: front minus rear follows the acceleration at r 0.935, left minus right the yaw rate at 0.931 and steering angle x speed squared at 0.905, each about 0.8 s later (2,061 readings moving).
+  - `corner_motion2_c1`-`c4` (`D903`, P) are the same four movements in finer steps, about 0.4 s earlier, with the two right-hand ones turned round.
   - Both run front left, front right, rear left, rear right, as found on a US car (issue #2) and checked here on the 2026-11-11 drives (94 reads): `D902` front minus rear follows the vehicle dynamics module's `2B11` at r 0.87, and left minus right follows yaw x speed at r 0.59, with left turns extending channels 1 and 3. `D93A` reads in front and rear pairs.
 - **Speed, acceleration and yaw (`D92D`)**: three bytes.
   - Byte 0, `speed_ms_sum` (P): road speed in whole m/s. It follows the vehicle speed `D003` of `1631` (`1631:D003`; 8,319 pairs on 14 days, slope 0.996, r 0.9994).
@@ -332,7 +335,6 @@ What has been learned about one car, module by module, including leads that are 
 - **Leads**:
   - `D907`: three numbers within 1 of each other, 7 to 26, always 2 to 13 above the outside temperature (`1635:EE07`) in 35 snapshots: perhaps temperatures in or near the module, in °C.
   - `D03B`: ten records of a code and a time (the car clock), newest first. The newest four carried the time of the read in all 36 snapshots; codes `02` to `07`, meaning not known.
-  - `D901` behaves like `D93A`; `D903` moves constantly like `D902`.
 - **Not found here**: drive mode is on `1601` (`1601:E450`, see `1601`); one-pedal level not found anywhere yet.
 - **Extended diagnostic session**: all of 0000-FFFF read there once, parked, on 2026-12-28; 51 DIDs answer, none only there. Fault codes unchanged.
 
@@ -381,6 +383,7 @@ What has been learned about one car, module by module, including leads that are 
 - **Rear axle speed on another scale**: `rear_speed_scaled_1631` (`E312`, P) reads `0x4000` + a fixed 0.863 x the rear motor speed `1601:E3E9`: slope 0.863 on both the 2026-12-08 and 2026-12-10 drives (r 0.999-1.000, 98 and 729 pairs; `./p4 crosscheck`), and in the 2026-12-12 sweep at every speed band, in Range and Performance, and with the front drive on or off. It is not the front motor speed. `1637:E312` is a similar value at about 0.89 x. This also explains the earlier lead of about 70 counts per km/h (0.86 x the motors' 83). What it is and its unit are not known.
 - **Current**: `pack_current_follow_1631` (`E301`, P) is the front unit's counterpart of `1637:E301`. About `0x2000` at rest; away from it in about 13 % of drive reads, and in the probe watches only while the front motor `1601:E3E8` turned (434 of 437 such reads, the rest during change-over). Pack current fits 0.100 A per count of `1637:E301` plus 0.097 A per count of this one (R2 0.99 over 3818 reads in the 2026-12-13 probe watches, against 0.90 with the rear alone); on five earlier drive days its coefficient was near the rear one, 0.08-0.12 A per count.
 - **Phase currents**: `front_motor_phase_current_1`, `front_motor_phase_current_2` and `front_motor_phase_current_3` (`EE9C`, `EE9D`, `EE9E`, P) are the front motor's three phase currents, as on `1637`. At five stops with the front unit active they added up to between 1 and 25 counts, at a size of 31 to 41. Their direction averaged 53 to 59 degrees behind the rotor angle (`E358`, `motor_rotor_angle`, P) at three stops (one read as D, the gear not read at the others) and 46 to 47 ahead at two in R. They stayed at rest in the 2026-11-11 gear test, when the front unit was inactive.
+- **Motor current in two parts**: `motor_field_current` (`E336`, P) and `motor_torque_current` (`E338`, P), on this module and `1637`, rest at 13100. The first is negative under load, driving or regenerating; the second is positive when driving and negative when regenerating. Together they are as large as the three phase currents, in the same counts (r 0.918 to 0.959 in four logs, two on each motor). `motor_field_current_2` (`E335`, P) and `motor_torque_current_2` (`E337`, P) repeat them.
 - **High voltage**: `drive_unit_hv_voltage` (`E300`, C, also on `1637`) x 0.25 V matches the pack voltage `1635:497C` in all 23 snapshots taken with the high-voltage system on (five days, 416-457 V; the rear unit `1637:E300` reads about 1 % lower). With high voltage off it collapses while the pack stays up (a 2026-12-10 snapshot: 27 V front, 39 V rear with the pack at 392 V; on 2026-11-11 the front value fell 8 minutes after the owner walked away with the key and came back 45 s after the owner returned, both marked). In the 2026-12-22 night test both units went up and collapsed twice more, at marked climate starts and stops (front 27 to 414 V, rear 42 to 412 V).
   - `drive_unit_pack_voltage` (`EEB8`, C, on this module and the rear unit `1637`) x 0.25 V reads the pack voltage `1635:497C` in all 33 snapshots that read both (eight days, 2026-11-11 to 2026-12-18; 392 to 457 V; 0.2494-0.2500 V per count front and rear). Unlike `E300` it holds with the high-voltage system off (2026-12-10 23:37: 392.0 V on both with the pack at 391.8 V, `E300` at 27 and 39 V). While driving it moves with `E300` on every watch day (r 0.91-1.00, 2026-12-08 to 2026-12-20), and front and rear read alike (median difference 0 on 11 days; 15 of 33 snapshots differ by 1-3 counts). The 2026-12-19 fall of about 15 counts during a parked climate run is about 3.75 V of pack sag. C from the 2026-12-21 wallbox test while charging at about 4.6 kW: front and rear fell 0.9-1.1 V at each of three marked stops and rose about 1.0 V at each of two marked starts, in step with `497C`, against 0.1-0.2 V of spread either side.
   - `hv_state_1631_e310` (`E310`: `01` off, `00` on), `hv_state_1631_e324` (`E324`: `02`, `00`) and `hv_state_1631_eebf` (`EEBF`: `00`, `01`) follow the high-voltage system on and off (C: both ways on 2026-11-11 and in the night test). The rear unit `1637` has the same three (C).
@@ -388,9 +391,7 @@ What has been learned about one car, module by module, including leads that are 
 - **Front drive unit active, second reading**: `front_drive_engaged_copy_1631` (`E309`, P). `E309` reads the same as `E307` (front drive unit active): `02` when active, `01` when not. They were equal in 13 of 13 watch passes and 55 of 56 snapshots and scans; the one difference was `E307` at `00` with `E309` at `01`.
 - **Leads**:
   - `EED6`, `EEDE`: `EED6` is 19 with the front unit inactive and 105 or more with it active, `EEDE` about 8 to 11 and 234. Only four snapshots and two logs hold the active state.
-  - `EED8`: Sits at `67` to `6a` most of the time and jumps to `a5` to `a7` at times while driving. It is not motor speed: it reached `a7` in snapshots where the front motor speed stayed at its zero value. Meaning not known.
-  - `E337`: Moves almost one for one with `E338` (r 0.997 in 2 logs, 113 pairs) and opposite to `E336` (r -0.987). `E335` to `E338` therefore look like two opposed pairs that move with front drive load, which speaks against the older per-wheel guess; meaning not known.
-  - `E335`-`E338` are four near-equal values (~`0x332c` parked), per-wheel guess; weak correlation with braking.
+  - `EED8`: two levels, `69` to `6a` and `a5` to `a9`. On two drives of 2027-01-01 it was at the low one standing and went to the high one as the car pulled away, and it dropped to the low one for 1 to 8 s three times at about 7 to 12 km/h. It is not motor speed: it reached `a7` in snapshots where the front motor speed stayed at its zero value.
   - `E319` went `01` -> `00` four times and back four times on the 2026-11-11 drives, seven of eight at the same second as an `E307` change (one 18 s later) (`00` only while `E307` = `02`), so it may mean "front unit inactive" rather than regen; no pack current was read in those logs.
 - **Extended diagnostic session**: all of 0000-FFFF read there once, parked, on 2026-12-29; 103 DIDs answer, none only there. 2 DIDs refused with NRC 31 in the default session get NRC 33 there. Fault codes unchanged.
 
@@ -406,7 +407,7 @@ What has been learned about one car, module by module, including leads that are 
 - **Leads**:
   - `D906`: A number that only moves between 772 and 773 (85 changes in 6 logs), in every power mode with more than one snapshot. It does not flip together with `D910` (r -0.15 over 131 pairs), so the two are not shown to be one flag. It may be last-digit jitter; meaning not known.
   - `D902`: One byte with four values. It read `01` in all 18 snapshots in power mode `01` and never in the 22 snapshots in modes `02`, `0b` and `0d`, which gave `0d` (18 times) or `64` (4 times). It changed only twice inside the logs, and it does not follow the 12 V supply (r -0.05 over 134 pairs). Meaning not known.
-  - `D211`: a log of 5-byte records, a type and a `DD00` clock stamp. Each press of the park button added a type `05` at the press and types `06` and `04` 4.0 s later. What else writes it is not known.
+  - `D211`: a log of ten 5-byte records, a state and the car's clock, newest first, like `1011:D235`. State 5 always follows 1.0 s after 4, and 6 follows 4.0 s after 5 (13 of 13). Each press of the park button started state 5. It shares its times with `D210` or `D211` of `1701`, `1637`, `1615`, `1672` and `1675`, in up to 27 of 41 snapshots, so it looks like the module's network connection waking and resting.
 - **Not found**: the wiper button (single wipe, washer) moved nothing here. It is on the lighting stalk, not this one; its readings are on `1A01` (`1A01:4218`, `420A`, `41E9`).
 - **Extended diagnostic session**: all of 0000-FFFF read there once, parked, on 2026-12-29; 50 DIDs answer, none only there. Fault codes unchanged.
 
@@ -482,6 +483,7 @@ What has been learned about one car, module by module, including leads that are 
   - While driving, their size follows `E301` divided by motor speed: r 0.996 and 0.998 over 12 groups on the 2026-12-28 and 2026-12-30 drives.
   - `EE9C` read 41 to 49 counts from rest in R and D and within 4 of it in P and N, over two marked rounds on 2027-01-01. In the 2026-11-11 gear test the rotor stood where it carries little.
   - At times one of the three alone reads about 65 to 105 counts high, mostly parked. The cause is not known.
+- **Motor current in two parts**: `motor_field_current` (`E336`, P) and `motor_torque_current` (`E338`, P), with second readings `E335` and `E337`, as on `1631`.
 - **Rotor angle**: `motor_rotor_angle` (`E358`, P, also on `1631`) is the rear motor's rotor angle, 0 to 360.00 degrees. It is the electrical angle: the phase currents turn once for each 360 of it.
 - **Temperatures**: `drive_unit_loop_temp` (`EE9A`) and `drive_unit_inner_temp` (`E305`), P, as on `1631`.
 - **Charge limit**: `charge_limit_follow_1637` (`EEB7`, P) falls as the battery's charge power limit (`1635:489C`) rises: 1026 less 1.85 counts per kW, r -0.9999 over 40 snapshots, 61 to 171 kW.
@@ -489,8 +491,7 @@ What has been learned about one car, module by module, including leads that are 
 - **Leads**:
   - `EED3`: Flips between 16383 and 16384, also in logs at 60-90 km/h. The one large value, 22870, came on 2026-12-30 at 12:26, the same minute as the one large value of `EEB5`; its meaning is not known.
   - `EEB5`: Read 8188 in all 37 snapshots in power modes 01 and 02, and left that value only in mode 0d (8177 to 8199, and 8432 once). In the logs it went to 8199 as the drive engaged state changed; its meaning is not known.
-  - `E338`: Rises and falls with the HV pack current (r 0.83 or more in each of 4 logs, near 0 when shifted 60 s) and rests near 13,100. It is not a plain copy: the slope against pack current went from 1.18 to 2.02 between days, so its meaning and unit are not known.
-  - `EEB6` falls steadily as the rear motor speeds up, about 716 at 3,000 rpm, 628 at 7,000 and 561 at 10,000 (r -0.97 over 338 readings on four days). What it is, is not known.
+  - `EEB6` falls steadily as the rear motor speeds up, about 716 at 3,000 rpm, 628 at 7,000 and 561 at 10,000 (r -0.97 over 338 readings on four days). It reads 750 standing, and also falls with the drive current (`E301`), down to about 430. What it is, is not known.
 - **Extended diagnostic session**: all of 0000-FFFF read there once, parked, on 2026-12-29. 92 DIDs answer, none only there. 2 DIDs refused with NRC 31 in the default session get NRC 33 there. Fault codes unchanged.
 
 ## 1650 Charger / charge inlet
@@ -628,7 +629,9 @@ What has been learned about one car, module by module, including leads that are 
 - **Parking brake position**: `epb_position_bscm` (`2B1A`, P): `0042` applied, `0084` applying, `0108` released, matching `1601:2B1A` in four logs. `0210` was read once, for 41 s on 2026-11-20 while `1601` read released; its meaning is not known.
 - **Brake pressure or request?**: `brake_pressure_raw_d948_1701` (`D948`, P). `D948` is a brake value that reads 10000 at rest and rises with the brake pressure in `FE08` (middle r 0.985 in 22 logs). Its unit is not known, nor whether it is measured pressure or requested braking.
 - **Brake pressure, second reading**: `brake_pressure_d949` (`D949`, 10000 = none, P) follows `FE08` bytes 4-5 at r 0.9998 over 62 snapshots, about 12.4 counts to one.
-- **Parking brake copies**: `epb_state_d90f` (`D90F`: `1b1b` applied, `3636` released) and `epb_state_d911` (`D911`: `01` applied, `00` released) agree with `2B1A` in 62 of 62 snapshots (P). `D9A2` reads 0 only with it released and `2B39` only with it applied.
+- **Parking brake copies**: `epb_state_d90f` (`D90F`: `1b1b` applied, `3636` released) and `epb_state_d911` (`D911`: `01` applied, `00` released) agree with `2B1A` in 62 of 62 snapshots (P). `D9A2` is perhaps the clamping force: 0 with it released, 13,500 to 22,900 with it applied, and 1,500 for a moment at a release.
+- **Odometer**: `odometer_2b39_1701` (`2B39`, P) is the odometer in km while the parking brake is released, and 0 with it applied.
+- **Car on and moving**: `moving_d904_1701` (`D904`, P): bit `0x20` is set with the car on, bit `0x40` from about 3 to 6 km/h and cleared at 2 km/h or less.
 - **Leads**:
   - `2B15`: Moves in step with `2B1A` in the logs: `00` with `0042`, `01` with `0108`, `03` with `0210`. It is not a plain ready flag: in power mode `0d` it read `01` in 13 snapshots and `00` in 5. It changed only twice in the logs.
   - `D945`, `D946`, `D948` step with `2B00` on drives. `D946` against pedal travel `D905` (presses only): r 0.73 and 0.67 on two days, 0.51 on 2026-11-15 (148 pairs), and too few pairs to judge on six more (4-25 pairs each, r from -0.06 to 0.98), so "rises with pedal force" is not shown.
@@ -636,7 +639,7 @@ What has been learned about one car, module by module, including leads that are 
   - `2B33` changes several times a second (a live value, not a flag).
   - `F400` = `00080011` and `F440` = `40800001`, identical to the US car; PIDs `1C`, `30`, `31`, `49` also answer.
   - `2B37` is perhaps brake temperature in °C: 61 falling to 38 in 32 minutes parked after a drive, in step with `1601:2B38`. Against it: 103 once on a car with no logged drive since the evening before (2026-11-22).
-- **Not found**: one-pedal level (`2B33` looked like it at first; it is noise).
+- **Not found**: one-pedal level (`2B33` looked like it at first; it is noise). A raw wheel pulse counter: none of `D941`, `D947`, `D949`, `D9A2`, `D904`, `D944`, `D900`, `D111` and `D116` counts up with distance over 2.2 km at 2.5 readings a second.
 
 ## 1A01 Central electronics (CEM)
 

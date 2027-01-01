@@ -617,6 +617,12 @@
    examples: [{raw: "06ee", value: 24.946875}, {raw: "0000", value: 0}]}
 - {id: wheel_speed_1701_4, module: "1701", did: "D944", name: "Wheel speed, one of four (which wheel is not known)", type: u, scale: 0.0140625, unit: " km/h", confidence: P,
    examples: [{raw: "069b", value: 23.7796875}, {raw: "0000", value: 0}]}
+# 1701 2B39: the odometer in km with the parking brake released: equal to DD01 in all 9 snapshots with both and in one log on 2026-11-20; 0 with the brake applied in every snapshot (2B1A 0042). On 2027-01-01 it went from 0
+# to 19423 at the release and rose by one twice, 1,005 m apart by the wheel speed. D904 (2027-01-01 watch): bit 0x40 set at 2.9, 3.6, 4.0 and 6.4 km/h and cleared at 1.9, 0.9 and 0.8; bit 0x20 set with the car on, in every snapshot.
+- {id: odometer_2b39_1701, module: "1701", did: "2B39", name: "Odometer (0 with the parking brake applied)", type: u, unit: " km", confidence: P,
+   examples: [{raw: "4be1", value: 19425}, {raw: "0000", value: 0}]}
+- {id: moving_d904_1701, module: "1701", did: "D904", name: "Car on and moving, as seen by the brake system", bits: {"20": car on, "40": moving}, confidence: P,
+   examples: [{raw: "0068", value: [car on, moving]}, {raw: "0028", value: [car on]}, {raw: "0008", value: []}]}
 # OBD-on-UDS on the brake system (F80A reads "BSCM-BrakeSystem"); same PIDs as a US car (issue #2).
 # F40D C: ratio 0.997 to 1631 D003 over 1,429 paired reads on five drive days (2026-11-13 to 2026-12-07), the basis used for vddm_speed.
 - {id: obd_speed_bscm, module: "1701", did: "F40D", name: "Vehicle speed (OBD PID 0D)", type: u, unit: " km/h", confidence: C,
@@ -679,17 +685,39 @@
    examples: [{raw: "3c3c3b3b", value: 59}, {raw: "28282929", value: 41}]}
 - {id: damper_cmd_c4, module: "1614", did: "D93A", offset: 3, len: 1, name: "Damper command? rear right", type: u, confidence: P,
    examples: [{raw: "3c3c3b3b", value: 59}, {raw: "28282929", value: 41}]}
-# D902: four signed per-corner values, moving constantly while driving: ride height or body motion? + = corner extends.
+# 1614 D901 bytes 1-4: the four bytes of D93A again: equal in the same pass or the next to it in 82 % of 4,537 passes (2027-01-01), r 0.96 to 0.98; the two are read 50 ms apart. Byte 0 was 00 throughout.
+# Level by speed in that watch: 40 standing and from 30 to 60 km/h, 90 to 98 from 15 to 30 km/h, 0 with the car off, 190 for a few seconds at two stops.
+- {id: damper_cmd2_c1, module: "1614", did: "D901", offset: 1, len: 1, name: "Damper command? front left, second reading", type: u, confidence: P,
+   examples: [{raw: "002c2c2a2a", value: 44}]}
+- {id: damper_cmd2_c2, module: "1614", did: "D901", offset: 2, len: 1, name: "Damper command? front right, second reading", type: u, confidence: P,
+   examples: [{raw: "002c2c2a2a", value: 44}]}
+- {id: damper_cmd2_c3, module: "1614", did: "D901", offset: 3, len: 1, name: "Damper command? rear left, second reading", type: u, confidence: P,
+   examples: [{raw: "002c2c2a2a", value: 42}]}
+- {id: damper_cmd2_c4, module: "1614", did: "D901", offset: 4, len: 1, name: "Damper command? rear right, second reading", type: u, confidence: P,
+   examples: [{raw: "002c2c2a2a", value: 42}]}
+# D902: four signed per-corner values, moving constantly while driving: body movement, + = corner extends. 2027-01-01, 2,061 passes moving at 2.4 a
+# second: front minus rear follows 1601 2B11 about 0.8 s later (r 0.935), left minus right follows the yaw rate (0.931) and steering angle x speed squared
+# (0.905) as much later; the crossed pairings 0.17 or less, and 0.12 with one side moved 7 minutes. Still missing for a confirmed grade: one corner at a time lifted, marked.
 # Corners FL, FR, RL, RR (issue #2). Here (2026-11-11 drives, 94 reads): front minus rear tracks 1601 2B11 at r 0.87 (8.7 per m/s2
 # on the means), left minus right tracks yaw x speed at r 0.59, left turns extend c1 and c3; other pairings r ~0.
-- {id: corner_motion_c1, module: "1614", did: "D902", offset: 0, len: 2, name: "Ride height or motion? front left", type: s, confidence: P,
+- {id: corner_motion_c1, module: "1614", did: "D902", offset: 0, len: 2, name: "Body movement at the front left corner (+ = corner rises)", type: s, confidence: P,
    examples: [{raw: "ffe2ffefffe5fff4", value: -30}]}
-- {id: corner_motion_c2, module: "1614", did: "D902", offset: 2, len: 2, name: "Ride height or motion? front right", type: s, confidence: P,
+- {id: corner_motion_c2, module: "1614", did: "D902", offset: 2, len: 2, name: "Body movement at the front right corner (+ = corner rises)", type: s, confidence: P,
    examples: [{raw: "ffe2ffefffe5fff4", value: -17}]}
-- {id: corner_motion_c3, module: "1614", did: "D902", offset: 4, len: 2, name: "Ride height or motion? rear left", type: s, confidence: P,
+- {id: corner_motion_c3, module: "1614", did: "D902", offset: 4, len: 2, name: "Body movement at the rear left corner (+ = corner rises)", type: s, confidence: P,
    examples: [{raw: "ffe2ffefffe5fff4", value: -27}]}
-- {id: corner_motion_c4, module: "1614", did: "D902", offset: 6, len: 2, name: "Ride height or motion? rear right", type: s, confidence: P,
+- {id: corner_motion_c4, module: "1614", did: "D902", offset: 6, len: 2, name: "Body movement at the rear right corner (+ = corner rises)", type: s, confidence: P,
    examples: [{raw: "ffe2ffefffe5fff4", value: -12}]}
+# 1614 D903: the four corners of D902 again, about 12 to 14 counts to one of D902, the two right-hand ones with the sign turned: r 0.90, -0.82, 0.84, -0.87 over
+# 4,537 passes on two drives (2027-01-01), 0.91 to 0.94 in size over 165 reads on 2026-11-11. It moves about 0.4 s before D902. What the level (about 3,600 and 12,900) means is not known.
+- {id: corner_motion2_c1, module: "1614", did: "D903", offset: 0, len: 2, name: "Body movement at the front left corner, second reading (rises as the corner rises)", type: u, confidence: P,
+   examples: [{raw: "0df3327b0e203280", value: 3571}]}
+- {id: corner_motion2_c2, module: "1614", did: "D903", offset: 2, len: 2, name: "Body movement at the front right corner, second reading (falls as the corner rises)", type: u, confidence: P,
+   examples: [{raw: "0df3327b0e203280", value: 12923}]}
+- {id: corner_motion2_c3, module: "1614", did: "D903", offset: 4, len: 2, name: "Body movement at the rear left corner, second reading (rises as the corner rises)", type: u, confidence: P,
+   examples: [{raw: "0df3327b0e203280", value: 3616}]}
+- {id: corner_motion2_c4, module: "1614", did: "D903", offset: 6, len: 2, name: "Body movement at the rear right corner, second reading (falls as the corner rises)", type: u, confidence: P,
+   examples: [{raw: "0df3327b0e203280", value: 12928}]}
 # EE07 against the app's outside temperature (2026-12-20 to 2026-12-27): 15 pairs, 60 % more than 1.5 C apart. The app's figure also moves while the
 # car sleeps, so it may be a weather figure and settles nothing. P: C needs the dash figure noted beside a reading at two rises and two falls.
 - {id: outside_temp_becm, module: "1635", did: "EE07", name: "Outside air temperature (offset per issue 2)", type: u, scale: 0.01, add: -50, unit: " C", confidence: P,
@@ -1373,6 +1401,19 @@
    examples: [{raw: "2014", value: 26}]}
 - {id: front_motor_phase_current_3, module: "1631", did: "EE9E", name: "Front motor phase current, third of three (counts, 0 = none)", type: u, add: -8186, confidence: P,
    examples: [{raw: "2014", value: 26}]}
+# E335 to E338 on both motor controllers, 13100 at rest (P, 2027-01-01, local/analysis/grade-all-2027-01-01/dq2.py): the motor current as its two parts. E336 is negative both when driving and when regenerating
+# (99 to 100 % of 1,103 passes with E338 over 100 counts), E338 takes the sign of the drive current in E301. The size of the two together (root of the sum of squares) follows the size of the
+# three phase currents, in the same counts: front r 0.951 and 0.918, slope 0.90 and 0.96 (544 and 515 passes), rear 0.926 and 0.959, slope 0.88 and 0.94 (479 and 459); -0.09 to -0.01 with one side moved 60 passes.
+# E335 and E337 repeat E336 and E338: front r 0.996 to 0.999 over 36 to 74 pairs in two drives. Which of each pair is asked for and which is measured is not known.
+# Still missing for a confirmed grade: marked D and R with both parts and the three phase currents watched.
+- {id: motor_field_current_2, module: "1631,1637", did: "E335", name: "Motor current, the part that sets the field, second reading (counts, 0 = none)", type: u, add: -13100, confidence: P,
+   examples: [{raw: "316d", value: -447}]}
+- {id: motor_field_current, module: "1631,1637", did: "E336", name: "Motor current, the part that sets the field (counts, 0 = none; negative under load both ways)", type: u, add: -13100, confidence: P,
+   examples: [{raw: "316d", value: -447}]}
+- {id: motor_torque_current_2, module: "1631,1637", did: "E337", name: "Motor current, the part that makes torque, second reading (counts, + = drive, - = regeneration)", type: u, add: -13100, confidence: P,
+   examples: [{raw: "3661", value: 821}]}
+- {id: motor_torque_current, module: "1631,1637", did: "E338", name: "Motor current, the part that makes torque (counts, + = drive, - = regeneration)", type: u, add: -13100, confidence: P,
+   examples: [{raw: "3661", value: 821}]}
 # E358 on both: 0 to 360.00 degrees, 0.01 a count. The phase currents turn once for each 360 of it (see above), so it is the electrical angle, not the shaft's. No marked step: P.
 - {id: motor_rotor_angle, module: "1631,1637", did: "E358", name: "Rotor angle of the drive motor (electrical degrees)", type: u, scale: 0.01, unit: " deg", confidence: P,
    examples: [{raw: "2c88", value: 114}]}
@@ -1615,6 +1656,10 @@
 # 1012 DA13: 01 in all 6 snapshots with the module's power mode (DD0A) at 0d, 00 in the 14 at 01 or 02. No change caught in a watch yet, which C needs twice each way.
 - {id: car_on_1012, module: "1012", did: "DA13", name: "Car on, as seen by the driver monitoring module", values: {"00": "not on", "01": "on"}, confidence: P,
    examples: [{raw: "01", value: "on"}]}
+# 1012 F1F2: 02 in P and in R, 04 2.3 s after D was picked and 02 again 0.3 s after P (one pass each way, standing, 2027-01-01), 04 in the one snapshot in D, 03 through the drive of 2026-11-15, 01 in three snapshots with the
+# car off and nobody in the driver's seat. Still missing for a confirmed grade: D and P marked twice, and a pull-away and a stop with the speed watched.
+- {id: driving_state_1012, module: "1012", did: "F1F2", name: "Driving state, as the driver monitoring module sees it", values: {"01": "car off, nobody in the seat", "02": "not in D", "03": "on a drive", "04": "in D, standing"}, confidence: P,
+   examples: [{raw: "04", value: "in D, standing"}]}
 - {id: supply_v_d110_1011, module: "1011", did: "D110", name: "12 V supply at the telematics module", type: u, scale: 0.1, unit: " V", confidence: C,
    examples: [{raw: "0079", value: 12.1}]}
 # 1011 D901 (P, 2027-01-01): 01 in all 9 snapshots with the power mode (1011 DD0A) at 0d, 00 in the other 32 (modes 01 and 02), 2026-11-11 to 2026-12-28. C needs the car
@@ -1779,6 +1824,12 @@
    examples: [{raw: "00", value: "climate off"}, {raw: "01", value: "climate on"}]}
 - {id: climate_e389, module: "1601", did: "E389", name: "Climate running, second flag", values: {"00": "climate off", "01": "climate on"}, confidence: C,
    examples: [{raw: "00", value: "climate off"}, {raw: "01", value: "climate on"}]}
+# 1601 D908 and D995 byte 0, both 0 to 100: equal in 57 of 57 snapshots, and D995 follows D908 in steps: on 2027-01-01 D908 went 100, 60, 50 and, 4 s later, 100; D995 byte 0 ran from 100 down to 50 in 3.5 s and back up in 3.2 s. Byte 2 of D995 read 40
+# at rest and 80 on the way. So D908 is what is asked for and D995 what is reached. E389 changes with it (20 changes together, 0.7 expected, in 8 logs). What it moves (a valve, a shutter) is not known. Still missing: marked steps.
+- {id: position_asked_d908_1601, module: "1601", did: "D908", name: "Position asked for, of something the climate system moves (0 to 100 %)", type: u, unit: " %", confidence: P,
+   examples: [{raw: "64", value: 100}, {raw: "32", value: 50}]}
+- {id: position_d995_1601, module: "1601", did: "D995", offset: 0, len: 1, name: "Position reached, of the same (0 to 100 %)", type: u, unit: " %", confidence: P,
+   examples: [{raw: "64004000", value: 100}, {raw: "38008000", value: 56}]}
 - {id: climate_e362, module: "1601", did: "E362", name: "0 with climate off, 6 to 26 running, 0 again in short pauses (meaning unknown)", type: u, confidence: C,
    examples: [{raw: "00", value: 0}, {raw: "12", value: 18}]}
 - {id: climate_e394, module: "1601", did: "E394", name: "01 in a heating run, 00 with climate off (stayed 00 in some other climate runs)", values: {"00": "climate off", "01": "heating run"}, confidence: C,
@@ -2064,9 +2115,13 @@
    examples: [{raw: "8d", value: 14.1}]}
 # 1201 D927: in 11 of 12 pairs of snapshots with the car on (0d) at both ends it rose by the minutes that had passed, within one (the other: 3 in 5.3 minutes),
 # and in 32 of 33 with the car off at both ends (01, 02) it held; in the other it rose by 1 and a watch shows the car on for 2 minutes in between. On 2026-12-31 it rose twice, 60 s apart. It is 0 again on a later outing, not at every stop:
-# it held 35 over a 40-minute stop. Still missing for a confirmed grade: when it goes back to 0, and a watch from switching on to switching off.
+# it held 35 over a 40-minute stop. On 2027-01-01 it rose 8 times, 60 to 61 s apart. Still missing for a confirmed grade: when it goes back to 0, and a watch from switching on to switching off.
 - {id: "trip_minutes_on_1201", module: "1201", did: "D927", name: "Minutes switched on this outing (goes back to 0 after a longer stop)", type: "u", scale: 1, add: 0, unit: " min", confidence: P,
    examples: [{raw: "0008", value: 8}]}
+# 1201 D93F: equal to D927 on both drives it was read on (2026-12-31, 2 rises; 2027-01-01, 8 rises a minute apart, each within 0.1 s of it). 0 in all 77 snapshots, also with the car on
+# and D927 above 0 (13, two of them on 4.3.0, in P) and while driving on 2026-11-11. Still missing for a confirmed grade: when it starts and when it goes back to 0.
+- {id: trip_minutes_2_1201, module: "1201", did: "D93F", name: "Minutes switched on this outing, second reading (0 when parked)", type: u, unit: " min", confidence: P,
+   examples: [{raw: "0016", value: 22}]}
 # 1201 D110: Raw 48 to 60 gives 12.0 to 15.0 V. In 47 of 48 snapshots it is within 0.2 V of the confirmed 12 V reading on another module; the other one shows 14.25 V against 12.6 V. The match rests on snapshots, so a confirmed grade needs a watch of both readings together while the voltage changes.
 - {id: "supply_v_d110_1201", module: "1201", did: "D110", name: "12 V supply, second reading (0.25 V steps)", type: "u", scale: 0.25, add: 0, unit: " V", confidence: C,
    examples: [{raw: "38", value: 14.0}]}
