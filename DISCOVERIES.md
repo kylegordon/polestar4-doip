@@ -109,6 +109,12 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 11.75, 14.00, 12.25, 14.25, 12.25 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
   - Against the module's other supply reading: 0 to 0.5 V below it in 54 snapshots on 15 days.
 
+#### 1015, 1212, 1650, 1A11, 1A12, 1A13, 1A15, 1A21, 1A22, 1A27, 1A28, 1A29, 1A30 Car on, from the power mode (WAM, AUD, CDD, CCM, DDM, PDM, POT, RLDM, RRDM, SMD, SMP, SMB, ILCM)
+- `DD0A`: `0d` means the car is on
+  - Three switch-ons and three switch-offs read on each module, four of each on the interior lighting module, from 2026-12-25 to 2027-01-01; no mismatch with the app.
+  - The app had no value during the drive of 2026-12-30, which is not counted.
+  - What `01` and `02` stand for stays Provisional.
+
 #### 1023 Key system control module (BNCM)
 - `1023:7001`: 12 V supply at the module
   - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 11.90, 14.10, 12.30, 14.10, 12.30 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
@@ -128,6 +134,12 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - One outlier: 14.25 V beside 12.6 V
   - 7 different values in 77 snapshots, 12.0 to 15.0 V
 
+#### 1212 Audio amplifier (AUD)
+- `1212:D900`: car on, `3c` or `3d`
+  - 732 reads against the app, three switch-ons and three switch-offs, no mismatch.
+  - In all 11 snapshots with the car on and in none of the other 40.
+  - `35` was read for 20 s with the car parked, so one of the two bits alone does not show it.
+
 #### 1301 Mobileye SuperVision ECU (ADCU3)
 - `1301:D018` bytes 0-3: 12 V supply at the unit, mV
   - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 11.93, 14.04, 12.18, 14.06, 12.19 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
@@ -141,6 +153,19 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 - `1314:D992`: 12 V supply, mV
   - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.00, 14.14, 12.30, 14.17, 12.35 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
   - Within 0.22 V of the module's other supply reading in 42 snapshots on 15 days, 12.0 to 15.1 V, r 0.997.
+
+#### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:E3A7` byte 2 bit `02`: set while charging from AC
+  - 106 reads against the app, four starts and four stops, no mismatch.
+  - Set in 10 of 10 snapshots taken while charging and in none of 59 others.
+  - Rest of the reply: not decoded.
+- `1601:E420` byte 2 bit `02`: set while climate runs with the car off
+  - 83 reads against the app, three starts and three stops, no mismatch.
+  - Set in 3 of 3 snapshots with climate running and the car off, and in none of 54 others.
+  - Rest of the reply: byte 3 bit `80` is its inverse; byte 0 carries the gear (a lead); the others are not decoded.
+- `1601:E4A3`: high-voltage power from the charger
+  - 582 reads against the wallbox's own power reading: four rises and four falls, no mismatch.
+  - 6.14 kW at 7.13 kW from the wall, 6.42 at 7.08, 6.60 at 6.89 and 4.06 at 4.52; -0.6 to 0 kW with the wallbox at 0.
 
 #### 1614 Suspension (SUM)
 - `1614:D905`: 12 V supply at the module
@@ -252,6 +277,12 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 - `1A12:FE04`: 12 V supply at the module, further reading
   - Rose at two starts of the 12 V converter and fell at two stops on 2027-01-01: 2,243, 2,657, 2,299, 2,661, 2,298.
   - r 0.9995 or better with the module's own supply reading over 64 snapshots on 16 days. About 0.005 V a count.
+
+#### 1A12, 1A13, 1A22 Three doors (DDM, PDM, RRDM)
+- `1A12:DD0B`, `1A13:DD0B`, `1A22:DD0B` byte 0 bit `04`: set while the car is on
+  - Three switch-ons and three switch-offs against the app on each, no mismatch.
+  - Set in all 12, 11 and 12 snapshots with the car on and in none of the other 52, 46 and 48.
+  - Rest of `1A12:DD0B`, `1A13:DD0B` and `1A22:DD0B`: not decoded.
 
 #### 1A13 Passenger door (PDM)
 - `1A13:FE04`: 12 V supply at the module, further reading
@@ -410,6 +441,9 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - Rose by the minutes that had passed in 11 of 12 pairs of snapshots with the car on, and by 3 in 5.3 minutes in the other.
   - Held in 32 of 33 pairs with the car off; in the other the car had been on for 2 minutes in between.
   - Two rises 60 s apart on the drive of 2026-12-31. Held 35 through a 40-minute stop; 0 again on later outings.
+- `1201:D939`: charging, `03`
+  - 84 reads against the app, four starts and four stops, no mismatch.
+  - `01` in one snapshot taken while charging at 4 kW, on 2026-12-05.
 - `1201:D93A`: car on
   - 03 in all 20 snapshots with the car on, never in the other 57.
 - `1201:D93F`: minutes switched on this outing, second reading
@@ -419,11 +453,6 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - 1,132 changes in seven logs, 0 to 117 km/h, r 0.9996 against the confirmed vehicle speed.
   - Reads 1 km/h above it below 20 km/h, and 4 above it at 100 km/h.
   - 24 rises and 28 falls of 5 km/h or more. 0 in 74 parked snapshots.
-
-#### 1212 Audio amplifier (AUD)
-- `1212:D900` bit `04`: car on
-  - Set in all 11 snapshots with the car on and clear in the other 40.
-  - Rest of the reply: not decoded.
 
 #### 1213 Rear seat entertainment (RSEM)
 - `1213:D137`: 12 V supply at the module, mV
@@ -484,11 +513,11 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - Rest of the reply: byte 1 is not decoded.
 - `1601:D908`: position asked for, of something the climate system moves, 0 to 100 %
   - 100, 60, 50 and back to 100 within 4 s on 2027-01-01.
+- `1601:D951`: 12 V supply, second reading
+  - r 0.990 with the first over 57 snapshots on 15 days.
 - `1601:D995` byte 0: position reached
   - From 100 to 50 in 3.5 s and back in 3.2 s after the position asked for; equal to it in 57 of 57 snapshots.
   - Rest of the reply: byte 2 read 80 on the way and 40 at rest; bytes 1 and 3 always 0.
-- `1601:D951`: 12 V supply, second reading
-  - r 0.990 with the first over 57 snapshots on 15 days.
 - `1601:DD05`: outside temperature, 0.1 C a count
   - 2 to 11 C in 69 snapshots on 16 days. The offset is not proven.
   - Seven other modules give the same temperature within 1 C in every snapshot: 58 on the brake system, 43 on the central electronics, 44 on the steering angle sensor, 25 on each door.
@@ -548,9 +577,6 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 - `1601:E49F`: regeneration torque at the wheels, probably the limit
   - 0.367 of the regeneration force reading in 346 same-pass rows of 57 logs, r 0.985.
   - 0 standing; middle -948 at 20 to 40 km/h, -819 at 80 to 100, -775 at 100 to 120.
-- `1601:E4A3`, `1691:E4A3`: high-voltage power from the charger
-  - 4.0 to 6.6 kW in the 10 snapshots taken while charging, 0 in 4, -0.84 to -0.32 kW in the other 43.
-  - 0.90 to 0.94 of the charging power the app shows, middle 0.91, 42 pairs in two charges on 2026-12-25; -0.3 to -0.5 kW after both stops.
 - `1601:E4CA`, `1601:E4CB`, `1601:E4CC`, `1601:E4CD` bytes 1-2: vehicle speed
   - r 0.9999 or better with the reading after them over 358 to 1,023 log passes, 0 to 123 km/h.
   - Rest of `1601:E4CA`, `1601:E4CB`, `1601:E4CC` and `1601:E4CD`: bytes 5-6 hold the speed again; the others are not decoded.
@@ -567,7 +593,7 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 - `1614:D901` bytes 1-4: damper command, second reading
   - Equal to the first in the same or the next pass in 82 % of 4,537 passes, r 0.96 to 0.98.
   - Rest of the reply: byte 0 was always 0.
-- `1614:D903`: body movement at each corner, second reading
+- `1614:D903` bytes 0-1, 2-3, 4-5 and 6-7: body movement at each corner, second reading
   - r 0.90, -0.82, 0.84 and -0.87 with the first over 4,537 passes on two drives, 12 to 14 counts to one.
 - `1614:D92F` byte 1: outside temperature, whole degrees
   - 1 below the steering angle sensor's outside temperature in 33 of 33 snapshots, 7 different values.
@@ -640,6 +666,9 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - r 0.997 with the first over 52 snapshots on 13 days, about 0.4 V below it.
 
 #### 1650 Charger and charge inlet (CDD)
+- `1650:EE0F`: 12 V output voltage asked of the converter
+  - Equal to the supply at the charger in 47 of 47 snapshots with the converter running: 14.2 V parked, 15.1 and 15.2 V with the car on.
+  - 13.6 V in 7 of 7 snapshots with the converter off, while the supply was at 12.1 to 12.4 V.
 - `1650:EEE7` bytes 6-8: charging time, third class
   - r 1.00 with the lifetime AC charge energy over 56 snapshots, 1.00 on the steps, 0.23 to 0.24 shifted by one
   - Moves one for one with the charging time: slope 0.99998, r 0.9999 over 489 passes on 2026-12-12
@@ -691,6 +720,8 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - r 0.9967 and 0.9992 with the first address over 18 snapshots on 7 days.
 - `1691:E36E`: vehicle speed
   - r 1.0000 with the vehicle dynamics module's Confirmed speed over 656 log passes on 5 days, 0 to 122 km/h.
+- `1691:E4A3`: high-voltage power from the charger, at the second address
+  - 4.0 to 6.6 kW while charging and -0.8 to 0 kW otherwise; one rise and one fall read against the wallbox.
 
 #### 1701 Brake system (BSCM)
 - `1701:2B1A`: parking brake position, the brake system's copy
@@ -701,12 +732,12 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 - `1701:2B39`: odometer, 0 with the parking brake applied
   - Equal to the car's odometer in 9 of 9 snapshots with the brake released; 0 with it applied.
   - Two rises of 1 km on 2027-01-01, 1,005 m apart by the wheel speed.
+- `1701:D111`: 12 V supply at the module, second reading, 0.01 V steps
+  - Within 0.10 V of the module's confirmed supply reading in 53 snapshots on 13 days, 12.2 to 15.3 V, r 1.000.
 - `1701:D904` bits `0x20` and `0x40`: car on, and moving
   - Moving set at 2.9 to 6.4 km/h four times and cleared at 0.8 to 1.9 km/h three times.
   - Car on set in every snapshot in that power mode and in no other.
   - Rest of the reply: bit `0x08` was always set.
-- `1701:D111`: 12 V supply at the module, second reading, 0.01 V steps
-  - Within 0.10 V of the module's confirmed supply reading in 53 snapshots on 13 days, 12.2 to 15.3 V, r 1.000.
 - `1701:D90F`, `1701:D911`: parking brake applied or released
   - Agree with the brake system's parking brake position in 62 of 62 snapshots on 14 days, 11 changes.
 - `1701:D941`, `D942`, `D943`, `D944`: four wheel speeds
@@ -843,6 +874,10 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - Rest of the reply: bytes 1-2 were 1000 in all of them.
 - `1A21:DD05`: outside temperature, whole degrees
   - Within 1 C of the vehicle dynamics module's in 25 of 25 snapshots on 10 days.
+- `1A21:DD0B` byte 0 bit `04`: set while the car is on
+  - Three switch-ons and three switch-offs against the app, no mismatch.
+  - Set in one snapshot with the car not on, on 2026-12-18.
+  - Rest of the reply: not decoded.
 - `1A21:FE13`: 12 V supply at the module, further readings
   - r 0.9995 or better with the module's own supply reading over 60 snapshots on 16 days, 12.1 to 15.1 V. About 0.005 V a count.
 

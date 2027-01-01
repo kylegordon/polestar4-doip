@@ -5,6 +5,7 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 
 ## 2027-01-01 - Readings from the day's drives graded
 
+- Same files: every Provisional entry compared with the app's and the wallbox's values. Confirmed: charger power on `1601`, car on from `1212`, from the power mode on 13 modules and from three doors, and one charging and one climate bit on `1601`. New Provisional: `1201:D939`, `1650:EE0F`, `1691:E4A3`, `1A21:DD0B`.
 - `catalogue/signals.yaml`, `docs/findings.md`, `DISCOVERIES.md`: 18 new Provisional entries from five watches on the drives of 2027-01-01 (`1012`, `1201`, `1601`, `1614`, `1631`, `1637`, `1701`), and a second look at the corner movements on `1614`.
 
 ## 2027-01-01 - Gear direction, two stalk readings and a phase current Confirmed

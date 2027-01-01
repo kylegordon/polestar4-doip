@@ -78,11 +78,14 @@
 # E4A2 C (same steps): +1,200, -760, +1,080, -800 Wh. 1691 was not in that watch; it is the same unit.
 - {id: energy_left_e4a2, module: "1601,1691", did: "E4A2", name: "Energy left in the HV battery (5 Wh steps)", type: u, scale: 5, unit: " Wh", confidence: C,
    examples: [{raw: "1e00", value: 38400}]}
-# E4A3 P (2026-12-25 watch-day_wide.log): 6.2 to 6.5 kW in two charges and -0.3 to -0.5 after both stops; 0.90 to 0.94 (middle 0.91) of the charging
-# power the app shows, 42 pairs. Snapshots: 4.0 to 6.6 kW in the 10 taken while charging, 0 in 4, -0.84 to -0.32 in the other 43. It does not follow
-# the pack power on drives, and falls as the 12 V load current 1A01:460B rises (r -0.94, 43 snapshots). Why P: the app shows the power from the wall, so it supports the scale only in proportion, and one start was read, not two.
-- {id: charger_power_e4a3, module: "1601,1691", did: "E4A3", name: "High-voltage power from the charger (minus: taken, probably by the 12 V converter)", type: u, scale: 0.02, add: -10, unit: " kW", confidence: P,
+# E4A3 on 1601 C (2027-01-01): against the wallbox's own power reading, every read from 2026-12-22 to 2026-12-28 that was 15 s or more from a change (582 reads, one a minute in logs): four rises and four
+# falls, no read on the wrong side. 6.14 kW at 7.13 from the wall, 6.42 at 7.08, 6.60 at 6.89, 4.06 at 4.52 (0.86 to 0.96 of it); -0.6 to 0 with the wallbox at 0. The app's charging power gives the same.
+# Snapshots: 4.0 to 6.6 kW in the 10 taken while charging, 0 in 4, -0.84 to -0.32 in the other 43. It does not follow the pack power on drives, and falls as the 12 V load current 1A01:460B rises
+# (r -0.94, 43 snapshots). 1691 is the unit's second address: read in snapshots only, one rise and one fall, so P there.
+- {id: charger_power_e4a3, module: "1601", did: "E4A3", name: "High-voltage power from the charger (minus: taken, probably by the 12 V converter)", type: u, scale: 0.02, add: -10, unit: " kW", confidence: C,
    examples: [{raw: "0334", value: 6.4}, {raw: "01f4", value: 0}, {raw: "01e5", value: -0.3}]}
+- {id: charger_power_e4a3_1691, module: "1691", did: "E4A3", name: "High-voltage power from the charger, at the second address", type: u, scale: 0.02, add: -10, unit: " kW", confidence: P,
+   examples: [{raw: "0334", value: 6.4}]}
 # 49F7 rose 20, 25, 23 and 59 and 49F6 fell 20, 25, 24 and 58 over the same four charging steps, where 4801 rose 0.404, 0.504, 0.486 and 1.172 %:
 # about 50 counts per 1 %. The two add up to 4401 to 4566 over 40 snapshots, so the total is not constant.
 # 49F7 and 49F6 C (same steps): 49F7 +60, -38, +54, -40; 49F6 -55, +39, -55, +40.
@@ -427,6 +430,11 @@
 # activated it and 0b -> 02 when the owner held the hazard button to end it, both times. It read 0b with the parking brake applied and released.
 - {id: power_mode, module: "1001,1011,1012,1015,1023,1201,1212,1213,1301,1314,1316,1317,1344,1601,1614,1615,1631,1633,1635,1637,1650,1670,1672,1675,1676,1691,1701,1A01,1A11,1A12,1A13,1A15,1A21,1A22,1A27,1A28,1A29,1A30,1BB3,1BB4,1C01", did: "DD0A", name: Power mode (same DID on every module), values: {"01": "locked, or unlocked with nobody in the car (charging and remote climate stay 01)", "02": "not switched on; seen with someone in the car and after a passive-entry unlock", "0b": "tow mode active", "0d": "on (P, R, N, D or moving; not specific to driving)"}, confidence: P,
    examples: [{raw: "0d", value: "on (P, R, N, D or moving; not specific to driving)"}, {raw: "01", value: "locked, or unlocked with nobody in the car (charging and remote climate stay 01)"}, {raw: "02", value: "not switched on; seen with someone in the car and after a passive-entry unlock"}]}
+# DD0A 0d = on, C on 13 modules (2027-01-01): against the app's driving state from 2026-12-25 to 2027-01-01, every read 60 s or more from a change: three switch-ons and three switch-offs read on each (four of each
+# on 1A30), no mismatch. 1213 has the same three and three and no mismatch; it is left out because a Confirmed signal marks a module as identified and its role is not. The app had no value from 2026-12-30 01:31 to the evening, so the drive that day is not counted. The app keeps "driving" in P with the car on, as 0d does. The other 27 had no mismatch either
+# but fewer changes read (1A01, 1316, 1317 and 1344: two on, one off; 1601: one of each). What 01 and 02 stand for stays with power_mode, P.
+- {id: car_on_dd0a, module: "1015,1212,1650,1A11,1A12,1A13,1A15,1A21,1A22,1A27,1A28,1A29,1A30", did: "DD0A", name: "Car on, from the power mode", values: {"01": "not on", "02": "not on", "0b": "not on (tow mode)", "0d": "on"}, confidence: C,
+   examples: [{raw: "0d", value: "on"}, {raw: "01", value: "not on"}]}
 # DD01 is not the odometer on 1213 (reads 000000), 1615 (ffffff) or 1635 (a different counter that rises while parked); 1691 answers it (2026-12-07 audit).
 # C (2026-12-27) on all 38 modules: equal to the app's odometer (Home Assistant history, 2026-12-14 to 2026-12-27) in every parked read, watches and
 # snapshots: 19 distances, four to 13 on each module, no mismatch; holds while parked (1650: eight levels for over 30 min). While driving it
@@ -1836,6 +1844,10 @@
    examples: [{raw: "00", value: "climate off"}, {raw: "01", value: "heating run"}]}
 - {id: climate_e39c, module: "1601", did: "E39C", name: "00 in a heating run, 01 with climate off (stayed 01 in some other climate runs)", values: {"01": "climate off", "00": "heating run"}, confidence: C,
    examples: [{raw: "01", value: "climate off"}, {raw: "00", value: "heating run"}]}
+# 1601 E420 byte 2 bit 02 (C, 2027-01-01): against the app's climate state, 83 reads, three starts and three stops with the car off, no mismatch; set in 3 of 3 snapshots with climate running and the car off, in
+# none of 54 others, those with the car on included. Byte 3 bit 80 is its inverse at every read. Byte 0 carries the gear (findings).
+- {id: climate_e420, module: "1601", did: "E420", offset: 2, len: 1, name: "Bit set while climate runs with the car off", bits: {"02": running}, confidence: C,
+   examples: [{raw: "4141de06", value: ["running"]}, {raw: "4141dc86", value: []}]}
 - {id: climate_e391, module: "1601", did: "E391", name: "0 with climate off, 16 to 30 running, 0 again in short pauses (meaning unknown)", type: u, confidence: C,
    examples: [{raw: "00000000", value: 0}, {raw: "00000018", value: 24}]}
 - {id: climate_e392, module: "1601", did: "E392", name: "0 with climate off, up to 30 running, close to 1601 E391 (meaning unknown)", type: u, confidence: C,
@@ -1893,6 +1905,9 @@
    examples: [{raw: "01", value: "not charging"}, {raw: "03", value: "charging"}]}
 - {id: ac_charging_e41f, module: "1601", did: "E41F", offset: 0, len: 1, name: "Bit set while charging from AC", bits: {"10": charging}, confidence: C,
    examples: [{raw: "3af081c9", value: ["charging"]}, {raw: "2bd481c9", value: []}]}
+# 1601 E3A7 byte 2 bit 02 (C, 2027-01-01): against the app's charging state, 106 reads, four starts and four stops, no mismatch; set in 10 of 10 snapshots taken while charging and in none of 59 others.
+- {id: ac_charging_e3a7, module: "1601", did: "E3A7", offset: 2, len: 1, name: "Bit set while charging from AC", bits: {"02": charging}, confidence: C,
+   examples: [{raw: "00822600", value: ["charging"]}, {raw: "00822000", value: []}]}
 - {id: ac_charging_e424, module: "1601", did: "E424", offset: 0, len: 1, name: "Bit set while charging from AC", bits: {"08": charging}, confidence: C,
    examples: [{raw: "8c0001c5", value: ["charging"]}, {raw: "840001c5", value: []}]}
 - {id: ac_charging_e426, module: "1601", did: "E426", offset: 1, len: 1, name: "Bit set while charging from AC", bits: {"80": charging}, confidence: C,
@@ -2231,6 +2246,10 @@
    examples: [{raw: "39", value: 14.25}]}
 - {id: supply_v_fd41_1650, module: "1650", did: "FD41", name: "12 V supply at the charger", offset: 1, len: 1, type: u, scale: 0.1, unit: " V", confidence: P,
    examples: [{raw: "008e", value: 14.2}]}
+# 1650 EE0F (P, 2027-01-01): equal to the charger's 12 V reading FD41 in 47 of 47 snapshots with the 12 V converter running (14.2 V parked, 15.1 and 15.2 V with the car on) and within 0.1 V for all but 3 s of 43 hours of
+# logs. With the converter off it read 13.6 V in 7 of 7 snapshots while the supply was at 12.1 to 12.4 V: what is asked for, not a measurement. Once called a car-on bit; that is only 14.4 V being passed.
+- {id: converter_asked_v_ee0f, module: "1650", did: "EE0F", name: "12 V output voltage asked of the converter", type: u, scale: 0.1, unit: " V", confidence: P,
+   examples: [{raw: "8e", value: 14.2}, {raw: "88", value: 13.6}]}
 - {id: supply_v_d111_1675, module: "1675", did: "D111", name: "12 V supply at the second brake unit, fourth reading", type: u, scale: 0.1, unit: " V", confidence: P,
    examples: [{raw: "8d", value: 14.1}]}
 - {id: supply_v_d111_psc, module: "1670,1676", did: "D111", name: "12 V supply at the power steering (scale fitted)", type: u, scale: 0.1, add: 4.65, unit: " V", confidence: P,
@@ -2265,7 +2284,7 @@
 - {id: pilot_assist_level_e3c6, module: "1601", did: "E3C6", name: "Pilot Assist: 0 off, about 3400 to 4100 requested or active, second reading (meaning unknown)", type: u, add: -17384, confidence: P,
    examples: [{raw: "43e8", value: 0}]}
 # Car-on readings (P, 2027-01-01), against the module's own power mode DD0A: 1A01 41A1 and 45A1 change only with mode 0d, 122 of 122 snapshots on 16 days; 1201 D93A 03 in all 20 at 0d and never otherwise (77 snapshots; 01 twice);
-# 1015 FE13 bit 08 clear in mode 01 and set in all others, 58 snapshots on 17 days and 41 log passes. 1212 D900 has bit 04 set in the 11 at 0d and clear in the other 40. C needs the car put in Drive-ready and off twice, polled.
+# 1015 FE13 bit 08 clear in mode 01 and set in all others, 58 snapshots on 17 days and 41 log passes. C needs the car put in Drive-ready and off twice, polled.
 - {id: car_on_41a1, module: "1A01", did: "41A1", name: "Car on", values: {"00": "not on", "80": "on"}, confidence: P,
    examples: [{raw: "80", value: "on"}]}
 - {id: car_on_45a1, module: "1A01", did: "45A1", name: "Car on, second reading", values: {"01": "not on", "02": "on"}, confidence: P,
@@ -2274,8 +2293,20 @@
    examples: [{raw: "03", value: "on"}]}
 - {id: car_awake_1015, module: "1015", did: "FE13", name: "Car awake or on, as seen by the park assist module", values: {"00": "parked (power mode 01)", "08": "awake or on", "0c": "on"}, confidence: P,
    examples: [{raw: "08", value: "awake or on"}]}
-- {id: car_on_1212, module: "1212", did: "D900", name: "Car on, as seen by the audio amplifier (bit 04)", values: {"31": "not on", "32": "not on", "38": "not on", "39": "not on", "3c": "on", "3d": "on"}, confidence: P,
+# 1212 D900 C (2027-01-01): bits 08 and 04 both set only with the car on: against the app's driving state from 2026-12-25 to 2027-01-01, 732 reads, three switch-ons and three switch-offs, no mismatch; 11 of 11
+# snapshots in power mode 0d and none of 40 others. Bit 04 alone is not it: 35 was read for 20 s on 2026-12-25, parked, as the 12 V supply dropped.
+- {id: car_on_1212, module: "1212", did: "D900", name: "Car on, as seen by the audio amplifier (3c or 3d)", values: {"31": "not on", "32": "not on", "35": "not on", "38": "not on", "39": "not on", "3c": "on", "3d": "on"}, confidence: C,
    examples: [{raw: "3c", value: "on"}]}
+# DD0B byte 0 bit 04 on the doors (2027-01-01): against the app's driving state, three switch-ons and three switch-offs on each of the four, no mismatch (13 or 14 reads each). Snapshots: set in 12 of 12 in power mode 0d
+# (11 on 1A13) and in none of 52, 46 and 48 others on 1A12, 1A13 and 1A22, so C there. 1A21 had it set once in power mode 02 (2026-12-18, the other three clear), so P.
+- {id: car_on_dd0b_doors, module: "1A12,1A13,1A22", did: "DD0B", offset: 0, len: 1, name: "Bit set while the car is on", bits: {"04": "on"}, confidence: C,
+   examples: [{raw: "0524c0", value: ["on"]}, {raw: "012480", value: []}]}
+- {id: car_on_dd0b_1a21, module: "1A21", did: "DD0B", offset: 0, len: 1, name: "Bit set while the car is on", bits: {"04": "on"}, confidence: P,
+   examples: [{raw: "0524c0", value: ["on"]}, {raw: "012480", value: []}]}
+# 1201 D939 (P, 2027-01-01): 03 against the app's charging state: 84 reads, four starts and four stops, no mismatch. Why P: on 2026-12-05 it read 01 in a snapshot taken while the car charged at 4 kW. 00 and 01 both
+# occur not charging; what separates them is not known.
+- {id: charging_d939_1201, module: "1201", did: "D939", name: "Charging, as seen by the infotainment", values: {"00": "not charging", "01": "not charging", "03": "charging"}, confidence: P,
+   examples: [{raw: "03", value: "charging"}]}
 # 1601 D287 (P, 2027-01-01): bytes 0 and 2 are 01 exactly when D902 is, in 57 of 57 snapshots on 15 days and 79 of 79 log passes. Byte 1 varies on its own.
 - {id: climate_d902_copy, module: "1601", did: "D287", name: "Second reading of 1601 D902 (climate)", offset: 0, len: 1, type: u, confidence: P,
    examples: [{raw: "010001", value: 1}]}
