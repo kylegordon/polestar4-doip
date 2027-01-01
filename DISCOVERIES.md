@@ -12,7 +12,7 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 
 ## 2026.12.28.2 - Speed on three more modules; tyre sensor status bytes
 
-The car keeps a log of its last ten lockings and a counter of its charging hours. The time and odometer of each locking and the charging hours are now Confirmed; how it was locked is Provisional. The headlamps count how long each light has been lit, and ten modules share one outside temperature; both are Provisional. Two drives give six new Provisional speed readings: four wheel speeds on the brake system, one on the infotainment and one that shares a reply with the key system's lock state. Seventeen modules turn out to carry a 12 V supply reading of their own. One of the two unidentified modules beside the front radar runs through a state of about half a minute after every lock. More of the tyre sensors' own radio message is decoded, and some notes are corrected.
+The car keeps a log of its last ten lockings and a counter of its charging hours. The time and odometer of each locking and the charging hours are now Confirmed; how it was locked is Provisional. The headlamps count how long each light has been lit, and ten modules share one outside temperature; both are Provisional. Two drives give six new Provisional speed readings: four wheel speeds on the brake system, one on the infotainment and one that shares a reply with the key system's lock state. Seventeen modules turn out to carry a 12 V supply reading of their own. One of the two unidentified modules beside the front radar runs through a state of about half a minute after every lock. The rear motor's three phase currents are found, two of them Confirmed, and so are the front motor's. More of the tyre sensors' own radio message is decoded, and some notes are corrected.
 
 **Now Confirmed**
 
@@ -41,6 +41,18 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - Left the same area as the owner's phone on three drives and came back into it on three, within four minutes each time.
   - The same at a second area about 12 km away, once in and once out, within ten minutes.
   - Rest of the reply: bytes 8-9 are the height (Provisional).
+
+#### 1637 Rear inverter / e-machine (IEM)
+- `1637:EE9D`: rear motor phase current, second of three
+  - Marked gear changes on 2026-11-11, in counts from rest: 5 in P, 50 in D, -4 in P, 41 in R, -4 in N.
+  - It stayed within -10 to 10 in 39 snapshots with the drive not engaged.
+  - The three currents add up to between -12 and 22 counts at eight stops in D or R, at a size of 35 to 58.
+  - As three windings 120 degrees apart, their direction averaged 48 to 62 degrees behind the rotor angle at five stops in D (the gear not read at one), 48 to 52 ahead at three in R.
+  - On two drives their size follows the unit's current reading divided by motor speed: r 0.996 and 0.998 over 12 groups.
+- `1637:EE9E`: rear motor phase current, third of three
+  - The same gear changes: -8 in P, -24 in D, 5 in P, -25 in R, -3 in N.
+  - It stayed within -8 to 18 in 39 snapshots with the drive not engaged.
+  - The sum, the direction and the size are those given for the second current.
 
 #### 1650 Charger and charge inlet (CDD)
 - `1650:EEE1`: lifetime charging time
@@ -192,6 +204,12 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - Equal in 55 of 56 snapshots and scans; the odd one had 00 there and 01 here
   - The match goes away when one side is moved 60 s (r 0.16)
   - `02` seen 9 times from 2026-11-11 to 2026-11-14, `01` seen 59 times
+- `1631:E358`: front motor rotor angle
+  - 0 to 360.00 electrical degrees: the phase currents turn once for each 360 of it.
+  - Their direction averaged 53 to 59 degrees behind it at three stops (one read as D, the gear not read at the others), 46 to 47 ahead at two in R.
+- `1631:EE9C`, `1631:EE9D`, `1631:EE9E`: front motor phase currents
+  - They add up to between 1 and 25 counts at five stops with the front unit active, at a size of 31 to 41.
+  - At rest through the marked gear changes of 2026-11-11, when the front unit was inactive.
 
 #### 1633 Gear stalk (EGSM)
 - `1633:D904`: 12 V supply at the module
@@ -210,6 +228,13 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - In the one shared log, both read 01 for 41 s and both read 02 for 635 s, with no mismatch
   - 02 was seen only in power mode 0d (12 of 15 snapshots); all 37 snapshots in modes 01 and 02 read 01
   - Only 2 changes in the logs
+- `1637:E358`: rear motor rotor angle
+  - 0 to 360.00 electrical degrees: the phase currents turn once for each 360 of it.
+  - Their direction averaged 48 to 62 degrees behind it at five stops in D (the gear not read at one), 48 to 52 ahead at three in R.
+- `1637:EE9C`: rear motor phase current, first of three
+  - 26 counts from rest in D, 3 in P, 26 in D again at marked gear changes on 2026-11-20.
+  - In the marked gear changes of 2026-11-11 it stayed within -14 to 17: the rotor stood where this one carries little.
+  - It balances the other two: the three add up to between -12 and 22 counts at eight stops.
 - `1637:EEC4`: 12 V supply at the module
   - Against the module's other supply reading: 0.25 to 0.5 V above it in 52 snapshots on 13 days.
 

@@ -1295,6 +1295,31 @@
 # combined count (4249 and 2202 probe pairs). Median absolute errors above 200 A: 5.5 and 4.9 A vs 8.1 and 6.0 A for power.
 - {id: pack_current_follow_1637, module: "1637", did: "E301", name: "Moves with HV pack current (about 0x2000 at rest; about 0.10 A per count when added to the front reading)", type: u, add: -8192, confidence: P,
    examples: [{raw: "2039", value: 57}, {raw: "1f51", value: -175}]}
+# 1637 and 1631 EE9C, EE9D, EE9E: three currents of one motor, rest about 8186 (0x1FFA) with the drive not engaged (41 rear and 51 front snapshots and scans).
+# Standing in D or R they carry a small steady current and were checked by calculation (2027-01-01, local/analysis/phase-2027-01-01/):
+# the three add up to -12 to 22 counts at a size of 35 to 58 (rear), 1 to 25 at 31 to 41 (front); their direction as three windings 120 degrees
+# apart, less the angle in E358 of the same module, is, as stop averages, -48 to -62 degrees
+# in D (rear, 5 stops, the gear not read at one) and 48 to 52 in R (3 stops); front -53 to -59 (3 stops, the gear read at one) and 46 to 47 in R (2).
+# Exchanging any two of the three loses the fit. Rear size while driving against (E301 - 8188) / motor speed: r 0.996 and 0.998 over 12 groups (464 and 416 passes).
+# Left out: passes in which one of the three alone read about 65 to 105 high (96 rear, 89 front, mostly parked; cause not known).
+# EE9D and EE9E C: 2026-11-11 gear test, marked P, D, P, R, N: EE9D 5, 50, -4, 41, -4 (rest range -10 to 10), EE9E -8, -24, 5, -25, -3 (-8 to 18); again D, P, D on 2026-11-20.
+# EE9C P: the rotor stood where this one carries little in the gear test; one marked change each way (2026-11-20, 26, 3, 26). Needs one more marked D or R to P with
+# 1637:E358 near 56 or 236 degrees in D (130 or 310 in R). The size in amps is not known.
+- {id: rear_motor_phase_current_1, module: "1637", did: "EE9C", name: "Rear motor phase current, first of three (counts, 0 = none)", type: u, add: -8186, confidence: P,
+   examples: [{raw: "2014", value: 26}, {raw: "1ffd", value: 3}]}
+- {id: rear_motor_phase_current_2, module: "1637", did: "EE9D", name: "Rear motor phase current, second of three (counts, 0 = none)", type: u, add: -8186, confidence: C,
+   examples: [{raw: "202c", value: 50}, {raw: "1ff6", value: -4}]}
+- {id: rear_motor_phase_current_3, module: "1637", did: "EE9E", name: "Rear motor phase current, third of three (counts, 0 = none)", type: u, add: -8186, confidence: C,
+   examples: [{raw: "1fe2", value: -24}, {raw: "1fff", value: 5}]}
+- {id: front_motor_phase_current_1, module: "1631", did: "EE9C", name: "Front motor phase current, first of three (counts, 0 = none)", type: u, add: -8186, confidence: P,
+   examples: [{raw: "2014", value: 26}]}
+- {id: front_motor_phase_current_2, module: "1631", did: "EE9D", name: "Front motor phase current, second of three (counts, 0 = none)", type: u, add: -8186, confidence: P,
+   examples: [{raw: "2014", value: 26}]}
+- {id: front_motor_phase_current_3, module: "1631", did: "EE9E", name: "Front motor phase current, third of three (counts, 0 = none)", type: u, add: -8186, confidence: P,
+   examples: [{raw: "2014", value: 26}]}
+# E358 on both: 0 to 360.00 degrees, 0.01 a count. The phase currents turn once for each 360 of it (see above), so it is the electrical angle, not the shaft's. No marked step: P.
+- {id: motor_rotor_angle, module: "1631,1637", did: "E358", name: "Rotor angle of the drive motor (electrical degrees)", type: u, scale: 0.01, unit: " deg", confidence: P,
+   examples: [{raw: "2c88", value: 114}]}
 # 2026-12-16 archive: at E303 - 16384 > 500, E308 vs (E301 - 8192) / (E303 - 16384) gave r 0.985-0.993
 # on ten days. Raw counts only: the fit does not establish a physical unit or the behaviour near rest.
 - {id: rear_current_speed_ratio, module: "1637", did: "E308", name: "Follows the rear current reading divided by rear motor speed while moving forward", type: u, confidence: P,
