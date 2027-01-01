@@ -62,11 +62,12 @@ PASS = re.compile(r"^pass (\d+): (\d+(?:\.\d+)?)s, (\d+) answered, (\d+) failed(
 # What a watch with --multi writes, in the log only, when it changes how it reads a module (cli.MultiReads), after
 # its stamp: `multi: 1601: no answer to 2 DIDs in one request (E37B,2B15); one at a time from now on`. No reading and
 # no break: every reader leaves it out, as it does a pass line.
-NOTE = re.compile(r"^multi: ")
+# A watch with --timeout over 1 also notes an answer that took longer than a second: `slow: 1301:EE12: answer after 1.402s`.
+NOTE = re.compile(r"^(?:multi|slow): ")
 
 
 def is_note(line: str) -> bool:
-    """True for a `multi:` note of a watch with --multi."""
+    """True for a `multi:` or `slow:` note of a watch."""
     m = CLOCK.match(line)
     return m is not None and NOTE.match(line[m.end():]) is not None
 
@@ -135,6 +136,8 @@ class Pass(NamedTuple):
 
 HEADER = re.compile(r"^(connected: |baseline|ERROR )")
 CONNECTED = re.compile(r"^connected: (\d+) reads per pass")
+# A watch with --gap or --timeout says so there: `connected: 96 reads per pass, gap 0.05s, timeout 3s -> LOG`.
+PACED = re.compile(r"^connected: \d+ reads per pass, gap ([\d.]+)s, timeout ([\d.]+)s ")
 # A logged value: hex bytes, or one of the failure texts client.Result writes ("NRC 22", "NACK 06", "no response").
 VALUE = re.compile(r"^(?:(?:[0-9a-fA-F]{2})+|(?:NRC|NACK) [0-9a-fA-F]{2}|no response)$")
 
@@ -168,7 +171,7 @@ def readings(lines, day: datetime.date, stats: dict | None = None, utc: bool = F
              exact: bool = False) -> list[Reading]:
     """Every reading line of one watch log in file order: first-pass values and CHANGE, noisy, baseline-noise and
     MUTED lines (each carries the value read), failures included. `connected:`, `baseline`, `ERROR` and pass lines
-    are skipped, and so are the `multi:` notes of a watch with --multi. A watch logs a DID only when its value differs from the previous pass, so between two of its lines
+    are skipped, and so are the notes of a watch (NOTE). A watch logs a DID only when its value differs from the previous pass, so between two of its lines
     the DID was read on every pass with the earlier value.
     `stats`, if given, gets "unparsed" (lines that are neither a reading nor a known header, so a format change
     cannot pass unnoticed; also reading lines whose value is neither hex nor a failure text the client writes, and
@@ -655,6 +658,16 @@ def first_pass_secs(reads_per_pass: int | None) -> float:
     return (reads_per_pass or 0) * READ_WORST_S + 2
 
 
+def pass_reads(body: str) -> int | None:
+    """What first_pass_secs takes for a `connected:` line: its reads per pass, and for a watch with --gap or --timeout
+    the number of ordinary reads that take as long at worst (each of its own: the gap, the timeout and the drain)."""
+    m, paced = CONNECTED.match(body), PACED.match(body)
+    if m is None:
+        return None
+    n = int(m.group(1))
+    return math.ceil(n * (float(paced.group(1)) + float(paced.group(2)) + DRAIN_LIMIT_S) / READ_WORST_S) if paced else n
+
+
 def event_stats(stats: dict | None = None) -> dict:
     """What did_changes found besides the changes it returns, as sets of lines so the same line in two logs (two
     watches, or a copy pulled from the in-car laptop) counts once; created empty when missing."""
@@ -792,14 +805,13 @@ def did_changes(lines, day: datetime.date, did: str, log: str, stats: dict | Non
             err = err or t
             continue
         if t is not None and body.startswith("connected: "):
-            m_conn = CONNECTED.match(body)
             # Polling stopped when this connection did only if it read every key (its first pass ended: a key's
             # second line, or the worst-case bound passed); otherwise the DID may not have been read in it, and the
             # earlier stop is kept. A reconnect before any reading keeps it too.
             full = conn_full[conns] = full_now()
             if stop is None or full:
                 stop, stop_per_pass = err or last_t or t, per_pass
-            per_pass = int(m_conn.group(1)) if m_conn else None
+            per_pass = pass_reads(body)
             conn_pp[conns + 1] = per_pass
             pass_end = t + datetime.timedelta(seconds=first_pass_secs(per_pass))
             conns += 1

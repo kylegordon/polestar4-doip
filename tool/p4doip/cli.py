@@ -2452,6 +2452,30 @@ class WatchLog:
         print("%s multi: %s" % (store.now(), text), file=sys.stderr, flush=True)
 
 
+SLOW_S = 1.0         # a watch told to wait longer than this for an answer notes each answer that took longer
+
+
+def single_reads(c: DoIP, pairs: list[tuple[int, int]], gap: float, timeout: float, emit: WatchLog):
+    """One pass of a watch without --multi: (key, Result) for every DID, `gap` seconds of quiet before each read.
+    With a `timeout` over SLOW_S, an answer slower than that is noted in the log only, so that late can be told from never."""
+    sent = 0.0
+
+    def note_sent(_tgt: int, _uds: bytes) -> None:
+        """The request goes out now. After an unanswered read the client first waits for its late answer: not this one's time."""
+        nonlocal sent
+        sent = time.monotonic()
+
+    c.on_send = note_sent
+    for key in pairs:
+        if gap:
+            time.sleep(gap)
+        r = c.read_did(*key, timeout=timeout)
+        took = time.monotonic() - sent
+        if timeout > SLOW_S and took > SLOW_S and r.status != "timeout":
+            emit("slow: %04X:%04X: answer after %.3fs" % (*key, took), show=False)
+        yield key, r
+
+
 MULTI_STRIKES = 2    # failed requests for several DIDs in a row, single reads answering, before a module gets no more
 MULTI_LATE_S = 10.0  # after such a request went unanswered, its answer may still come for this long (the client waits 5 s more per "pending")
 
@@ -2665,6 +2689,13 @@ def cmd_watch(args):
     size = getattr(args, "multi", None)
     if size is not None and size < 2:
         raise SystemExit("--multi needs 2 or more (DIDs in one request)")
+    gap, timeout = getattr(args, "gap", 0.0), getattr(args, "timeout", 1.0)
+    if not 0 <= gap <= 1:  # longer, and a pass writes nothing for so long that scripts/prompts.sh takes the watch for lost
+        raise SystemExit("--gap is 0 to 1 second")
+    if not 1 <= timeout <= 10:  # under 1 s, a refusal that comes late could pass for the next DID's (it names no DID)
+        raise SystemExit("--timeout is 1 to 10 seconds")
+    if size and (gap or timeout != 1.0):
+        raise SystemExit("--gap and --timeout are for single reads: not with --multi")
     sigs = decode.index(decode.load())
     log = os.path.join(store.run_dir(), "watch-%s.log" % (args.name or time.strftime("%H%M%S")))
     last: dict[tuple[int, int], str] = {}
@@ -2681,7 +2712,8 @@ def cmd_watch(args):
         try:
             if c is None:
                 c = connect(args, forever=True)
-                emit("connected: %d reads per pass -> %s" % (len(pairs), log))
+                emit("connected: %d reads per pass%s -> %s" % (
+                    len(pairs), ", gap %gs, timeout %gs" % (gap, timeout) if gap or timeout != 1.0 else "", log))
                 if started is None:
                     started = time.monotonic()
                     if not baseline_done:
@@ -2689,7 +2721,7 @@ def cmd_watch(args):
             began, answered = time.monotonic(), 0
             if multi:
                 multi.requests = 0
-            for key, r in (multi.read(c) if multi else ((key, c.read_did(*key)) for key in pairs)):
+            for key, r in (multi.read(c) if multi else single_reads(c, pairs, gap, timeout, emit)):
                 if r.status == "ok":
                     raw[key] = r.payload
                     answered += 1
@@ -5012,6 +5044,9 @@ def main(argv=None):
     s = sub.add_parser("watch", help="poll and print changes")
     s.add_argument("specs", nargs="+", help="1601 (all known DIDs) or 1601:E37B,2B1A")
     s.add_argument("--interval", type=float, default=0.0, help="pause between passes, seconds")
+    s.add_argument("--gap", type=float, default=0.0, metavar="SECS", help="pause before each read, 0 to 1 second, for a module that misses reads sent back to back")
+    s.add_argument("--timeout", type=float, default=1.0, metavar="SECS",
+                   help="wait this long for each answer (1 to 10, default 1); if over 1, answers slower than 1 s are noted in the log")
     s.add_argument("--keepalive", type=float, default=0.0, metavar="SECS",
                    help="during a long --interval, send TesterPresent this often so the gateway keeps the session (0 = never)")
     s.add_argument("--baseline", type=float, default=20.0, help="seconds of 'car left alone' used to hide background noise (0 = none)")

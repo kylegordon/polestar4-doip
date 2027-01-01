@@ -3,6 +3,12 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2027-01-01 - Slower watches for a module that misses reads
+
+- `./p4 watch --gap SECS`: a pause before every read. `--timeout SECS`: how long to wait for each answer. Neither goes with `--multi`; without them a watch sends and writes what it did before.
+- With `--timeout` over 1, a watch notes an answer slower than 1 s in its log (`slow: 1301:EE12: answer after 1.402s`). Every reader of logs leaves the line out, as it does a `multi:` note.
+- The `connected:` line of such a watch names the two settings, and `./p4 events` allows for them when it works out how long a pass can take.
+
 ## 2027-01-01 - 12 V supply readings Confirmed
 
 - `catalogue/signals.yaml`, `docs/findings.md`, `DISCOVERIES.md`: 41 entries for the 12 V supply, on 39 modules, are Confirmed from two starts and two stops of the 12 V converter. `DD02` on `1676` did not answer and stays Provisional, as an entry of its own.
