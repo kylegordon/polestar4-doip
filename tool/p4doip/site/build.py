@@ -1401,9 +1401,11 @@ That keeps four columns: module, DID, status and length. Open the file and check
 <code>my-scan.csv</code> and the <code>./p4 discover</code> output, with your market and software version.</li>
 </ol>
 <div class="warn"><h2>Never share</h2>
-<p>The <code>runs/</code> folder, packet captures, the output of <code>identify</code>, <code>whois</code> or
-<code>strings</code>, or any value you have not checked. They can hold your car's VIN, serial numbers, SIM and
-modem numbers, and its GPS position. If in doubt, leave it out and ask in the issue first.</p></div>
+<p>The <code>runs/</code> folder, packet captures, the output of <code>scan</code>, <code>read</code>, <code>identify</code>,
+<code>whois</code> or <code>strings</code>, or any value you have not checked. They can hold your car's VIN, serial numbers, SIM and
+modem numbers, and its GPS position. If in doubt, leave it out and ask in the issue first.
+<a href="%(repo)s/blob/main/docs/private-data.md">Private data</a> lists the identifiers that are kept private and what is not
+hidden yet.</p></div>
 <p>Pull requests are welcome too. Read the repository's README and CHANGELOG first; every change runs the tests
 and the privacy check.</p>
 """ % {"repo": REPO_URL, "modules": len(self.modules)}

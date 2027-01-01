@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Thanks for scanning. Follow the steps on the site's Contribute page first.
-        Share which identifiers answered and their lengths only, never their values.
+        Share which identifiers answered and their lengths only, never their values (why: https://github.com/kylegordon/polestar4-doip/blob/main/docs/private-data.md).
   - type: checkboxes
     id: privacy
     attributes:

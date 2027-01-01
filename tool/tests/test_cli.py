@@ -2697,6 +2697,27 @@ def test_export_writes_zeros_for_private_readings(p4, root):
     assert "4142" not in p4("export", "--module", "1601", "--format", "csv")
 
 
+def test_no_offline_command_prints_a_constant_that_may_identify_a_unit(p4, root):
+    """Every command that lists stored values, on values that read as text (the mask would leave them as they are)."""
+    secret, new = b"LotAbcQwx".hex(), b"LotAbcQwy".hex()
+    hidden = ["1001:C006", "1011:D03A", "1011:D907", "1011:FEA0", "1023:D995", "1301:D970", "1A01:C021"]
+    for key in hidden + ["1601:D970"]:
+        store.append_jsonl(store.scan_path(int(key[:4], 16), "2026-11-12"), {"tgt": key[:4], "did": key[5:], "status": "ok", "data": secret})
+    day = root / "runs" / "2026-11-12"
+    for name, value in (("a", secret), ("b", new), ("c", secret)):
+        (day / ("snap-%s.json" % name)).write_text(json.dumps({"values": {k: value for k in hidden}}))
+    (day / "watch-x.log").write_text("".join("2026-11-12T10:00:0%d+00:00 %s CHANGE %s -> %s  [LotAbcQwx]\n" % (i, k, secret, new) for i, k in enumerate(hidden)))
+    (day / "marks.jsonl").write_text(json.dumps({"t": "2026-11-12T10:00:03+00:00", "mark": "step"}) + "\n")
+    mods = sorted({k[:4] for k in hidden})
+    out = [p4("export"), p4("export", "--format", "csv"), p4("known", *mods, "--list"), p4("known", *mods, "--json"), p4("strings", *mods),
+           p4("diff", "a", "b"), p4("flips", "a", "b", "c"), p4("changes", "watch-x.log"), p4("correlate", "2026-11-12")]
+    assert "1011:D907" in out[5] and "1011:D907" in out[7] and "1011:D907" in out[8]  # listed, without the value
+    rest = json.loads(out[0])["rows"]
+    assert [r["data"] for r in rest if r.get("data") and set(r["data"]) != {"0"}] == [secret] and p4("strings", "1601").count("LotAbcQwx") == 1
+    for text in [json.dumps([r for r in rest if r["module"] != "1601"])] + [x for x in out[1:]]:
+        text = "\n".join(line for line in text.splitlines() if not line.startswith("1601,"))
+        assert not any(x in text for x in (secret, new, "LotAbcQw")), text[:300]
+
 def test_identity_records_are_stored_with_a_stand_in_and_exported_with_zeros(p4, root, sim):
     serial, part = "deadbeef", "66080000" + "00412020"  # made up; split so no long digit run is tracked
     rec = "f1a0" + part + "f18c" + serial + "f1ae01" + part

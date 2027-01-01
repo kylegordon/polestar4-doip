@@ -1,5 +1,6 @@
 """privacy.py: one masking and text-extraction implementation for CLI, web and tests."""
 import os
+import re
 
 import pytest
 
@@ -474,3 +475,54 @@ def test_copies_of_serials_under_other_dids_are_private_on_their_module_only():
 def test_leftover_buffers_are_private():
     for key in ("1201:FEFF", "1023:FD86", "1A01:440B", "1A01:4123"):
         assert privacy.private_key(key)
+
+
+UNIT_VALUES = ("1001:C006", "1011:C02B", "1011:D03A", "1011:D907", "1011:D9BA", "1011:D9C1", "1011:FEA0", "1023:D913", "1023:D957", "1023:D973",
+               "1023:D995", "1023:D999", "1301:D01C", "1301:D970", "1A01:C01F", "1A01:C021", "1A01:C024", "1A01:C02B",
+               "1023:52AC", "1023:7204", "1BB3:437C", "1BB4:437C")
+
+
+def test_constant_values_that_may_identify_a_unit_are_private():
+    for key in UNIT_VALUES:
+        assert privacy.private_key(key), key
+        assert privacy.screen_value(key, "a1b2") == "[private]"
+    for other in ("1A15:D907", "1601:D970", "1601:D973", "1201:D957", "1656:D995", "1A01:D999"):  # the same codes, other readings
+        assert not privacy.private_key(other), other
+
+
+def test_d03a_is_private_on_every_module_that_answers_it():
+    """Two-sided, from the published map: a module that starts to answer D03A has to be added."""
+    import csv
+    with open(os.path.join(os.path.dirname(__file__), "..", "..", "docs", "did-map.csv")) as f:
+        answering = {r["module"] for r in csv.DictReader(f) if r["did"] == "D03A" and r["status"] == "ok"}
+    assert len(answering) > 40 and {k[:4] for k in privacy.PRIVATE_KEYS if k.endswith(":D03A")} == answering
+
+
+def test_codes_unrelated_elsewhere_are_hidden_by_module():
+    from p4doip import cli
+    private_on = {"D907": "1011", "D957": "1023", "D970": "1301", "D973": "1023", "D995": "1023", "D999": "1023"}
+    assert privacy.UNRELATED_ELSEWHERE == {int(d, 16) for d in private_on}
+    for did, module in private_on.items():
+        assert not cli.private_did(did, {"1601"}) and cli.private_did(did, {"1601", module})
+
+
+def private_rows() -> list[str]:
+    """The table of docs/private-data.md as catalogue/dids.yaml and privacy.py have it, one row per entry."""
+    from p4doip import decode
+    why = {"identity": "identifies the car", "possible": "may identify the car", "position": "shows where the car is", "contact": "a phone number"}
+    rows = []
+    for e in decode.load_did_entries(os.path.join(os.path.dirname(__file__), "..", "..", "catalogue", "dids.yaml")):
+        if not e.get("private"):
+            continue
+        did, mods = int(e["did"], 16), e.get("module", "").split(",") if e.get("module") else []
+        where = ", ".join("`%s`" % m for m in mods) if 0 < len(mods) <= 10 else "%d modules" % len(mods) if mods else "every module that answers it"
+        saved = ("zeros" if did in privacy.MASKED_DIDS else "stand-in, identifier bytes only" if did in privacy.EMBEDDED_ID_DIDS
+                 else "stand-in, whole value" if did in privacy.BUFFER_DIDS else "**as read**")
+        rows.append("| `%s` | %s | %s | %s | %s |" % (e["did"], where, e["name"], why[e["private"]], saved))
+    return rows
+
+
+def test_the_private_data_page_lists_every_private_did():
+    with open(os.path.join(os.path.dirname(__file__), "..", "..", "docs", "private-data.md")) as f:
+        listed = [line for line in f.read().splitlines() if re.match(r"\| `[0-9A-F]{4}` \|", line)]
+    assert listed == private_rows()  # a new private DID needs its row: copy it from this message

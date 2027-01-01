@@ -1333,6 +1333,15 @@ def test_xscan_snapshot_leaves_out_position_dids(p4, root, sim, monkeypatch):
     assert sorted([r for r in ext_records(root) if "snapshot_before" in r][0]["snapshot_before"]) == ["D900", "D905", "DD0A"]
 
 
+def test_xscan_never_prints_a_private_value(p4, root, sim):
+    for did, value in ((0xD03A, "a1b2c3d4e5f6"), (0xD03B, "0102")):
+        sim.set(0x1212, did, value)
+    p4("scan", "1212", "--ranges", "D900-D905,DD0A")
+    out = p4("xscan", "1212", "--ranges", "D039-D03C", "--timeout", "0.05")
+    assert "1212 D03A OK [private, 6 bytes]" in out and "1212 D03B OK 0102" in out
+    assert "a1b2c3d4e5f6" not in out + p4.err
+
+
 def test_xscan_after_snapshot_gives_way_to_a_stop(p4, root, sim, monkeypatch):
     """Stopped (the container has 30 s to end): the after-snapshot reads only a few DIDs and compares only those."""
     from p4doip import cli

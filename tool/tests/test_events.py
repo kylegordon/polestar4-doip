@@ -190,6 +190,22 @@ def test_one_private_module_hides_the_whole_event(root, capsys):
     assert "[hidden] -> [hidden]  2 modules: 1316 1601" in out and "41424344" not in out
 
 
+def test_a_code_that_is_another_reading_elsewhere_is_hidden_on_its_private_module_only(root, capsys):
+    log(root, "2026-12-16", "watch-a.log", [
+        "2026-12-16T10:00:00+00:00 1A15:D907 CHANGE 00000000 -> 08770000",  # the tailgate's movement
+        "2026-12-16T11:00:00+00:00 1011:D907 CHANGE 4142434445 -> 4142434446",
+        "2026-12-16T12:00:00+00:00 1011:D907 CHANGE 5152535455 -> 5152535456",
+        "2026-12-16T12:00:01+00:00 1A15:D907 CHANGE 5152535455 -> 5152535456",  # one event with the private module
+        "2026-12-16T13:00:00+00:00 1A15:D907 CHANGE 6162636465 -> 6162636466",  # and with the other module first
+        "2026-12-16T13:00:01+00:00 1011:D907 CHANGE 6162636465 -> 6162636466",
+    ])
+    for argv in (["D907"], ["D907", "--json"]):
+        res = run(capsys, *argv)
+        assert "08770000" in res.out and not any(x in res.out + res.err for x in ("41424344", "51525354", "61626364"))
+    out = run(capsys, "D907").out
+    assert "00000000 -> 08770000  1 module: 1A15" in out
+    assert "[hidden] -> [hidden]  1 module: 1011" in out and "[hidden] -> [hidden]  2 modules: 1011 1A15" in out
+
 def test_a_did_private_on_one_module_is_hidden_on_every_module(root, capsys):
     log(root, "2026-12-16", "watch-a.log", [
         "2026-12-16T10:00:00+00:00 1601:EFE8 CHANGE 4142434445 -> 4142434446",

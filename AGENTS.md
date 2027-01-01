@@ -17,7 +17,8 @@ These win over anything below them.
 - Never use or suggest `--allow-caution` or `--paced`: both allow risky reads.
 - Never run or suggest `./p4 xscan`, and never add a module to `catalogue/sessions.yaml`: it changes a module's diagnostic session, which is not a read.
 - Never run or suggest `./p4 scaling` or `./p4 powermode`: each kind of request has been sent to one car once (2026-12-28, Shared rules).
-- Never open, paste or share `runs/`, or any value read from a car. They can hold the VIN or location.
+- Never open, paste or share `runs/`, or any value read from a car. They can hold the VIN or location (`docs/private-data.md` lists
+  the private DIDs).
 - Never put serials or VIN-like values into a web search.
 - Work on a branch in a fork. Run `./p4 test` and `scripts/prepublish-check.sh`, then ask the person before opening a
   pull request.
@@ -133,7 +134,8 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   stand-in that keeps "same or different", and replaces the whole value of the leftover reply buffers (`privacy.BUFFER_DIDS`) the
   same way (README, What's here). The key is `local/privacy-key`: never print, copy into a
   tracked file, export or publish it. Each install
-  makes its own. `./p4 export` writes zeros for those bytes.
+  makes its own. `./p4 export` writes zeros for those bytes. A DID made private goes into `PRIVATE_KEYS`, `catalogue/dids.yaml` and the
+  table in `docs/private-data.md` in the same commit (a test compares the three).
 - Two sites. `web/` is the PRIVATE status site (raw `runs/`/`local/` data, GPS, VIN-bearing records): trusted
   local network only, never published or port-forwarded. The PUBLIC GitHub Pages site (builder under
   `tool/p4doip/site/`, design in `docs/site-design.md`) is anonymised:

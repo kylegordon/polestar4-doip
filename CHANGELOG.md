@@ -12,6 +12,13 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 
 - `docs/findings.md`, `DISCOVERIES.md`: the update logs of `1011` dated, a network log, values shared with two other modules, and better leads for `D07E` and `D0B5`.
 
+## 2027-01-01 - Constant values that may identify a unit are private
+
+- `tool/p4doip/privacy.py`, `catalogue/dids.yaml`: `./p4 export`, `known`, `strings`, `read` and the analysis commands no longer give the values of `D03A` (41 modules), `1001:C006`, five readings on `1011`, seven on `1023`, two on `1301`, four on `1A01` and `437C` on `1BB3` and `1BB4`: random-looking, serial-like, a long number or a table that may list keys, and never changed (`1023:7204` but for its first byte, a copy of the 12 V reading in `7001`). The module pages say they are withheld. An export made before today with values of these modules holds them.
+- New `docs/private-data.md`: every private DID, why it is private and how it is saved, what is not hidden yet, and what to check before sharing. A test keeps it in step with the code; the README, the contributor rules, the scan results form and the public site's Contribute page link to it.
+- `./p4 xscan` printed private values on screen as it read them; it now gives their length, as `scan` does.
+- `./p4 events`: `D907`, `D957`, `D970`, `D973`, `D995` and `D999` are hidden only on the module they are private on, because other modules use the same codes for other readings.
+
 ## 2027-01-01 - Mobileye unit: every reading worked through
 
 - `catalogue/signals.yaml`, `DISCOVERIES.md`, `docs/findings.md`: `1301`: the unit's current (`D018` bytes 8-11, until now listed as a voltage) and its low-power state (`D365`, `D9FE`) Provisional; cameras, chip generation and road map (not found) written up; corrections to `D910`, `D91E`, `D928` and two fault codes.

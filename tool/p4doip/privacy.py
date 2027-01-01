@@ -25,13 +25,27 @@ MASKED_DIDS = {0xF190, 0xF18C, 0xF192, 0xF198}
 # Since 2026-12-30 also: the SIM, modem and phone numbers of 1011; texts with a serial or shaped like one (E331, D0B4, 1301:D945, 1656:CF46,
 # 1201:FD80 to FD82); four leftover reply buffers (BUFFER_DIDS); part of the VIN (1C01:FA11).
 # Also: copies of a serial under another DID (1001:F1F1 as hex text, 1011:D912) and the D945 and D0B4 texts in 1301:EE05.
+# Since 2027-01-01 also: values that never change and look like a key, a hash, a serial or a number (1001, 1011, 1023, 1301, 1A01),
+# and D03A on every module that answers it: 32 bytes, different on every unit and the same before and after a software update.
+# 1023:D973 is a copy of 1011:C02B, 1A01:C021 of 1011:D9C1, 1A01:C01F of 1023:D913;
+# 1023:D995 and D999 hold the same value. 1023:52AC is a table of 16 slots of 9 bytes, six filled, on the key system module: it may
+# list keys; 1023:7204 holds its first 30 bytes after a copy of the 12 V reading in 7001. 1BB3/1BB4:437C differs between the lamps.
 # catalogue/dids.yaml says what each one is; a test keeps the two in step.
+_D03A_MODULES = ("1001 1011 1012 1015 1023 1201 1212 1213 1301 1314 1316 1317 1344 1601 1614 "
+                 "1631 1633 1635 1637 1650 1656 1670 1672 1675 1676 1691 1701 1A01 1A11 1A12 "
+                 "1A13 1A15 1A21 1A22 1A27 1A28 1A29 1A30 1BB3 1BB4 1C01").split()
 PRIVATE_KEYS = {"1011:FD50", "1A01:281F", "1601:EFE8", "1691:EFE8", "1601:F802", "1691:F802", "1A01:F114",
                 "1011:41AE", "1011:CF05", "1011:D080", "1011:D913", "1011:D917", "1011:D930",
                 "1601:E331", "1631:E331", "1637:E331", "1650:E331", "1691:E331", "1015:D0B4", "1301:D0B4", "1344:D0B4",
                 "1301:D945", "1656:CF46", "1C01:FA11",
                 "1023:FD86", "1201:FD80", "1201:FD81", "1201:FD82", "1201:FEFF", "1A01:4123", "1A01:440B",
-                "1001:F1F1", "1011:D912", "1301:EE05"}
+                "1001:F1F1", "1011:D912", "1301:EE05",
+                "1011:C02B", "1011:D907", "1011:D9BA", "1011:D9C1", "1011:FEA0", "1301:D01C", "1301:D970", "1001:C006",
+                "1BB3:437C", "1BB4:437C", "1023:52AC", "1023:7204", "1023:D913", "1023:D957", "1023:D973", "1023:D995", "1023:D999",
+                "1A01:C01F", "1A01:C021", "1A01:C024", "1A01:C02B", *(m + ":D03A" for m in _D03A_MODULES)}
+# Codes of PRIVATE_KEYS that are an unrelated reading on other modules (1A15:D907 is the tailgate's movement):
+# `p4 events` hides these only on the module they are private on, every other private code on all modules.
+UNRELATED_ELSEWHERE = {0xD907, 0xD957, 0xD970, 0xD973, 0xD995, 0xD999}
 
 
 def private_key(key: str) -> bool:

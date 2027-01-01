@@ -65,7 +65,7 @@
 - {did: "D134", name: a flag that has never changed (meaning not known), family: common, basis: known, note: "1 byte; the same value in every read of all 41 modules that answer, docs/findings.md, Common to every module; checked 2026-12-30"}
 - {did: "E103", name: traceability string, family: identity, note: 31 bytes; production date and P417 model code}
 - {did: "D0B5", name: unknown identification-adjacent, family: identity, known: false, note: 3 bytes on 29 modules}
-- {did: "D03A", name: unknown 32-byte value, family: common, known: false, note: hash-like; static-vs-live not yet settled}
+- {did: "D03A", name: unknown 32-byte value, family: common, known: false, note: "random-looking and constant; private on every module that answers it, see below"}
 - {did: "ED20", name: "identity record: part numbers and a serial", private: identity, note: "privacy.EMBEDDED_ID_DIDS: tagged fields with part numbers, a copy of F18C and on six modules of F13F"}
 - {did: "EDA0", name: "identity record: part numbers and a serial", private: identity, note: "privacy.EMBEDDED_ID_DIDS: tagged fields with part numbers, a copy of F18C and on six modules of F13F"}
 - {did: "F13F", name: "identity record: a count and 12-byte unit entries, treated as serials", private: possible, note: "privacy.EMBEDDED_ID_DIDS: what the entries identify is not known"}
@@ -120,6 +120,26 @@
 - {did: "FD80", module: "1201", name: "text shaped like a serial number (extended session only)", private: possible, note: privacy.PRIVATE_KEYS}
 - {did: "FD81", module: "1201", name: "text shaped like a serial number (extended session only)", private: possible, note: privacy.PRIVATE_KEYS}
 - {did: "FD82", module: "1201", name: "text shaped like a serial number (extended session only)", private: possible, note: privacy.PRIVATE_KEYS}
+- {did: "D03A", module: "1001,1011,1012,1015,1023,1201,1212,1213,1301,1314,1316,1317,1344,1601,1614,1631,1633,1635,1637,1650,1656,1670,1672,1675,1676,1691,1701,1A01,1A11,1A12,1A13,1A15,1A21,1A22,1A27,1A28,1A29,1A30,1BB3,1BB4,1C01", name: "32 random-looking bytes that never change (meaning not known)", private: possible, note: "privacy.PRIVATE_KEYS; different on every unit (1601 and 1691 are one unit) and the same before and after a software update on 22 modules; all zero on 1301; checked 2027-01-01"}
+- {did: "C006", module: "1001", name: "32 random-looking bytes that never change (meaning not known)", private: possible, note: "privacy.PRIVATE_KEYS; one value in every read, checked 2027-01-01"}
+- {did: "C02B", module: "1011,1A01", name: "32 random-looking bytes that never change (meaning not known)", private: possible, note: "privacy.PRIVATE_KEYS; one value in every read, checked 2027-01-01; 1023:D973 is a copy of the one on 1011"}
+- {did: "D9C1", module: "1011", name: "32 random-looking bytes that never change (meaning not known)", private: possible, note: "privacy.PRIVATE_KEYS; one value in every read, checked 2027-01-01; 1A01:C021 is a copy"}
+- {did: "D9BA", module: "1011", name: "10 random-looking bytes that never change (meaning not known)", private: possible, note: "privacy.PRIVATE_KEYS; one value in every read, checked 2027-01-01"}
+- {did: "D907", module: "1011", name: "a 9-digit number as text (meaning not known)", private: possible, note: "privacy.PRIVATE_KEYS; one value in every read, checked 2027-01-01"}
+- {did: "FEA0", module: "1011", name: "text shaped like a lot or serial number (meaning not known)", private: possible, note: "privacy.PRIVATE_KEYS; one value in every read, checked 2027-01-01"}
+- {did: "D913", module: "1023", name: "32 random-looking bytes that never change (meaning not known)", private: possible, note: "privacy.PRIVATE_KEYS; one value in every read, checked 2027-01-01"}
+- {did: "D957", module: "1023", name: "32 random-looking bytes that never change (meaning not known)", private: possible, note: "privacy.PRIVATE_KEYS; one value in every read, checked 2027-01-01"}
+- {did: "D973", module: "1023", name: "32 random-looking bytes that never change (meaning not known)", private: possible, note: "privacy.PRIVATE_KEYS; one value in every read, checked 2027-01-01; a copy of 1011:C02B"}
+- {did: "D995", module: "1023", name: "32 random-looking bytes that never change (meaning not known)", private: possible, note: "privacy.PRIVATE_KEYS; one value in every read, checked 2027-01-01; the same value as D999"}
+- {did: "D999", module: "1023", name: "32 random-looking bytes that never change (meaning not known)", private: possible, note: "privacy.PRIVATE_KEYS; one value in every read, checked 2027-01-01; the same value as D995"}
+- {did: "C01F", module: "1A01", name: "32 random-looking bytes that never change (meaning not known)", private: possible, note: "privacy.PRIVATE_KEYS; one value in every read, checked 2027-01-01; a copy of 1023:D913"}
+- {did: "C021", module: "1A01", name: "32 random-looking bytes that never change (meaning not known)", private: possible, note: "privacy.PRIVATE_KEYS; one value in every read, checked 2027-01-01; a copy of 1011:D9C1"}
+- {did: "C024", module: "1A01", name: "32 random-looking bytes that never change (meaning not known)", private: possible, note: "privacy.PRIVATE_KEYS; one value in every read, checked 2027-01-01"}
+- {did: "D01C", module: "1301", name: "32 random-looking bytes that never change (meaning not known)", private: possible, note: "privacy.PRIVATE_KEYS; one value in every read, checked 2027-01-01"}
+- {did: "D970", module: "1301", name: "four records with 16 random-looking bytes each (meaning not known)", private: possible, note: "privacy.PRIVATE_KEYS; one value in every read, checked 2027-01-01"}
+- {did: "52AC", module: "1023", name: "a table of 16 slots, six filled, that may list keys (meaning not known)", private: possible, note: "privacy.PRIVATE_KEYS; one value in every read, 9 bytes a slot, checked 2027-01-01"}
+- {did: "7204", module: "1023", name: "the 12 V supply reading, then the start of the table in 52AC (meaning not known)", private: possible, note: "privacy.PRIVATE_KEYS; byte 0 is a copy of 7001, bytes 1-30 never change, checked 2027-01-01"}
+- {did: "437C", module: "1BB3,1BB4", name: "24 random-looking bytes that never change (meaning not known)", private: possible, note: "privacy.PRIVATE_KEYS; one value in every read, different on the two lamps, checked 2027-01-01"}
 - {did: "D901", module: "1675", name: "a part number as text (10 digits)", basis: known, note: "checked 2026-12-30: the same in every read; numbers in catalogue/hardware.yaml"}
 - {did: "D958", module: "1023", name: "a record holding part numbers", basis: known, note: "checked 2026-12-30: the same in every read; numbers in catalogue/hardware.yaml"}
 - {did: "ED30", module: "1691,1A12", name: "a record holding part numbers", basis: known, note: "checked 2026-12-30: the same in every read; numbers in catalogue/hardware.yaml"}

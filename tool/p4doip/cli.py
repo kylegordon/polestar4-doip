@@ -25,7 +25,7 @@ from . import __version__, analysis, census, decode, doipudp, faults, hazards, i
 from .client import (NACK_UNKNOWN_TARGET, ActivationRefused, BlockedRead, CautionedRead, ConnectionLost, DoIP, FunctionalTarget,
                      Lanes, Result, blocked_reason, caution_reason, is_functional, is_transient, nrc_name, split_reply)
 from .privacy import MASKED_DIDS  # noqa: F401 - re-exported (see below)
-from .privacy import FAILURE_TEXT, KEY_FILE, PRIVATE_KEYS, decodes_to_identifier, export_value, hides_text, identifier_key, mask, private_key, readable_runs, readable_text, screen_change, screen_value, stand_in_key, stored_value
+from .privacy import FAILURE_TEXT, KEY_FILE, PRIVATE_KEYS, UNRELATED_ELSEWHERE, decodes_to_identifier, export_value, hides_text, identifier_key, mask, private_key, readable_runs, readable_text, screen_change, screen_value, stand_in_key, stored_value
 
 IDENTITY_DIDS = [0xF180, 0xF181, 0xF182, 0xF183, 0xF184, 0xF186, 0xF187, 0xF188, 0xF189, 0xF18A, 0xF18B,
                  0xF18C, 0xF18E, 0xF18F, 0xF191, 0xF192, 0xF193, 0xF194, 0xF195, 0xF196, 0xF197, 0xF198,
@@ -1240,7 +1240,7 @@ def cmd_xscan(args):
                     store.append_jsonl(path, q)
                     if q["status"] == "ok":
                         ok += 1
-                        print("%04X %s OK %s" % (target, q["did"], q["data"]), flush=True)
+                        print("%04X %s OK %s" % (target, q["did"], on_screen(target, int(q["did"], 16), q["data"])), flush=True)
                 i += len(block)
                 need_park()
                 if (i // XSCAN_BLOCK) % 10 == 0 and i < len(todo):
@@ -3953,10 +3953,14 @@ def all_marks(days: list[str]) -> tuple[list[tuple[datetime.datetime, str]], int
 MARKS_SHOWN = 10  # marks printed per event (the nearest to its time); --json keeps them all
 
 
-def private_did(did: str) -> bool:
-    """True when a DID's values are hidden on some module (private keys, masked DIDs) or carry a serial inside a
-    longer value: `events` then hides it on every module, so no module shows what another hides."""
+def private_did(did: str, modules: set[str]) -> bool:
+    """True when `events` hides the values of a change these modules share: the DID is private on some module or
+    masked, or carries a serial inside a longer value. It is then hidden on every module, so no module shows what
+    another hides. A code that is an unrelated reading elsewhere (UNRELATED_ELSEWHERE) is hidden only when one of
+    `modules` keeps it private."""
     n = int(did, 16)
+    if n in UNRELATED_ELSEWHERE:
+        return any(private_key("%s:%s" % (m, did)) for m in modules)
     return n in MASKED_DIDS or n in identity.EMBEDDED_ID_DIDS or any(k.split(":")[1] == did for k in PRIVATE_KEYS)
 
 
@@ -4003,11 +4007,10 @@ def cmd_events(args):
                 raise SystemExit("runs/%s: cannot be read (%s); nothing was listed" % (mask(name), e.strerror or e))
     span_stats: dict = {}
     found += analysis.between_logs(stats["spans"], keep_days, span_stats)
-    hide = private_did(did)
     masked_values: set[str] = set()
 
-    def shown(v: str) -> str:
-        if hide:
+    def shown(v: str, on: set[str]) -> str:
+        if private_did(did, on):
             return "[hidden]"
         # A fragment of a masked value could still be read, or two values look alike; and a value whose decoded
         # text (ASCII, UTF-16 or hex-wrapped) holds an identifier is hidden whole, whatever its DID.
@@ -4039,9 +4042,10 @@ def cmd_events(args):
         first = group[0]
         froms = [c.since for c in group if c.since is not None]
         since = min(froms) if froms else None
+        on = {c.module for c in group}
         events.append({
-            "t": first.t.isoformat() + "Z", "old": shown(first.old), "new": shown(first.new),
-            "modules": sorted({c.module for c in group}),
+            "t": first.t.isoformat() + "Z", "old": shown(first.old, on), "new": shown(first.new, on),
+            "modules": sorted(on),
             "logs": sorted({mask(log) for c in group for log in logs_of[(c.module, c.t, c.old, c.new, c.n)]}),
             "uncertain": len(froms),
             "uncertain_from": since.isoformat() + "Z" if since else None,

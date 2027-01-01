@@ -324,7 +324,11 @@ WITHHELD_TEXT = {
     ("1015", "D0B4"): "it may identify the car", ("1344", "D0B4"): "it may identify the car",
     ("1656", "CF46"): "it may identify the car", ("1023", "FD86"): "it may identify the car",
     ("1201", "FEFF"): "it may identify the car", ("1601", "F190"): "it identifies the car", ("1601", "F13F"): "it may identify the car",
-    ("1011", "FD50"): "it shows where the car is"}
+    ("1011", "FD50"): "it shows where the car is",
+    **{(key[:4], key[5:]): "it may identify the car" for key in (
+        "1001:C006", "1011:C02B", "1011:D03A", "1011:D907", "1011:D9BA", "1011:D9C1", "1011:FEA0", "1023:D913", "1023:D957", "1023:D973",
+        "1023:D995", "1023:D999", "1301:D01C", "1301:D970", "1601:D03A", "1A01:C01F", "1A01:C021", "1A01:C024", "1A01:C02B",
+        "1023:52AC", "1023:7204", "1BB3:437C", "1BB4:437C")}}
 
 
 def test_private_dids_say_why_the_value_is_withheld(site):
