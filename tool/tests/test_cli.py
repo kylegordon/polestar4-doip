@@ -4,6 +4,7 @@ import os
 import shutil
 import re
 import signal
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -604,6 +605,104 @@ def test_watch_without_multi_writes_the_pass_line_as_before(p4, sim, root):
     p4("watch", "1601:E37B,2B15", "--passes", "2", "--name", "s", "--baseline", "0")
     assert pass_lines(root, "s") == ["2 answered, 0 failed", "2 answered, 0 failed"]
     assert reads_sent(sim) == [("1601", ["E37B"]), ("1601", ["2B15"])] * 2
+
+
+# -- watch --gap and --timeout: for a module that misses reads sent back to back --------------------------------
+def test_watch_gap_pauses_before_every_read(p4, sim, root):
+    sim.script[(0x1601, 0xE37B)] = ["03", "05"]
+    t = time.monotonic()
+    out = p4("watch", "1601:E37B,2B15", "--passes", "2", "--name", "g1", "--baseline", "0", "--gap", "0.1")
+    assert time.monotonic() - t >= 0.4                     # two passes of two reads
+    assert "1601:E37B CHANGE 03 -> 05" in out
+    assert reads_sent(sim) == [("1601", ["E37B"]), ("1601", ["2B15"])] * 2
+    assert pass_lines(root, "g1") == ["2 answered, 0 failed"] * 2
+    assert float(re.match(r"pass 1: ([\d.]+)s", [ln for ln in log_lines(root, "g1") if ln.startswith("pass 1")][0])[1]) >= 0.2
+
+
+def test_watch_timeout_tells_a_late_answer_from_none(p4, sim, root, capsys):
+    sim.delay[(0x1601, 0xE37B)] = 1.2
+    sim.ignore.add((0x1601, 0x2B15))
+    out = p4("watch", "1601:E37B,2B15,2B1A", "--passes", "1", "--name", "late", "--baseline", "0", "--timeout", "3", "--show-first")
+    lines = log_lines(root, "late")
+    slow = [ln for ln in lines if ln.startswith("slow: ")]
+    assert len(slow) == 1 and re.match(r"slow: 1601:E37B: answer after [12]\.\d{3}s$", slow[0])
+    assert lines.index(slow[0]) < [i for i, ln in enumerate(lines) if ln.startswith("1601:E37B 03")][0]
+    assert "1601:2B15 no response" in lines and pass_lines(root, "late") == ["2 answered, 1 failed"]
+    assert "slow:" not in out
+
+
+def test_watch_slow_note_leaves_out_the_wait_after_an_unanswered_read(p4, sim, root):
+    sim.ignore.add((0x1601, 0xE37B))
+    sim.delay[(0x1601, 0x2B15)] = 0.7                      # with the quarter second of listening before it: close to 1 s
+    sim.delay[(0x1601, 0x2B1A)] = 1.2
+    p4("watch", "1601:E37B,2B15,E37B,2B1A", "--passes", "1", "--name", "dr", "--baseline", "0", "--timeout", "1.9")
+    slow = [ln for ln in log_lines(root, "dr") if ln.startswith("slow: ")]
+    assert [ln.split(": ")[1] for ln in slow] == ["1601:2B1A"]
+    assert 1.2 <= float(slow[0].split("after ")[1].rstrip("s")) < 1.45
+
+
+def test_a_paced_watch_names_its_settings_and_events_allows_for_them(p4, sim, root):
+    p4("watch", "1601:E37B,2B15", "--passes", "1", "--name", "n1", "--baseline", "0", "--gap", "0.05", "--timeout", "3")
+    p4("watch", "1601:E37B,2B15", "--passes", "1", "--name", "n2", "--baseline", "0")
+    paced, plain = log_lines(root, "n1")[0], log_lines(root, "n2")[0]
+    assert paced.startswith("connected: 2 reads per pass, gap 0.05s, timeout 3s -> ") and plain.startswith("connected: 2 reads per pass -> ")
+    assert analysis.pass_reads(plain) == 2 and analysis.pass_reads("ERROR x") is None
+    assert analysis.first_pass_secs(analysis.pass_reads(paced)) >= 2 * (0.05 + 3 + 2) + 2
+
+    assert analysis.pass_reads("connected: 2 reads per pass, gap %gs, timeout %gs -> x" % (0.00005, 6)) == 6
+
+    def change(header):
+        day = "2027-01-01T10:%s.000+00:00 "
+        log = [day % "00:00" + "connected: 1 reads per pass -> x", day % "00:01" + "1601:E37B 03", day % "01:00" + "ERROR connection lost: x; reconnecting",
+               day % "05:00" + header, day % "05:07" + "1601:E37B CHANGE 03 -> 05"]
+        return analysis.did_changes(log, datetime.date(2027, 1, 1), "E37B", "x")[0]
+    assert change("connected: 1 reads per pass, gap 0s, timeout 6s -> x").why == "break"
+    assert change("connected: 1 reads per pass -> x").why == ""
+
+
+def test_watch_gap_is_not_counted_as_a_slow_answer(p4, sim, root):
+    p4("watch", "1601:E37B", "--passes", "1", "--name", "both", "--baseline", "0", "--gap", "1", "--timeout", "2")
+    assert pass_lines(root, "both") == ["1 answered, 0 failed"]
+    assert not [ln for ln in log_lines(root, "both") if ln.startswith("slow: ")]
+
+
+def test_watch_waits_one_second_unless_told_otherwise(p4, sim, root):
+    sim.delay[(0x1601, 0xE37B)] = 1.3
+    p4("watch", "1601:E37B", "--passes", "1", "--name", "std", "--baseline", "0")
+    assert "1601:E37B no response" in log_lines(root, "std")
+    assert not [ln for ln in log_lines(root, "std") if ln.startswith("slow: ")]
+
+
+def test_watch_without_a_longer_wait_notes_no_slow_answer(p4, sim, root):
+    """A DID that says "pending" first may take seconds within the standard wait: existing logs must not grow a line for it."""
+    sim.pending.add((0x1601, 0xE37B))
+    sim.delay[(0x1601, 0xE37B)] = 1.2
+    p4("watch", "1601:E37B", "--passes", "1", "--name", "pend", "--baseline", "0")
+    assert pass_lines(root, "pend") == ["1 answered, 0 failed"]
+    assert not [ln for ln in log_lines(root, "pend") if ln.startswith("slow: ")]
+
+
+def test_a_slow_note_is_no_reading_and_no_break():
+    log = ["2027-01-01T10:00:00.000+00:00 connected: 1 reads per pass -> x", "2027-01-01T10:00:01.300+00:00 slow: 1301:EE12: answer after 1.300s",
+           "2027-01-01T10:00:01.301+00:00 1301:EE12 01", "2027-01-01T10:00:01.302+00:00 pass 1: 1.302s, 1 answered, 0 failed"]
+    assert [analysis.is_note(ln) for ln in log] == [False, True, False, False]
+    day = datetime.date(2027, 1, 1)
+    log += ["2027-01-01T10:00:02.700+00:00 slow: 1301:EE12: answer after 1.390s", "2027-01-01T10:00:02.701+00:00 1301:EE12 CHANGE 01 -> 02"]
+    with_note, without = {}, {}
+    plain = [ln for ln in log if " slow: " not in ln]
+    assert analysis.readings(log, day, with_note) == analysis.readings(plain, day, without)
+    assert not with_note["unparsed"] and with_note["breaks"] == without["breaks"]
+    counts = {}
+    assert analysis.did_changes(log, day, "EE12", "x", counts) == analysis.did_changes(plain, day, "EE12", "x")
+    assert not counts.get("unparsed")
+
+
+@pytest.mark.parametrize("flags", [["--gap", "-1"], ["--gap", "1.1"], ["--gap", "nan"], ["--timeout", "0.9"], ["--timeout", "11"], ["--timeout", "nan"],
+                                   ["--gap", "0.1", "--multi", "4"], ["--timeout", "2", "--multi", "4"]])
+def test_watch_gap_and_timeout_refuse_what_they_cannot_do(p4, sim, flags):
+    with pytest.raises(SystemExit, match="--gap|--timeout"):
+        p4("watch", "1601:E37B", "--passes", "1", *flags)
+    assert reads_sent(sim) == []
 
 
 def scripted(sim):

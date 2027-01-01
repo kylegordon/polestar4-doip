@@ -460,6 +460,13 @@ def test_a_resumed_watch_keeps_the_length_of_its_first_pass(root):
     assert gaps_of(root) == [69, 69]     # the rest of the first pass came after the break
 
 
+def test_a_slowed_watch_resumed_without_a_pass_line_is_as_old_as_it_ran(root):
+    """A watch with --gap reads far slower than READS_PER_S, and the stretch after a break may end before its first pass does."""
+    paced = "connected: 20 reads per pass, gap 1s, timeout 3s -> x"
+    log(root, (0, paced), START, *passes(21), (50, "ERROR connection lost: x"), (60, paced), (61, "1601:DD01 CHANGE 000064 -> 000065"), (90, END))
+    assert gaps_of(root) == [29, 30]
+
+
 def test_a_snapshot_saves_when_it_began(p4, root, monkeypatch):
     from p4doip import store
     p4("scan", "1601", "--ranges", "E37B")

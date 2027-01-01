@@ -44,6 +44,12 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 
 - `./p4 refsweep`: numbers of 2 to 4 bytes are tried low byte first too, and listed so where that goes better. The times a reading gave no value are counted. Bytes that are only missing in some replies give one line for the DID. Seven packed digits with a filler count as a possible identifier. A long reply of random bytes takes about a quarter of the time it did.
 
+## 2027-01-01 - Slower watches for a module that misses reads
+
+- `./p4 watch --gap SECS`: a pause before every read. `--timeout SECS`: how long to wait for each answer. Neither goes with `--multi`; without them a watch sends and writes what it did before.
+- With `--timeout` over 1, a watch notes an answer slower than 1 s in its log (`slow: 1301:EE12: answer after 1.402s`). Every reader of logs leaves the line out, as it does a `multi:` note.
+- The `connected:` line of such a watch names the two settings, and `./p4 events` allows for them when it works out how long a pass can take. `./p4 ledger` and `./p4 crosscheck` take the length of such a watch's passes from its pass lines.
+
 ## 2027-01-01 - 12 V supply readings Confirmed
 
 - `catalogue/signals.yaml`, `docs/findings.md`, `DISCOVERIES.md`: 41 entries for the 12 V supply, on 39 modules, are Confirmed from two starts and two stops of the 12 V converter. `DD02` on `1676` did not answer and stays Provisional, as an entry of its own.

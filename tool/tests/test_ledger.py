@@ -697,3 +697,68 @@ def test_millisecond_stamps_and_pass_lines_read_the_same(root):
     new = ledger.gather(str(root), [DAY], set())
     assert ledger._span(str(path))[1] - ledger._span(str(path))[0] == pytest.approx(300, abs=1)
     assert new.steps == old.steps and new.votes == old.votes and not new.unparsed
+
+
+def paced(root, header, passes, points, end=200):
+    """A watch whose pass takes `passes` seconds, with its pass lines, and one DID."""
+    lines = [(0, header), (1, "1612:DD00 00"), (end, "1612:DD00 CHANGE 00 -> 01")]   # the clock shows it was polling to the end
+    last = None
+    for t, v in points:
+        lines.append((t, "%s %s" % (VENT, v if last is None else "CHANGE %s -> %s" % (last, v))))
+        last = v
+    lines += [(t, "pass %d: %d.000s, 20 answered, 0 failed" % (n + 1, passes)) for n, t in enumerate(range(passes, end + 1, passes))]
+    put(root, "watch-a.log", ["%s %s" % (at(t), x) for t, x in sorted(lines, key=lambda x: x[0])])
+
+
+STEPS = [(40, "vents: UP"), (100, "vents: LEFT"), (118, "vents: DOWN"), (190, "vents: RIGHT")]
+
+
+def test_a_slowed_watch_is_judged_by_its_real_pass_length(root, capsys):
+    """Moved at LEFT (100 s), read a pass later (119 s): LEFT must not count as a step at which nothing happened."""
+    marks(root, STEPS)
+    paced(root, "connected: 20 reads per pass, gap 1s, timeout 3s -> x", 20, [(2, "323221"), (119, "040421")], end=240)
+    text = run(capsys, "vents", VENT)
+    assert "slowest watch: one pass about 20 s" in text
+    assert "not read at 1: 20:01:40" in text                # LEFT, and only LEFT
+
+
+def test_a_step_in_the_one_long_pass_of_a_slowed_watch_is_not_read(root, capsys):
+    """Passes of 11 s and one of 21 s (a read missed in it): moved at LEFT in that one, read at its end."""
+    marks(root, STEPS)
+    lines = [(0, "connected: 20 reads per pass, gap 0.5s, timeout 10s -> x"), (1, "1612:DD00 00"), (10, VENT + " 323221"),
+             (119, VENT + " CHANGE 323221 -> 040421"), (240, "1612:DD00 CHANGE 00 -> 01")]
+    ends = [(t, 11) for t in range(11, 110, 11)] + [(120, 21)] + [(t, 11) for t in range(131, 240, 11)]
+    lines += [(t, "pass %d: %d.000s, 20 answered, 0 failed" % (n, s)) for n, (t, s) in enumerate(ends, 1)]
+    put(root, "watch-a.log", ["%s %s" % (at(t), x) for t, x in sorted(lines, key=lambda x: x[0])])
+    assert "not read at 1: 20:01:40" in run(capsys, "vents", VENT)
+
+
+def test_a_slowed_watch_stopped_in_its_first_pass_tested_nothing(root, capsys):
+    marks(root, [(5, "vents: UP"), (20, "vents: LEFT")])
+    put(root, "watch-a.log", ["%s %s" % (at(t), x) for t, x in [(0, "connected: 20 reads per pass, gap 0.5s, timeout 10s -> x"), (1, VENT + " 323221"),
+                              (2, "1612:DD00 00"), (13, "1612:DD01 no response"), (24, "1612:DD02 no response"), (35, "1612:DD03 no response"), (46, "1612:DD04 no response")]])
+    assert "no change at 2 step(s)" not in run(capsys, "vents", VENT)
+
+
+def test_an_ordinary_watch_is_judged_as_before_whatever_its_pass_lines_say(root, capsys):
+    marks(root, STEPS)
+    paced(root, "connected: 20 reads per pass -> x", 20, [(2, "323221"), (119, "040421")])
+    assert "slowest watch" not in run(capsys, "vents", VENT)
+
+
+def test_the_pass_length_of_a_slowed_watch():
+    from p4doip import analysis
+    day = datetime.date.fromisoformat(DAY)
+    head = at(0) + " connected: 20 reads per pass, gap 1s, timeout 3s -> x"
+    st: dict = {}
+    analysis.readings([head, at(1) + " 1612:DD00 00"], day, st, utc=True)
+    assert [x for x in st["paced"].values()] == [21.0]                # no pass finished: by the gap
+    st = {}
+    rs = analysis.readings([head, at(1) + " 1612:DD00 00"] + [at(t) + " pass %d: %d.000s, 20 answered, 0 failed" % (n, s)
+                            for n, (t, s) in enumerate([(20, 20), (41, 21), (71, 30)], 1)], day, st, utc=True)
+    assert list(st["paced"].values()) == [30.0]
+    assert sources._timeline(rs, st["break_info"], {"1612:DD00"}, st["paced"])[0].settle == 30
+    assert sources._timeline(rs, st["break_info"], {"1612:DD00"})[0].settle == sources.SETTLED
+    st = {}
+    analysis.readings([at(0) + " connected: 20 reads per pass -> x", at(1) + " 1612:DD00 00"], day, st, utc=True)
+    assert st["paced"] == {}
