@@ -20,6 +20,13 @@ if [ "${1:-}" = "outside" ]; then
     -v "$ROOT":/w -w /w --entrypoint python "$IMG" scripts/outside-export.py --history "$@"
 fi
 
+# Every byte of every reply of a module, and the check of the write-ups (scripts/replies.py). Offline.
+if [ "${1:-}" = "replies" ]; then
+  shift
+  exec docker run --rm --init -i --network none --user "$(id -u):$(id -g)" -v /etc/localtime:/etc/localtime:ro \
+    -v "$ROOT":/w -w /w --entrypoint python "$IMG" scripts/replies.py "$@"
+fi
+
 # Find the subcommand (first argument that is not a global option or its value).
 SUB=""
 skip=0

@@ -3,6 +3,11 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2027-01-01 - No reply is written off unread
+
+- `AGENTS.md`: what a write-up of a DID has to say before the DID counts as worked through.
+- `./p4 replies` (`scripts/replies.py`, new): every byte of every reply of a module; `--check` judges the write-ups against the replies.
+
 ## 2027-01-01 - Cabin temperature and charger power
 
 - `catalogue/signals.yaml`, `docs/findings.md`, `DISCOVERIES.md`: cabin temperature (`1A11:9800`) Confirmed and charger power (`1601:E4A3`) Provisional, from the app's values that had not been compared before.

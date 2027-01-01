@@ -84,6 +84,14 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   reported for 256 DIDs that were only partly checked). A search covers every byte of every reply, or prints what it skipped (bytes, reads, files, DIDs,
   encodings) and the report repeats it. Before reusing a script, look for caps such as `min(..., 64)` and `[:40]`. Before writing that something is not there, plant
   a known value, one past byte 64 too, and check that the script finds it. "No match" always comes with how much was searched.
+- No reply is written off unread (owner 2027-01-01, after long replies on `1011` were marked as worked through with notes such as "text at places" and
+  "random-looking bytes": "I don't want that to ever happen again"). Start from `./p4 replies MODULE`, which prints every byte. A DID is worked through only when its
+  write-up accounts for the whole reply:
+  text is quoted (called private where the mask hides it); numbers are tried as dates, clock stamps, counts and sizes; repeated records are split and
+  one is read field by field; a random-looking value is compared with every other DID on every module, in scripts only, and the write-up names the DIDs
+  that hold the same or says that none does; an empty reply is compared with the same DID on the other modules, which may be filled and show its layout.
+  "Zeros", "text", "random" or "a log" alone is not a write-up. `./p4 replies --check` refuses what it can judge (its top lists the checks and their
+  limits), and a DID it refuses is never marked as done; passing it is not proof that the meaning is right. No kind of DID (clock, log, part number, identifier) is left out of the work.
 - Pair two DIDs of a watch by pass (`./p4 pair`, `Watch.pairs`), not by looking up a one-second timestamp. A better fit from one more column is not evidence.
 - A grade change touches every record of the signal (owner 2026-12-21): when a lead enters the catalogue or a signal's grade
   changes, move or reword it in the same commit everywhere it is written: its `docs/findings.md` bullet leaves the module's

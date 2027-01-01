@@ -204,7 +204,9 @@ When they do apply, they replace the contributor rules. The shared rules in `AGE
   script, prompt or report leaves a DID out because it is constant, rarely changes, matches nothing or ranks low: a ranking sets the order, never what is
   skipped. A constant is read for what it says (text, dates, versions, countries, limits, the same bytes elsewhere, other cars and software versions). A DID is worked
   through when its meaning is written up under the Evidence rules, or when `local/next/unexplained.tsv` says what was seen and the one action that would settle it;
-  do or queue that action. Unexplained is not finished: it comes back with new data.
+  do or queue that action. Unexplained is not finished: it comes back with new data. What either has to say is the
+  rule "No reply is written off unread" in `AGENTS.md`: `local/next/modules.sh done` runs its check and refuses the DIDs that fail, and offers clocks, logs, part
+  numbers and identifiers like the rest.
 - Decoding without being asked (owner 2026-12-30: "I shouldn't have to prompt you"): `local/next/check.sh` also lists the modules with the most open
   DIDs that no session has worked through, from the census the arrival job refreshes after each drive. A session with no other job, or
   whose job is done with room left, takes the first one: every open DID against all of `runs/`, results written up under the Evidence rules, then
