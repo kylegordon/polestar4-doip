@@ -85,7 +85,13 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - Two signed 32-bit values, degrees x 3,600,000. Values are not published.
   - Left the same area as the owner's phone on three drives and came back into it on three, within four minutes each time.
   - The same at a second area about 12 km away, once in and once out, within ten minutes.
-  - Rest of the reply: bytes 8-9 are the height (Provisional).
+  - Rest of the reply: bytes 8-9 are the height (Confirmed).
+- `1011:FD50` bytes 8-9: height above sea level, whole metres
+  - Against the ground height in the Copernicus 30 m height model at the same position: 677 places on 39 days, median difference 0.4 m, within 5 m at 78 % and within 10 m at 98 %, r 0.998.
+  - 18 climbs and 27 descents of 20 m or more on 14 days: the reading moved the same way in all 45, by the same amount to a median of 2 m and 9 m at worst.
+  - Against a 1 m laser survey of the ground, which covers part of the area: 250 places, median difference 2 m, within 10 m at 98 %.
+  - 30 places passed on two or more days: median difference 2 m.
+  - Rest of the reply: bytes 0-7 are the position (Confirmed).
 
 #### 1012 Driver monitoring (DMM)
 - `1012:D963`: 12 V supply at the module, 0.1 V steps
@@ -344,10 +350,6 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 - `1011:D9A0`: second temperature inside the telematics module
   - r 0.961 with the first over 41 snapshots, 2 to 8 degrees lower; whole degrees in steps of 10 counts.
   - The offset is not proven.
-- `1011:FD50` bytes 8-9: height above sea level, whole metres
-  - A few metres from the phone's height at one place, after allowing for the phone's different zero.
-  - 30 places passed on two or more days: median difference 2 m.
-  - Rest of the reply: bytes 0-7 are the position (Confirmed).
 
 #### 1012 Driver monitoring (DMM)
 - `1012:D966`: temperature inside the module

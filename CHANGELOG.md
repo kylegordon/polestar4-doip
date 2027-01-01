@@ -173,7 +173,7 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 
 ## 2026-12-30 - Position and an odometer copy confirmed from the phone and the app
 
-- `docs/findings.md`, `DISCOVERIES.md`: `1011:FD50` holds the car's position (Confirmed) and height (Provisional). Values are never published.
+- `docs/findings.md`, `DISCOVERIES.md`: `1011:FD50` holds the car's position and height (both Confirmed). Values are never published.
 - `catalogue/signals.yaml`: `1201:D91B` odometer now Confirmed.
 - `catalogue/checks.yaml`: a standing check of `1201:D91B` against the app's odometer.
 
