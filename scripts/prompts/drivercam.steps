@@ -1,8 +1,11 @@
-# Which 1012 reading follows the driver camera being covered (watch 1012, every DID that is not a part number). Parked, starting in the driver's seat,
-# with a cloth in hand. The camera is on the windscreen pillar by the driver's door. No reading is known to follow it, so the steps are timed. Run it with --on-driver keep.
-Press the brake pedal, so that the car switches on. | pause 0 | hold 40 | expect 1012:DD0A=0d | settle 30
-Cover the camera on the pillar by your door, and keep it covered. The car should complain. | wait 60
-Uncover the camera and look ahead. | wait 60
-Cover the camera again, and keep it covered. | wait 60
-Uncover the camera and look ahead. | wait 60
+# Lines of the driver camera test (NEXT.md C27), spoken by its own job, which reads fault codes and modules between the steps: uncovered, covered,
+# uncovered, covered, uncovered, in P with the car on. The list is here for the recordings and can be checked, but running it alone reads nothing.
+# The camera is on the windscreen pillar by the driver's door. Each press of the brake pedal (1A01:42F6) says that the dash message came or went.
+Keep the car in P. | wait 1
+Look ahead. Leave the camera uncovered. | wait 20
+Cover the camera on the pillar by your door. When the dash says it is blocked, press the brake pedal. | wait 25 | expect 1A01:42F6=01
+Keep the camera covered. If there is no message, press the brake pedal now. | wait 25 | expect 1A01:42F6=01
+Keep it covered. | wait 20
+Uncover the camera and look ahead. When the message has gone, press the brake pedal. | wait 25 | expect 1A01:42F6=01
+Leave the camera uncovered and look ahead. Press the brake pedal now. | wait 25 | expect 1A01:42F6=01
 All steps are done. Thank you. | wait 1

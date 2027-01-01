@@ -1,0 +1,15 @@
+# Lines shared by the tests with somebody in the driver's seat: spoken before the steps, until the person answers with the brake pedal, and when a
+# test stops. The first three are in use since 2027-01-01.
+If you can hear this, press the brake pedal. | wait 12 | expect 1A01:42F6=01
+The car is not switched on. Unplug the cable, then press the brake pedal. | wait 30 | expect 1A01:42F6=01
+Good. The test starts now. | wait 1
+Let go of the brake pedal, then press it once. | wait 12 | expect 1A01:42F6=01
+The charging cable is in. Take it out, then sit in the driver's seat. | wait 45
+The charging cable is in. The test has stopped. | wait 1
+The car is not switched on. Switch it on, then put it in P. | wait 30 | expect 1012:DA13=01
+The car is not switched on. The test has stopped. | wait 1
+The car is not in P. The test has stopped. | wait 1
+The car is moving. The test has stopped. | wait 1
+The car does not answer. The test has stopped. | wait 1
+No answer. The test has stopped. | wait 1
+The test has stopped. | wait 1
