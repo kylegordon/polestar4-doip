@@ -16,10 +16,27 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 
 **Now Confirmed**
 
+#### 1011, 1023, 1A11 Supply readings in 0.1 V steps (TEM, BNCM, CCM)
+- `DD02`: 12 V supply, 0.1 V steps
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.1, 14.2, 12.4, 14.2, 12.4 V on `1011`, within 0.1 V of the reference on all three.
+
+#### 1012, 1015, 1201, 1212, 1301, 1314, 1316, 1317, 1344, 1601, 1614, 1631, 1633, 1635, 1637, 1650, 1670, 1672, 1675, 1691, 1701, 1A12, 1A13, 1A15, 1A21, 1A22, 1A27, 1A28, 1A29, 1A30, 1BB3, 1BB4, 1C01 Supply readings of 33 modules (DMM, WAM, IHU, AUD, ADCU3, DVR 12V, ?, ?, FLR4, VDDM, SUM, BCM, EGSM, BECM, IEM, CDD, PSCM, SAS, ?, ?, BSCM, DDM, PDM, POT, RLDM, RRDM, SMD, SMP, SMB, ILCM, HCML, HCMR, SRS)
+- `DD02`: 12 V supply, 0.25 V steps
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.0 to 12.5 V with it off and 14.0 to 14.25 V with it on, on all 33.
+  - The reference read 12.09, 14.18, 12.35, 14.20 and 12.34 V, all within 0.35 V.
+
 #### 1201 Infotainment (IHU)
 - `1201:D91B`: odometer in steps of 4 km on drives
   - Within 4 km of the app's odometer in 36 of 37 pairs on seven days, 5 km in the other.
   - Seven rises, and it held while parked.
+
+#### 1316, 1317, 1344, 1672, 1C01 Module supply voltage (?, ?, FLR4, SAS, SRS)
+- `D112`: 12 V supply at the module, 0.08 V steps
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.0 to 12.4 V with it off, 13.9 to 14.1 V with it on, on all five.
+
+#### 1701 Brake system (BSCM)
+- `1701:F442`: module supply voltage
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.19, 14.27, 12.44, 14.29, 12.43 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
 
 #### 1A01 Central electronics (CEM)
 - `1A01:421E`: set by mirror defrost and by some remote climate starts
@@ -33,9 +50,24 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - The same in all 138 snapshots and at every marked change. Also set on a charge on 2026-11-10.
   - Rest of the reply: the other bits are door bits, see the leads.
 
+#### 1A12, 1A13, 1A21, 1A22 Doors (DDM, PDM, RLDM, RRDM)
+- `D110`: 12 V supply at the door modules, 0.01 V steps
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.11, 14.22, 12.45, 14.24, 12.43 V on the driver door, within 0.1 V of the reference on all four.
+
+#### 1A15 Tailgate (POT)
+- `1A15:D110`: 12 V supply at the tailgate module, 0.01 V steps
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.25, 14.37, 12.58, 14.40, 12.55 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+
+#### 1C01 Airbags (SRS)
+- `1C01:D128`: 12 V supply at the airbag module, 0.01 V steps
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.09, 14.15, 12.32, 14.15, 12.32 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+
 **New Confirmed**
 
 #### 1001 Gateway (VGM)
+- `1001:D111`: 12 V supply at the module
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.00, 14.10, 12.30, 14.10, 12.30 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - Against the module's other supply reading: within 0.15 V in 53 snapshots on 15 days.
 - `1001:FD00` bytes 3 and 19: 12 V supply at the gateway, two readings
   - Rose at two starts of the 12 V converter and fell at two stops on 2027-01-01: 120, 141, 123, 141, 123 and 58, 68, 60, 69, 60.
   - r 0.9986 and 0.990 with the gateway's 0.1 V reading over 53 snapshots on 15 days. 0.1 and about 0.2 V a count.
@@ -46,11 +78,74 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - Rest of the reply: not decoded.
 
 #### 1011 Telematics (TEM)
+- `1011:D110`: 12 V supply at the module
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.00, 14.10, 12.30, 14.20, 12.30 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - Against the module's other supply reading: within 0.1 V in 41 snapshots on 15 days.
 - `1011:FD50` bytes 0-7: the car's position, longitude then latitude
   - Two signed 32-bit values, degrees x 3,600,000. Values are not published.
   - Left the same area as the owner's phone on three drives and came back into it on three, within four minutes each time.
   - The same at a second area about 12 km away, once in and once out, within ten minutes.
   - Rest of the reply: bytes 8-9 are the height (Provisional).
+
+#### 1012 Driver monitoring (DMM)
+- `1012:D963`: 12 V supply at the module, 0.1 V steps
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.00, 14.20, 12.35, 14.20, 12.40 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - 4,039 readings in 38 logs against a confirmed 12 V reading: r 0.962, median 0.05 V below it, 98.8 % within 0.15 V of that.
+  - Fell from 13.4 to 12.4 V with the gateway's supply reading on 2026-12-25, within 0.2 V at 12 points.
+
+#### 1015 Park assist / 360 camera (WAM)
+- `1015:D111`: 12 V supply at the module
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 11.75, 14.00, 12.25, 14.25, 12.25 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - Against the module's other supply reading: 0 to 0.5 V below it in 54 snapshots on 15 days.
+
+#### 1023 Key system control module (BNCM)
+- `1023:7001`: 12 V supply at the module
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 11.90, 14.10, 12.30, 14.10, 12.30 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - Against the module's other supply reading: within 0.2 V in 33 snapshots on 12 days.
+- `1023:D91B`: 12 V supply at the key system module, second reading
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 11.90, 14.10, 12.30, 14.10, 12.20 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - Against the module's supply reading: slope 0.984, r 0.9971 over 65 watch passes, 0.9002 when shifted 60 s
+  - Snapshots: slope 1.018, r 0.9990 over 33, equal in 28, both from 12.0 to 15.1 V
+  - 2026-12-07: r 0.9987 over 30 passes; 2026-12-26: r 0.4127 over 35 passes, largest error about 0.1 V
+  - 12 values from 11.8 to 15.1 V in all
+
+#### 1201 Infotainment (IHU)
+- `1201:D110`: 12 V supply, second reading (0.25 V steps)
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.00, 14.25, 12.38, 14.25, 12.25 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - Within 0.2 V of the confirmed 12 V reading on another module in 47 of 48 snapshots
+  - Raw 49 (12.25 V) beside 12.2 and 12.4 V; raw 56 (14.0 V) beside 14.1 and 14.2 V; raw 60 (15.0 V) beside 15.0 and 15.1 V
+  - One outlier: 14.25 V beside 12.6 V
+  - 7 different values in 77 snapshots, 12.0 to 15.0 V
+
+#### 1301 Mobileye SuperVision ECU (ADCU3)
+- `1301:D018` bytes 0-3: 12 V supply at the unit, mV
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 11.93, 14.04, 12.18, 14.06, 12.19 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - Within 0.2 V of the unit's other supply reading in 27 snapshots on 11 days, 12.0 to 15.0 V, r 0.996.
+  - Rest of the reply: bytes 8-11 the unit's current, bytes 12-179 42 voltages (Provisional); bytes 4-7 follow the 12 V supply too.
+- `1301:D112`: 12 V supply at the unit, 0.08 V steps
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 11.84, 13.92, 12.08, 13.92, 12.08 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - Within 0.25 V of the unit's other supply reading in 27 snapshots on 11 days, 11.8 to 14.9 V, r 0.997.
+
+#### 1314 Dash camera recorder (DVR 12V)
+- `1314:D992`: 12 V supply, mV
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.00, 14.14, 12.30, 14.17, 12.35 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - Within 0.22 V of the module's other supply reading in 42 snapshots on 15 days, 12.0 to 15.1 V, r 0.997.
+
+#### 1614 Suspension (SUM)
+- `1614:D905`: 12 V supply at the module
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.10, 14.20, 12.35, 14.20, 12.40 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - Against the module's other supply reading: three equal readings, 0 to 0.2 V above it in 36 snapshots on 12 days.
+
+#### 1615 Steering column lock (SCL)
+- `1615:2008`: 12 V supply at the module
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.00, 14.00, 12.25, 14.00, 12.25 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - 0.25 V a count, the same as the gear stalk's own supply reading in 21 of 21 snapshots on eight days, 12.0 to 15.0 V.
+  - Rose from 14 to 15 V within 2 s of leaving park and went back after it; rose from 12.25 to 14 V as the car woke.
+
+#### 1633 Gear stalk (EGSM)
+- `1633:D904`: 12 V supply at the module
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.10, 14.20, 12.35, 14.20, 12.40 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - Against the module's other supply reading: 0 to 0.2 V above it in 40 snapshots on 13 days.
 
 #### 1637 Rear inverter / e-machine (IEM)
 - `1637:EE9D`: rear motor phase current, second of three
@@ -63,12 +158,26 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - The same gear changes: -8 in P, -24 in D, 5 in P, -25 in R, -3 in N.
   - It stayed within -8 to 18 in 39 snapshots with the drive not engaged.
   - The sum, the direction and the size are those given for the second current.
+- `1637:EEC4`: 12 V supply at the module
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.25, 14.50, 12.62, 14.50, 12.50 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - Against the module's other supply reading: 0.25 to 0.5 V above it in 52 snapshots on 13 days.
 
 #### 1650 Charger and charge inlet (CDD)
 - `1650:EEE1`: lifetime charging time
   - Rose by 12.4, 9.6, 3.8, 1.0 and 0.9 h where the wallbox gave power for 12.51, 9.58, 3.61, 0.94 and 0.85 h.
   - No rise in 15 stretches without charging, from 2026-12-23 to 2026-12-31.
   - One count (0.1 h) every 6 minutes while charging; 1,924.9 h by 2026-12-31.
+
+#### 1675 Second brake unit (?)
+- `1675:FD02`: 12 V supply at the module
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.00, 14.10, 12.25, 14.10, 12.30 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - Against the module's other supply reading: five readings, within 0.2 V in 41 snapshots on 12 days.
+- `1675:FD11`: 12 V supply at the module
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.00, 14.10, 12.25, 14.10, 12.30 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - Against the module's other supply reading: within 0.2 V in 41 snapshots on 12 days.
+- `1675:FD19`: 12 V supply at the module
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.00, 14.10, 12.25, 14.10, 12.30 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - Against the module's other supply reading: within 0.2 V in 41 snapshots on 12 days.
 
 #### 1A01 Central electronics (CEM)
 - `1A01:40EF` bytes 15-18: time of the last locking (car clock)
@@ -79,12 +188,38 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 - `1A01:40EF` bytes 24-26: odometer at the last locking
   - Equal to the app's odometer at that time in 57 of 58 records, 1 km more in the other, at 21 different distances.
   - Rest of the reply: byte 1 is how the car was locked (Provisional), bytes 15-18 the time (Confirmed). The other bytes are not decoded. The nine older records have the same layout.
+- `1A01:4304` bytes 0-1 and 2-3: 12 V supply, mV
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.08, 14.22, 12.38, 14.25, 12.43 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - Within 0.15 V of the module's Confirmed supply reading in 122 snapshots on 16 days, 12.1 to 15.2 V.
+- `1A01:4305` bytes 0-1: 12 V supply, mV
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.00, 14.14, 12.38, 14.16, 12.32 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - Within 0.15 V of the module's Confirmed supply reading in 122 snapshots on 16 days, 12.1 to 15.2 V.
+  - Rest of the reply: byte 2 read `01` every time, meaning not known.
+- `1A01:432D` bytes 1-2: 12 V supply, mV
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.06, 14.22, 12.41, 14.24, 12.44 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - Within 0.15 V of the module's Confirmed supply reading in 122 snapshots on 16 days, 12.1 to 15.2 V.
+  - Rest of the reply: byte 0 read `01` or `04`, byte 4 mostly `00`, meaning not known.
+- `1A01:EE93` bytes 1-2: 12 V supply, mV
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.10, 14.21, 12.44, 14.23, 12.43 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - Within 0.15 V of the module's Confirmed supply reading in 122 snapshots on 16 days, 12.1 to 15.2 V.
+  - Rest of the reply: byte 0 read `03`, meaning not known.
+- `1A01:EE94` bytes 1-2: 12 V supply, mV
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.12, 14.20, 12.39, 14.22, 12.39 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - Within 0.15 V of the module's Confirmed supply reading in 122 snapshots on 16 days, 12.1 to 15.2 V.
+  - Rest of the reply: byte 0 read `04`, byte 4 mostly `00`, meaning not known.
+- `1A01:EE95` bytes 1-2: 12 V supply, mV
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.14, 14.21, 12.45, 14.22, 12.40 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - Within 0.15 V of the module's Confirmed supply reading in 122 snapshots on 16 days, 12.1 to 15.2 V.
+  - Rest of the reply: byte 0 read `03`, meaning not known.
 
 #### 1A11 Climate (CCM)
 - `1A11:9800` bytes 2-3: cabin temperature
   - Against the cabin temperature the app shows: 29 pairs on 2026-12-25 from 24.3 to 34.8 °C, median difference 0.1 °C, through three falls and two rises.
   - 6.2 to 9.5 °C in parked snapshots on cold days.
   - Rest of the reply: bytes 0-1 and 4-7 not decoded.
+- `1A11:D949`: 12 V supply at the module
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.10, 14.20, 12.40, 14.20, 12.40 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - Against the module's other supply reading: 0 to 0.1 V above it in 84 snapshots on 17 days.
 - `1A11:DD0B` byte 1 bit `04`: climate running, second reading
   - Switched at five marked climate starts and five marked stops on 2026-11-22.
   - The same as the Confirmed climate running reading in 88 of 88 snapshots.
@@ -101,6 +236,13 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - r 0.9995 or better with the module's own supply reading over 57 snapshots on 16 days. About 0.005 V a count.
 
 #### 1A15 Tailgate (POT)
+- `1A15:D904` byte 0: 12 V supply at the tailgate module, whole volts
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.00, 14.00, 12.00, 14.00, 12.00 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - Four values seen, 12 to 15, while the finer supply reading at this module ran from 1229 to 1535 counts
+  - r 0.998 over 59 snapshots, largest error 0.21
+  - r 0.996 over 20 pairs in one log on 2026-12-25, falling to 0.895 when one side is read 60 s later
+  - Always 15 in the 11 snapshots in power mode 0d, and 12 or 14 in power mode 01
+  - Rest of the reply: byte 1 held the same value as byte 0 in every read
 - `1A15:D907` bytes 0-1: tailgate movement, positive opening and negative shutting
   - Two marked openings (2,167 on 2026-11-10, 1,745 to 6,334 on 2026-12-31) and two shuttings (-2,750, and -1,061 to -3,272).
   - 0 or -4 at rest. Single reads of -32,768 at rest are taken as no value.
@@ -117,19 +259,68 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - r 0.9995 or better with the module's own supply reading over 60 snapshots on 16 days. About 0.005 V a count.
 
 #### 1A27 Driver seat (SMD)
+- `1A27:220A`: 12 V supply at the module
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.20, 14.20, 12.50, 14.30, 12.50 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - Against the module's other supply reading: within 0.35 V in 57 snapshots on 17 days.
 - `1A27:F1F1`: 12 V supply, further reading
   - Rose at two starts of the 12 V converter and fell at two stops on 2027-01-01: 565, 671, 581, 673, 580.
   - r 0.999 with the module's other supply reading over 61 snapshots on 19 days. About 0.02 V a count.
+- `1A27:FD00`: 12 V supply, further reading
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.15, 14.20, 12.47, 14.27, 12.47 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - r 0.999 with the module's other supply reading over 60 snapshots, 12.2 to 15.2 V.
+- `1A27:FD01`: 12 V supply, further reading
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.17, 14.21, 12.48, 14.28, 12.48 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - r 0.999 with the module's other supply reading over 60 snapshots, 12.2 to 15.2 V.
+- `1A27:FD04`: 12 V supply, further reading
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.18, 14.28, 12.49, 14.28, 12.49 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - r 0.998 with the module's other supply reading over 60 snapshots, 12.2 to 15.2 V.
 
 #### 1A28 Passenger seat (SMP)
+- `1A28:220A`: 12 V supply at the module
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.10, 14.20, 12.50, 14.30, 12.50 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - Against the module's other supply reading: within 0.35 V in 62 snapshots on 17 days.
 - `1A28:F1F1`: 12 V supply, further reading
   - Rose at two starts of the 12 V converter and fell at two stops on 2027-01-01: 566, 673, 582, 674, 581.
   - r 0.999 with the module's other supply reading over 66 snapshots on 19 days. About 0.02 V a count.
+- `1A28:FD00`: 12 V supply, further reading
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.15, 14.20, 12.47, 14.27, 12.47 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - r 0.999 with the module's other supply reading over 65 snapshots, 12.2 to 15.2 V.
+- `1A28:FD01`: 12 V supply, further reading
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.17, 14.28, 12.48, 14.28, 12.48 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - r 0.999 with the module's other supply reading over 65 snapshots, 12.2 to 15.2 V.
+- `1A28:FD04`: 12 V supply, further reading
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.18, 14.28, 12.49, 14.28, 12.49 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - r 0.997 with the module's other supply reading over 65 snapshots, 12.2 to 15.2 V.
 
 #### 1A29 Rear seat (SMB)
+- `1A29:220A`: 12 V supply at the module
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.00, 14.10, 12.30, 14.10, 12.30 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - Against the module's other supply reading: within 0.2 V in 70 snapshots on 16 days.
 - `1A29:F1F1`: 12 V supply, further reading
   - Rose at two starts of the 12 V converter and fell at two stops on 2027-01-01: 572, 678, 587, 679, 586.
   - r 0.999 with the module's other supply reading over 74 snapshots on 18 days. About 0.02 V a count.
+- `1A29:FD01`: 12 V supply, further reading
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.07, 14.08, 12.38, 14.08, 12.31 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - r 0.998 with the module's other supply reading over 73 snapshots.
+- `1A29:FD04`: 12 V supply, further reading
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.01, 14.09, 12.32, 14.09, 12.32 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - r 0.997 with the module's other supply reading over 73 snapshots.
+
+#### 1A30 Interior lighting (ILCM)
+- `1A30:D111`: 12 V supply at the module, 0.1 V steps
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.10, 14.20, 12.40, 14.30, 12.40 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - Against the driver door's supply reading: r 0.997, within 0.17 V in 34 snapshots.
+  - Against the tailgate's in one log: 200 pairs from 12.5 to 14.4 V, median 0.07 V below it.
+
+#### 1BB3 Left headlamp (HCML)
+- `1BB3:4357`: 12 V supply at the module
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.20, 14.30, 12.50, 14.30, 12.50 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - Against the module's other supply reading: two readings, within 0.35 V in 35 snapshots on 13 days.
+
+#### 1BB4 Right headlamp (HCMR)
+- `1BB4:4357`: 12 V supply at the module
+  - Two starts and two stops of the 12 V converter by marked remote climate on 2027-01-01: 12.10, 14.30, 12.50, 14.30, 12.50 V; the reference 12.09, 14.18, 12.35, 14.20, 12.34 V.
+  - Against the module's other supply reading: two readings, within 0.3 V in 35 snapshots on 13 days.
 
 #### 1C01 Airbags (SRS)
 - `1C01:D127`: 12 V supply, second reading, 0.01 V steps
@@ -138,10 +329,6 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 
 **New Provisional**
 
-#### 1001 Gateway (VGM)
-- `1001:D111`: 12 V supply at the module
-  - Against the module's other supply reading: within 0.15 V in 53 snapshots on 15 days.
-
 #### 1011, 1023, 1317, 1601, 1675, 1691, 1701, 1A27, 1A28, 1A29 Ten modules with a packed clock (TEM, BNCM, ?, VDDM, ?, ?, BSCM, SMD, SMP, SMB)
 - `9007`: date and time, packed in bits
   - Year, month, day, hour, minute, second and a fraction, in 40 bits. UTC.
@@ -149,8 +336,6 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - The left one of the two modules that may detect cabin occupants has the same layout with its clock never set: 2000-01-01 00:00:00 in 39 snapshots and 183 logs.
 
 #### 1011 Telematics (TEM)
-- `1011:D110`: 12 V supply at the module
-  - Against the module's other supply reading: within 0.1 V in 41 snapshots on 15 days.
 - `1011:D901`: car on, as seen by the telematics module
   - 01 in all 9 snapshots with the power mode at on, 00 in the other 32.
 - `1011:D949`: temperature inside the telematics module
@@ -165,9 +350,6 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - Rest of the reply: bytes 0-7 are the position (Confirmed).
 
 #### 1012 Driver monitoring (DMM)
-- `1012:D963`: 12 V supply at the module, 0.1 V steps
-  - 4,039 readings in 38 logs against a confirmed 12 V reading: r 0.962, median 0.05 V below it, 98.8 % within 0.15 V of that.
-  - Fell from 13.4 to 12.4 V with the gateway's supply reading on 2026-12-25, within 0.2 V at 12 points.
 - `1012:D966`: temperature inside the module
   - Rose in 37 of 40 logs, always one degree at a time (595 changes). 10 to 50 C, with an offset of -40 that is not proven.
   - 5.5 C or more above the outside temperature in 17 snapshots.
@@ -175,14 +357,10 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - On in all 6 snapshots with the module's power mode at on, off in the 14 others.
 
 #### 1015 Park assist / 360 camera (WAM)
-- `1015:D111`: 12 V supply at the module
-  - Against the module's other supply reading: 0 to 0.5 V below it in 54 snapshots on 15 days.
 - `1015:FE13`: car awake or on
   - Clear when parked and set otherwise, by the module's own power mode, in 58 snapshots on 17 days and 41 log passes.
 
 #### 1023 Key system control module (BNCM)
-- `1023:7001`: 12 V supply at the module
-  - Against the module's other supply reading: within 0.2 V in 33 snapshots on 12 days.
 - `1023:7004` byte 0: a copy of the module's 12 V supply reading in `7001`
   - equal in 33 of 33 snapshots, over 9 different values
   - r 1.000 in each of 2 logs, 70 pairs; 0.43 when shifted 60 s
@@ -191,11 +369,6 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - equal in 33 of 33 snapshots, over 9 different values
   - r 1.000 in 1 log, 30 pairs; 0.14 when shifted 60 s
   - Rest of the reply: bytes 1-30 never changed and are not decoded
-- `1023:D91B`: 12 V supply at the key system module, second reading
-  - Against the module's supply reading: slope 0.984, r 0.9971 over 65 watch passes, 0.9002 when shifted 60 s
-  - Snapshots: slope 1.018, r 0.9990 over 33, equal in 28, both from 12.0 to 15.1 V
-  - 2026-12-07: r 0.9987 over 30 passes; 2026-12-26: r 0.4127 over 35 passes, largest error about 0.1 V
-  - 12 values from 11.8 to 15.1 V in all
 - `1023:D960` byte 1 (low half) to byte 3: vehicle speed, 20 bits, 9/20480 km/h per count
   - 411 readings from 20 to 117 km/h against the confirmed vehicle speed: r 1.0000, median difference 0.01 km/h, largest 1.14.
   - Followed two rises and three falls of 5 km/h or more. 0 in 38 parked snapshots.
@@ -207,11 +380,6 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - Rest of the reply: byte 1 not decoded; byte 2 always 00.
 
 #### 1201 Infotainment (IHU)
-- `1201:D110`: 12 V supply, second reading (0.25 V steps)
-  - Within 0.2 V of the confirmed 12 V reading on another module in 47 of 48 snapshots
-  - Raw 49 (12.25 V) beside 12.2 and 12.4 V; raw 56 (14.0 V) beside 14.1 and 14.2 V; raw 60 (15.0 V) beside 15.0 and 15.1 V
-  - One outlier: 14.25 V beside 12.6 V
-  - 7 different values in 77 snapshots, 12.0 to 15.0 V
 - `1201:D927`: minutes switched on this outing
   - Rose by the minutes that had passed in 11 of 12 pairs of snapshots with the car on, and by 3 in 5.3 minutes in the other.
   - Held in 32 of 33 pairs with the car off; in the other the car had been on for 2 minutes in between.
@@ -228,29 +396,30 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - Set in all 11 snapshots with the car on and clear in the other 40.
   - Rest of the reply: not decoded.
 
+#### 1213 Rear seat entertainment (RSEM)
+- `1213:D137`: 12 V supply at the module, mV
+  - Within 0.09 V of the confirmed supply reading of module `1656` in 29 snapshots on 11 days, 12.1 to 15.2 V, r 0.997.
+  - The code that holds this supply on most modules reads 0 here.
+
 #### 1301 Mobileye SuperVision ECU (ADCU3)
 - `1301:9007`: date and time, UTC, packed in bits
   - A valid time in all 23 reads on nine days, 0 to 218 s behind the time the reading was filed.
 - `1301:D017`: ten temperatures inside the unit, about 0.1 C a count
   - Their mean follows the battery cooling loop: r 0.985 over 26 snapshots, 3.9 to 5.7 C above it.
   - 7.4 to 22.4 C. A second reading holds the same ten.
-- `1301:D018` bytes 0-3: 12 V supply at the unit, mV
-  - Within 0.2 V of the unit's other supply reading in 27 snapshots on 11 days, 12.0 to 15.0 V, r 0.996.
-  - Rest of the reply: bytes 8-11 the unit's current, bytes 12-179 42 voltages (Provisional); bytes 4-7 follow the 12 V supply too.
 - `1301:D018` bytes 8-11: current drawn by the unit, mA (scale not proven)
   - 1.89 to 2.00 A in 16 readings with the low-power state set, 2.54 to 4.46 A in 25 of 26 without it: 27 to 28 W and 35 to 55 W.
   - In the other it fell from 3.22 to 1.93 A within one snapshot, early in a charge.
   - A 0.88 V supply inside the unit sags as it rises: r -0.78 over 39 readings.
-  - Rest of the reply: bytes 0-3 the 12 V supply, bytes 12-179 42 voltages (Provisional); bytes 4-7 follow the 12 V supply too.
+  - Rest of the reply: bytes 0-3 the 12 V supply (Confirmed), bytes 12-179 42 voltages (Provisional); bytes 4-7 follow the 12 V supply too.
 - `1301:D018` bytes 12-179: 42 voltages inside the unit, mV
   - One follows the 12 V supply. Most of the others stay within 1 % in 585 reads on 12 days.
   - A second reading holds the same numbers.
-  - Rest of the reply: bytes 0-3 the 12 V supply and bytes 8-11 the unit's current (Provisional); bytes 4-7 follow the 12 V supply too.
-- `1301:D112`: 12 V supply at the unit, 0.08 V steps
-  - Within 0.25 V of the unit's other supply reading in 27 snapshots on 11 days, 11.8 to 14.9 V, r 0.997.
-- `1301:D365`: the unit draws low power while the car charges
-  - Set in 11 of 12 reads while charging, clear in all 15 without.
-  - In the one miss the unit's current fell within that snapshot.
+  - Rest of the reply: bytes 0-3 the 12 V supply (Confirmed), bytes 8-11 the unit's current (Provisional); bytes 4-7 follow the 12 V supply too.
+- `1301:D365`: the unit is in its low-power state
+  - Set in 11 of 12 snapshot reads while charging, clear in all 15 without. In the one miss the unit's current fell within that snapshot.
+  - One charge start on 2027-01-01: clear to set within 6 s, the unit's current 3.3 to 2.1 A.
+  - Still set 57 minutes after that charge was stopped, the car awake.
 - `1301:D911`: build time of the unit's software package
   - Both values, one for each car software release, are within 36 s of the packaging time in the package name.
 - `1301:D92B` bytes 0-7: seconds awake with the car not on, since the last read
@@ -265,15 +434,12 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 - `1301:D92B` bytes 40-47: mean length of those periods, s
   - Equal to the two times together divided by the number of periods in all 213 reads.
   - Rest of the reply: bytes 0-7 and 8-15 the two times and bytes 32-39 the number of periods (Provisional); bytes 16-31 not decoded.
-- `1301:D9FE`: the unit draws low power while the car charges, second reading
-  - Set in all 9 reads while charging, clear in all 16 without.
+- `1301:D9FE`: the unit is in its low-power state, second reading
+  - Set in all 9 snapshot reads while charging, clear in all 16 without.
+  - Followed the first reading at the charge start of 2027-01-01, within 9 s, and stayed set with it after the charge.
 - `1301:EE08`: number of times the unit has started
   - Went up over all 10 steps between snapshots in which the unit had restarted, and over none of the other 11.
   - It read 2,342 on 2026-12-25, up from 2,003 on 2026-11-11.
-
-#### 1314 Dash camera recorder (DVR 12V)
-- `1314:D992`: 12 V supply, mV
-  - Within 0.22 V of the module's other supply reading in 42 snapshots on 15 days, 12.0 to 15.1 V, r 0.997.
 
 #### 1316 Perhaps cabin occupant detection, left (?)
 - `1316:D901`: state after locking
@@ -364,17 +530,10 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - r 0.992 with the whole-degree reading over 31 snapshots on 10 days, 4 to 15 C. The offset is fitted.
 
 #### 1614 Suspension (SUM)
-- `1614:D905`: 12 V supply at the module
-  - Against the module's other supply reading: three equal readings, 0 to 0.2 V above it in 36 snapshots on 12 days.
 - `1614:D92F` byte 1: outside temperature, whole degrees
   - 1 below the steering angle sensor's outside temperature in 33 of 33 snapshots, 7 different values.
   - r 0.90 with the battery's outside temperature over the averages of 36 logs on 13 days; 0.60 at most with the logs shuffled.
   - Rest of the reply: bytes 0 and 2 were always 0.
-
-#### 1615 Steering column lock (SCL)
-- `1615:2008`: 12 V supply at the module
-  - 0.25 V a count, the same as the gear stalk's own supply reading in 21 of 21 snapshots on eight days, 12.0 to 15.0 V.
-  - Rose from 14 to 15 V within 2 s of leaving park and went back after it; rose from 12.25 to 14 V as the car woke.
 
 #### 1631 Front drive motor controller (BCM)
 - `1631:E306`: temperature in the drive unit, close to the cooling loop
@@ -393,10 +552,12 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 - `1631:EE9C`, `1631:EE9D`, `1631:EE9E`: front motor phase currents
   - They add up to between 1 and 25 counts at five stops with the front unit active, at a size of 31 to 41.
   - At rest through the marked gear changes of 2026-11-11, when the front unit was inactive.
+- `1631:EEC3`: 12 V supply at the module, second reading, 0.25 V steps
+  - Within 0.13 V of the confirmed supply reading of module `1656` in 29 snapshots on 11 days, 12.0 to 15.2 V, r 0.997.
+- `1631:EEC4`: 12 V supply at the module, third reading, 0.25 V steps
+  - 0.02 to 0.29 V above the same confirmed reading in 29 snapshots on 11 days, r 0.993.
 
 #### 1633 Gear stalk (EGSM)
-- `1633:D904`: 12 V supply at the module
-  - Against the module's other supply reading: 0 to 0.2 V above it in 40 snapshots on 13 days.
 - `1633:D909`: 12 V supply, second reading
   - r 0.998 with the first over 41 snapshots on 14 days.
 
@@ -434,8 +595,6 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - 1026 less 1.85 counts per kW: r -0.9999 over 40 snapshots on 11 days, 61 to 171 kW.
 - `1637:EEC3`: 12 V supply, second reading
   - r 0.997 with the first over 52 snapshots on 13 days, about 0.4 V below it.
-- `1637:EEC4`: 12 V supply at the module
-  - Against the module's other supply reading: 0.25 to 0.5 V above it in 52 snapshots on 13 days.
 
 #### 1650 Charger and charge inlet (CDD)
 - `1650:EEE7` bytes 6-8: charging time, third class
@@ -476,12 +635,10 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 #### 1675 Second brake unit (?)
 - `1675:D111`: 12 V supply, another reading
   - r 0.998 with one of the others over 41 snapshots on 12 days.
-- `1675:FD02`: 12 V supply at the module
-  - Against the module's other supply reading: five readings, within 0.2 V in 41 snapshots on 12 days.
-- `1675:FD11`: 12 V supply at the module
-  - Against the module's other supply reading: within 0.2 V in 41 snapshots on 12 days.
-- `1675:FD19`: 12 V supply at the module
-  - Against the module's other supply reading: within 0.2 V in 41 snapshots on 12 days.
+
+#### 1676 Power steering, second channel (?)
+- `1676:DD02`: 12 V supply at the module, 0.25 V steps
+  - 0.03 to 0.29 V below the confirmed supply reading of module `1656` in 28 of 29 snapshots on 11 days, 1.46 V below in the other.
 
 #### 1691 Second address of the vehicle dynamics module (?)
 - `1691:2059`, `1691:4A31`, `1691:4A33`, `1691:4A34`, `1691:E37A`, `1691:E38F`, `1691:E39F`, `1691:E3E9`, `1691:E4A1`, `1691:E4AF`, `1691:EE22`: readings of the vehicle dynamics module, read at its second address
@@ -498,6 +655,8 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - Released for 1,036 s with it at released, and for 4 s with it at applied, at a change.
   - Four changes together in two logs; 0.2 expected by chance.
   - A fourth value was read once, for 41 s on 2026-11-20; its meaning is not known.
+- `1701:D111`: 12 V supply at the module, second reading, 0.01 V steps
+  - Within 0.10 V of the module's confirmed supply reading in 53 snapshots on 13 days, 12.2 to 15.3 V, r 1.000.
 - `1701:D90F`, `1701:D911`: parking brake applied or released
   - Agree with the brake system's parking brake position in 62 of 62 snapshots on 14 days, 11 changes.
 - `1701:D941`, `D942`, `D943`, `D944`: four wheel speeds
@@ -527,14 +686,6 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - Rose 43 times and never fell in 122 snapshots
   - 23 of 24 entries of one kind come with a lock: within 4 s of it, or about 30 or 53 s after it
   - Rest of the reply: bytes 0-1 look like the kind of event, meaning not known; the same layout repeats every 10 bytes for four older events; the other bytes are not decoded
-- `1A01:4304` bytes 0-1 and 2-3: 12 V supply, mV
-  - Within 0.15 V of the module's Confirmed supply reading in 122 snapshots on 16 days, 12.1 to 15.2 V.
-- `1A01:4305` bytes 0-1: 12 V supply, mV
-  - Within 0.15 V of the module's Confirmed supply reading in 122 snapshots on 16 days, 12.1 to 15.2 V.
-  - Rest of the reply: byte 2 read `01` every time, meaning not known.
-- `1A01:432D` bytes 1-2: 12 V supply, mV
-  - Within 0.15 V of the module's Confirmed supply reading in 122 snapshots on 16 days, 12.1 to 15.2 V.
-  - Rest of the reply: byte 0 read `01` or `04`, byte 4 mostly `00`, meaning not known.
 - `1A01:DD05`: outside temperature, 0.2 C steps
   - Within 1 C of the vehicle dynamics module's in 43 of 43 snapshots on 11 days, r 0.998.
 - `1A01:EDC0` byte 51: a copy of the 12 V supply in `DD02`
@@ -548,15 +699,6 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - bytes 7-10 within 20 counts (2 s) of the clock in 122 of 122 snapshots
   - bytes 13-14 and 24-25 equal the listed DIDs `417C` and `4026` in 122 of 122 snapshots
   - bytes 20-21 equal the listed DID `4028` in 113 of 122 snapshots, over 26 different values
-- `1A01:EE93` bytes 1-2: 12 V supply, mV
-  - Within 0.15 V of the module's Confirmed supply reading in 122 snapshots on 16 days, 12.1 to 15.2 V.
-  - Rest of the reply: byte 0 read `03`, meaning not known.
-- `1A01:EE94` bytes 1-2: 12 V supply, mV
-  - Within 0.15 V of the module's Confirmed supply reading in 122 snapshots on 16 days, 12.1 to 15.2 V.
-  - Rest of the reply: byte 0 read `04`, byte 4 mostly `00`, meaning not known.
-- `1A01:EE95` bytes 1-2: 12 V supply, mV
-  - Within 0.15 V of the module's Confirmed supply reading in 122 snapshots on 16 days, 12.1 to 15.2 V.
-  - Rest of the reply: byte 0 read `03`, meaning not known.
 
 #### 1A11 Climate (CCM)
 - `1A11:D924` bytes 0-3: recirculation (front air) flap movement count
@@ -584,8 +726,6 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - Rose 253 times, never fell, from 59657 to 75974
   - Same 8-byte layout as the counters of the other flaps
   - Rest of the reply: bytes 4-5 took two values and bytes 6-7 did not change, not decoded
-- `1A11:D949`: 12 V supply at the module
-  - Against the module's other supply reading: 0 to 0.1 V above it in 84 snapshots on 17 days.
 
 #### 1A12 Driver door (DDM)
 - `1A12:4096` byte 0: output level set by the supply
@@ -637,12 +777,6 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - 02 shut and 03 open at one marked opening and one marked shutting, and at one more unmarked shutting. 04 for one read as it began to open, 01 for two as it finished shutting.
   - 02 in 65 of 65 snapshots, all with the tailgate shut.
   - Rest of the reply: byte 1 is not decoded. It was 54 shut and 04 open, with other values in between.
-- `1A15:D904` byte 0: 12 V supply at the tailgate module, whole volts
-  - Four values seen, 12 to 15, while the finer supply reading at this module ran from 1229 to 1535 counts
-  - r 0.998 over 59 snapshots, largest error 0.21
-  - r 0.996 over 20 pairs in one log on 2026-12-25, falling to 0.895 when one side is read 60 s later
-  - Always 15 in the 11 snapshots in power mode 0d, and 12 or 14 in power mode 01
-  - Rest of the reply: byte 1 held the same value as byte 0 in every read
 - `1A15:D905` bytes 0-1: tailgate position counter
   - 32,768 shut, about 28,770 open. r 0.9996 in size with the Confirmed position over 26 pairs.
   - Rest of the reply: bytes 2-3 are a second counter, never more than 14 away, bytes 4-7 the speed and bytes 8-9 the direction (Provisional). Byte 10 was always 0.
@@ -672,50 +806,21 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - r 0.9995 or better with the module's own supply reading over 60 snapshots on 16 days, 12.1 to 15.2 V. About 0.005 V a count.
 
 #### 1A27 Driver seat (SMD)
-- `1A27:220A`: 12 V supply at the module
-  - Against the module's other supply reading: within 0.35 V in 57 snapshots on 17 days.
 - `1A27:F1F0` bytes 2-13 and 18-21: 12 V supply, further readings
   - r 0.999 with the module's other supply reading over 61 snapshots on 19 days, 12.1 to 15.2 V.
   - Rest of `1A27:F1F0`: bytes 0-1 and 14-15 are a coarser copy; bytes 16-17 not decoded.
-- `1A27:FD00`: 12 V supply, further reading
-  - r 0.999 with the module's other supply reading over 60 snapshots, 12.2 to 15.2 V.
-- `1A27:FD01`: 12 V supply, further reading
-  - r 0.999 with the module's other supply reading over 60 snapshots, 12.2 to 15.2 V.
-- `1A27:FD04`: 12 V supply, further reading
-  - r 0.998 with the module's other supply reading over 60 snapshots, 12.2 to 15.2 V.
 
 #### 1A28 Passenger seat (SMP)
-- `1A28:220A`: 12 V supply at the module
-  - Against the module's other supply reading: within 0.35 V in 62 snapshots on 17 days.
 - `1A28:F1F0` bytes 2-13 and 18-21: 12 V supply, further readings
   - r 0.999 with the module's other supply reading over 66 snapshots on 19 days, 12.1 to 15.2 V.
   - Rest of `1A28:F1F0`: bytes 0-1 and 14-15 are a coarser copy; bytes 16-17 not decoded.
-- `1A28:FD00`: 12 V supply, further reading
-  - r 0.999 with the module's other supply reading over 65 snapshots, 12.2 to 15.2 V.
-- `1A28:FD01`: 12 V supply, further reading
-  - r 0.999 with the module's other supply reading over 65 snapshots, 12.2 to 15.2 V.
-- `1A28:FD04`: 12 V supply, further reading
-  - r 0.997 with the module's other supply reading over 65 snapshots, 12.2 to 15.2 V.
 
 #### 1A29 Rear seat (SMB)
-- `1A29:220A`: 12 V supply at the module
-  - Against the module's other supply reading: within 0.2 V in 70 snapshots on 16 days.
 - `1A29:F1F0` bytes 0-3 and 6-9: 12 V supply, further readings
   - r 0.999 with the module's other supply reading over 74 snapshots on 18 days, 12.1 to 15.2 V.
   - Rest of `1A29:F1F0`: not decoded.
-- `1A29:FD01`: 12 V supply, further reading
-  - r 0.998 with the module's other supply reading over 73 snapshots.
-- `1A29:FD04`: 12 V supply, further reading
-  - r 0.997 with the module's other supply reading over 73 snapshots.
-
-#### 1A30 Interior lighting (ILCM)
-- `1A30:D111`: 12 V supply at the module, 0.1 V steps
-  - Against the driver door's supply reading: r 0.997, within 0.17 V in 34 snapshots.
-  - Against the tailgate's in one log: 200 pairs from 12.5 to 14.4 V, median 0.07 V below it.
 
 #### 1BB3 Left headlamp (HCML)
-- `1BB3:4357`: 12 V supply at the module
-  - Against the module's other supply reading: two readings, within 0.35 V in 35 snapshots on 13 days.
 - `1BB3:435F`, `1BB3:4362` byte 0: level of the daytime running and position light
   - 15 after dark, 100 in four logs in daylight on 2026-12-28 and 2026-12-30.
   - 0 with the car locked in 17 snapshots, and while that side indicates.
@@ -734,8 +839,6 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - Rest of the reply: bytes 0-43 are eight channels, each a set current and a running time; three of them are listed here (Provisional). Bytes 44-99 are not decoded.
 
 #### 1BB4 Right headlamp (HCMR)
-- `1BB4:4357`: 12 V supply at the module
-  - Against the module's other supply reading: two readings, within 0.3 V in 35 snapshots on 13 days.
 - `1BB4:435F`, `1BB4:4362` byte 0: level of the daytime running and position light
   - 15 after dark on 2026-11-10 and 2026-11-11. Not read by day.
   - 0 with the car locked in 17 snapshots, and while that side indicates.
@@ -854,7 +957,7 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 
 #### 1301 Mobileye SuperVision ECU (ADCU3)
 - `1301:D018` bytes 8-11: not a voltage but the current the unit draws
-  - Rest of the reply: bytes 0-3 the 12 V supply, bytes 12-179 42 voltages (Provisional); bytes 4-7 follow the 12 V supply too.
+  - Rest of the reply: bytes 0-3 the 12 V supply (Confirmed), bytes 12-179 42 voltages (Provisional); bytes 4-7 follow the 12 V supply too.
 - `1301:D910`: the ending `GAS52_231231_v25h` is missing in 3 of 52 reads, not in one
 - `1301:D921` to `1301:D927`: the seven camera entries fit the seven long-range cameras Mobileye lists for SuperVision, in its order
   - The four surround cameras are listed on the surround-view module.
@@ -983,6 +1086,11 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 
 **Not found**
 
+#### 1012 Driver monitoring (DMM)
+- Codes gained or lost with the 4.3.0 software: none.
+  - All 65,536 read on 2027-01-01, parked: 53 answer, the same 53 as before the update.
+  - Parked, it answers only 7 to 9 s after requests to it begin (six times).
+
 #### 1015, 1202, 1251, 1316, 1317, 1601, 1614, 1615, 1631, 1633, 1635, 1637, 1656, 1672, 1A13, 1A15, 1A21, 1A22, 1B61, 1BB4, 1C01 Twenty-one modules (WAM, TVM, HUD, ?, ?, VDDM, SUM, SCL, BCM, EGSM, BECM, IEM, ?, SAS, PDM, POT, RLDM, RRDM, ?, HCMR, SRS)
 - Extra readings in the extended diagnostic session: none.
   - All of 0000-FFFF read there on each, apart from nine codes on the head-up display and three on the charging controller.
@@ -1005,6 +1113,7 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 - A lock state, lamp state or light level: none in its 30 codes.
   - 73 snapshots parked, locked, unlocked and on drives: only the power mode, clock, odometer, two supply readings and the event log change.
   - The newest event log record stayed the same across a lock and an unlock, D and R, and switching on.
+  - It was written at our first read after a silence, four times on 2026-12-31 and 2027-01-01, twice of them with the car already awake.
 
 **Fault codes**
 
@@ -1017,6 +1126,7 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - `1675` E65587 (missing message): set on 2026-12-24, cleared by 2026-12-29.
 - Driver assistance computer codes, and the dash:
   - `1301` 948500, 939600, 92BE00, 92BD00 and 92BF00: failing in all 54 lists read from 2026-12-23 to 2026-12-31, and so were 50C000 and 500101 (status 2F in 8 lists, on 2026-12-25 and 2026-12-26 while charging, 6D in the others). The owner saw no driver assistance warning on the dash on 2026-12-31.
+  - `1301` 50C000 and 500101: from not tested to failed in a charge start on 2027-01-01, their four stored records filled within 3 s of it.
 
 **Identification codes**
 

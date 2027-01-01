@@ -186,14 +186,11 @@ Evidence: answers, 1 B (`did-map.csv 1672,D112`); `findings.md § 1672`; `DISCOV
 
 ### T12 — `D112` -> `1301`
 
-Family: module supply voltage. Verdict: **in the catalogue (P)** since 2026-12-31, inside `srs_supply_v`.
+Family: module supply voltage. Verdict: **in the catalogue (C)**, P since 2026-12-31 and C since 2027-01-01, inside `srs_supply_v`.
 Evidence: within 0.25 V of the unit's own `DD02` in 27 snapshots on 11 days, 11.8 to 14.9 V, r 0.997. The result below compared modules read minutes apart.
 Result (2026-12-07): snapshots show `1301:D112` not following the rail (2026-11-22 post-update: `1C01` `9c`,
 `1301` `ae`); in all 9 paired snapshots `1301` reads only `ae`/`af` while `1C01` spans `9c`-`b3`. Superseded
-by the line above; the Session B3 rail swing is the route to C.
-Procedure: Session B3 — the rail-swing pass with `1301` added (safe: `EE13` and `EE14` are refused there and this pass reads neither,
-`findings.md § 1301`); pass = tracks `1701:F442` x 0.08 twice each way, loads on then off. Offline pre-check:
-Session D §8 (BOTH*).
+by the line above, and by 2027-01-01: `1301:D112` followed two starts and two stops of the 12 V converter.
 Entry: [did-entries.md](did-entries.md) T12 (AFTER-SESSION).
 
 ## Seats (`1A27`/`1A28`/`1A29`) — T13-T16

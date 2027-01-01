@@ -289,7 +289,7 @@ grep -l "1301:D112" runs/*/watch-*.log
 Pass: `1301:D112` x 0.08 agrees with `1701:F442` and `1C01:D112` within a few hundredths at every moment,
 including lower-rail (standby) and higher-rail (car on) snapshots — a down and an up swing with the rail.
 Fail: not the rail — ruled out. Record: on pass, add `1301` to `srs_supply_v` (`catalogue/signals.yaml id srs_supply_v`)
-as P citing the snapshots; the watched loads-on/off pass (Session B3) remains the C route.
+as P citing the snapshots; C since 2027-01-01, when it followed two starts and two stops of the 12 V converter.
 
 ### D9 — `2B20` EPB operation counter `1601` -> `1701` (T19) — BOTH\*
 
@@ -434,7 +434,7 @@ Pass criteria:
 - T34 `1A13:FE0D`: `0001`-`0002` at rest, `0040`-`004b` while `1A13:4052` reads `04` (folding) / `03` (unfolding)
   — fold, unfold, fold, unfold (`catalogue/signals.yaml id mirror_fold_current_right`).
 
-### B3 `D112` rail-swing pass (~6 min; 5 rows) — T12 (+ re-verified T08-T11)
+### B3 `D112` rail-swing pass (~6 min; 5 rows) — T12 (+ re-verified T08-T11) — DONE 2027-01-01 by the converter test, no longer needed
 
 1. `./p4 watch 1701:F442 1C01:D112 1316:D112 1317:D112 1344:D112 1672:D112 1301:D112 --baseline 0 --name rail-swing`
 2. Loads = headlamps on + rear demister + blower high. On: `./p4 mark "loads on 1"`; off: `./p4 mark "loads off 1"`; on and off again (`2`).
@@ -442,7 +442,7 @@ Pass criteria:
 
 Pass criteria: every candidate (T08-T11 `1316`, `1317`, `1344`, `1672` re-verified, and T12 `1301`) tracks
 `1701:F442` x 0.08 through both swings — dips with loads on, recovers off, twice each way
-(`catalogue/signals.yaml id srs_supply_v`); `1C01:D112` (already P in the catalogue) is the cross-check. Safe on
+(`catalogue/signals.yaml id srs_supply_v`); `1C01:D112` (C in the catalogue) is the cross-check. Safe on
 `1301`: this watch reads `D112` only, and only `EE13` and `EE14` are refused there (`docs/findings.md § 1301`).
 
 **Follow-up**: finalise and paste the drafts for `2B1A`/`2B15` -> `1701` (T17/T18), and raise `epb_operations_bscm` to C (T19);

@@ -49,7 +49,7 @@ integrated/done):
 - `DD0A` `power_mode` and `DD01` `odometer` — module lists already cover all 40 scanned modules
   (`DISCOVERIES.md entry 2026.11.12`). The zero-risk widening is done. [T35/T36]
 
-Only `D112` on `1301` is still open (T12, below).
+`D112` on `1301` is done too (T12, below).
 
 ## Drive unit (`1631`/`1637`/`1601`)
 
@@ -104,27 +104,9 @@ fix the scale: `./p4 watch 1670:3019 1672:3019 1676:3019 --interval 0.2 --baseli
 
 ## Module supply voltage (`D112`)
 
-### T12 — srs_supply_v gains 1301 — DONE as P (2026-12-31)
+### T12 — srs_supply_v gains 1301 — DONE (P 2026-12-31, C 2027-01-01)
 
-Comment for `signals.yaml`:
-
-    # D112 behaves as supply x 0.08 V on 1316, 1317, 1344 and 1672 (findings.md § 1316, 1317, 1344, 1672;
-    # DISCOVERIES.md entry 2026.11.13); 1301 answers, 1 B (did-map.csv 1301,D112), behaviour not yet noted — safe there,
-    # EE13 and EE14 are refused (findings.md § 1301). Confirmed on the parked rail-swing pass.
-
-Replace the existing `srs_supply_v` entry with:
-
-```yaml
-- {id: srs_supply_v, module: "1C01,1316,1317,1344,1672,1301", did: "D112", name: "Module supply voltage", type: u, scale: 0.08, unit: " V", confidence: P,
-   examples: [{raw: "b2", value: 14.24}]}
-```
-
-Examples the confirming session must supply (`./p4 watch 1701:F442 1C01:D112 1301:D112 --baseline 0`
-with loads (headlamps, rear demister, blower) toggled on then off, twice, `./p4 mark` at each toggle):
-
-- TODO raw from the rail-swing pass: `1301:D112` with the loads on, expected = the `1C01:D112` raw
-  (same x 0.08 V scale) within a count or two at that mark.
-- TODO raw from the same pass with the loads off, same expectation — twice each way.
+In the catalogue as `srs_supply_v`: it followed two starts and two stops of the 12 V converter.
 
 ## Seats (`1A27`/`1A28`/`1A29`)
 
@@ -293,7 +275,7 @@ Integrated (2026-12-07) as `mirror_fold_current_left` (C) from the 2026-11-12 wa
 |---|---|
 | Drive-unit drive watch (`1631`/`1637`, `D003`+`E307`+`E319`) — Session A | 2 — T01 vehicle_speed+1637; T04 torque_direction+1631 |
 | Seat parked session (move driver seat, hold switches) — Session B2 | 3 — T13 pass_seat_slide+1A27; T15 pass_seat_switches+1A27, T16 +1A29 |
-| Parked rail-swing pass (`1301:D112`) — Session B3 | 1 — T12 srs_supply_v+1301 (in the catalogue as P) |
+| Parked rail-swing pass (`1301:D112`) — Session B3 | 1 — T12 srs_supply_v+1301 (done, C since 2027-01-01) |
 | EPB parked session (five P<->D shifts) — Session B1 | 3 — T17 epb_position_bscm; T18 epb_lamp+1701; T19 epb_operations+1701 |
 
 Total (2026-12-07): 9 rows still need a session; 16 ruled out (5 by length, 11 by the recorded data), 3

@@ -48,8 +48,8 @@ def test_module_addresses_are_unique_quoted_hex():
     assert {m["status"] for m in MODULES} <= {"confirmed", "unverified", "unknown"}
 
 
-# The odometer reads the same on every module that carries it, so it says nothing about which module it is.
-CAR_WIDE = {"odometer"}
+# The odometer and the 12 V supply read the same on every module that carries them, so they say nothing about which module it is.
+CAR_WIDE = {"odometer", "srs_supply_v", "supply_v_dd02", "supply_v_d963_1012", "supply_v_d018_1301", "supply_mv_d992_1314"}
 
 
 def test_modules_with_confirmed_signals_are_marked_confirmed():

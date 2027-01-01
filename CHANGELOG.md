@@ -3,6 +3,13 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2027-01-01 - 12 V supply readings Confirmed
+
+- `catalogue/signals.yaml`, `docs/findings.md`, `DISCOVERIES.md`: 41 entries for the 12 V supply, on 39 modules, are Confirmed from two starts and two stops of the 12 V converter. `DD02` on `1676` did not answer and stays Provisional, as an entry of its own.
+- The same files: four more 12 V readings Provisional (`1213:D137`, `1631:EEC3`, `1631:EEC4`, `1701:D111`), found by comparing every reading with the Confirmed ones; what starts the low-power state of `1301` and that it outlasts the charge; what writes the event log of `1A30`.
+- `docs/findings.md`: `1012` read over its whole range on 4.3.0; the update changed none of its 53 DIDs.
+- `tool/tests/test_catalogue.py`: a Confirmed 12 V supply reading, like the odometer, does not count as proof of what a module is.
+
 ## 2027-01-01 - Replies that are private in part
 
 - `tool/p4doip/privacy.py`: new `PARTLY_PRIVATE`, by module and DID. The ID of a software update (`1011:FD47`, `FD48`, `FD4A`, `FD4D` to `FD4F`, `D9AE` to `D9B7`, and the copies in `1001:D901` and `D904`) and everything but the text in the camera replies `1015:E30D` to `E310` are saved as stand-ins. Every command and the private status site give zeros for those bytes, also from runs saved before; those files are not rewritten. The rest of each reply stays readable. An export made before today holds them.
