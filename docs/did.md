@@ -92,7 +92,7 @@ exists; cite them when rejecting a cross-family transfer.
 - `D93A` = per-corner damper commands on `1614` (`catalogue/signals.yaml id damper_cmd_c1 to damper_cmd_c4`, `docs/findings.md § 1614`) vs
   unrelated content on `1201`, `1675`, `1701`, `1A11` and the doors (`docs/did-map.csv 1201,D93A`, `1675,D93A`, `1701,D93A`,
   `1A11,D93A`, `1A12,D93A`).
-- `D902` = per-corner ride-height/motion on `1614` (`catalogue/signals.yaml id corner_motion_c1 to corner_motion_c4`, `docs/findings.md § 1614`)
+- `D902` = body movement per corner on `1614` (`catalogue/signals.yaml id corner_motion_c1 to corner_motion_c4`, `docs/findings.md § 1614`)
   vs unrelated content on `1001`, `1011`, `1201`, `1316`/`1317`, `1633` (`docs/did-map.csv 1001,D902`, `1011,D902`, `1201,D902`,
   `1316,D902`/`1317,D902`, `1633,D902`).
 - `D905` = brake pedal sensor a on `1701` (`catalogue/signals.yaml id brake_pedal_sensor_a`, `docs/findings.md § 1701`) vs

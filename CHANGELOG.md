@@ -3,6 +3,18 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2027-01-01 - Readings from the day's drives graded
+
+- Same files: the morning job's readings of 2027-01-01 checked against the raw replies and taken over: 23 new Provisional entries, and its leads.
+- Same files: the open readings of the brake system and the front motor controller worked through: one new Provisional entry, and what the lists, logs and state bytes hold.
+- Same files: every Provisional entry compared with the app's and the wallbox's values. Confirmed: charger power on `1601`, car on from `1212`, from the power mode on 13 modules and from three doors, and one charging and one climate bit on `1601`. New Provisional: `1201:D939`, `1650:EE0F`, `1691:E4A3`, `1A21:DD0B`.
+- `catalogue/signals.yaml`, `docs/findings.md`, `DISCOVERIES.md`: 18 new Provisional entries from five watches on the drives of 2027-01-01 (`1012`, `1201`, `1601`, `1614`, `1631`, `1637`, `1701`), and a second look at the corner movements on `1614`.
+
+## 2027-01-01 - Gear direction, two stalk readings and a phase current Confirmed
+
+- `catalogue/signals.yaml`, `docs/findings.md`, `DISCOVERIES.md`: `1601:E30F`, `1633:D920`, `1633:DA02` and `1637:EE9C` are Confirmed from two marked rounds of R, N, D, P. The two stalk readings have a value for a push towards R.
+- The same files: the park button on the gear stalk, `1633:D917`, `D921` and its raw level `D910`, Confirmed from three marked presses.
+
 ## 2027-01-01 - 12 V supply readings Confirmed
 
 - `catalogue/signals.yaml`, `docs/findings.md`, `DISCOVERIES.md`: 41 entries for the 12 V supply, on 39 modules, are Confirmed from two starts and two stops of the 12 V converter. `DD02` on `1676` did not answer and stays Provisional, as an entry of its own.
