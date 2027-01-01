@@ -1,0 +1,2 @@
+# Key card records with our tool not connected, first part, with the reading on (watch 1A01:D214,D218,42F6). jobs/cardquiet.sh then disconnects for ten minutes and runs cardpad.steps.
+Stay in your seat with the key card in your hand, and keep the car in park. Do not touch the pad. The next step comes in ten minutes. | wait 2

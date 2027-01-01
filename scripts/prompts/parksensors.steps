@@ -1,0 +1,34 @@
+# Which parking sensor is which, twice each (watch 1015:B112,B113,B114,B115,B116,B117,B118,B119,B120,B121 1601:E4A9 1A01:20A8,42F6 1012:DA13). The distances are read
+# only in R or D, so nobody stands at the bumper: two light objects are put down with the car in P, and the gears are picked from the seat, foot on the brake.
+# One object behind and one in front each time, far apart. An object moved on is the "away" of the place before. Level ground, 2 m clear all round, car switched on.
+# The park steps have no time limit: the line that says get out never comes while the car is in gear.
+# It leaves P: run it with --on-driver keep.
+Left and right are as seen from the driver's seat. Every time you get out, leave the car in park. | wait 1
+repeat 2
+Get out. Put one object behind the rear left corner, and one in front, just right of the middle. Then sit down. | pause 0 | hold 60 | expect 1A01:20A8=80
+Sit in the driver's seat and shut the door. | pause 0 | hold 300 | expect 1A01:20A8=00 | settle 3
+Foot on the brake. Select reverse. | pause 0 | hold 40 | expect 1601:E4A9=01 | settle 6
+Foot on the brake. Select drive. | pause 0 | hold 40 | expect 1601:E4A9=03 | settle 6
+Foot on the brake. Select park. | ready | expect 1601:E4A9=00 | settle 1
+Get out. Move the objects: one behind, just left of the middle, and one at the front right corner. Then sit down. | pause 0 | hold 60 | expect 1A01:20A8=80
+Sit in the driver's seat and shut the door. | pause 0 | hold 300 | expect 1A01:20A8=00 | settle 3
+Foot on the brake. Select reverse. | pause 0 | hold 40 | expect 1601:E4A9=01 | settle 6
+Foot on the brake. Select drive. | pause 0 | hold 40 | expect 1601:E4A9=03 | settle 6
+Foot on the brake. Select park. | ready | expect 1601:E4A9=00 | settle 1
+Get out. Move the objects: one behind, just right of the middle, and one at the front left corner. Then sit down. | pause 0 | hold 60 | expect 1A01:20A8=80
+Sit in the driver's seat and shut the door. | pause 0 | hold 300 | expect 1A01:20A8=00 | settle 3
+Foot on the brake. Select reverse. | pause 0 | hold 40 | expect 1601:E4A9=01 | settle 6
+Foot on the brake. Select drive. | pause 0 | hold 40 | expect 1601:E4A9=03 | settle 6
+Foot on the brake. Select park. | ready | expect 1601:E4A9=00 | settle 1
+Get out. Move the objects: one beside each rear wheel, and one in front, just left of the middle. Then sit down. | pause 0 | hold 60 | expect 1A01:20A8=80
+Sit in the driver's seat and shut the door. | pause 0 | hold 300 | expect 1A01:20A8=00 | settle 3
+Foot on the brake. Select reverse. | pause 0 | hold 40 | expect 1601:E4A9=01 | settle 6
+Foot on the brake. Select drive. | pause 0 | hold 40 | expect 1601:E4A9=03 | settle 6
+Foot on the brake. Select park. | ready | expect 1601:E4A9=00 | settle 1
+end
+Get out. Take all the objects away. Then sit down. | pause 0 | hold 60 | expect 1A01:20A8=80
+Sit in the driver's seat and shut the door. | pause 0 | hold 300 | expect 1A01:20A8=00 | settle 3
+Foot on the brake. Select reverse. | pause 0 | hold 40 | expect 1601:E4A9=01 | settle 6
+Foot on the brake. Select drive. | pause 0 | hold 40 | expect 1601:E4A9=03 | settle 6
+Foot on the brake. Select park. | ready | expect 1601:E4A9=00 | settle 1
+All steps are done. Thank you. | wait 1

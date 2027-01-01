@@ -1,0 +1,6 @@
+# Second part, with nothing connected to the car: the card on the pad, off it and on again. No watch runs, so no "expect": the marks date the steps.
+# No more than that: 1A01:D214 holds ten entries, each card step adds two and so does the connection that reads them.
+Put the key card on the pad. | pause 1 | hold 20
+Take the key card off the pad. | pause 1 | hold 40
+Put the key card on the pad again. | pause 1 | hold 20
+If you heard these card steps, press the brake pedal when the next line asks. | wait 1

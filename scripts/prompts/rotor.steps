@@ -1,0 +1,9 @@
+# The rear motor's rotor angle on a slow move, twice each way (watch 1637:E358 1601:E3E9 and nothing else, for the read rate). Flat private ground, nobody near, 3 m clear both ways.
+# Timed, no "expect": 1601:E3E9 passes through 4e20 (standing still) in the jolt of each gear change, so it cannot say that a move is over, and the brake pedal would be a third
+# reading. jobs/rotor.sh runs rotor-ready.steps first. It leaves P: run it with --on-driver keep.
+repeat 2
+Select drive. Creep forward as slowly as you can, a metre or two, then stop and hold the brake. | pause 0 | hold 30
+Select reverse and look behind. Creep back as slowly as you can, a metre or two, then stop and hold the brake. | pause 0 | hold 30
+end
+Foot on the brake. Select park. | wait 5
+All steps are done. Thank you. | wait 1

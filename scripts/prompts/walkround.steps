@@ -1,0 +1,9 @@
+# Does any reading of the park assist module follow a key moving round the locked car, twice (watch 1015 1023:D965,D976 1A12:4054 1A01:20A8,42F6: all of 1015, about 6 s a pass).
+# Nothing can be heard outside the locked car, so the walk is learnt from the card beforehand: thirty counts at each stop. The lock, the unlock and the key in range readings
+# date it. In P, key in the pocket, starting in the driver's seat. Run it with --on-driver keep.
+Keep the car in park. | wait 1
+repeat 2
+Get out, lock the car and do the walk on the card, counting to thirty at each stop. Then unlock the car and sit down. | pause 0 | hold 120 | expect 1A12:4054=01,1A12:4054=03
+Sit in the driver's seat. | pause 0 | hold 600 | expect 1A01:20A8=00 | settle 15
+end
+All steps are done. Thank you. | wait 1

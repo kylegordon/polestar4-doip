@@ -1,0 +1,7 @@
+# Lines of jobs/signshots.sh, not a list to run: readings while a speed limit or road sign is on the display. They are spoken only with the car in P.
+If the display is as on your card, press the brake pedal twice. If not, drive on. | wait 20
+Reading now. Stay in park. | wait 1
+That one is done. Note what the display showed, then go on to the next. | wait 1
+Something was not read. Stay in park, and press the brake pedal twice to try again. | wait 20
+That was the last one. Thank you. | wait 1
+The sign test has stopped early. Nothing more is being read. | wait 1

@@ -1,13 +1,13 @@
 # What 1316 does after a lock: plain, animal mode, camping mode, reduced alarm, plain again (watch 1316:D901,D237,DD0A,DD0C 1317:D901,D902,D906,D237
-# 1A12:4054 1A01:20A8,43D6). Parked, starting in the driver's seat, nobody else and no pet in the car. Run it with --on-driver keep.
-Press the brake pedal, so that the car switches on. | pause 0 | hold 40 | expect 1316:DD0A=0d | settle 5
+# 1A12:4054 1A01:20A8,43D6). Parked, starting in the driver's seat with the car switched on (CAR_ON=1 asks for it), nobody else and no pet in the car. Run it with --on-driver keep.
 Get out, shut the door and lock the car. Stay away for one minute, then unlock it and sit down again. | pause 0 | hold 120 | expect 1316:D901=03
 Sit in the driver's seat. | pause 0 | hold 300 | expect 1A01:20A8=00 | settle 3
 Turn on animal mode on the screen, then get out and lock the car. Stay away for one minute, then unlock it and sit down again. | pause 0 | hold 180 | expect 1A01:20A8=80 | settle 60
 Sit in the driver's seat. | pause 0 | hold 300 | expect 1A01:20A8=00 | settle 3
 Turn off animal mode and turn on camping mode, then get out and lock the car. Stay away for one minute, then unlock it and sit down again. | pause 0 | hold 180 | expect 1A01:20A8=80 | settle 60
 Sit in the driver's seat. | pause 0 | hold 300 | expect 1A01:20A8=00 | settle 3
-Turn off camping mode and turn on reduced alarm, under locking. Then get out and lock the car. Stay away for one minute, then unlock it and sit down again. | pause 0 | hold 180 | expect 1A01:20A8=80 | settle 60
+Turn off camping mode and turn on reduced alarm, under locking. | wait 30
+Get out and lock the car. Stay away for one minute, then unlock it and sit down again. | pause 0 | hold 180 | expect 1A01:20A8=80 | settle 60
 Sit in the driver's seat. | pause 0 | hold 300 | expect 1A01:20A8=00 | settle 3
 Turn off reduced alarm, then get out and lock the car. Stay away for one minute, then unlock it and sit down again. | pause 0 | hold 180 | expect 1A01:20A8=80 | settle 60
 Sit in the driver's seat. | pause 0 | hold 300 | expect 1A01:20A8=00 | settle 3

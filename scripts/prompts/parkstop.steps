@@ -1,0 +1,2 @@
+# Line of the parksensors start (jobs/around.sh), not a list to run: said when the watch has stopped reading while a park step waits.
+The test has stopped. Keep your foot on the brake and select park. | wait 1

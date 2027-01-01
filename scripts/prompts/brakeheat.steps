@@ -1,0 +1,9 @@
+# Which brake temperature reading belongs to which wheel: a heat gun on one disc at a time (watch 1701:2B37 1601:2B38 1A01:42F6). First round of two: a second run is only worth it if something rose.
+# In P, brakes cold, the driver's door left open so that the voice is heard. Timed: a disc does not cool between wheels, so no fixed value can say that this wheel rose. Compare the slope of each reading wheel by wheel. Run it with --on-driver keep.
+Keep the car in park. Get out, leave the driver's door open and take the heat gun to the front right wheel. | wait 60
+Warm only the disc. Keep the heat off the tyre, the hose, the pads and the sensor cable. | wait 1
+Warm the disc of the front right wheel. | pause 2 | hold 150 | release | gap 30
+Warm the disc of the rear right wheel. | pause 2 | hold 150 | release | gap 30
+Warm the disc of the rear left wheel. | pause 2 | hold 150 | release | gap 30
+Warm the disc of the front left wheel. | pause 2 | hold 150 | release | gap 30
+All steps are done. Switch the heat gun off and shut the driver's door. | wait 1

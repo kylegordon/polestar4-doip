@@ -1,3 +1,4 @@
+# The park step has no time limit: get out is never said while the car is in gear (jobs/around.sh, park_guard).
 # What the interior lighting module (1A30) shows at a reading light, a lock, an unlock, switching on and each gear, twice each (watch 1A30:D111,D134,D214,DD0A,DD0C,E103,EEEE
 # 1A01:DD0A,20A8,43D6 1A12:4054 1601:E4A9,E30F 1633:D920,DA02). Parked, starting in the driver's seat, nobody else in the car. Run it with --on-driver keep.
 repeat 2
@@ -11,6 +12,6 @@ Press the brake pedal, so that the car switches on. Keep your foot on it. | paus
 Foot on the brake. Select reverse. | pause 0 | hold 40 | expect 1601:E4A9=01 | settle 5
 Foot on the brake. Select neutral. | pause 0 | hold 40 | expect 1601:E4A9=02 | settle 5
 Foot on the brake. Select drive. | pause 0 | hold 40 | expect 1601:E4A9=03 | settle 5
-Foot on the brake. Select park. | pause 0 | hold 40 | expect 1601:E4A9=00 | settle 5
+Foot on the brake. Select park. | ready | expect 1601:E4A9=00 | settle 5
 end
 All steps are done. Thank you. | wait 1
