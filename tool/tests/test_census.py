@@ -403,7 +403,7 @@ def test_what_is_left_out_of_the_ranking(root, run):
     rows = run()[2]
     assert {k: r["group"] for k, r in rows.items()} == {
         SPEED: "catalogued", "1601:DD00": "housekeeping", "1601:F1AA": "housekeeping", "1601:F1F3": "open", "1601:EDC1": "open", "1691:AAAA": "second address", "1691:9999": "open", X: "open"}
-    assert all(r["tier"] == "" for r in rows.values() if r["group"] != "open")
+    assert {k for k, r in rows.items() if r["tier"] == ""} == {SPEED, "1691:AAAA"}
 
 
 def test_what_follows_only_the_time_comes_last_in_its_step():
@@ -540,7 +540,7 @@ def test_hours_are_those_the_watches_polled(root, run):
 def test_a_run_of_next_to_nothing_says_so(root, run):
     snap(root, 0, {X: "01"})
     text = run()[1]
-    assert "0 level matches" in text and "Open ones: 1 once." in text
+    assert "0 level matches" in text and "are compared: 1 once." in text
 
 
 def test_several_processes_give_the_same_as_one(root, run, monkeypatch):
@@ -576,8 +576,113 @@ def test_a_word_at_an_odd_place_is_compared(root, run):
     assert row["claim"] == "level" and row["evidence"].startswith("bytes 3-4")
 
 
+@pytest.fixture
+def part(monkeypatch, run):
+    """The signals above and some that name only a part of 1602:DDDD and 1602:EEEE."""
+    extra = [{"id": "first", "module": "1602", "did": "DDDD", "offset": 0, "len": 1, "type": "u", "confidence": "C"},
+             {"id": "flag", "module": "1602", "did": "EEEE", "bits": {"01": "on"}, "confidence": "C"}]
+    monkeypatch.setattr(census, "_signals", lambda: SIGS + extra)
+    return run
+
+
+def test_the_bytes_that_a_signal_leaves_out_are_compared(root, part):
+    for seed, day in ((1, DAY), (2, NEXT)):
+        rnd = random.Random(seed)
+        log(root, "a", [{SPEED: "%04x" % s, Z: "%02x" % rnd.randrange(256) + "00" * 69 + "%04x" % (s + 9)} for s in walk(seed, 900)], day=day)
+    out, text, rows = part()
+    row = rows[Z]
+    assert (row["group"], row["claim"], row["signal"], row["tier"], row["moving"]) == ("part", "level", "vddm_speed@1601", "1", "70,71")
+    assert row["evidence"].startswith("bytes 70-71: r 1.00 inside 2 logs")
+    assert "1 of which a signal leaves bytes out" in text and "`1602:DDDD` the bytes beside a catalogued signal" in text
+
+
+def test_only_what_the_bytes_without_a_signal_do_counts_for_them(root, part):
+    log(root, "a", [{Z: "%02x%02x" % (i % 50, i // 100)} for i in range(300)])
+    snap(root, 0, {Z: "3302"})
+    row = part()[2][Z]
+    assert (row["group"], row["class"], row["values"], row["changes"], row["moving"]) == ("part", "few states", "3", "2", "1")
+
+
+def test_the_other_bits_of_a_flag_byte_are_left_out_by_its_signal(root, part):
+    for i, x in enumerate((0x01, 0x80, 0x81, 0x00)):
+        snap(root, i, {"1602:EEEE": "%02x" % x})
+    row = part()[2]["1602:EEEE"]
+    assert (row["group"], row["values"]) == ("part", "2")
+
+
+@pytest.mark.parametrize("replies", [["0500", "0600"], ["05ffff", "06ffff"], ["05", "06"]])
+def test_padding_beside_a_signal_is_nothing_left_out(root, part, replies):
+    for i, v in enumerate(replies):
+        snap(root, i, {Z: v})
+    row = part()[2][Z]
+    assert (row["group"], row["tier"]) == ("catalogued", "")
+
+
+def test_a_counter_and_a_clock_beside_a_signal_are_told_by_their_own_bytes(root, part):
+    for k, day in enumerate((DAY, NEXT)):
+        log(root, "a", [{Z: "%02x%08x" % (i * 37 % 256, 7000 + 90000 * k + 3 * i), SPEED: "%04x" % (20 * i)} for i in range(300)], day=day)
+    row = part()[2][Z]
+    assert (row["class"], row["evidence"]) == ("clock", "runs at 3 a second")
+
+
+def test_clocks_logs_and_identifiers_are_compared_and_no_value_of_an_identifier_is_shown(root, run):
+    serial = "ABCDE1234567890XY".encode().hex()
+    for seed, day in ((1, DAY), (2, NEXT)):
+        log(root, "a", [{SPEED: "%04x" % s, "1601:F1AA": "%04x" % (s + 5), X: serial + "%04x" % s, Y: serial + "%02x" % (i // 50 % 2)}
+                        for i, s in enumerate(walk(seed, 900))], day=day)
+    out, text, rows = run()
+    for key, group in (("1601:F1AA", "housekeeping"), (X, "identifier")):
+        assert (rows[key]["group"], rows[key]["signal"], rows[key]["tier"]) == (group, "vddm_speed@1601", "1")
+    assert (rows[Y]["class"], rows[Y]["tier"]) == ("few states", "2")
+    assert serial[:12] not in out + text + (root / "local" / "census.tsv").read_text()
+
+
 def test_a_number_without_enough_data_is_not_called_compared(root, run):
     for k, (seed, day) in enumerate(((1, DAY), (2, NEXT))):      # byte 2 differs between the days only
         log(root, "a", [{SPEED: "%04x" % s, X: "%04x%02x" % (s, k)} for s in walk(seed, 900)], day=day)
     row = run()[2][X]
     assert int(row["compared"]) and 0 < int(row["judged"]) < int(row["numbers"])
+
+
+def test_what_the_signals_of_a_did_name_bit_by_bit():
+    def named(size, **sig):
+        return decode.covered([{"id": "a", "module": "1602", "did": "DDDD", **sig}], size).hex()
+    assert named(2, offset=0, len=2, bits={"0001": "on"}) == "0001"
+    assert named(2, offset=0, len=2, bits={"0001": "on"}, endian="little") == "0100"
+    assert named(2, offset=1, len=2) == "0000"                            # the reply is too short for it
+    assert named(6, offset=0, repeat={"count": 2, "len": 2}) == "ffffffff0000"
+    assert named(3, offset=1) == "00ffff"
+
+
+def test_a_bit_that_no_signal_names_is_not_taken_for_padding():
+    rest = decode.Rest([{"id": "a", "module": "1602", "did": "DDDD", "offset": 0, "len": 1, "bits": {"df": "on"}}])
+    assert rest.left(Z, ["20", "21"]) == [0] and rest.left(Z, ["00", "01"]) == []
+    assert rest.left(Z, ["0020", "0120"]) == []                            # a byte of its own: a space
+
+
+def test_a_part_did_is_no_switch_by_the_bytes_its_signal_names(root, part):
+    """Byte 0, the catalogued one, goes with the lamp; byte 1 changes at other times."""
+    for day in (DAY, NEXT):
+        log(root, "a", [{"1601:CCCC": "%02x" % (i // 20 % 2), Z: "%02x%02x" % (i // 20 % 2, (i + 9) // 31 % 2)} for i in range(400)], day=day, every=2)
+    row = part()[2][Z]
+    assert row["group"] == "part" and row["claim"] != "switch"
+
+
+def test_packed_digits_of_a_part_number_are_not_shown(root, run):
+    for i in range(6):
+        snap(root, i, {"1601:F1A0": ("12345678", "12345679")[i % 2]})
+    _, report, rows = run()
+    assert rows["1601:F1A0"]["group"] in ("housekeeping", "identifier") and "1234567" not in report
+
+
+def test_packed_digits_are_not_shown_when_the_signal_beside_them_varies(root, part):
+    for i, v in enumerate(["a%d00000000" % i for i in range(6)] + ["a01234567f"]):
+        snap(root, i, {Z: v})
+    assert "1234567" not in part()[1]
+
+
+def test_packed_digits_beside_a_signal_are_not_shown_in_part(root, part):
+    for i in range(6):
+        snap(root, i, {Z: ("12345678", "12345679")[i % 2]})
+    _, report, rows = part()
+    assert rows[Z]["group"] == "part" and "345678" not in report and "values not shown" in report

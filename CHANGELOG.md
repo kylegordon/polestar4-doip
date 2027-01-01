@@ -29,6 +29,21 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 - `./p4 snapshot` saves when it began (`started`).
 - On the days with app values (2026-12-20 to 2027-01-01) 10 pairs drop out: 1 of 32 and 1 of 37 in two odometer checks, 8 of 837 for the battery level. Every check keeps its verdict, rises and falls.
 
+## 2027-01-01 - The census compares what the signals leave out
+
+- `./p4 census`: of a DID with a catalogued signal the bytes that no signal names are compared and ranked like a DID of their own (group `part`, 123 DIDs), and so are clocks, rolling logs, part numbers and identifiers, which were only counted. An identifier's values are not shown. The rows of `local/census.tsv` have a `tier` in all four groups.
+- `./p4 replies --check` (`scripts/replies.py`): a DID with a signal no longer passes as it is. The write-up has to place every byte its signals leave out, but for padding.
+- `tool/p4doip/decode.py`: `covered` and `Rest` say which bits of a reply the signals name.
+
+## 2027-01-01 - The census compares over all logs together
+
+- `./p4 census`: numbers that no single watch log holds often enough are compared with the Confirmed numbers over the same-pass pairs of all logs together (claim `pooled`, `tool/p4doip/pooled.py`). A match has to hold in both halves of the days, in most single logs, step by step, and against 200 random turns of the signal inside each log. The report gives how many match, how many do with the signal turned by half of each log, and how many had too little data.
+- `loader.Archive.map` has `long`, for a few jobs that each read every file.
+
+## 2027-01-01 - The reference sweep reads both byte orders
+
+- `./p4 refsweep`: numbers of 2 to 4 bytes are tried low byte first too, and listed so where that goes better. The times a reading gave no value are counted. Bytes that are only missing in some replies give one line for the DID. Seven packed digits with a filler count as a possible identifier. A long reply of random bytes takes about a quarter of the time it did.
+
 ## 2027-01-01 - 12 V supply readings Confirmed
 
 - `catalogue/signals.yaml`, `docs/findings.md`, `DISCOVERIES.md`: 41 entries for the 12 V supply, on 39 modules, are Confirmed from two starts and two stops of the 12 V converter. `DD02` on `1676` did not answer and stays Provisional, as an entry of its own.
