@@ -378,7 +378,7 @@ def test_a_stretch_of_a_state_goes_on_while_the_rest_of_the_reply_changes(root, 
     log(root, "a", [{A: "%02x%02x" % (i >= 100, i), B: "0b" if i >= 100 else "0a"} for i in range(200)])
     out = run("refsweep", A + "@0+1")
     assert "changed 1 time(s)" in out
-    assert re.search(r"tell its states apart: none \(1 DIDs not judged", out)
+    assert re.search(r"tell its states apart: none \(2 DIDs not judged", out)
     w = next(loader.Archive().watches())
     assert {s[3] for s in relate._stretches(w, relate.ref_of(A + "@0+1", []))} == {0, 1}
 
@@ -474,6 +474,266 @@ def test_refsweep_number_in_a_long_reply_and_in_snapshots(root, run):
     assert re.search(r"the same, in snapshots: 1\n  1601:BBBB byte 3: r -1\.000 over 14", out)
 
 
+def test_refsweep_compares_every_byte_that_moves(root, run):
+    """A byte and a 2-byte word past byte 64, and a state beside a counter that makes every reply different."""
+    values = [(i * 37) % 101 for i in range(80)]
+    def reply(x, i):
+        return "00" * 70 + "%02x" % (200 - x) + "00" * 5 + "%04x" % (20000 + 50 * x) + "%02x" % (i % 200)
+    for day in (DAY, NEXT):
+        log(root, "a", [{A: "%02x" % x, B: reply(x, i)} for i, x in enumerate(values)], day=day, every=9)
+    for i, x in enumerate(values[:16]):
+        snap(root, i, {A: "%02x" % x, B: reply(x, i)})
+    out = run("refsweep", "--number", A)
+    assert "rise and fall with it: 3\n" in out and "the same, in snapshots: 3\n" in out      # those two and byte 76 alone, not every word that holds one
+    assert out.count("1601:BBBB byte 70: r -1.000") == 2 and out.count("1601:BBBB byte 76-77: r 1.000") == 2 and "only the first" not in out
+
+
+def test_refsweep_state_in_one_byte_of_a_long_reply(root, run):
+    states = (["00"] * 30 + ["01"] * 30) * 3
+    for day in (DAY, NEXT):
+        log(root, "a", [{A: s, B: "00" * 70 + "a%s%02x" % (s[1], i % 200)} for i, s in enumerate(states)], day=day)
+    for i, s in enumerate(states[20:50]):
+        snap(root, i, {A: s, B: "00" * 70 + "a%s%02x" % (s[1], i)})
+    out = run("refsweep", "--state", A)
+    assert re.search(r"tell its states apart: 1 \(2 part\(s\) of 1 DIDs left out: [^)]*\)\n  1601:BBBB byte 70: 1\.00; 00 \(6 times\): a0 \d+ s \| 01 \(6 times\): a1 ", out)
+    assert re.search(r"the same, in snapshots: 1 \(2 part\(s\) of 1 DIDs left out: [^)]*\)\n  1601:BBBB byte 70: 1\.00;", out)
+
+
+def only_hidden(out):
+    """Bytes of 1601:BBBB are listed, and none with a value."""
+    rows = [x for x in out.splitlines() if "1601:BBBB byte" in x]
+    return bool(rows) and all(re.fullmatch(r"(\[hidden\] \d+( s)?(, )?)+", part.split(": ")[-1]) for x in rows if "of its changes" not in x for part in x.split("; ", 1)[1].split(" | "))
+
+
+def test_a_byte_of_an_identifier_is_not_shown_as_a_state(root, run):
+    x, y = b"a@bcd.ef".hex(), b"g@hij.kl".hex()
+    log(root, "a", [{A: s, B: (y if s == "01" else x) + "%02x" % (i % 200)} for i, s in enumerate((["00"] * 30 + ["01"] * 30) * 3)])
+    assert only_hidden(run("refsweep", "--state", A))
+
+
+def test_a_byte_of_packed_digits_is_not_shown_as_a_state(root, run):
+    x, y = "8944" "1000" "123456" "789012", "8944" "1000" "987654" "321098"
+    log(root, "a", [{A: s, B: (y if s == "01" else x) + "%02x" % (i % 200)} for i, s in enumerate((["00"] * 30 + ["01"] * 30) * 3)])
+    out = run("refsweep", "--state", A)
+    assert only_hidden(out)
+
+
+def test_a_part_with_too_many_values_is_counted_beside_one_that_fits(root, run):
+    states = (["00"] * 30 + ["01"] * 30) * 3
+    log(root, "a", [{A: s, B: "%02x%02x" % (i % 2, i % 90 + 100 * int(s))} for i, s in enumerate(states)])
+    for i, s in enumerate(states[20:50]):
+        snap(root, i, {A: s, B: "%02x%02x" % (i % 2, i + 100 * int(s))})
+    out = run("refsweep", "--state", A)
+    assert "tell its states apart: none (2 part(s) of 1 DIDs left out: more than 24 different replies)" in out
+    assert "the same, in snapshots: none (2 part(s) of 1 DIDs left out: more than 12 different replies)" in out
+
+
+def test_parts_of_a_short_reply_are_compared(root, run):
+    for day in (DAY, NEXT):
+        log(root, "a", [{A: "%02x" % x, B: "%02x00%02x" % (i * 53 % 97, x)} for i, x in enumerate(i * 37 % 101 for i in range(80))], day=day, every=9)
+    for i, x in enumerate(SERIES):
+        snap(root, i, {A: "%02x" % x, B: "%02x00%02x" % (i * 53 % 97, x)})
+    assert run("refsweep", "--number", A).count("1601:BBBB byte 2: r 1.000") == 2
+
+
+def test_a_part_read_too_seldom_is_counted(root, run):
+    for day in (DAY, NEXT):
+        log(root, "a", [{A: "%02x" % x, B: "%02x" % (i * 53 % 97) + "00" * 9 + ("00" * 60 + "%02x" % x if i % 8 == 0 else "")} for i, x in enumerate(i * 37 % 101 for i in range(80))], day=day, every=9)
+    assert re.search(r"rise and fall with it: none \(\d+ part\(s\) of 1 DIDs not judged", run("refsweep", "--number", A))
+
+
+def test_a_byte_some_replies_are_too_short_for_is_absent_there(root, run):
+    log(root, "a", [{A: s, B: "000000" if i % 3 else "00" * 5 + "07"} for i, s in enumerate((["00"] * 30 + ["01"] * 30) * 3)])
+    out = run("refsweep", "--state", A)
+    assert "tell its states apart: none" in out
+    log(root, "a", [{A: s, B: "000000" if s == "00" else "00" * 5 + "07"} for s in (["00"] * 30 + ["01"] * 30) * 3])
+    assert "1601:BBBB: 1.00; 00 (3 times): 000000" in run("refsweep", "--state", A)
+
+
+def test_the_byte_is_named_when_a_counter_makes_every_reply_different(root, run):
+    log(root, "a", [{A: s} for s in (["00"] * 30 + ["01"] * 30) * 3])
+    for i, s in enumerate(["00", "01"] * 6):
+        snap(root, i, {A: s, B: "00" * 70 + s + "%02x" % i})
+    assert re.search(r"the same, in snapshots: 1 .*\n  1601:BBBB byte 70: 1\.00;|the same, in snapshots: 1\n  1601:BBBB byte 70: 1\.00;", run("refsweep", "--state", A))
+
+
+def test_a_byte_that_switches_beside_a_counter_changes_with_it(root, run):
+    for day in (DAY, NEXT):
+        log(root, "a", [{A: s, B: "00" * 70 + s + "%02x" % (i % 200)} for i, s in enumerate(["00"] * 40 + ["01"] * 47 + ["00"] * 55 + ["01"] * 38 + ["00"] * 44)], day=day)
+    assert "change with it: 1\n  1601:BBBB byte 70: 8 of its changes" in run("refsweep", "--state", A)
+
+
+def test_snapshots_too_short_for_the_reference_are_not_counted_as_read(root, run):
+    log(root, "a", [{A: "000000%02x" % (i % 30)} for i in range(60)])
+    for i in range(16):
+        snap(root, i, {A: "0000", B: "%02x" % i})
+    out = run("refsweep", "--number", A + "@3+1")
+    assert "in 0 snapshot(s)" in out and "16 more snapshot(s) hold a reply that gives no value" in out
+
+
+def test_a_byte_that_moves_only_from_log_to_log_is_compared(root, run):
+    for day, base, b in ((DAY, 0, "10"), (NEXT, 100, "80")):
+        log(root, "a", [{A: "%02x" % (base + i * 37 % 40), B: "00" * 70 + b} for i in range(40)], day=day, every=9)
+    assert "1601:BBBB byte 70: r 0.866" in run("refsweep", "--number", A)
+
+
+def test_a_long_reply_only_snapshots_hold_is_compared(root, run):
+    for day in (DAY, NEXT):
+        log(root, "a", [{A: "%02x" % (i * 37 % 101)} for i in range(80)], day=day, every=9)
+    for i, x in enumerate(SERIES):
+        snap(root, i, {A: "%02x" % x, D: "00" * 70 + "%02x" % (200 - x)})
+    assert "1602:DDDD byte 70: r -1.000" in run("refsweep", "--number", A)
+
+
+def test_a_byte_of_an_identifier_only_snapshots_hold_is_not_shown(root, run):
+    x, y = b"a@bcd.ef".hex(), b"g@hij.kl".hex()
+    log(root, "a", [{A: s} for s in (["00"] * 30 + ["01"] * 30) * 3])
+    for i, s in enumerate(["00", "01"] * 10):      # the counter: without it the whole reply does as well as its bytes, which are then not listed anyway
+        snap(root, i, {A: s, B: (y if s == "01" else x) + "%02x" % i})
+    assert only_hidden(run("refsweep", "--state", A))
+
+
+def test_a_signed_word_in_a_long_reply(root, run):
+    for day in (DAY, NEXT):
+        log(root, "a", [{A: "%02x" % x, B: "00" * 70 + "%04x" % (((x - 50) * 50) & 0xFFFF)} for x in (i * 37 % 101 for i in range(80))], day=day, every=9)
+    assert "1601:BBBB byte 70-71 signed: r 1.000" in run("refsweep", "--number", A)
+
+
+STATES = ["00"] * 40 + ["01"] * 47 + ["00"] * 55 + ["01"] * 38 + ["00"] * 44
+
+
+def test_a_byte_counts_in_a_log_where_it_alone_moves(root, run):
+    log(root, "a", [{A: s, B: "00" * 70 + s + "00"} for s in STATES])
+    log(root, "a", [{A: s, B: "00" * 70 + s + "%02x" % (i % 200)} for i, s in enumerate(STATES)], day=NEXT)
+    assert "1601:BBBB byte 70: 8 of its changes" in run("refsweep", "--state", A)
+
+
+def test_the_byte_is_listed_beside_a_busy_reply_that_also_qualifies(root, run):
+    for day in (DAY, NEXT):
+        log(root, "a", [{A: s, B: s + "%02x" % (i // 20)} for i, s in enumerate(STATES * 3)], day=day)
+    out = run("refsweep", "--state", A).split("tell its")[0]
+    assert "1601:BBBB byte 0: " in out
+
+
+@pytest.mark.parametrize("where", ["log", "snapshots"])
+@pytest.mark.parametrize("x, y", [("00" * 8, b"g@hij.kl".hex()), ("1234567890" + "00" * 10, "1987654320" + "00" * 10), ("00" * 10 + "0123456789", "00" * 10 + "0987654321")])
+def test_an_identifier_in_some_replies_hides_the_bytes_of_all(root, run, where, x, y):
+    rows = [{A: s, B: (y if s == "01" else x) + "%02x" % (i % 200)} for i, s in enumerate((["00"] * 3 + ["01"] * 3) * 20)]
+    if where == "log":
+        log(root, "a", rows)
+    else:
+        log(root, "a", [{A: r[A]} for r in rows])
+        for i, r in enumerate(rows[:20]):
+            snap(root, i, r)
+    assert only_hidden(run("refsweep", "--state", A))
+
+
+def test_the_reference_is_not_shown_when_it_is_part_of_packed_digits(root, run):
+    x, y = "8944" "1000" "123456" "789012", "8944" "1000" "987654" "321098"
+    rows = [{A: y if s == "01" else x, B: s} for s in STATES]
+    log(root, "a", rows)
+    for i, r in enumerate(rows[30:50]):
+        snap(root, i, r)
+    for part, digits in (("@4+4", ("12345678", "98765432")), ("@4+1", ("12 ", "98 ", "12:", "98:"))):
+        out = run("refsweep", "--state", A + part)
+        assert "1601:BBBB: 1.00; [hidden]" in out and not any(d in line for line in out.splitlines() if "1601:BBBB" in line or line.startswith("values") for d in digits)
+
+
+def test_a_byte_only_one_state_has_is_told_by_its_absence(root, run):
+    log(root, "a", [{A: s, B: "00%02x" % (i % 200) + ("07" if s == "01" else "")} for i, s in enumerate((["00"] * 30 + ["01"] * 30) * 3)])
+    out = run("refsweep", "--state", A)
+    assert "1601:BBBB byte 2: 1.00; 00 (3 times): absent" in out
+
+
+def test_one_byte_replies_count_for_byte_0(root, run):
+    log(root, "a", [{A: "00"}, {A: "01"}])
+    for i, x in enumerate(SERIES + SERIES[::-1]):
+        snap(root, i, {A: "%02x" % x, B: "%02x" % x + ("00000001" if i % 2 else "")})
+    assert "1601:BBBB byte 0: r 1.000 over %d" % (2 * len(SERIES)) in run("refsweep", "--number", A)
+
+
+def test_a_signed_number_after_a_reply_of_another_length(root, run):
+    for day in (DAY, NEXT):
+        log(root, "a", [{A: "%02x" % x, B: "%04x" % (3 * (x - 50) & 0xFFFF) if i else "00000000"} for i, x in enumerate(i * 37 % 101 for i in range(80))], day=day, every=9)
+    assert "1601:BBBB (2 bytes) signed: r 1.000" in run("refsweep", "--number", A)
+
+
+def test_a_short_reply_does_not_hide_a_part_of_the_long_ones(root, run):
+    for day in (DAY, NEXT):
+        log(root, "a", [{A: "%02x" % x, B: "00" * 70 + "%02x" % (x // 3) if i % 4 else "%02x" % x} for i, x in enumerate(i * 37 % 101 for i in range(160))], day=day, every=9)
+    assert "1601:BBBB byte 70: r " in run("refsweep", "--number", A)
+
+
+def test_a_reply_too_short_for_the_reference_is_no_change(root, run):
+    for day in (DAY, NEXT):
+        log(root, "a", [{A: "0000" if i % 7 == 3 else "000000" + s, B: s} for i, s in enumerate(STATES)], day=day)
+    n = int(re.search(r"changed (\d+) time", run("refsweep", "--state", A + "@3+1"))[1])
+    assert 4 <= n <= 8
+
+
+def test_the_rest_of_the_references_own_reply_is_compared(root, run):
+    log(root, "a", [{A: "00"}, {A: "01"}])
+    for i, x in enumerate(SERIES):
+        snap(root, i, {A: "%02x00%02x" % (x, 200 - x)})
+    out = run("refsweep", "--number", A + "@0+1")
+    assert "1601:AAAA byte 2: r -1.000" in out and "1601:AAAA byte 0" not in out
+
+
+def test_bytes_too_few_logs_reach_are_counted_as_not_judged(root, run):
+    log(root, "a", [{A: s, B: "000000"} for s in STATES])
+    log(root, "a", [{A: s, B: "00" * 70 + s + "00"} for s in STATES], day=NEXT)
+    assert re.search(r"change with it: none \(69 part\(s\) of 1 DIDs not judged", run("refsweep", "--state", A))
+
+
+@pytest.mark.parametrize("value, private", [("123456789f", True), ("a123456789", True), ("12345678", True), ("8944" "1000" "123456" "789012", True), ("1234567890" + "00" * 10, True),
+    ("00" * 10 + "0123456789", True), ("000001", False), ("00000001", False), ("010203", False), ("ff12345678ff", True), ("0000000102", False), ("00" * 70 + "a031", False), ("12" + "00" * 10 + "34", False)])
+def test_what_may_be_an_identifier(value, private):
+    assert relate._may_identify(relate._suspect([value])) is private
+
+
+def test_a_catalogued_did_is_hidden_for_text_only():
+    digits, text = relate._suspect(["12345678"]), relate._suspect([b"g@hij.kl".hex()])
+    assert relate._may_identify(digits) and not relate._may_identify(digits, known=True) and relate._may_identify(text, known=True)
+
+
+def test_an_empty_reply_in_many_logs_does_not_unhide_an_identifier(root, run):
+    log(root, "a", [{A: s, B: "12345678ff" if s == "01" else "ffffffffff"} for s in STATES])
+    for day in ("2026-12-03", "2026-12-04", "2026-12-05"):
+        log(root, "a", [{A: "00", B: "ffffff00ff"}] * 5, day=day)
+    out = run("refsweep", "--state", A)
+    assert "[hidden]" in out and "12345678" not in out
+
+
+def test_a_reference_whose_last_byte_never_changes_is_not_its_own_rest(root, run):
+    log(root, "a", [{A: s + "00"} for s in STATES])
+    assert "change with it: none\n" in run("refsweep", "--state", A + "@0+2")
+
+
+def test_the_rest_of_the_own_reply_is_counted_when_not_judged(root, run):
+    log(root, "a", [{A: s + s} for s in STATES])
+    assert re.search(r"change with it: none \(1 DIDs not judged", run("refsweep", "--state", A + "@0+1"))
+
+
+def test_a_measurement_with_digits_by_chance_is_shown(root, run):
+    log(root, "a", [{A: s, B: "1234567%d" % i if i % 9 == 0 else "00%02xabcd" % (i % 7)} for i, s in enumerate(["00"] * 30 + ["01"] * 30)])
+    assert "[hidden]" not in run("refsweep", "--state", A)
+
+
+def test_a_whole_reply_of_packed_digits_is_not_shown(root, run):
+    for i, s in enumerate(STATES[30:60]):
+        snap(root, i, {A: s, B: "123456789f" if s == "00" else "198765432f"})
+    log(root, "a", [{A: s, B: "123456789f" if s == "00" else "198765432f"} for s in STATES])
+    out = run("refsweep", "--state", A)
+    assert re.search(r"1601:BBBB: 1\.00; 00 \(\d times\): \[hidden\]", out) and re.search(r"1601:BBBB: 1\.00; 00: \[hidden\]", out) and "123456789" not in out and "198765432" not in out
+
+
+def test_a_word_in_the_rest_of_the_references_own_reply_is_compared(root, run):
+    for day in (DAY, NEXT):
+        log(root, "a", [{A: "%02x%04x" % (x, 0x0ff0 + 3 * x)} for x in (i * 37 % 101 for i in range(80))], day=day, every=9)
+    out = run("refsweep", "--number", A + "@0+1")
+    assert "1601:AAAA byte 1-2: r 1.000" in out and "byte 0" not in out.split("rise and fall")[1]
+
+
 def test_refsweep_finds_a_value_that_crosses_zero(root, run, monkeypatch):
     monkeypatch.setattr(relate.decode, "load", lambda *a: [{"id": "angle", "module": "1601", "did": "AAAA", "type": "s", "confidence": "C"}])
     relate._signals.cache_clear()
@@ -489,9 +749,9 @@ def test_refsweep_finds_a_value_that_crosses_zero(root, run, monkeypatch):
 
 def test_replies_with_too_many_values_are_counted(root, run):
     states = (["00"] * 30 + ["01"] * 30) * 3
-    log(root, "a", [{A: s, B: "0%s%02x" % (s[1], i % 200), C: "NRC 22"} for i, s in enumerate(states)])
+    log(root, "a", [{A: s, B: "%02x" % (i % 200), C: "NRC 22"} for i, s in enumerate(states)])
     for i, s in enumerate(states[25:45]):
-        snap(root, i, {A: s, B: "%04x" % i})
+        snap(root, i, {A: s, B: "%02x" % i})
     out = run("refsweep", "--state", A)
     assert "tell its states apart: none (1 DIDs left out: more than 24 different replies)" in out
     assert "the same, in snapshots: none (1 DIDs left out: more than 12 different replies)" in out

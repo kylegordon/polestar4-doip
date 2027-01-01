@@ -61,7 +61,8 @@ def test_the_bytes_that_move_are_counted_from_nought():
 def test_a_run_of_moving_bytes_is_compared_whole_and_byte_by_byte():
     assert census.fields(["000010", "010110"]) == [Field(0, 2), Field(0, 1), Field(1, 1)]
     long = census.fields(["00" * 6, "01" * 6])
-    assert [f for f in long if f.size == 2] == [Field(0, 2), Field(2, 2), Field(4, 2)]
+    assert [f for f in long if f.size == 2] == [Field(i, 2) for i in range(5)]
+    assert [f for f in census.fields(["00" * 4, "01" * 4]) if f.size == 2] == [Field(i, 2) for i in range(3)]
 
 
 def test_all_bits_set_beside_small_numbers_does_not_make_them_signed():
@@ -407,7 +408,7 @@ def test_what_is_left_out_of_the_ranking(root, run):
 
 def test_what_follows_only_the_time_comes_last_in_its_step():
     def row(key, kind, ref, strength):
-        return census.Row(key, "open", "number", census.Stat(), 1, [0], [census.Claim(kind, ref, strength, "")], 1, 1)
+        return census.Row(key, "open", "number", census.Stat(), 1, [0], [census.Claim(kind, ref, strength, "")], 1, 1, 1)
     assert census.rank(row(X, "level", "s", .81)) < census.rank(row(Y, "snapshots", "clock", 1)) and census.rank(row(X, "trend", "s", 1)) is not None
     assert census.references([{"id": "many", "module": "1601", "did": "AAAA", "confidence": "C", "repeat": {"count": 2}}]) == []
 
@@ -555,3 +556,28 @@ def test_several_processes_give_the_same_as_one(root, run, monkeypatch):
     monkeypatch.setattr(loader, "ProcessPoolExecutor", lambda *a, **k: used.append(1) or pool(*a, **k))
     monkeypatch.setattr(loader, "POOL_FROM", 1)
     assert run()[1:] == one and used and one[1][X]["signal"].startswith("vddm_speed")
+
+
+def test_a_number_past_the_24th_is_compared(root, run):
+    for seed, day in ((1, DAY), (2, NEXT)):
+        rnd = random.Random(seed + 100)
+        log(root, "a", [{SPEED: "%04x" % s, X: "".join("%02x00" % rnd.randrange(256) for _ in range(30)) + "%04x" % s} for s in walk(seed, 900)], day=day)
+    rows = run()[2]
+    assert (rows[X]["claim"], rows[X]["signal"]) == ("level", "vddm_speed@1601")
+    assert rows[X]["evidence"].startswith("bytes 60-61")
+
+
+def test_a_word_at_an_odd_place_is_compared(root, run):
+    for seed, day in ((1, DAY), (2, NEXT)):
+        rnd = random.Random(seed + 100)
+        noise = lambda n: "".join("%02x" % rnd.randrange(256) for _ in range(n))      # noqa: E731
+        log(root, "a", [{SPEED: "%04x" % s, X: noise(3) + "%04x" % (s + 215) + noise(2)} for s in walk(seed, 900)], day=day)
+    row = run()[2][X]
+    assert row["claim"] == "level" and row["evidence"].startswith("bytes 3-4")
+
+
+def test_a_number_without_enough_data_is_not_called_compared(root, run):
+    for k, (seed, day) in enumerate(((1, DAY), (2, NEXT))):      # byte 2 differs between the days only
+        log(root, "a", [{SPEED: "%04x" % s, X: "%04x%02x" % (s, k)} for s in walk(seed, 900)], day=day)
+    row = run()[2][X]
+    assert int(row["compared"]) and 0 < int(row["judged"]) < int(row["numbers"])

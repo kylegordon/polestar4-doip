@@ -20,11 +20,11 @@ in), "counter" (at least COUNTS different values, all of them dated and never lo
 states" (at most FEW values) and "number" (the rest). The bytes that move are counted from 0. A DID of which only some bytes are
 catalogued counts as catalogued.
 
-What a DID follows. Its moving bytes (as numbers, big-endian; at most CHANNELS per DID) are compared with every Confirmed signal:
+What a DID follows. Its moving bytes (as big-endian numbers: single bytes, 2-byte words at any place, and a run of up to 4 as a whole) are compared with every Confirmed signal:
 - level: the rank correlation inside each watch log at GRID or more evenly spaced moments, averaged over the logs by the number of
   changes, so that a drift from day to day does not count. A log in which one moves and the other stands still has no correlation: it is
   counted in the evidence;
-- switch: its changes that come with a change of the signal (relate.py, _met), against the number expected without a link (at least CO_LIFT times it
+- switch: the changes of the whole reply that come with a change of the signal (relate.py, _met), against the number expected without a link (at least CO_LIFT times it
   and CO_SIGMA standard deviations above it, so that two that change in every pass of a slow watch are no match) and against all changes
   either made in the logs that polled both, but for logs in which both change more than CO_BUSY (300) times;
 - snapshots: the rank correlation of the values and that of the steps from one snapshot to the next. The time itself is one more signal
@@ -62,7 +62,6 @@ STARTED = re.compile(r"\bgateway (?:is )?(?:up|answers)\b", re.I)
 STEADY, SAME_RATE = 0.9, 0.03
 
 FEW, COUNTS = 10, 5
-CHANNELS = 24
 GRID, MIN_GRID = 200, 20
 LAGS = (60, 300)
 R_MIN, TWICE = 0.8, 2
@@ -338,7 +337,7 @@ def _is_signed(field: Field, values: Iterable[str]) -> bool:
 
 
 def fields(values: Iterable[str]) -> list[Field]:
-    """The numbers of a DID that are compared: each run of moving bytes of up to 4, its single bytes, and the 2-byte words of a longer run."""
+    """The numbers of a DID that are compared: each run of moving bytes of up to 4, its single bytes, and every 2-byte word that holds two of them."""
     values = list(values)
     runs: list[list[int]] = []
     for i in moving(values):
@@ -348,9 +347,10 @@ def fields(values: Iterable[str]) -> list[Field]:
             runs.append([i])
     out = [Field(r[0], len(r)) for r in runs if len(r) <= 4]
     for r in runs:
-        if len(r) > 4:
-            start = r[0] - r[0] % 2
-            out += [Field(i, 2) for i in range(start, r[-1], 2)]
+        if len(r) > 2:
+            out += [Field(i, 2) for i in r[:-1]]
+        if len(r) > 4 and r[0] % 2:      # a word whose high byte never moved
+            out.append(Field(r[0] - 1, 2))
         if len(r) > 1:
             out += [Field(i, 1) for i in r]
     return [f._replace(signed=_is_signed(f, values)) for f in out]
@@ -584,18 +584,20 @@ def snapshot_claim(ab: list[tuple[float, float]], ref: str, field: Field) -> Jud
     return Judged(Claim("snapshots" if enough and steps * r > 0 and _beats(steps, moved) else "trend", ref, abs(r), text, field, round(abs(steps), 2) + len(ab) / 1e4))
 
 
-def _snap_job(runs: loader.Archive, job: tuple[str, list[Field], dict[str, str], list[tuple[str, dict[str, float]]]]) -> tuple[list[Claim], set[str]]:
-    """(the claims, the signals there was enough data for)."""
+def _snap_job(runs: loader.Archive, job: tuple[str, list[Field], dict[str, str], list[tuple[str, dict[str, float]]]]) -> tuple[list[Claim], set[str], set[Field]]:
+    """(the claims, the signals there was enough data for, the numbers there was enough of)."""
     _, ffs, values, refs = job
-    out, judged = [], set()
+    out, judged, enough = [], set(), set()
     for field in ffs:
         mine = {name: x for name, v in values.items() if (x := field.of(v)) is not None}
         for text, theirs in refs:
             if c := snapshot_claim([(theirs[n], mine[n]) for n in mine if n in theirs], text, field):
                 judged.add(text)
+                if text != "clock":
+                    enough.add(field)
                 if c.claim:
                     out.append(c.claim)
-    return out, judged
+    return out, judged, enough
 
 
 ORDER = {"clock": -1, "level": 0, "switch": 1, "snapshots": 2, "trend": 3}
@@ -611,7 +613,8 @@ class Row(NamedTuple):
     moving: list[int]
     claims: list[Claim]  # best first
     compared: int        # Confirmed signals there was enough data to compare it with
-    numbers: int         # numbers it holds (fields); at most CHANNELS are compared
+    numbers: int         # numbers it holds (fields)
+    judged: int          # those there was enough data to compare with a signal
 
 
 class Census(NamedTuple):
@@ -621,7 +624,6 @@ class Census(NamedTuple):
     tried: int           # comparisons in which the signal shifted by the longest lag could be put in place of the real one
     unused: list[str]    # what of the input could not be used, besides relate.input_notes
     claimed: int         # level claims, one per DID, field and signal
-    cut: int             # DIDs of which not every number was compared
     refs: int
 
 
@@ -697,8 +699,7 @@ def take(runs: loader.Archive) -> Census:
 
     group = {key: group_of(key, st) for key, st in stats.items()}
     wide = {key: fields(st.values) for key, st in stats.items() if group[key] == "open" and len(st.values) > 1}
-    cut = sum(len(f) > CHANNELS for f in wide.values())
-    wanted = {key: f[:CHANNELS] for key, f in wide.items()}
+    wanted = dict(wide)
 
     # a counter: the bytes that move, taken together, never fall in time order; every value has to have a time and those bytes
     whole = {key: Field(m[0], m[-1] - m[0] + 1) for key in wanted if len(stats[key].values) >= COUNTS and len(m := moving(stats[key].values)) and m[-1] - m[0] < 8}
@@ -726,9 +727,11 @@ def take(runs: loader.Archive) -> Census:
     claims: dict[str, list[Claim]] = {key: [Claim("clock", "", 1, "runs at %.4g a second" % rate, whole[key])] for key, rate in clocks.items()}
     by_chance = tried = claimed = 0
     compared: dict[str, set[str]] = {}
+    enough: dict[str, set[Field]] = {}      # the numbers of it that could be compared with one
     for (key, n, i), got in level.items():
         if j := level_claim(got, refs[i], wanted[key][n]):
             compared.setdefault(key, set()).add(refs[i])
+            enough.setdefault(key, set()).add(wanted[key][n])
             by_chance += j.chance
             tried += j.tried
             if j.claim:
@@ -748,16 +751,17 @@ def take(runs: loader.Archive) -> Census:
             theirs.append((text, found_in))
     mine = {key: {s.name: s.values[key] for s in timed if key in s.values} for key in wanted}
     jobs = [(key, wanted[key], got, theirs) for key, got in mine.items() if len(set(got.values())) >= SNAP_STEPS]
-    for (key, *_), (found, judged) in zip(jobs, runs.map(_snap_job, jobs)):
+    for (key, *_), (found, judged, fit) in zip(jobs, runs.map(_snap_job, jobs)):
         claims.setdefault(key, []).extend(found)
         compared.setdefault(key, set()).update(judged - {"clock"})
+        enough.setdefault(key, set()).update(fit)
 
     rows = []
     for key, st in sorted(stats.items()):
         kind = ("once" if st.reads == 1 else "constant") if len(st.values) == 1 else "clock" if key in clocks else "counter" if key in counters else "few states" if len(st.values) <= FEW else "number"
         best = sorted(claims.get(key, []), key=lambda c: (ORDER[c.kind], -round(c.strength, 2), -c.tie, c.ref))
-        rows.append(Row(key, group[key], kind, st, max(len(v) for v in st.values) // 2, moving(st.values), best, len(compared.get(key, ())), len(wide.get(key, ()))))
-    return Census(rows, polled, by_chance, tried, _unused(runs, snaps, scans), claimed, cut, len(refs))
+        rows.append(Row(key, group[key], kind, st, max(len(v) for v in st.values) // 2, moving(st.values), best, len(compared.get(key, ())), len(wide.get(key, ())), len(enough.get(key, ()))))
+    return Census(rows, polled, by_chance, tried, _unused(runs, snaps, scans), claimed, len(refs))
 
 
 # -- the report ----------------------------------------------------------------
@@ -802,7 +806,7 @@ def _caution(key: str) -> str:
 
 
 def _why(row: Row) -> str:
-    judged = "compared with %d Confirmed signal(s)" % row.compared + (", only %d of its %d numbers" % (CHANNELS, row.numbers) if row.numbers > CHANNELS else "")
+    judged = "compared with %d Confirmed signal(s)" % row.compared + (", %d of its %d numbers had too little data" % (row.numbers - row.judged, row.numbers) if 0 < row.judged < row.numbers else " only by when it changes" if row.compared and not row.judged and row.numbers else "")
     if row.claims:
         judged = ("%d other signal(s) match the same way (see the table); " % len(others(row)) if others(row) else "") + judged
         c = row.claims[0]
@@ -829,7 +833,9 @@ def report(c: Census, runs: loader.Archive, modules: dict[str, str], top: int) -
            + " (states overlap), and %.1f in no state that is known." % ((c.polled.get("all", 0) - c.polled.get("", 0)) / 3600),
            "- The catalogue has %d Confirmed signals to compare with; a DID is compared only with those read beside it. %d level matches (a DID's number with a signal) beat the signal shifted in time; with the signal shifted by %d s in its place %d do, of %d comparisons in which that could be tried." % (
                c.refs, c.claimed, LAGS[-1], c.by_chance, c.tried),
-           "- Of %d DIDs only the first %d numbers were compared. Numbers are read big-endian." % (c.cut, CHANNELS),
+           "- Of the %d numbers of the open DIDs, clocks apart, %d had enough data to be compared with a signal (columns `numbers` and `judged` of the table). That a DID changes with a signal is judged by its whole reply." % (
+               sum(r.numbers for r in c.rows if r.kind != "clock"), sum(r.judged for r in c.rows)),
+           "- Numbers are read big-endian: single bytes, 2-byte words, and runs of 3 or 4 moving bytes as a whole. Of a DID with a catalogued signal the other bytes are not compared.",
            *("- Input: " + x for x in [*relate.input_notes(runs), *c.unused]),
            "", "## Cheapest to decode next", ""]
     for tier, title in TIERS.items():
@@ -850,7 +856,7 @@ def report(c: Census, runs: loader.Archive, modules: dict[str, str], top: int) -
     return [*out, ""]
 
 
-COLUMNS = ("key", "group", "class", "values", "bytes", "moving", "watches", "hours", "changes", "snapshots", "scans", "days", "read_in", "not_known_in", "compared", "numbers", "tier", "claim", "signal", "evidence", "others")
+COLUMNS = ("key", "group", "class", "values", "bytes", "moving", "watches", "hours", "changes", "snapshots", "scans", "days", "read_in", "not_known_in", "compared", "numbers", "tier", "claim", "signal", "evidence", "others", "judged")
 
 
 def table(c: Census) -> list[str]:
@@ -862,7 +868,7 @@ def table(c: Census) -> list[str]:
         out.append("\t".join(map(str, (r.key, r.group, r.kind, len(r.stat.values), r.bytes_, ",".join(map(str, r.moving)), r.stat.logs, "%.2f" % (r.stat.seconds / 3600),
                                        r.stat.changes, r.stat.snaps, r.stat.scans, len(r.stat.days), ",".join(x for x in STATES if x not in lack), ",".join(lack), r.compared, r.numbers,
                                        tier[0] if tier else "", best.kind if best else "", best.ref if best else "", best.text if best else "",
-                                       ",".join(sorted(others(r)))))))
+                                       ",".join(sorted(others(r))), r.judged))))
     return out
 
 

@@ -3,6 +3,12 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2027-01-01 - The reference sweep and the census compare every byte
+
+- `./p4 refsweep` compared the first 16 bytes of a long reply, and a state only with whole replies; it now compares every byte that moves, each 2-byte word for a number, and counts the parts it could not judge (`tool/p4doip/relate.py`).
+- `./p4 census` compared 24 numbers of a DID, its words only at every second byte; the limit is gone, and the report says how many numbers had too little data (`tool/p4doip/census.py`).
+- `./p4 refsweep` shows no values of a DID that may hold an identifier, digits packed two to a byte included.
+
 ## 2026-12-31 - GitHub runs the tests in four processes
 
 - Both workflows run the suite with `pytest-xdist` (`-n 4`); most of its time is waiting on the simulated gateway.
