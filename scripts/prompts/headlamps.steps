@@ -1,0 +1,10 @@
+# Running light level and the lamps' seconds counters, twice each way (watch 1BB3:435F,435B,43A8,4368 1BB4:435F,435B,43A8,4368 1A01:410B,42E7,42F6 1012:DA13). Daylight, in P,
+# car switched on, light switch on automatic. The hazard lights put the running light out on both sides, so its counter has to hold there (435F stays 00 through the blinks, 4368 does not). 30 s a step, for the counters.
+Keep the car in park. | wait 1
+repeat 2
+Switch the dipped headlights on. | pause 0 | hold 40 | expect 1A01:42E7=40 | settle 30
+Switch the lights back to automatic. | pause 0 | hold 40 | expect 1A01:42E7=00 | settle 30
+Switch the hazard lights on. | pause 0 | hold 40 | expect 1BB3:435F=00* | settle 30
+Switch the hazard lights off. | pause 0 | hold 40 | expect 1BB3:435F=64*,1BB3:435F=0f* | settle 30
+end
+All steps are done. Thank you. | wait 1

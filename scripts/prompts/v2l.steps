@@ -1,0 +1,16 @@
+# Vehicle to load: its state reading at two starts and stops, and a big load on and off twice (watch 1650:EE31,EE18,EE19,EE51,EE6A,EE6B,EE6C,EE6D,EE76,EE78 1A01:42F6).
+# In P, not charging, the driver's door left open so that the voice is heard at the charge port. An empty toaster outside on a hard surface, its power noted from the plate.
+# One button starts and stops the power, so those steps wait up to 10 minutes for the reading: a missed press is pressed again and the order cannot turn round.
+# No reading is known to follow the toaster, so its steps are timed. Run it with --on-driver keep.
+Keep the car in park. Get out, leave the driver's door open, and plug in the adaptor with the toaster switched off. | wait 120 | expect 1650:EE31=01,1650:EE31=02,1650:EE31=03,1650:EE31=04,1650:EE31=05,1650:EE31=06,1650:EE31=07 | settle 5
+repeat 2
+Press the adaptor's button firmly, to start the power. | pause 0 | hold 600 | expect 1650:EE18=08*,1650:EE18=09* | settle 15
+Press the adaptor's button firmly, to stop the power. | pause 0 | hold 600 | expect 1650:EE18=0000* | settle 10
+end
+Press the adaptor's button firmly, to start the power. | pause 0 | hold 600 | expect 1650:EE18=08*,1650:EE18=09* | settle 15
+repeat 2
+Switch the toaster on. | pause 2 | hold 20
+Switch the toaster off. | pause 2 | hold 20
+end
+Press the adaptor's button firmly, to stop the power. | pause 0 | hold 600 | expect 1650:EE18=0000* | settle 5
+All steps are done. Unplug the adaptor and shut the driver's door. | wait 1

@@ -1,0 +1,3 @@
+# Said before rotor.steps, with the gear read: the next watch reads two DIDs only (jobs/rotor.sh, which needs both presses, and P all through).
+This test moves the car a metre or two each way, on flat private ground. Stay in park for now. | wait 1
+Check that nobody is near the car. Take your foot off the brake, then press it twice. | wait 60 | expect 1A01:42F6=01 | settle 6

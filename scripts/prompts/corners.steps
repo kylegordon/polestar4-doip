@@ -1,0 +1,10 @@
+# Which suspension reading belongs to which corner: a person's weight on one door sill at a time, twice (watch 1614:D902,D903,D93A 1A01:42F2,42F6, about 3 reads/s each).
+# In P, level ground, nobody in the car, all four doors open and left alone. The sill by the door loads that corner most and the others a little. Run it with --on-driver keep.
+Keep the car in park. Get out, open all four doors and stand by the front passenger door. Do not touch the car. | wait 45
+repeat 2
+Stand on the sill at the front passenger door, holding the roof. | pause 2 | hold 20 | release | gap 12
+Stand on the sill at the left rear door, holding the roof. | pause 2 | hold 20 | release | gap 15
+Stand on the sill at the right rear door, holding the roof. | pause 5 | hold 20 | release | gap 12
+Stand on the sill at the driver's door, holding the roof. | pause 2 | hold 20 | release | gap 15
+end
+All steps are done. Shut the doors. | wait 1

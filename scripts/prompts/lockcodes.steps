@@ -1,0 +1,13 @@
+# When the front doors read 03 instead of 01 as locked: a lock that follows the inside unlock button, against one that follows an unlock from outside, twice each
+# (watch 1A12:4054,D90C 1A13:4054,D90C 1A21:4056,D90C 1A22:4056,D90C 1A01:40EF,20A8,42F6). In P, all shut, starting in the driver's seat with the key. The locks from
+# outside are all made with the key's button, so that only the unlock before them differs. Run it with --on-driver keep.
+Keep the car in park. | wait 1
+repeat 2
+Press the lock button. | pause 0 | hold 60 | expect 1A12:4054=01,1A12:4054=03,1A13:4054=01,1A13:4054=03 | settle 10
+Press the unlock button. | pause 0 | hold 60 | expect 1A12:4054=02,1A13:4054=02 | settle 3
+Get out, shut the door and lock the car with the key's button. Count to thirty, unlock it with the button and sit down again. | pause 0 | hold 120 | expect 1A12:4054=01,1A12:4054=03,1A13:4054=01,1A13:4054=03 | settle 20
+Sit in the driver's seat and shut the door. | pause 0 | hold 300 | expect 1A01:20A8=00 | settle 3
+Get out again without touching the inside buttons, and do the same: lock, count to thirty, unlock and sit down. | pause 0 | hold 120 | expect 1A12:4054=01,1A12:4054=03,1A13:4054=01,1A13:4054=03 | settle 20
+Sit in the driver's seat and shut the door. | pause 0 | hold 300 | expect 1A01:20A8=00 | settle 3
+end
+All steps are done. Thank you. | wait 1
