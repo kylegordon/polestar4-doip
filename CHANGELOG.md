@@ -13,6 +13,10 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 - `./p4 census` compared 24 numbers of a DID, its words only at every second byte; the limit is gone, and the report says how many numbers had too little data (`tool/p4doip/census.py`).
 - `./p4 refsweep` shows no values of a DID that may hold an identifier, digits packed two to a byte included.
 
+## 2027-01-01 - Torque and force readings on the vehicle dynamics module
+
+- `catalogue/signals.yaml`, `DISCOVERIES.md`, `docs/findings.md`: twelve Provisional readings on `1601`: the motors' torque limits (`E3CF`, `E3D1`, `E49C`), the axle limit (`E496`), the drive force limit (`E471`), the regeneration force and torque (`E470`, `E480`, `E482`, `E49F`) and the drive torque with one axle's share (`E3C9`, `E3C8`, `E3D6`). Found by pooling same-pass pairs over all logs; the per-log comparison had too few pairs in any one log.
+
 ## 2026-12-31 - GitHub runs the tests in four processes
 
 - Both workflows run the suite with `pytest-xdist` (`-n 4`); most of its time is waiting on the simulated gateway.

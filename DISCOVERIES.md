@@ -186,6 +186,48 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - r 0.999 against that limit over 194 passes on 3 days, the same way in 14 of 14 logs
   - Displayed charge and energy left fit less well: r 0.847 and 0.853 in logs
   - 122 values seen, from 172 to 461
+- `1601:E3C8`: drive torque at the wheels, second reading
+  - Equal to the first reading within 2 counts in 1,411 of 3,159 same-pass rows; middle ratio 1.000 in drive and 1.001 in regeneration.
+  - It stopped at -965 where the first went to -1885.
+- `1601:E3C9`: drive torque at the wheels, plus for drive and minus for regeneration
+  - r 0.960 against longitudinal acceleration over 3,363 same-pass rows in four logs on 2026-12-27, 2026-12-28 and 2026-12-30; 1,036 to 1,245 counts per m/s2 in each log.
+  - r 0.894 against pack current over 3,727 passes on 8 days, the same way in 30 of 34 logs.
+  - Sign the same as the pack current's in 264 of 277 rows over 20 A either way; 0 standing; seen from -2194 to 6612.
+  - The unit is not proven: as Nm, with the acceleration reading at 1/128 m/s2 a count and a wheel radius of 0.371 m, the car would weigh 3,240 kg; at 0.001 g a count, 2,580 kg.
+- `1601:E3CF`: most drive torque one motor can give
+  - 342 from 1 to about 55 km/h; middle 316 at 60 to 80 km/h, 255 at 80 to 100, 210 at 100 to 120, 193 above. 279 same-pass rows in 56 logs on 8 days.
+  - Rank r -0.977 against speed over 187 pairs; -0.716 with the speed taken five pairs later.
+  - Times the rear motor speed: middle 193, 203 and 198 kW in the three bands above 60 km/h, 227 rows, while the battery's power limit ran from 299 to 461 kW.
+  - 0 parked. The Nm unit rests on the motor speed being in rpm, which is not proven.
+- `1601:E3D1`: most regeneration torque one motor can give
+  - The negative of the upper limit: -343 where that reads 342, r -1.000 over 260 same-pass rows in 59 logs.
+- `1601:E3D6`: drive torque at the wheels, perhaps one axle's share
+  - Equal to the total between 50 and 1,000 (middle ratio 0.998, 1,612 rows); 0.56 to 0.62 of it above 1,000 (251 rows); 0.35 to 0.41 of it under -300 (658 rows).
+  - Highest value 3960, the top value of the axle limit, with the total at 4332.
+- `1601:E470`: regeneration force, probably the limit
+  - 0 standing; middle -2554 at 20 to 40 km/h, -2375 at 60 to 80, -2208 at 80 to 100, -2088 at 100 to 120, -1946 above. 163 same-pass rows in 56 logs on 8 days.
+  - At 80 to 100 km/h it stayed between -2359 and -2115 in 46 rows.
+  - Times the speed: middle 29 kW at 20 to 60 km/h, 46 at 60 to 80, 57 at 80 to 100, 63 above 100.
+  - Rank r 0.878 against speed over 191 pairs; 0.701 with the speed taken five pairs later.
+- `1601:E471`: most drive force the car can give
+  - 21357 from 1 to about 55 km/h; middle 15484 at 60 to 80 km/h, 13412 at 80 to 100, 11509 at 100 to 120. 164 same-pass rows in 56 logs on 8 days.
+  - Times the speed: 0.870, 0.893 and 0.890 of this module's battery power limit (middles) in the three bands above 60 km/h, 0.77 to 1.02 over 123 rows.
+  - At low speed 5.39 times the axle torque limit: two axles and a wheel radius of 0.371 m give that.
+  - Rank r -0.857 against speed over 186 pairs; -0.624 with the speed taken five pairs later.
+- `1601:E480`: regeneration force, second reading
+  - r 0.996 against the first over 353 same-pass rows in 57 logs, slope 1.001, 5 counts apart.
+- `1601:E482`: regeneration force, third reading
+  - r 0.996 against the first over 355 same-pass rows in 57 logs, slope 1.001, 5 counts apart.
+- `1601:E496`: most drive torque one axle can give at the wheels
+  - 3960 from 1 to about 55 km/h; middle 3522 at 60 to 80 km/h, 2864 at 80 to 100, 2419 at 100 to 120. 161 same-pass rows in 56 logs on 8 days.
+  - 11.57 times the second motor torque limit in 304 same-pass rows, r 1.000.
+  - Rank r -0.960 against speed over 184 pairs; -0.675 with the speed taken five pairs later.
+- `1601:E49C`: most drive torque one motor can give, second reading
+  - 342 from 1 to about 55 km/h; middle 248 at 80 to 100 km/h, 209 at 100 to 120. 161 same-pass rows in 56 logs.
+  - r 0.960 against the first reading over 278 rows: the same at low speed, up to a third lower in single rows above 60 km/h.
+- `1601:E49F`: regeneration torque at the wheels, probably the limit
+  - 0.367 of the regeneration force reading in 346 same-pass rows of 57 logs, r 0.985.
+  - 0 standing; middle -948 at 20 to 40 km/h, -819 at 80 to 100, -775 at 100 to 120.
 - `1601:E4CE` bytes 1-2: vehicle speed, inside a longer record
   - r 0.999 against the confirmed vehicle speed in each of 2 logs, 737 pairs; -0.30 when shifted 60 s
   - r 0.99 against this module's own confirmed speed in earlier steady reads on 5 days
@@ -635,6 +677,14 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 - Missed answers to single reads
   - 1,450 in 109 of 116 logs; the next module has 129. Its watched readings were never all without an answer at once.
   - After 12 requests of two DIDs it answered nothing for at least 2 min 53 s, and was answering again 11 minutes after the test.
+
+#### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:E322`: about -2.9 times the motor's upper torque limit
+  - -990 where that limit reads 342, -739 at 255, -607 at 210, -559 at 193; 305 same-pass rows in 56 logs.
+  - The reading two before it mirrors it: r -1.000 over 424 rows.
+- `1601:E324`, `1601:E325`: perhaps the drive torque as the motors see it
+  - 0 standing; -329 to 708 and -321 to 689 on drives; within a few counts of each other, r 0.997 over 387 rows.
+  - Sign the same as the pack current's in 260 of 276 and 264 of 278 rows over 20 A either way.
 
 #### 1637 Rear inverter / e-machine (IEM)
 - `1637:EEB6`: falls as the rear motor speeds up

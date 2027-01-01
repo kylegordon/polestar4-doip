@@ -200,10 +200,16 @@ When they do apply, they replace the contributor rules. The shared rules in `AGE
   (if present; leads only, see Evidence). If a module's full scan is missing, scan it first (gated modules in Park only). The 2026-11-20 airbag module
   scan found new DIDs in 5000-5FFF that the default ranges missed (not yet tested against belts); three belt tests
   had watched only the default ranges.
+- All data is processed (owner 2027-01-01): every DID that answers is worked through, on every module, also one that never or hardly ever changes. No list,
+  script, prompt or report leaves a DID out because it is constant, rarely changes, matches nothing or ranks low: a ranking sets the order, never what is
+  skipped. A constant is read for what it says (text, dates, versions, countries, limits, the same bytes elsewhere, other cars and software versions). A DID is worked
+  through when its meaning is written up under the Evidence rules, or when `local/next/unexplained.tsv` says what was seen and the one action that would settle it;
+  do or queue that action. Unexplained is not finished: it comes back with new data.
 - Decoding without being asked (owner 2026-12-30: "I shouldn't have to prompt you"): `local/next/check.sh` also lists the modules with the most open
-  DIDs that have moved and that no session has worked through, from the census the arrival job refreshes after each drive. A session with no other job, or
+  DIDs that no session has worked through, from the census the arrival job refreshes after each drive. A session with no other job, or
   whose job is done with room left, takes the first one: every open DID against all of `runs/`, results written up under the Evidence rules, then
-  `local/next/modules.sh done MODULE`. A module comes back by itself when new DIDs open on it.
+  `local/next/modules.sh done MODULE`. A module comes back by itself when new DIDs open on it, and a marked DID
+  when it has clearly more data than when it was marked (`modules.sh thin` lists those that had too little to compare; rules at the top of the script).
 - Working habits (gathered 2026-12-29 from the owner's corrections; rules already above are not repeated):
   - Check, do not flag: if a value, log line or fact can be checked with what is at hand, check it before replying. Only what needs the car, the
     owner or access you lack stays open, and say which. The same goes for the facts behind a decision put to the owner.
