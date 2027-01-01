@@ -3,6 +3,12 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2027-01-01 - The census compares what the signals leave out
+
+- `./p4 census`: of a DID with a catalogued signal the bytes that no signal names are compared and ranked like a DID of their own (group `part`, 123 DIDs), and so are clocks, rolling logs, part numbers and identifiers, which were only counted. An identifier's values are not shown. The rows of `local/census.tsv` have a `tier` in all four groups.
+- `./p4 replies --check` (`scripts/replies.py`): a DID with a signal no longer passes as it is. The write-up has to place every byte its signals leave out, but for padding.
+- `tool/p4doip/decode.py`: `covered` and `Rest` say which bits of a reply the signals name.
+
 ## 2027-01-01 - 12 V supply readings Confirmed
 
 - `catalogue/signals.yaml`, `docs/findings.md`, `DISCOVERIES.md`: 41 entries for the 12 V supply, on 39 modules, are Confirmed from two starts and two stops of the 12 V converter. `DD02` on `1676` did not answer and stays Provisional, as an entry of its own.

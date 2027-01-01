@@ -1,4 +1,4 @@
-"""`p4 census`: every answering MOD:DID that is not in the catalogue, what runs/ says about it, and which to decode next.
+"""`p4 census`: every answering MOD:DID of which no catalogued signal says the whole, what runs/ says about it, and which to decode next.
 
 Offline and read-only through loader.Archive. It writes local/census.md (a ranked list, the states still missing per module, the
 claims) and local/census.tsv (one line per pair). What it finds are leads: a match in the logs is at most Provisional (AGENTS.md).
@@ -17,14 +17,17 @@ stamped at its end, minutes after its first reads.
 
 Classes: "once" (a single read), "constant", "clock" (rises at one steady rate, the same in at least STEADY of the watch logs it moves
 in), "counter" (at least COUNTS different values, all of them dated and never lower than before in time order), "few
-states" (at most FEW values) and "number" (the rest). The bytes that move are counted from 0. A DID of which only some bytes are
-catalogued counts as catalogued.
+states" (at most FEW values) and "number" (the rest). The bytes that move are counted from 0.
+
+Groups: "open" (no signal), "part" (signals that leave some of its bytes out: decode.Rest; only those bytes are looked at here, the others
+count as 00, and its values, changes and class are theirs), "housekeeping" (clocks, rolling logs, part numbers), "identifier" (reads as one: compared, its values never shown),
+"second address" (adds nothing to the first) and "catalogued" (its signals name every byte but padding). All but the last two are compared and ranked.
 
 What a DID follows. Its moving bytes (as big-endian numbers: single bytes, 2-byte words at any place, and a run of up to 4 as a whole) are compared with every Confirmed signal:
 - level: the rank correlation inside each watch log at GRID or more evenly spaced moments, averaged over the logs by the number of
   changes, so that a drift from day to day does not count. A log in which one moves and the other stands still has no correlation: it is
   counted in the evidence;
-- switch: the changes of the whole reply that come with a change of the signal (relate.py, _met), against the number expected without a link (at least CO_LIFT times it
+- switch: the changes of the whole reply (of a "part" DID: of the bytes no signal names) that come with a change of the signal (relate.py, _met), against the number expected without a link (at least CO_LIFT times it
   and CO_SIGMA standard deviations above it, so that two that change in every pass of a slow watch are no match) and against all changes
   either made in the logs that polled both, but for logs in which both change more than CO_BUSY (300) times;
 - snapshots: the rank correlation of the values and that of the steps from one snapshot to the next. The time itself is one more signal
@@ -71,6 +74,7 @@ CO_BUSY = 300          # a reading that changes more often than this in one log 
 SNAPS, SNAP_R, SNAP_STEPS = 12, 0.95, 6
 GROUPS = 64
 SECOND = {"1691": "1601"}    # a second address of the same unit (catalogue/modules.yaml): its DIDs are listed only where they add something
+COMPARED = {"open": "", "part": "the bytes beside a catalogued signal", "housekeeping": "a clock, log or part number by its DID", "identifier": "reads as an identifier"}
 IDENTITY = range(0xF100, 0xF1F0), {0xED20, 0xEDA0}     # part numbers, versions and serials
 
 
@@ -96,14 +100,25 @@ class Stat:
         self.days: set[str] = set()
         self.states: set[str] = set()
         self.values: dict[str, float] = {}      # value -> the first time it was seen
+        self.rest_changes = 0                   # changes in the bytes that no signal names
 
     def add(self, other: "Stat") -> None:
-        for name in ("logs", "snaps", "scans", "changes", "passes", "seconds"):
+        for name in ("logs", "snaps", "scans", "changes", "rest_changes", "passes", "seconds"):
             setattr(self, name, getattr(self, name) + getattr(other, name))
         self.days |= other.days
         self.states |= other.states
         for v, t in other.values.items():
             self.values[v] = min(t, self.values.get(v, math.inf))
+
+    def part(self, key: str, rest: decode.Rest) -> "Stat":
+        """The same of the bytes that no signal names."""
+        out = Stat()
+        out.add(self)
+        out.changes, out.values = self.rest_changes, {}
+        for v, t in self.values.items():
+            x = rest.of(key, v)
+            out.values[x] = min(t, out.values.get(x, math.inf))
+        return out
 
     @property
     def reads(self) -> int:
@@ -241,9 +256,9 @@ def _groups(runs: loader.Archive) -> list[list[tuple[str, str]]]:
     return [files for _, files in groups]
 
 
-def _stats(runs: loader.Archive, job: tuple[list[tuple[str, str]], dict[str, Spans]]) -> tuple[dict[str, Stat], dict[str, float]]:
+def _stats(runs: loader.Archive, job: tuple[list[tuple[str, str]], dict[str, Spans], decode.Rest]) -> tuple[dict[str, Stat], dict[str, float]]:
     """({DID: what the logs say}, {state: seconds the logs polled in it; "": in any of them; "all": altogether})."""
-    files, car = job
+    files, car, rest = job
     out: dict[str, Stat] = {}
     polled: dict[str, float] = {}
     for day, name in files:
@@ -268,7 +283,9 @@ def _stats(runs: loader.Archive, job: tuple[list[tuple[str, str]], dict[str, Spa
             seconds = sum(y - x for x, y in known)
             st.seconds += seconds
             st.passes += max(1 + int(seconds / one_pass), len(spans))
-            st.changes += len(w.changes(key))
+            changes = w.changes(key)
+            st.changes += len(changes)
+            st.rest_changes += sum(rest.of(key, c.old) != rest.of(key, c.new) for c in changes) if key in rest.sigs else len(changes)
             for x, yes in near.items():
                 if yes and x not in st.states and (sum(q - p for p, q in sources._overlap(known, yes)) >= one_pass or any(sources._within(yes, s.start) for s in spans[:1])):
                     st.states.add(x)
@@ -298,13 +315,15 @@ def course(got: list[tuple[float, int]], slack: float) -> Course:
     return Course(t0, t1, x0, x1, False, rate, all(abs(x - x0 - rate * (t - t0)) <= max(rate * slack, 1.01) for t, x in got))
 
 
-def _in_order(runs: loader.Archive, job: tuple[list[tuple[str, str]], dict[str, Field]]) -> dict[str, list[Course]]:
-    files, wanted = job
+def _in_order(runs: loader.Archive, job: tuple[list[tuple[str, str]], dict[str, Field], decode.Rest]) -> dict[str, list[Course]]:
+    files, wanted, rest = job
     out: dict[str, list[Course]] = {}
     for day, name in files:
         w = runs.watch(day, name, wanted)
         for key in w.reads:
-            got = [(s.start, x) for s in w.spans(key) if (x := wanted[key].of(s.value)) is not None]
+            got = [(s.start, x) for s in w.spans(key) if (x := wanted[key].of(rest.of(key, s.value))) is not None]
+            if key in rest.sigs:      # a change in the bytes of a signal is none of these
+                got = [q for i, q in enumerate(got) if not i or q[1] != got[i - 1][1]]
             if got:
                 out.setdefault(key, []).append(course(got, 2 + w.per_pass / sources.READS_PER_S))
     return out
@@ -449,16 +468,16 @@ def _number(ref: relate.Ref, value: str) -> float | None:
 LEVEL = 4 + 3 * 2 * len(LAGS)   # weight, sum, logs, logs in which only one moved, then for each shift: sum shifted, sum together over the same moments, weight
 
 
-def _compare(runs: loader.Archive, job: tuple[list[tuple[str, str]], dict[str, list[Field]], list[str]]) -> tuple[dict, dict]:
+def _compare(runs: loader.Archive, job: tuple[list[tuple[str, str]], dict[str, list[Field]], list[str], decode.Rest]) -> tuple[dict, dict]:
     """({(DID, field no., reference no.): level sums}, {(DID, reference no.): [together, expected, changes of the reference, its own, logs]})."""
-    files, wanted, texts = job
+    files, wanted, texts, rest = job
     refs = [(i, _ref(t)) for i, t in enumerate(texts)]
     keys = {*wanted, *(r.key for _, r in refs)}
     level: dict[tuple, list[float]] = {}
     switch: dict[tuple, list[float]] = {}
     for day, name in files:
         w = runs.watch(day, name, keys)
-        own = {k: spans for k in w.reads if k in wanted and (spans := w.spans(k))}
+        own = {k: [s._replace(value=rest.of(k, s.value)) for s in spans] if k in rest.sigs else spans for k in w.reads if k in wanted and (spans := w.spans(k))}
         if not own:
             continue
         times, step = moments(w)
@@ -471,7 +490,7 @@ def _compare(runs: loader.Archive, job: tuple[list[tuple[str, str]], dict[str, l
                 xs = _at(spans, times, functools.partial(_number, r)) if len(times) >= MIN_GRID else []
                 theirs.append((i, r, vector(xs), relate._changed(w, r), _stands(xs)))
         for key, spans in own.items():
-            changes = [c.t for c in w.changes(key)]
+            changes = [c.t for c in w.changes(key) if key not in rest.sigs or rest.of(key, c.old) != rest.of(key, c.new)]
             for i, r, _, ts, _ in theirs:
                 if ts and changes and max(len(ts), len(changes)) <= CO_BUSY:
                     near, expected = relate._met(ts, changes, relate._apart(w, r.key, key), polled)
@@ -606,7 +625,7 @@ ORDER = {"clock": -1, "level": 0, "switch": 1, "snapshots": 2, "trend": 3}
 # -- the census ----------------------------------------------------------------
 class Row(NamedTuple):
     key: str
-    group: str           # catalogued, second address, housekeeping, identifier or open
+    group: str           # see "Groups" at the top
     kind: str
     stat: Stat
     bytes_: int
@@ -615,6 +634,7 @@ class Row(NamedTuple):
     compared: int        # Confirmed signals there was enough data to compare it with
     numbers: int         # numbers it holds (fields)
     judged: int          # those there was enough data to compare with a signal
+    hidden: bool = False     # its whole replies may be an identifier: no values shown
 
 
 class Census(NamedTuple):
@@ -633,7 +653,7 @@ def others(row: Row) -> set[str]:
 
 
 def housekeeping(key: str) -> bool:
-    """Clocks, rolling logs, identification and part number DIDs: not worth decoding one by one."""
+    """Clocks, rolling logs, identification and part number DIDs."""
     did = int(key[5:], 16)
     return analysis.is_noise(key) or any(did in x for x in IDENTITY)
 
@@ -650,13 +670,13 @@ def _unused(runs: loader.Archive, snaps: list[loader.Snapshot], scans: list[load
 
 def take(runs: loader.Archive) -> Census:
     sigs = _signals()
-    known = {"%04X:%04X" % k for k in decode.index(sigs)}
+    rest = decode.Rest(sigs)
     snaps, scans = list(runs.snapshots()), list(runs.scans())
     car = car_states(runs, snaps)
     groups = _groups(runs)
     stats: dict[str, Stat] = {}
     polled: dict[str, float] = {}
-    for part, seconds in runs.map(_stats, [(g, car) for g in groups]):
+    for part, seconds in runs.map(_stats, [(g, car, rest) for g in groups]):
         for key, st in part.items():
             stats.setdefault(key, Stat()).add(st)
         for x, n in seconds.items():
@@ -689,22 +709,28 @@ def take(runs: loader.Archive) -> Census:
 
     def group_of(key: str, st: Stat) -> str:
         first = stats.get(SECOND.get(key[:4], "") + key[4:])
-        if key in known:
+        part = key in rest.sigs
+        if part and not rest.left(key, st.values):
             return "catalogued"
         if first and not (st.changes and not first.changes or len(first.values) == 1 and set(st.values) - set(first.values)):
             return "second address"
-        if housekeeping(key):
+        if not part and housekeeping(key):
             return "housekeeping"
-        return "identifier" if any(len(v) >= 8 and decodes_to_identifier(v) for v in st.values) else "open"
+        return "identifier" if any(len(v) >= 8 and decodes_to_identifier(v) for v in st.values) else "part" if part else "open"
 
     group = {key: group_of(key, st) for key, st in stats.items()}
-    wide = {key: fields(st.values) for key, st in stats.items() if group[key] == "open" and len(st.values) > 1}
+    def hides() -> set[str]:
+        return {key for key, st in stats.items() if group[key] in COMPARED and (group[key] == "identifier" or relate._may_identify(relate._suspect(st.values)))}
+    hidden = hides()      # by the whole reply, and below by what the signals leave of it: a signal's byte can hide the digits or be one of them
+    stats = {key: st.part(key, rest) if key in rest.sigs and group[key] in COMPARED else st for key, st in stats.items()}
+    hidden |= hides()
+    wide = {key: fields(st.values) for key, st in stats.items() if group[key] in COMPARED and len(st.values) > 1}
     wanted = dict(wide)
 
     # a counter: the bytes that move, taken together, never fall in time order; every value has to have a time and those bytes
     whole = {key: Field(m[0], m[-1] - m[0] + 1) for key in wanted if len(stats[key].values) >= COUNTS and len(m := moving(stats[key].values)) and m[-1] - m[0] < 8}
-    courses: dict[str, list[Course]] = {key: [Course(t, t, x, x) for t, v in in_time.get(key, []) if (x := f.of(v)) is not None] for key, f in whole.items()}
-    for part in runs.map(_in_order, [(g, whole) for g in groups]):
+    courses: dict[str, list[Course]] = {key: [Course(t, t, x, x) for t, v in in_time.get(key, []) if (x := f.of(rest.of(key, v))) is not None] for key, f in whole.items()}
+    for part in runs.map(_in_order, [(g, whole, rest) for g in groups]):
         for key, rows in part.items():
             courses[key] += rows
     counters, clocks = set(), {}
@@ -720,7 +746,7 @@ def take(runs: loader.Archive) -> Census:
     wanted = {key: f for key, f in wanted.items() if key not in clocks}
     level: dict[tuple, list[float]] = {}
     switch: dict[tuple, list[float]] = {}
-    for lv, sw in runs.map(_compare, [(g, wanted, refs) for g in groups]):
+    for lv, sw in runs.map(_compare, [(g, wanted, refs, rest) for g in groups]):
         for total, part in ((level, lv), (switch, sw)):
             for k, got in part.items():
                 total[k] = [a + b for a, b in zip(total[k], got)] if k in total else got
@@ -749,7 +775,7 @@ def take(runs: loader.Archive) -> Census:
         found_in = {s.name: num for s in timed if ref.key in s.values and (num := _number(ref, s.values[ref.key])) is not None}
         if len(set(found_in.values())) >= SNAP_STEPS:
             theirs.append((text, found_in))
-    mine = {key: {s.name: s.values[key] for s in timed if key in s.values} for key in wanted}
+    mine = {key: {s.name: rest.of(key, s.values[key]) for s in timed if key in s.values} for key in wanted}
     jobs = [(key, wanted[key], got, theirs) for key, got in mine.items() if len(set(got.values())) >= SNAP_STEPS]
     for (key, *_), (found, judged, fit) in zip(jobs, runs.map(_snap_job, jobs)):
         claims.setdefault(key, []).extend(found)
@@ -760,7 +786,7 @@ def take(runs: loader.Archive) -> Census:
     for key, st in sorted(stats.items()):
         kind = ("once" if st.reads == 1 else "constant") if len(st.values) == 1 else "clock" if key in clocks else "counter" if key in counters else "few states" if len(st.values) <= FEW else "number"
         best = sorted(claims.get(key, []), key=lambda c: (ORDER[c.kind], -round(c.strength, 2), -c.tie, c.ref))
-        rows.append(Row(key, group[key], kind, st, max(len(v) for v in st.values) // 2, moving(st.values), best, len(compared.get(key, ())), len(wide.get(key, ())), len(enough.get(key, ()))))
+        rows.append(Row(key, group[key], kind, st, max(len(v) for v in st.values) // 2, moving(st.values), best, len(compared.get(key, ())), len(wide.get(key, ())), len(enough.get(key, ())), key in hidden))
     return Census(rows, polled, by_chance, tried, _unused(runs, snaps, scans), claimed, len(refs))
 
 
@@ -813,43 +839,45 @@ def _why(row: Row) -> str:
         if c.kind == "clock":
             return "a clock: " + c.text
         return "%s `%s`: %s; %s" % ({"level": "follows", "switch": "changes with", "snapshots": "follows in snapshots", "trend": "same trend as"}[c.kind], c.ref, c.text, judged)
+    if row.kind == "few states" and row.hidden:
+        return "values not shown: they may be an identifier; " + judged
     if row.kind == "few states":
         return "values " + ", ".join(relate.shown(v) for v in sorted(row.stat.values)[:FEW]) + "; " + judged
     return judged
 
 
 def report(c: Census, runs: loader.Archive, modules: dict[str, str], top: int) -> list[str]:
-    is_open = [r for r in c.rows if r.group == "open"]
+    compared = [r for r in c.rows if r.group in COMPARED]
     by_group = collections.Counter(r.group for r in c.rows)
-    kinds = collections.Counter(r.kind for r in is_open)
-    ranked = sorted((k, r) for r in is_open if (k := rank(r)) is not None)
-    out = ["# Census of the uncatalogued DIDs", "",
+    kinds = collections.Counter(r.kind for r in compared)
+    ranked = sorted((k, r) for r in compared if (k := rank(r)) is not None)
+    out = ["# Census of what is not decoded", "",
            "Made by `./p4 census` from %d run day(s), %s to %s. Leads only: a match in the logs is at most Provisional." % (
                len(runs.days), runs.days[0] if runs.days else "-", runs.days[-1] if runs.days else "-"), "",
-           "- %d pairs answered; %d catalogued, %d the same DID at a second address of a unit (%s) that add nothing, %d housekeeping (clocks, logs, part numbers), %d that read as an identifier (values not shown), %d open. Private DIDs are left out." % (
-               len(c.rows), by_group["catalogued"], by_group["second address"], ", ".join("`%s` for `%s`" % x for x in SECOND.items()), by_group["housekeeping"], by_group["identifier"], by_group["open"]),
-           "- Open ones: " + ", ".join("%d %s" % (n, k) for k, n in kinds.most_common()) + ".",
+           "- %d pairs answered; %d with no signal, %d of which a signal leaves bytes out, %d catalogued to the last byte but for padding, %d the same DID at a second address of a unit (%s) that add nothing, %d housekeeping (clocks, logs, part numbers), %d that read as an identifier (values not shown). Private DIDs are left out." % (
+               len(c.rows), by_group["open"], by_group["part"], by_group["catalogued"], by_group["second address"], ", ".join("`%s` for `%s`" % x for x in SECOND.items()), by_group["housekeeping"], by_group["identifier"]),
+           "- All but the catalogued and the second addresses are compared: " + ", ".join("%d %s" % (n, k) for k, n in kinds.most_common()) + ".",
            "- Hours the watches polled: %.1f, of them " % (c.polled.get("all", 0) / 3600) + ", ".join("%s %.1f" % (x, c.polled.get(x, 0) / 3600) for x in STATES)
            + " (states overlap), and %.1f in no state that is known." % ((c.polled.get("all", 0) - c.polled.get("", 0)) / 3600),
            "- The catalogue has %d Confirmed signals to compare with; a DID is compared only with those read beside it. %d level matches (a DID's number with a signal) beat the signal shifted in time; with the signal shifted by %d s in its place %d do, of %d comparisons in which that could be tried." % (
                c.refs, c.claimed, LAGS[-1], c.by_chance, c.tried),
-           "- Of the %d numbers of the open DIDs, clocks apart, %d had enough data to be compared with a signal (columns `numbers` and `judged` of the table). That a DID changes with a signal is judged by its whole reply." % (
+           "- Of the %d numbers of these DIDs, clocks apart, %d had enough data to be compared with a signal (columns `numbers` and `judged` of the table). That a DID changes with a signal is judged by its whole reply, or by all the bytes no signal names." % (
                sum(r.numbers for r in c.rows if r.kind != "clock"), sum(r.judged for r in c.rows)),
-           "- Numbers are read big-endian: single bytes, 2-byte words, and runs of 3 or 4 moving bytes as a whole. Of a DID with a catalogued signal the other bytes are not compared.",
+           "- Numbers are read big-endian: single bytes, 2-byte words, and runs of 3 or 4 moving bytes as a whole. Of a DID with a catalogued signal the bytes that no signal names are compared, the signal itself is not.",
            *("- Input: " + x for x in [*relate.input_notes(runs), *c.unused]),
            "", "## Cheapest to decode next", ""]
     for tier, title in TIERS.items():
         rows = [r for k, r in ranked if k[0] == tier]
         out += ["### %d. %s" % (tier, title), "", "%d DIDs." % len(rows) + (" The first %d:" % top if len(rows) > top else ""), ""]
         for r in rows[:top]:
-            text = "; ".join(x for x in (_caution(r.key), "%s, %d values, %s" % (r.kind, len(r.stat.values), _shape(r)),
+            text = "; ".join(x for x in (_caution(r.key), COMPARED[r.group], "%s, %d values, %s" % (r.kind, len(r.stat.values), _shape(r)),
                                          "%d changes in %d watch(es), %d snapshot(s)" % (r.stat.changes, r.stat.logs, r.stat.snaps), _why(r)) if x)
             out.append("- `%s` %s" % (r.key, text))
         out.append("")
-    out += ["## States still missing per module", "", "Open DIDs not known to have been read in each state. Reads in a log or snapshot that has no speed, gear, charging or climate reading near them count for no state.", "",
-            "| Module | Open | Constant or read once | " + " | ".join(STATES) + " |", "|---" * (3 + len(STATES)) + "|"]
-    for tgt in sorted({r.key[:4] for r in is_open}):
-        rows = [r for r in is_open if r.key[:4] == tgt]
+    out += ["## States still missing per module", "", "DIDs of those compared that are not known to have been read in each state. Reads in a log or snapshot that has no speed, gear, charging or climate reading near them count for no state.", "",
+            "| Module | DIDs | Constant or read once | " + " | ".join(STATES) + " |", "|---" * (3 + len(STATES)) + "|"]
+    for tgt in sorted({r.key[:4] for r in compared}):
+        rows = [r for r in compared if r.key[:4] == tgt]
         lacks = collections.Counter(x for r in rows for x in missing(r))
         out.append("| `%s` %s | %d | %d | %s |" % (tgt, modules.get(tgt, ""), len(rows), sum(r.kind in ("constant", "once") for r in rows),
                                                      " | ".join(str(lacks[x]) if lacks[x] else "-" for x in STATES)))
@@ -863,7 +891,7 @@ def table(c: Census) -> list[str]:
     out = ["\t".join(COLUMNS)]
     for r in c.rows:
         best = r.claims[0] if r.claims else None
-        tier = rank(r) if r.group == "open" else None
+        tier = rank(r) if r.group in COMPARED else None
         lack = missing(r)
         out.append("\t".join(map(str, (r.key, r.group, r.kind, len(r.stat.values), r.bytes_, ",".join(map(str, r.moving)), r.stat.logs, "%.2f" % (r.stat.seconds / 3600),
                                        r.stat.changes, r.stat.snaps, r.stat.scans, len(r.stat.days), ",".join(x for x in STATES if x not in lack), ",".join(lack), r.compared, r.numbers,
@@ -895,12 +923,12 @@ def cmd_census(args) -> None:
     _write(beside, table(c))
     _write(path, lines)
     print("\n".join([x for x in lines[4:lines.index("## Cheapest to decode next")] if x]
-                    + ["step %d: %d DIDs. %s" % (t, sum((k := rank(r)) is not None and k[0] == t for r in c.rows if r.group == "open"), title) for t, title in TIERS.items()]
+                    + ["step %d: %d DIDs. %s" % (t, sum((k := rank(r)) is not None and k[0] == t for r in c.rows if r.group in COMPARED), title) for t, title in TIERS.items()]
                     + ["-> %s and %s.tsv" % (args.out, args.out.removesuffix(".md"))]))
 
 
 def add_commands(sub) -> None:
-    s = sub.add_parser("census", help="what runs/ says about every DID that is not in the catalogue, and which to decode next (offline)")
+    s = sub.add_parser("census", help="what runs/ says about every DID that the catalogue does not explain to the last byte, and which to decode next (offline)")
     s.add_argument("--date", help="only this run day")
     s.add_argument("--since", help="only run days from this one on")
     s.add_argument("--top", type=int, default=60, help="DIDs listed per step of the ranking (default %(default)s)")

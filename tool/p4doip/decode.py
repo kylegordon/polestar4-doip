@@ -15,9 +15,10 @@ valid-element count from a sibling DID in the same module, so `decode()` gets a 
 `unavailable: ["ffff", ...]` lists raw byte patterns (hex of the selected bytes) that the module sends when it
 has no value; those decode to NOT_AVAILABLE instead of a number. It is per signal: no pattern is assumed globally.
 """
+import functools
 import os
 import re
-from typing import Literal
+from typing import Iterable, Literal
 
 import yaml
 
@@ -224,6 +225,55 @@ def index(sigs: list[dict]) -> dict[tuple[int, int], list[dict]]:
         for mod in s["module"].split(","):
             out.setdefault((int(mod, 16), int(s["did"], 16)), []).append(s)
     return out
+
+
+def covered(sigs: list[dict], size: int) -> bytes:
+    """The bits of a reply of `size` bytes that these signals name, set to 1: every bit of a signal's bytes, but of a `bits` signal
+    only the bits it lists. An array whose length another DID gives (count_from) is taken to fill its bytes."""
+    out = bytearray(size)
+    for s in sigs:
+        first = s.get("offset", 0)
+        end = first + s["len"] if "len" in s else size
+        if "count" in s.get("repeat", {}):
+            end = min(end, first + s["repeat"]["count"] * s["repeat"]["len"])
+        if end > size and "len" in s or first >= size:      # the reply is too short for it
+            continue
+        named = b"\xff" * (end - first)
+        if "bits" in s:
+            named = functools.reduce(int.__or__, (int(x, 16) for x in s["bits"])).to_bytes(max(0, end - first), "little" if s.get("endian") == "little" else "big")
+        for i, x in enumerate(named, first):
+            out[i] |= x
+    return bytes(out)
+
+
+class Rest:
+    """Replies without what the catalogued signals of their DID name: those bits are set to 0, so every other byte keeps its place."""
+
+    def __init__(self, sigs: list[dict]):
+        self.sigs = {"%04X:%04X" % k: ss for k, ss in index(sigs).items()}
+        self._keep: dict[tuple[str, int], int] = {}
+
+    def of(self, key: str, value: str) -> str:
+        """`value` (hex) as it is when the DID has no signal."""
+        if key not in self.sigs or not value:
+            return value
+        size = len(value) // 2
+        if (key, size) not in self._keep:
+            self._keep[key, size] = int.from_bytes(covered(self.sigs[key], size), "big") ^ (1 << 8 * size) - 1
+        return "%0*x" % (2 * size, int(value, 16) & self._keep[key, size])
+
+    def left(self, key: str, values: Iterable[str]) -> list[int]:
+        """The bytes of a DID that its signals do not name, in full or in part. Not counted: one that is padding, the same 00, ff or space in
+        every reply; one that is named in part only when its other bits are always 0."""
+        seen: dict[int, set[int]] = {}
+        shared: set[int] = set()
+        for v in values:
+            named = covered(self.sigs.get(key, []), len(v) // 2)
+            for i, (x, y) in enumerate(zip(bytes.fromhex(self.of(key, v)), named)):
+                if y != 0xFF:
+                    seen.setdefault(i, set()).add(x)
+                    shared |= {i} if y else set()
+        return sorted(i for i, xs in seen.items() if len(xs) > 1 or not xs <= ({0} if i in shared else {0, 0xFF, 0x20}))
 
 
 ENCODINGS = {"ascii", "ascii-hex", "utf-16le", "utf-16be", "utf-8", "raw"}

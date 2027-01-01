@@ -7,8 +7,9 @@
 
 The rule (AGENTS.md, "No reply is written off unread"): a DID counts as worked through when its write-up accounts for the whole reply. A
 write-up is what the DID's last line in local/next/unexplained.tsv says was seen (not what would settle it), with every docs/findings.md line
-that names it in its module's section (or as MODULE:DID) and the points under that line; a DID in catalogue/signals.yaml passes (the bytes its
-signals leave out are NEXT.md K12). What a script can judge, from runs/:
+that names it in its module's section (or as MODULE:DID) and the points under that line. A DID whose signals in catalogue/signals.yaml name
+every byte but padding passes; of one whose signals leave bytes out, those bytes are judged by the same rules, and each of them has to be
+placed ("byte 3 ...", "records of 5 bytes ..."; a sentence that says "not decoded" places nothing; of a byte that a signal names in part, its other bits are not asked for by themselves). What a script can judge, from runs/:
 - each text in the reply is quoted in part (SHOWN characters in a row), FEW of them where there are more; one that is hidden here is called private;
 - a reply that is all 00 (or spaces), or all ff, from EMPTY_FROM bytes, names a module on which the same DID is filled, or says that there is none;
 - each random-looking stretch (RANDOM_FROM bytes or more; with more than FEW values only the bytes that never change) names another DID that
@@ -60,6 +61,13 @@ PLACED = re.compile(r"\bbytes? \d|-byte (?:number|value|record|field|counter|wor
 OWN = re.compile(r"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}|(?:[0-9a-f]{2}[:-]){5,}[0-9a-f]{2}|[0-9a-f]{16,}"
                  r"|(?<![a-z0-9])(?=(?:[a-z]*\d){3})(?=(?:\d*[a-z]){3})[a-z0-9+/]{10,}=*", re.I)
 SERIAL = re.compile(r"(?=\S*\d)(?=\S*[a-z])[a-z0-9_-]{8,}", re.I)      # shorter or with dashes: shown, but may be called private instead of quoted
+# "byte 3, 0.1 V" and "byte 3 and 7 reads" name byte 3 alone: a decimal, or a number with a unit or a count behind it, is no byte
+NUMBER = r"(?!\d+\.\d|\d+ ?(?:%|(?-i:(?:[mk]?[VAWs]|Nm|N|C|K|Hz|kPa|bar|km|km/h|mm|ms|min|h)\b)|(?:bytes|bits|(?:distinct |different |such )?(?:values?|reads?|times|changes|snapshots?|logs|days|drives|lines|DIDs|modules))\b))\d+"
+PLACES = re.compile(r"\bbytes? (\d+(?:(?:[-\u2013]| to )\d+)?(?:(?:, and |, | and )%s(?:(?:[-\u2013]| to )\d+)?)*)" % NUMBER, re.I)
+THE_REST = re.compile(r"\bthe rest\b(?! of\b)|\brest of (?:the|its) (?:reply|bytes)\b|\b(?:other|remaining) (?:\d+ )?bytes\b"
+                      r"|\b\d+[- ]bytes? (?:records|entries|slots|fields)\b|\b(?:records|entries|slots|fields) of \d+ bytes\b", re.I)
+COUNTED = re.compile(r"\d (?:\w+ )?(?:reads?|values?|snapshots?|times|lines|days|logs)\b", re.I)      # "the rest" of these is no byte
+OPEN = re.compile(r"not (?:yet )?(?:decoded|known|tested|read)|undecoded|unknown|unexplained", re.I)
 RANGE = 64                # DIDs: a longer range in findings.md is a scan, not a write-up
 QUOTED = re.compile(r"[\"'`“][^\"'`”]{2,}[\"'`”]")
 
@@ -80,6 +88,7 @@ class Facts(NamedTuple):
     filled_on: list[str]                       # modules with a filled reply to the same DID
     random: dict[tuple[int, int], list[str]]   # the fixed random-looking stretches (first byte, bytes) -> the DIDs that hold the same
     stamps: tuple[int, int, int] | None        # first byte, distance, number
+    left: list[int]                            # the bytes its catalogued signals leave out; empty for a DID without signals
 
 
 # -- one value ------------------------------------------------------------------------------------------------
@@ -267,8 +276,9 @@ def outside(stretches: list[tuple[int, int]], stamps: tuple[int, int, int] | Non
 
 # -- all of runs/ ---------------------------------------------------------------------------------------------
 class Replies:
-    def __init__(self, runs: loader.Archive, wanted: Iterable[str]):
+    def __init__(self, runs: loader.Archive, wanted: Iterable[str], sigs: Iterable[dict] = ()):
         self.all: dict[str, Reply] = {}
+        self.rest = decode.Rest(list(sigs))      # of a DID with signals, facts() are about the bytes they leave out
         self.failed = 0      # reads that gave no value: refused, no answer, or not hex
         for s in runs.snapshots():
             self.failed += s.failed
@@ -312,7 +322,10 @@ class Replies:
                 and any(m.start() % 2 == 0 for v in self.all[k].values for m in re.finditer("(?=%s)" % x, v))}
 
     def facts(self, key: str) -> Facts:
-        r = self.all[key]
+        r, left = self.all[key], []
+        if key in self.rest.sigs:
+            left = self.rest.left(key, r.values)
+            r = Reply({self.rest.of(key, v): n for v, n in r.values.items()}, r.days, [(self.rest.of(key, v), clock, t) for v, clock, t in r.clocked])
         found = {v: texts_of(v) for v in r.values}
         if sum(map(bool, found.values())) * 2 < len(found) or len(found) > FEW:      # a number that now and then spells something
             found = {v: [t for t in ts if len(t) >= SHOWN] for v, ts in found.items()}
@@ -336,9 +349,9 @@ class Replies:
             random[a, n] = sorted({*random.get((a, n), []), *self.holders(key, piece)})
         return Facts(sorted({len(v) // 2 for v in r.values}), list(texts), any("hidden]" in t for t in texts) or any(map(private, r.values)),
                      0 if texts and all(all(32 <= c < 127 for c in b.strip(PAD + b"\r\n")) for b in raw) else max(loose(b, random) for b in raw) if not stamps else max(map(len, raw)),
-                     not self.filled(key) and max(len(v) for v in r.values) // 2 >= EMPTY_FROM,
+                     not left and not self.filled(key) and max(len(v) for v in r.values) // 2 >= EMPTY_FROM,
                      [k[:4] for k in self.by_did[key[5:]] if k != key and self.filled(k)],
-                     random, stamps)
+                     random, stamps, left)
 
 
 # -- the write-ups --------------------------------------------------------------------------------------------
@@ -375,6 +388,31 @@ def read_findings(path: Path) -> dict[str, list[str]]:
         if keys:
             above.append((indent, keys))
     return out
+
+
+def spans(at: list[int]) -> str:
+    """[1, 2, 3, 7] as "bytes 1-3, 7"."""
+    runs: list[list[int]] = []
+    for i in at:
+        if runs and runs[-1][1] == i - 1:
+            runs[-1][1] = i
+        else:
+            runs.append([i, i])
+    return ("bytes " if len(at) > 1 else "byte ") + ", ".join("%d-%d" % (a, b) if b > a else str(a) for a, b in runs)
+
+
+def unplaced(left: list[int], text: str) -> list[int]:
+    """The bytes of `left` of which no sentence of the write-up says what they hold."""
+    told: set[int] = set()
+    for part in re.split(r"[;|\n]|\.(?= |$)", text):
+        if OPEN.search(part):
+            continue
+        named = list(PLACES.finditer(part))
+        for m in named:
+            told |= {i for a, b in re.findall(r"(\d+)(?:(?:[-\u2013]| to )(\d+))?", m[1]) for i in range(int(a), int(b or a) + 1)}
+        if (m := THE_REST.search(part)) and not (named and m[0][:1].isdigit()) and not (m[0].lower() == "the rest" and COUNTED.search(part)):      # records at bytes that are named are only there
+            return []
+    return [i for i in left if i not in told]
 
 
 def lacking(key: str, facts: Facts | None, note: str | None, findings: list[str]) -> list[str]:
@@ -424,6 +462,8 @@ def lacking(key: str, facts: Facts | None, note: str | None, findings: list[str]
             out.append("%s also in %s: not named" % (where, ", ".join(twins[:6]) + (" and %d more" % (len(twins) - 6) if len(twins) > 6 else "")))
         elif not twins and not unshared:
             out.append(where + ': does not say "no other DID holds the same"')
+    if missing := unplaced(facts.left, text):
+        out.append('no signal names all of %s: does not say what is there ("%s: ...")' % (spans(missing), spans(missing)))
     if facts.stamps and not TIMED.search(text):
         out.append("car clock stamps every %d bytes from byte %d: not named" % (facts.stamps[1], facts.stamps[0]))
     size = max(facts.sizes)
@@ -517,18 +557,19 @@ def main(argv: list[str] | None = None) -> int:
         keys = sorted(notes)
     if not keys:
         ap.error("no DID to judge")
-    known = {"%04X:%04X" % k for k in decode.index(decode.load(str(root / "catalogue/signals.yaml")))}
-    data = Replies(runs, keys)
+    data = Replies(runs, keys, decode.load(str(root / "catalogue/signals.yaml")))
+    known = {k for k in keys if k in data.rest.sigs and k in data.all and not data.rest.left(k, data.all[k].values)}
+    unseen = {k for k in keys if k in data.rest.sigs and k not in data.all}      # nothing to compare its signals with
     failed = 0
     for key in keys:
-        if key in known:
+        if key in known or key in unseen:
             continue
         if out := lacking(key, data.facts(key) if key in data.all else None, notes.get(key), findings.get(key, [])):
             failed += 1
             print("%s\t%s" % (key, "; ".join(out)))
-    by_name = [k for k in keys if k not in known and k not in data.all]
-    print("%d DIDs: %d in the catalogue (pass), %d judged by their replies, %d by wording alone or without a reply; %d fail (%d reads of them and of all snapshots and scans gave no value)" % (
-        len(keys), len(known & set(keys)), len(keys) - len(known & set(keys)) - len(by_name), len(by_name), failed, data.failed), file=sys.stderr)
+    by_name = [k for k in keys if k not in known | unseen and k not in data.all]
+    print("%d DIDs: %d in the catalogue to the last byte (pass), %d with a signal but no reply to hold it against (pass), %d judged by their replies, %d by wording alone or without a reply; %d fail (%d reads of them and of all snapshots and scans gave no value)" % (
+        len(keys), len(known), len(unseen), len(keys) - len(known) - len(unseen) - len(by_name), len(by_name), failed, data.failed), file=sys.stderr)
     return 3 if failed else 0      # not 1: that is a script that broke
 
 

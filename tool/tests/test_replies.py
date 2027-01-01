@@ -345,3 +345,34 @@ def test_a_catalogued_did_passes_and_its_neighbour_does_not(root, go, capsys):
     (root / "keys").write_text("1601:E4A9\n%s\n" % KEY)
     assert replies.main(["--root", str(root), "--check", str(root / "keys")]) == 3
     assert capsys.readouterr().out == KEY + "\tno write-up\n"
+
+
+def test_the_bytes_that_a_signal_leaves_out_have_to_be_written_up(root, go, capsys):
+    """KEY has a signal here that names its byte 0."""
+    (root / "catalogue").unlink()
+    (root / "catalogue").mkdir()
+    (root / "catalogue/signals.yaml").write_text('- {id: one, module: "1601", did: "AAAA", name: One, offset: 0, len: 1, type: u, confidence: C, examples: [{raw: "01", value: 1}]}\n')
+    keys = root / "keys"
+    keys.write_text(KEY + "\n")
+
+    def judged(value, note):
+        code, out = go({KEY: value}, "--check", str(keys), note=note)
+        return code, out.partition("\t")[2].strip()
+    assert judged("0500", None) == (0, "") == judged("05", None)               # nothing but padding is left
+    assert judged("0507", None) == (3, "no write-up")
+    assert judged("050708" + "00" * 70 + "09", "`one` is byte 0, bytes 1-2 a count")[1] == 'no signal names all of byte 73: does not say what is there ("byte 73: ...")'
+    assert judged("050708" + "00" * 70 + "09", "`one` is byte 0, bytes 1-2 a count; byte 73 is not decoded")[0] == 3
+    assert judged("050708" + "00" * 70 + "09", "`one` is byte 0, bytes 1, 2 and 73 the same count") == (0, "")
+    assert "also" not in judged("05" + RANDOM, "bytes 1-16 random-looking")[1] and "no other DID holds the same" in judged("05" + RANDOM, "bytes 1-16 random-looking")[1]
+    assert judged("05" + RANDOM, "bytes 1-16 random-looking, in no other DID") == (0, "")
+
+
+@pytest.mark.parametrize("text, left", [
+    ("bytes 3-4 a count", [7]), ("bytes 3, 4 and 7: counts", []), ("byte 3 to 7", []), ("bytes 3 to 7: x", []), ("records of 4 bytes", []), ("bytes 3-7 not decoded", [3, 4, 7]),
+    ("The rest copies 1601:BBBB. Byte 3 is unknown.", []), ("13-17 and 3.4 V", [3, 4, 7]),
+    ("0 at rest, 40 in a drive", [3, 4, 7]), ("the same for the rest of the drive", [3, 4, 7]), ("the rest of the reply is zero", []), ("fault records carry it too", [3, 4, 7]), ("3-byte records", []), ("byte 3 is the count, a 2-byte field at bytes 5-6", [4, 7]), ("bytes 0-3: 4-byte records", [4, 7]), ("bytes 3-4 a count, the rest zero", []),
+    ("434 of 437 such reads, the rest during change-over", [3, 4, 7]), ("two values in 60 reads, the rest was 0", [3, 4, 7]), ("Rest of the reply: always zero", []), ("the other 5 bytes are zero", []),
+    ("byte 3, 7.1 V a count", [4, 7]), ("byte 3, 7 values in 40 reads", [4, 7]), ("bytes 3 and 4 distinct values", [4, 7]), ("byte 3, 4 and 7 the same", []), ("bytes 3-4, 7 V", [7]), ("byte 3 and bytes 4, 7", []),
+    ("bytes 3, 4 and 7 a count each", []), ("bytes 3, 4 and 7 hold values", []), ("bytes 3 and 7 count up", [4]), ("bytes 3 and 4 are counts", [7])])
+def test_which_bytes_a_write_up_places(text, left):
+    assert replies.unplaced([3, 4, 7], text) == left
