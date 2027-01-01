@@ -70,6 +70,12 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - Equal to the app's odometer at that time in 57 of 58 records, 1 km more in the other, at 21 different distances.
   - Rest of the reply: byte 1 is how the car was locked (Provisional), bytes 15-18 the time (Confirmed). The other bytes are not decoded. The nine older records have the same layout.
 
+#### 1A11 Climate (CCM)
+- `1A11:9800` bytes 2-3: cabin temperature
+  - Against the cabin temperature the app shows: 29 pairs on 2026-12-25 from 24.3 to 34.8 °C, median difference 0.1 °C, through three falls and two rises.
+  - 6.2 to 9.5 °C in parked snapshots on cold days.
+  - Rest of the reply: bytes 0-1 and 4-7 not decoded.
+
 #### 1A15 Tailgate (POT)
 - `1A15:D907` bytes 0-1: tailgate movement, positive opening and negative shutting
   - Two marked openings (2,167 on 2026-11-10, 1,745 to 6,334 on 2026-12-31) and two shuttings (-2,750, and -1,061 to -3,272).
@@ -261,6 +267,9 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 - `1601:E49F`: regeneration torque at the wheels, probably the limit
   - 0.367 of the regeneration force reading in 346 same-pass rows of 57 logs, r 0.985.
   - 0 standing; middle -948 at 20 to 40 km/h, -819 at 80 to 100, -775 at 100 to 120.
+- `1601:E4A3`, `1691:E4A3`: high-voltage power from the charger
+  - 4.0 to 6.6 kW in the 10 snapshots taken while charging, 0 in 4, -0.84 to -0.32 kW in the other 43.
+  - 0.90 to 0.94 of the charging power the app shows, middle 0.91, 42 pairs in two charges on 2026-12-25; -0.3 to -0.5 kW after both stops.
 - `1601:E4CE` bytes 1-2: vehicle speed, inside a longer record
   - r 0.999 against the confirmed vehicle speed in each of 2 logs, 737 pairs; -0.30 when shifted 60 s
   - r 0.99 against this module's own confirmed speed in earlier steady reads on 5 days

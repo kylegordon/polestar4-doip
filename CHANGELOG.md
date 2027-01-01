@@ -3,6 +3,11 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2027-01-01 - Cabin temperature and charger power
+
+- `catalogue/signals.yaml`, `docs/findings.md`, `DISCOVERIES.md`: cabin temperature (`1A11:9800`) Confirmed and charger power (`1601:E4A3`) Provisional, from the app's values that had not been compared before.
+- `catalogue/checks.yaml`: a check of the cabin temperature against the app.
+
 ## 2027-01-01 - Telematics module: the long replies read
 
 - `docs/findings.md`, `DISCOVERIES.md`: the update logs of `1011` dated, a network log, values shared with two other modules, and better leads for `D07E` and `D0B5`.

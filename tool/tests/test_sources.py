@@ -344,11 +344,13 @@ def test_load_checks_validates_outside_checks(tmp_path, change, match):
 
 def test_the_tracked_outside_checks_pair_real_encodings(root):
     checks = {c["b"]["outside"]: c for c in crosscheck.load_checks() if "outside" in c["b"]}
-    assert set(checks) == {"app.odometer", "app.battery_level", "app.outside_temperature"}
-    put(root, "snap-a.json", [json.dumps({"t": at(0), "values": {"1601:E37A": "0427", "1635:EE07": "1644"}})])
-    put(root, "outside.jsonl", outside([(5, 55)], "app.battery_level", "%") + outside([(5, 7.5)], "app.outside_temperature", "°C"))
+    assert set(checks) == {"app.odometer", "app.battery_level", "app.outside_temperature", "app.cabin_temperature"}
+    put(root, "snap-a.json", [json.dumps({"t": at(0), "values": {"1601:E37A": "0427", "1635:EE07": "1644",
+                                                                     "1A11:9800": "0a1503a2032a0c27"}})])
+    put(root, "outside.jsonl", outside([(5, 55)], "app.battery_level", "%") + outside([(5, 7.5)], "app.outside_temperature", "°C")
+        + outside([(5, 33.0)], "app.cabin_temperature", "°C"))
     text = report(root, decode.load(), checks.values())
-    assert text.count("1 pairs with app.") == 2 and text.count("0.0% outside the tolerance") == 2
+    assert text.count("1 pairs with app.") == 3 and text.count(", 0.0% outside the tolerance") == 3
 
 
 # -- snapshots and scans for pairs of DIDs, and the sources list -----------------

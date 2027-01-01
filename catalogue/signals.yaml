@@ -78,6 +78,11 @@
 # E4A2 C (same steps): +1,200, -760, +1,080, -800 Wh. 1691 was not in that watch; it is the same unit.
 - {id: energy_left_e4a2, module: "1601,1691", did: "E4A2", name: "Energy left in the HV battery (5 Wh steps)", type: u, scale: 5, unit: " Wh", confidence: C,
    examples: [{raw: "1e00", value: 38400}]}
+# E4A3 P (2026-12-25 watch-day_wide.log): 6.2 to 6.5 kW in two charges and -0.3 to -0.5 after both stops; 0.90 to 0.94 (middle 0.91) of the charging
+# power the app shows, 42 pairs. Snapshots: 4.0 to 6.6 kW in the 10 taken while charging, 0 in 4, -0.84 to -0.32 in the other 43. It does not follow
+# the pack power on drives, and falls as the 12 V load current 1A01:460B rises (r -0.94, 43 snapshots). Why P: the app shows the power from the wall, so it supports the scale only in proportion, and one start was read, not two.
+- {id: charger_power_e4a3, module: "1601,1691", did: "E4A3", name: "High-voltage power from the charger (minus: taken, probably by the 12 V converter)", type: u, scale: 0.02, add: -10, unit: " kW", confidence: P,
+   examples: [{raw: "0334", value: 6.4}, {raw: "01f4", value: 0}, {raw: "01e5", value: -0.3}]}
 # 49F7 rose 20, 25, 23 and 59 and 49F6 fell 20, 25, 24 and 58 over the same four charging steps, where 4801 rose 0.404, 0.504, 0.486 and 1.172 %:
 # about 50 counts per 1 %. The two add up to 4401 to 4566 over 40 snapshots, so the total is not constant.
 # 49F7 and 49F6 C (same steps): 49F7 +60, -38, +54, -40; 49F6 -55, +39, -55, +40.
@@ -1209,6 +1214,11 @@
 # starting (app or switch-on), not the in-car off button.
 - {id: climate_running, module: "1A11", did: "9804", offset: 3, len: 1, name: Climate running, values: {"00": "off", "01": "on"}, confidence: C,
    examples: [{raw: "6b1400000000", value: "off"}, {raw: "6b0000010000", value: "on"}]}
+# 9800 bytes 2-3 C (2026-12-25 watch-day_wide.log, outside measure): against the cabin temperature the app shows while remote climate runs, 29 pairs from
+# 24.3 to 34.8 C, median difference 0.1 C, through three falls and two rises. Largest 1.9, once, where the app had moved on between two slow
+# reads of the DID; the rest within 0.5. Also 6.2 to 9.5 C in parked snapshots on cold days. Bytes 4-5 are not the set temperature: 21 with 28 set.
+- {id: cabin_temp_9800, module: "1A11", did: "9800", offset: 2, len: 2, name: "Cabin temperature", type: u, scale: 0.1, add: -60, unit: " °C", confidence: C,
+   examples: [{raw: "0a1503a2032a0c27", value: 33.0}, {raw: "0a840349032a0bff", value: 24.1}]}
 # 2026-12-16 watch-climate-manual: front fan 1 to 9 and back twice, first ascent through every setting.
 - {id: blower_level, module: "1A11", did: "980E", offset: 0, len: 1, name: "Front blower level (0 off)", type: u, confidence: C,
    examples: [{raw: "2000000100", value: 32}, {raw: "6400000100", value: 100}]}
