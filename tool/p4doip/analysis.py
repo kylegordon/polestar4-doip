@@ -138,6 +138,7 @@ HEADER = re.compile(r"^(connected: |baseline|ERROR )")
 CONNECTED = re.compile(r"^connected: (\d+) reads per pass")
 # A watch with --gap or --timeout says so there: `connected: 96 reads per pass, gap 0.05s, timeout 3s -> LOG`.
 PACED = re.compile(r"^connected: \d+ reads per pass, gap ([\d.]+)s, timeout ([\d.]+)s ")
+USUAL_READ_S = 0.05  # one read at the rate sources.READS_PER_S
 # A logged value: hex bytes, or one of the failure texts client.Result writes ("NRC 22", "NACK 06", "no response").
 VALUE = re.compile(r"^(?:(?:[0-9a-fA-F]{2})+|(?:NRC|NACK) [0-9a-fA-F]{2}|no response)$")
 
@@ -181,12 +182,16 @@ def readings(lines, day: datetime.date, stats: dict | None = None, utc: bool = F
     need to know which side of a reading a break fell on; a `baseline` line is not a break, only a time at which the
     watch was polling; a silent stall (see _stalls) is in "breaks" too, and in "break_info" as "stall" at the last
     line before it and "resume" at the first after it) and "passes" (a Pass per pass line; logs from before 2026-12-27 have none. They are in no
-    other list, so everything else reads the same with or without them). `utc`, `exact`: see Clock; without `exact`
+    other list, so everything else reads the same with or without them) and "paced" (only for a watch with --gap or
+    --timeout, whose passes do not go at the gateway's usual rate: time of its `connected:` line -> its usual and its
+    longest pass in seconds, from its pass lines, or worked out from the gap when none was finished). `utc`, `exact`: see Clock; without `exact`
     every time is a whole second."""
     clock = Clock(day, utc, exact)
     out: list[Reading] = []
     seen: list[tuple] = []
     passes: dict[int, list] = {}
+    took: dict[int, list[float]] = {}
+    paced: dict[int, tuple[datetime.datetime, float]] = {}  # connection -> its `connected:` line, and a pass by the gap alone
     conn = 0
     st = stats if stats is not None else {}
     st.setdefault("unparsed", 0)
@@ -208,6 +213,7 @@ def readings(lines, day: datetime.date, stats: dict | None = None, utc: bool = F
                 seen.append((t, word, len(out), len(st["break_info"]), conn))
             if t is not None and done:
                 passes.setdefault(conn, []).append(t)
+                took.setdefault(conn, []).append(float(done.group(2)))
                 st["passes"].append(Pass(t, int(done.group(1)), float(done.group(2)), int(done.group(3)),
                                          int(done.group(4)), len(out), int(done.group(5)) if done.group(5) else None))
             elif t is not None and NOTE.match(body):
@@ -217,7 +223,9 @@ def readings(lines, day: datetime.date, stats: dict | None = None, utc: bool = F
                     st["break_info"].append((t, "baseline", len(out), None))
                 else:
                     st["breaks"].append(t)
-                    per_pass = CONNECTED.match(body)
+                    per_pass, slow = CONNECTED.match(body), PACED.match(body)
+                    if per_pass and slow:
+                        paced[conn] = (t, int(per_pass.group(1)) * (float(slow.group(1)) + USUAL_READ_S))
                     st["break_info"].append((t, "connected" if body.startswith("connected") else "error", len(out),
                                              int(per_pass.group(1)) if per_pass else None))
             else:
@@ -238,6 +246,7 @@ def readings(lines, day: datetime.date, stats: dict | None = None, utc: bool = F
         seen.append((t, "read", len(out), len(st["break_info"]), conn))
         out.append(Reading(t, m.group(1), privacy.screen_partly(m.group(1), value), kind))
     _stalls(seen, passes, st)
+    st["paced"] = {t: (median_low(took[c]), max(took[c])) if c in took else (by_gap, by_gap) for c, (t, by_gap) in paced.items()}
     return out
 
 

@@ -7,7 +7,7 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 
 - `./p4 watch --gap SECS`: a pause before every read. `--timeout SECS`: how long to wait for each answer. Neither goes with `--multi`; without them a watch sends and writes what it did before.
 - With `--timeout` over 1, a watch notes an answer slower than 1 s in its log (`slow: 1301:EE12: answer after 1.402s`). Every reader of logs leaves the line out, as it does a `multi:` note.
-- The `connected:` line of such a watch names the two settings, and `./p4 events` allows for them when it works out how long a pass can take.
+- The `connected:` line of such a watch names the two settings, and `./p4 events` allows for them when it works out how long a pass can take. `./p4 ledger` and `./p4 crosscheck` take the length of such a watch's passes from its pass lines.
 
 ## 2027-01-01 - 12 V supply readings Confirmed
 

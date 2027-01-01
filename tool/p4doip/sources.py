@@ -377,9 +377,10 @@ def _number(sig: dict, p: bytes) -> float | None:
 class Runs:
     """The times a log's watch was polling, as (start, end). Between them nothing is known about any value."""
 
-    def __init__(self, runs: list[tuple[float, float]], reads_per_pass: int = 0):
+    def __init__(self, runs: list[tuple[float, float]], reads_per_pass: int = 0, longest: float = 0):
+        """`longest`: the longest pass in seconds of a watch with --gap or --timeout (analysis.readings, "paced")."""
         self.runs = sorted(runs)
-        self.settle = max(SETTLED, reads_per_pass / READS_PER_S)
+        self.settle = max(SETTLED, reads_per_pass / READS_PER_S, longest)
         self.starts = [a for a, _ in self.runs]
 
     def at(self, t: float) -> int | None:
@@ -396,7 +397,7 @@ class Runs:
         return i is not None and not self.fresh(i, t)
 
 
-def _timeline(rs: list, break_info: list, keys: set[str]) -> tuple[Runs, dict[str, list]]:
+def _timeline(rs: list, break_info: list, keys: set[str], paced: dict | None = None) -> tuple[Runs, dict[str, list]]:
     """When the watch polled, and per DID its readings as (time, payload or None, text). A new watch appended to the same
     file ends every held value: a (time, None, RESTART) entry."""
     events, _, last = analysis.clock_events(rs, break_info, keys)
@@ -421,7 +422,8 @@ def _timeline(rs: list, break_info: list, keys: set[str]) -> tuple[Runs, dict[st
             seqs.setdefault(key, []).append((t, analysis.payload(value), value))
     if start is not None and last is not None:
         runs.append((start, max(start, epoch(last))))
-    return Runs(runs, max((b[3] or 0 for b in break_info), default=0)), seqs
+    return Runs(runs, max((b[3] or 0 for b in break_info), default=0),
+                max((longest for _, longest in (paced or {}).values()), default=0)), seqs
 
 
 def read_watch(want: Wanted, item: tuple[str, str]) -> dict:
@@ -434,7 +436,7 @@ def read_watch(want: Wanted, item: tuple[str, str]) -> dict:
     out: dict = {"day": day, "name": "%s/%s" % (day, os.path.basename(path)), "n": len(rs), "spans": {}, "changes": {}, "moves": {}}
     if not rs:
         return out
-    runs, seqs = _timeline(rs, st["break_info"], set(want.signals) | want.keys)
+    runs, seqs = _timeline(rs, st["break_info"], set(want.signals) | want.keys, st["paced"])
     for key, seq in seqs.items():
         if key in want.keys:
             spans = []

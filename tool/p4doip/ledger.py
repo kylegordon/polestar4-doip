@@ -226,7 +226,7 @@ def read_watch(want: Wanted, item: tuple[str, str]) -> dict:
     every = {r.key for r in rs if not hidden(r.key)}
     clocks = {k for k in every if analysis.is_noise(k) and k not in want.known}
     keys = every & want.keys if want.keys else every - clocks
-    runs, seqs = sources._timeline(rs, st["break_info"], every)
+    runs, seqs = sources._timeline(rs, st["break_info"], every, st["paced"])
     if not runs.runs:
         return out
     lo = bisect.bisect_left(times, runs.runs[0][0] - AFTER)
@@ -236,7 +236,7 @@ def read_watch(want: Wanted, item: tuple[str, str]) -> dict:
             out["quiet"][m.test] = {k: runs.runs[-1][1] for k in keys}
     if lo == hi:
         return out
-    began = [(sources.epoch(b[0]), b[3] / sources.READS_PER_S) for b in st["break_info"] if b[3]]
+    began = [(sources.epoch(b[0]), st["paced"].get(b[0], (b[3] / sources.READS_PER_S,))[0]) for b in st["break_info"] if b[3]]
     passes = {i: next((p for t, p in reversed(began) if t <= marks[i].t), began[0][1] if began else 0) for i in range(lo, hi)}
     votes: dict[int, list[int]] = collections.defaultdict(lambda: [0, 0])
     for key, seq in seqs.items():
