@@ -677,10 +677,31 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 - `1011:D94C` bytes 4-7: might follow the mobile cell or band in use
   - Three fixed values in 41 snapshots, all three seen with the car parked in one place.
   - Rest of the reply: not decoded; the same in every read.
+- `1011:C02B`, `1011:D9C1`: might be values that pair the module with two others
+  - 32 bytes each, never changed in any snapshot, the software update included.
+  - The first is also held by the key system module and the second by the central electronics, and those two modules share a third one. Values are not published.
+- `1011:D07E`: the time of something that happens about once an hour when parked
+  - 6 to 18 s old in three snapshots on drives, up to 75 minutes old parked.
+  - Three pairs of parked times 60.3, 60.6 and 60.7 minutes apart.
+- `1011:D0B5`: might be a version number
+  - `023400` before the software update of 2026-11-22, `023409` since; 26 other modules have one in the same form.
+- `1011:D235`: a log that looks like the module's network connection waking and resting
+  - Ten entries of a state and the car's clock; 279 different entries read.
+  - State 4 lasted 1.0 s in 49 of 73 cases, state 5 lasted 2.0 s in 53 of 80, then 6 until the next 4.
+  - 21 of 65 entries are also in a log of the gateway and 18 of 42 in one of the Mobileye unit, to 0.1 s.
+- `1011:D9AE`-`D9B7`: the update log, ten entries with date and time
+  - For 4.3.0: assigned 2026-11-18, download started 2026-11-18 and 2026-11-19, completed 2026-11-20.
+  - Empty since the install on 2026-11-22, except for a broken first entry.
 - `1011:D99F`: might be the mobile signal level
   - 2 or 3 in 38 snapshots parked in one place; 4, 4 and 3 in three snapshots on drives.
   - 3 to 2 and back four times in two hours parked on 2026-12-25, about 20 s each time.
   - Missing: a phone's signal level read beside it on a drive through strong and weak coverage.
+- `1011:FD4A` bytes 76-79: might be the size of the update package
+  - 3,897,520,130 for 4.2.11 and 4,092,714,502 for 4.3.0: about 3.9 and 4.1 GB.
+  - Rest of the reply: assignment and time, package name; the other bytes are not decoded.
+- `1011:FD4D`-`FD4F`: the last three failed steps of an update
+  - 2026-11-19: signature check failed for one file, the software part the Mobileye unit has reported since the install.
+  - 2026-11-20 to 2026-11-22: seven timeouts after the download, the last during the install.
 
 #### 1023 Key system control module (BNCM)
 - `1023:D953`: perhaps a log of accepted key cards
