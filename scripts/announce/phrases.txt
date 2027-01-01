@@ -61,6 +61,9 @@ Front motor group.
 Road sign group. Infotainment and speed.
 Tunnel group. Position and speed.
 Telematics group. Car on, temperatures and network.
+Torque group. Motor and drive force limits.
+Position group. Position and road speed.
+Grip group. Traction control and lane keeping.
 Steering lock group. Lock, gear and doors.
 Open leads group. Drive computer and climate.
 Wide look. Readings new to a drive.
