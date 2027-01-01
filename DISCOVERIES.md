@@ -789,6 +789,10 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - r 0.9998 with the Confirmed channel over 62 snapshots and 0.9990 over 17 log passes. 10,000 with the brakes off.
 - `1701:DD05`: outside temperature, 0.1 C a count
   - Within 1 C of the vehicle dynamics module's in 58 of 58 snapshots on 13 days.
+- `1701:FD31` bytes 0-2: newest of five stored times, in minutes of the car clock
+  - Never later than the clock in 62 snapshots; 63 different moments.
+  - Each new moment moves the older ones down by two codes: the five pairs are `FD31` to `FD3A`.
+  - Rest of the reply: bytes 3-6 were always `00 00 03 04`, not decoded.
 
 #### 1A01 Central electronics (CEM)
 - `1A01:40EF` byte 1: how the car was last locked
