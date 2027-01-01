@@ -15,6 +15,20 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 - `catalogue/signals.yaml`, `docs/findings.md`, `DISCOVERIES.md`: `1601:E30F`, `1633:D920`, `1633:DA02` and `1637:EE9C` are Confirmed from two marked rounds of R, N, D, P. The two stalk readings have a value for a push towards R.
 - The same files: the park button on the gear stalk, `1633:D917`, `D921` and its raw level `D910`, Confirmed from three marked presses.
 
+## 2027-01-01 - Which bytes are hidden, said in more places
+
+- `./p4`: the note on a reply that is private in part also comes when the command ends in an error, when the DID is given apart from its module (`events FD4A`), and for the DIDs `ledger WORD` finds by itself.
+- `./p4 flips` names the DIDs that flip only in hidden bytes.
+- `./p4 events D913` shows the short readings on six modules where the code is not private.
+
+## 2027-01-01 - `./p4 crosscheck` against the app: how old a reading is
+
+- `tool/p4doip/sources.py`: a value of a slow watch counts as read up to one pass earlier, and a value of a snapshot as read at any time while the snapshot was taken, so an old reading is no longer paired as fresh. The report says how many outside values were left out for it.
+- An app or charger value equal to the one before it makes no pair: Home Assistant gives the old value again after a gap and at midnight.
+- A reply too short for the word a check reads is left out and counted; before, one such reply stopped the whole report.
+- `./p4 snapshot` saves when it began (`started`).
+- On the days with app values (2026-12-20 to 2027-01-01) 10 pairs drop out: 1 of 32 and 1 of 37 in two odometer checks, 8 of 837 for the battery level. Every check keeps its verdict, rises and falls.
+
 ## 2027-01-01 - 12 V supply readings Confirmed
 
 - `catalogue/signals.yaml`, `docs/findings.md`, `DISCOVERIES.md`: 41 entries for the 12 V supply, on 39 modules, are Confirmed from two starts and two stops of the 12 V converter. `DD02` on `1676` did not answer and stays Provisional, as an entry of its own.

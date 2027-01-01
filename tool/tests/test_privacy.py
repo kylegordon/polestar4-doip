@@ -500,10 +500,12 @@ def test_d03a_is_private_on_every_module_that_answers_it():
 
 def test_codes_unrelated_elsewhere_are_hidden_by_module():
     from p4doip import cli
-    private_on = {"D907": "1011", "D90B": "1001", "D957": "1023", "D970": "1301", "D973": "1023", "D995": "1023", "D999": "1023"}
+    private_on = {"D907": ["1011"], "D90B": ["1001"], "D913": ["1011", "1023"], "D957": ["1023"], "D970": ["1301"], "D973": ["1023"], "D995": ["1023"],
+                  "D999": ["1023"]}
     assert privacy.UNRELATED_ELSEWHERE == {int(d, 16) for d in private_on}
-    for did, module in private_on.items():
-        assert not cli.private_did(did, {"1601"}) and cli.private_did(did, {"1601", module})
+    for did, modules in private_on.items():
+        assert not cli.private_did(did, {"1601"}) and modules == sorted(k[:4] for k in privacy.PRIVATE_KEYS if k[5:] == did)
+        assert all(cli.private_did(did, {"1601", module}) for module in modules)
 
 
 def private_rows() -> list[str]:
@@ -599,7 +601,7 @@ def test_a_camera_reply_keeps_its_text_only(keyroot):
 
 def test_partly_private_goes_by_module_and_is_safe_without_one(keyroot):
     assert privacy.stored_value(0xE30F, b"\x01", 0x1601) == "01" == privacy.screen_partly("1601:E30F", "01")  # the gear direction
-    assert privacy.stored_value(0xE30F, b"\x01", 0x1015) != "01"
+    assert privacy.stored_value(0xE30F, b"\x01" * 16, 0x1015) != "01" * 16   # one byte alone equals its stand-in once in 256 keys
     assert NEW_ID.hex() not in privacy.stored_value(0xFD4A, NEW_ID)  # no module given: hidden
     assert not privacy.PRIVATE_KEYS & set(privacy.PARTLY_PRIVATE) and not any(privacy.identifier_key(k) for k in privacy.PARTLY_PRIVATE)
     assert all(privacy.withheld_key(k) for k in ("1011:FD4A", "1011:FD50", "1601:ED20", "1A01:F18C")) and not privacy.withheld_key("1601:E30F")

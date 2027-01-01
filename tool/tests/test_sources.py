@@ -353,6 +353,206 @@ def test_the_tracked_outside_checks_pair_real_encodings(root):
     assert text.count("1 pairs with app.") == 3 and text.count(", 0.0% outside the tolerance") == 3
 
 
+def test_the_tracked_outside_checks_use_their_signals_scale_and_offset():
+    """Exactly, not within the tolerance: each check's number for every example of its signal is the example's value."""
+    sigs, tried = {s["id"]: s for s in decode.load()}, 0
+    for c in crosscheck.load_checks():
+        if "outside" not in c["b"] or c["signal"].startswith("lead:") or c["b"]["unit"] == "on/off":
+            continue
+        sig, number = sigs[c["signal"]], crosscheck.transform(c["a"])
+        mod, did = c["a"]["did"].split(":")
+        assert did == sig["did"] and mod in sig["module"].split(",") and sig["examples"], c["id"]
+        for x in sig["examples"]:
+            assert number(bytes.fromhex(x["raw"])) == pytest.approx(x["value"], abs=1e-6), c["id"]
+            tried += 1
+    assert tried >= 6
+
+
+# -- how old a reading is --------------------------------------------------------
+def test_a_reading_inside_a_slow_watch_is_as_old_as_its_pass():
+    near = sources.Nearest([sources.Span(0, 1000, "01", gap=90)])
+    assert near(500, 60) is None and near(500, 90).value == "01"        # read at most 90 s before
+    assert near(40, 60).value == "01"                                   # 40 s after its first read, whatever the pass
+    assert near(1010, 95) is None and near(1010, 100).value == "01"     # the last read can be a pass before the end
+    assert near(500, 0, standing=True).value == "01"
+    near = sources.Nearest([sources.Span(0, 1000, "01", gap=90), sources.Span(1000, 2000, "02", gap=90)])
+    assert near(980, 60).value == "02"                                  # the change was read 20 s later
+
+
+def test_a_snapshot_reading_can_be_as_old_as_the_snapshot_took():
+    near = sources.Nearest([sources.Span(1000, 1000, "01", early=300)])
+    assert near(1010, 300) is None and near(1010, 310).value == "01"
+    assert near(900, 150) is None and near(900, 200).value == "01"      # 100 s after the time it may have been read, or 200 before
+    assert near(500, 499) is None and near(500, 500).value == "01"
+
+
+def gaps_of(root):
+    want = sources.Wanted({}, frozenset(["1601:DD01"]), [], [])
+    return [round(x.gap, 1) for x in sources.read_watch(want, (DAY, str(root / "runs" / DAY / "watch-a.log")))["spans"]["1601:DD01"]]
+
+
+def passes(*ends, reads=2):
+    return [(t, "pass %d: 1.0s, %d answered, 0 failed" % (n + 1, reads)) for n, t in enumerate(ends)]
+
+
+def others(start, end, text="00"):
+    """Lines of other DIDs in between, as a slow pass writes them: a watch silent for a minute has stopped."""
+    return [(t, "1612:%04X %s" % (t, text)) for t in range(start, end, 20)]
+
+
+START, END = (1, "1601:DD01 000064"), "1612:ABCD CHANGE 00 -> 01"
+
+
+@pytest.mark.parametrize("lines,gap", [
+    ([(0, "connected: 1800 reads per pass -> x"), START, (900, END)], 90),                       # reads at 20 a second
+    ([(0, "connected: 20 reads per pass -> x"), START, (70, "1612:ABCD 00"), (900, END)], 69),   # the first pass took longer
+    ([(0, "connected: 4096 reads per pass -> x"), START, *passes(30, 59, 88), (90, END)], 29),   # grouped reads: fast
+    ([(0, "connected: 4096 reads per pass -> x"), START, *others(10, 171), *passes(171, 200, 229), (230, END)], [170, 29]),   # but the first pass is not grouped
+    ([(0, "connected: 2 reads per pass -> x"), START, *passes(2, 42), (43, END)], 40),           # a pause between passes
+    ([(0, "connected: 2 reads per pass -> x"), START, *passes(2), (600, END)], 598),             # the same, stopped in the second
+    ([(0, "connected: 9 reads per pass -> x"), START, *passes(4, 7, 10), *others(20, 190, "CHANGE 00 -> no response"), (207, "ERROR connection lost: x")], 197),   # the last pass was cut
+])
+def test_the_passes_of_a_watch_say_how_old_its_values_can_be(root, lines, gap):
+    log(root, *lines)
+    assert gaps_of(root) == (gap if isinstance(gap, list) else [gap])
+
+
+def test_only_the_passes_a_value_stood_in_count(root):
+    log(root, (0, "connected: 2 reads per pass -> x"), START, *others(10, 171), *passes(171, 200), (201, "1601:DD01 CHANGE 000064 -> 000065"), *passes(171, 200, 229, 258)[2:], (259, END))
+    assert gaps_of(root) == [170, 29, 29]
+
+
+def test_a_slow_first_pass_does_not_make_a_value_old_for_hours(root):
+    log(root, (0, "connected: 4096 reads per pass -> x"), START, *others(10, 171), *passes(*range(171, 7200, 29)), (7201, END))
+    put(root, "outside.jsonl", outside([(100, 100), *((t, 100 + t / 1e4) for t in range(1000, 7000, 1000))]))
+    res = crosscheck.evaluate_outside(SLOW, sources.gather(str(root), [DAY], [SLOW], {}), {DAY})
+    assert (res["overall"]["n"], res["old"]) == (6, 1)   # the one during the first pass is left out
+
+
+@pytest.mark.parametrize("t,changed", [(165, 180), (175, 180), (200, 201)])
+def test_a_value_replaced_soon_after_a_slow_first_pass_is_as_old_as_its_last_read(root, t, changed):
+    log(root, (0, "connected: 4096 reads per pass -> x"), START, *others(10, 171), *sorted([*passes(171, 200, 229, 258), (changed, "1601:DD01 CHANGE 000064 -> 000069")]), (259, END))
+    put(root, "outside.jsonl", outside([(t, 105)]))
+    check = dict(CHECK, max_age=3600)
+    got = crosscheck.evaluate_outside(check, sources.gather(str(root), [DAY], [check], {}), {DAY})["overall"]
+    assert (got["n"], got["mismatch"]) == (1, 0)
+
+
+def test_a_value_given_while_a_long_snapshot_was_taken_is_counted():
+    span = [sources.Span(300, 300, "000064", early=300)]
+    for values in ([(120, 100), (240, 101)], [(120, 100)]):
+        got = sources.match_outside(SLOW, span, values)
+        assert (got.matches, got.old) == ([], len(values))
+
+
+def test_each_stretch_of_polling_has_its_own_pass(root):
+    log(root, (0, "connected: 2 reads per pass -> x"), START, (100, END),
+        (200, "connected: 2000 reads per pass -> x"), (201, "1601:DD01 000065"), (900, "1612:ABCD CHANGE 01 -> 00"))
+    assert gaps_of(root) == [0.1, 100]
+
+
+def test_a_resumed_watch_keeps_the_length_of_its_first_pass(root):
+    log(root, (0, "connected: 20 reads per pass -> x"), START, (70, "1612:ABCD 00"), (100, "ERROR connection lost: x"),
+        (200, "connected: 20 reads per pass -> x"), (201, "1601:DD01 CHANGE 000064 -> 000065"), (900, END))
+    assert gaps_of(root) == [69, 69]
+    log(root, (0, "connected: 20 reads per pass -> x"), START, (70, "1612:ABCD 00"), (100, "ERROR connection lost: x"),
+        (200, "connected: 20 reads per pass -> x"), (201, "1601:DD01 CHANGE 000064 -> 000065"), (210, "1612:ABCE 00"), (900, END))
+    assert gaps_of(root) == [69, 69]     # the rest of the first pass came after the break
+
+
+def test_a_snapshot_saves_when_it_began(p4, root, monkeypatch):
+    from p4doip import store
+    p4("scan", "1601", "--ranges", "E37B")
+    clock = iter([at(0), at(300)])
+    monkeypatch.setattr(store, "stamp", lambda *a: next(clock))
+    p4("snapshot", "s", "1601")
+    path = next(root.glob("runs/*/snap-s.json"))
+    got = sources.read_snapshot(sources.Wanted({}, frozenset(["1601:E37B"]), [], []), (DAY, str(path)))
+    assert got["took"] == 300 and got["spans"]["1601:E37B"][0].start == at_s(300)
+
+
+def test_a_snapshot_next_to_a_value_does_not_hide_a_fresher_reading():
+    near = sources.Nearest([sources.Span(110, 110, "01", early=300), sources.Span(140, 400, "02", gap=1)])
+    assert near(100, 60).value == "02"
+    near = sources.Nearest([sources.Span(0, 95, "02", gap=1), sources.Span(98, 98, "01", early=300)])
+    assert near(100, 60).value == "02"
+
+
+@pytest.mark.parametrize("span", [sources.Span(240, 240, "32", early=240), sources.Span(-300, 240, "32", gap=200)])
+def test_a_reading_that_can_be_from_before_the_previous_outside_value_does_not_pair(span):
+    got = sources.match_outside(dict(CHECK, max_age=3600), [span], [(60, 51), (540, 52), (2000, 53)])
+    assert [m.b for m in got.matches if m.b == 52] == [] and got.old == 1
+
+
+SLOW = dict(CHECK, max_age=60)
+
+
+def test_the_report_counts_the_outside_values_a_slow_watch_or_long_snapshot_leaves_unpaired(root):
+    log(root, (0, "connected: 1800 reads per pass -> x"), (1, "1601:DD01 000064"), (900, "1612:ABCD CHANGE 00 -> 01"))
+    put(root, "outside.jsonl", outside([(30, 100), (500, 101), (600, 102)]))
+    text = report(root, [ODO], [SLOW])
+    assert "\n1 pairs with app.odometer on 1 day(s)" in text
+    assert "\n2 outside value(s) not paired: the nearest reading can be more than 60s away or from before the value before it (a slow watch or a long snapshot).\n" in text
+
+
+@pytest.mark.parametrize("started,paired", [(None, 0), (at(-10), 1), (at(-300), 0), ("nonsense", 0), (at(20), 0)])
+def test_a_snapshot_says_when_it_began_or_is_taken_to_last_as_long_as_its_reads(root, started, paired):
+    values = {"1601:DD01": "000064"} | {"1612:%04X" % i: "NRC 31" for i in range(1999)}   # 2000 reads: 100 s
+    put(root, "snap-a.json", [json.dumps({"t": at(0), "values": values} | ({"started": started} if started else {}))])
+    put(root, "outside.jsonl", outside([(5, 100)]))
+    ev = sources.gather(str(root), [DAY], [SLOW], {})
+    res = crosscheck.evaluate_outside(SLOW, ev, {DAY})
+    assert (res["overall"]["n"], res["old"]) == (paired, 1 - paired)
+
+
+@pytest.mark.parametrize("took,holds", [(0, 1), (300, 0)])
+def test_a_level_is_not_held_over_two_snapshots_that_can_be_closer_than_they_look(took, holds):
+    car = [sources.Span(0, 0, "000064"), sources.Span(1900, 1900, "000064", early=took)]
+    assert sources.match_outside(CHECK, car, [(0, 100), (4000, 105)]).holds == holds
+
+
+def test_a_level_is_held_through_a_slow_watch():
+    car = [sources.Span(0, 2500, "000064", gap=90)]
+    assert sources.match_outside(SLOW, car, [(0, 100), (4000, 105)]).holds == 1
+
+
+def test_a_value_given_again_after_a_gap_makes_no_pair():
+    car = [sources.Span(0, 5000, "000064", gap=1)]
+    got = sources.match_outside(CHECK, car, [(0, 100), (100, None), (101, 100), (200, None), (201, 101), (300, 101)])
+    assert [m.t for m in got.matches] == [0, 201] and got.repeated == 2   # the last one: no gap, as at midnight
+    got = sources.match_outside(CHECK, car, [(0, None), (1, 100), (100, None), (101, None), (102, 100)])
+    assert [m.t for m in got.matches] == [1] and got.repeated == 1
+    got = sources.match_outside(CHECK, car, [(0, 100), (1000, None), (1001, 100), (4500, 105)])
+    assert (got.holds, got.repeated) == (0, 1)       # the repeat holds nothing either
+    got = sources.match_outside(CHECK, car, [(0, 100), (1000, 100), (4500, 105)])
+    assert (got.holds, got.repeated) == (1, 1)       # with no gap the value went on standing
+    looks = dict(CHECK, b={"outside": "screen.odometer", "unit": "km"})
+    assert len(sources.match_outside(looks, car, [(0, 100), (1000, 100)]).matches) == 2   # each look at the screen is a reading
+
+
+# -- replies too short for the word --------------------------------------------------
+WORD = dict(CHECK, a={"did": "1601:DD01", "byte": 1, "bytes": 2})
+
+
+def test_a_reply_too_short_for_an_outside_check_costs_only_the_value_next_to_it(root):
+    put(root, "scan-1601.jsonl", [{"t": at(t), "tgt": "1601", "did": "DD01", "status": "ok", "data": v} for t, v in ((0, "000064"), (9, "00"))])
+    put(root, "outside.jsonl", outside([(1, 100), (10, 101)]))
+    text = report(root, [ODO], [WORD])
+    assert "\n1 not paired: the nearest reply is too short for the word.\n" in text and "\n1 pairs with app.odometer" in text
+
+
+def test_a_reply_too_short_for_a_pair_check_costs_only_itself(root):
+    check = {"id": "lin", "signal": "stub_p", "hypothesis": "h.", "kind": "linear", "opened": "2025-03",
+             "a": {"did": "1637:E303", "byte": 1, "bytes": 1}, "b": {"did": "1637:E3E9"}, "bar": {"min_pairs": 3, "r_min": 0.9}}
+    sig = {"id": "stub_p", "module": "1637", "did": "E303", "name": "x", "confidence": "P"}
+    for i, a in enumerate(("0010", "00", "0030")):
+        put(root, "snap-%d.json" % i, [json.dumps({"t": at(i), "values": {"1637:E303": a, "1637:E3E9": "10"}})])
+    log(root, (0, "1637:E303 0010"), (0, "1637:E3E9 20"), (10, "1637:E303 CHANGE 0010 -> 00"), (20, "1637:E303 CHANGE 00 -> 0011"))
+    text = report(root, [sig], [check])
+    assert "Snapshots: 1 pair(s) left out, a reply too short for the word." in text and "Snapshots (not counted in the bar): 2 pair(s)" in text
+    assert "\n1 reply value(s) too short for the word, left out.\n" in text and "| overall | 2 |" in text
+
+
 # -- snapshots and scans for pairs of DIDs, and the sources list -----------------
 def test_snapshot_and_scan_pairs_are_listed_apart_from_the_watch_pairs(root):
     lin = {"id": "lin", "signal": "stub_p", "hypothesis": "h.", "kind": "linear", "opened": "2025-03",
@@ -581,7 +781,7 @@ def test_a_level_is_held_only_while_both_stood_still(car, app, holds):
 def test_a_gap_ends_an_outside_value(root):
     span = [sources.Span(1000, 1000, "000078")]
     assert len(sources.match_outside(CHECK, span, [(0, 100)])[0]) == 1
-    assert sources.match_outside(CHECK, span, [(0, 100), (500, None)]) == ([], 0)
+    assert sources.match_outside(CHECK, span, [(0, 100), (500, None)])[:2] == ([], 0)
     watch(root, "1601:DD01", [(0, "000064")], 700)
     put(root, "outside.jsonl", outside([(10, 100), (20, None)]))
     text = report(root, [ODO], [CHECK])

@@ -277,6 +277,8 @@ def test_the_marked_steps_are_counted_the_same(roots):
         want = sources.Wanted({"1601:E37B": [state], "1631:D003": [level]}, frozenset(["1601:E37B", "1631:D003", "1635:4801"]),
                               marks.steps, [])
         got[form] = [sources.read_watch(want, (DAY, str(root / "runs" / DAY / name))) for name in LOGS]
+        for log in got[form]:   # how old a value can be comes from the pass lines, which the old form has not
+            log["spans"] = {k: [x._replace(gap=0.0) for x in spans] for k, spans in log["spans"].items()}
     assert got["old"] == got["new"]
     drive, charge = got["new"]
     assert drive["n"] == 71 and len(drive["spans"]["1601:E37B"]) >= 6 and len(charge["spans"]["1635:4801"]) == 3

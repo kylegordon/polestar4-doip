@@ -99,7 +99,7 @@ The rest of these replies is useful and not private: dates, states, package name
 - Any other text in the form of such an ID (`xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`) in the first three rows' replies is hidden too, wherever it is.
 - A camera reply of another length, or without text where this car has it, is hidden whole.
 - Saved in `runs/` as a stand-in for the hidden bytes. An ID at another place than the bytes above is saved as zeros. Runs saved before this was added on 2027-01-01, or on a machine not updated since, hold them **as read**; they are not rewritten, and the commands give zeros for them as well.
-- A change in the hidden bytes alone is not seen by the commands that compare or search (`diff` names the DID; the ones asked about such a DID as `MODULE:DID` say which bytes were left out). `changes`, `correlate`, `events` and the private status site list it, with the same value on both sides.
+- A change in the hidden bytes alone is not seen by the commands that compare or search (`diff` and `flips` name the DID; the ones asked about such a DID, and `ledger WORD` for those it finds, say that bytes were left out). `changes`, `correlate`, `events` and the private status site list it, with the same value on both sides.
 
 ## Not hidden yet
 

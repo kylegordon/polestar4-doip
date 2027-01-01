@@ -3236,7 +3236,7 @@ def test_partly_private_replies_of_older_runs_are_hidden_everywhere(p4, root):
         assert no_part(text), (name, text[:300])
     assert b"PACKAGE_A".hex() in out["export"] and "PACKAGE_A" in out["strings 1001 1011 1015"] and "OX03C10" in out["strings 1001 1011 1015"]
     assert b"state2".hex() in out["diff a b"] and "differ only in bytes that are hidden, and are not listed: 1001:D901 1015:E30D." in out["diff a b"] and "1 module: 1001" in out["events D904"]
-    assert "1001:D904" in out["flips a b c"] and "1001:D901" not in out["flips a b c"]
+    assert "1001:D904" in out["flips a b c"] and "flipped only in bytes that are hidden, and are not listed: 1001:D901 1015:E30D." in out["flips a b c"]
     assert "1011:FD4A: bytes 0-35" in p4("timein", "1001:D904", "--by", "1601:E36E,1011:FD4A") + p4.err
     assert "1001:D904: bytes 0-35 are private" in out["timein 1001:D904 --by 1011:FD4A"] and "1011:FD4A: bytes 0-35" in out["timein 1001:D904 --by 1011:FD4A"]
     from p4doip import analysis, crosscheck, sources
@@ -3263,6 +3263,55 @@ def test_diff_names_what_differs_in_hidden_bytes_only(p4, root):
     out = p4("diff", "a", "b")
     err = p4.err
     assert "0 changed" in out and "1 differ only in bytes that are hidden" in err + out and "1011:FD4A" in err + out and no_part(err + out)
+
+
+def test_flips_names_what_flips_in_hidden_bytes_only(p4, root):
+    day = root / "runs" / "2026-11-20"
+    day.mkdir(parents=True)
+    for name, ident, rest in (("a", PART_ID, b"1"), ("b", PART_ID2, b"2"), ("c", PART_ID, b"1")):
+        (day / ("snap-%s.json" % name)).write_text(json.dumps({"t": "x", "values": {
+            "1011:FD4A": (ident + b"same").hex(), "1001:D904": (PART_ID + rest).hex(), "1011:FD4D": (PART_ID + b"same").hex()}}))
+    out = p4("flips", "a", "b", "c")
+    assert "1 flipped over 3 snapshots" in out and "1001:D904" in out and "1011" not in out
+    assert "1 flipped only in bytes that are hidden, and are not listed: 1011:FD4A." in p4.err and no_part(out + p4.err)
+
+
+@pytest.mark.parametrize("argv,keys", [
+    (["timein", "1001:D904", "--by", "1601:E36E,1011:FD4A"], ["1001:D904", "1011:FD4A"]),
+    (["watch", "1001:D901,d904"], ["1001:D901", "1001:D904"]),
+    (["events", "FD4A"], ["1011:FD4A"]), (["events", "fd4a", "--module", "1011"], ["1011:FD4A"]), (["events", "0xFD4A", "--module=1601,1011"], ["1011:FD4A"]),
+    (["events", "E30F", "--module", "1601"], []),        # the gear direction
+    (["events", "E30F", "--date", "2026-11-20"], ["1015:E30F"]),
+    (["events", "FD4A", "--window", "1800"], ["1011:FD4A"]), (["watch", "1601:E30F,E310"], []),
+    (["scan", "1015", "--ranges", "E30D,E30E"], ["1015:E30D", "1015:E30E"]), (["snapshot", "s", "1011"], []), (["read", "1601:E37B"], [])])
+def test_which_partly_private_dids_a_command_line_names(argv, keys, monkeypatch):
+    from p4doip import cli
+    monkeypatch.setattr(cli, "catalogue_modules", lambda: dict.fromkeys((0x1001, 0x1011, 0x1015, 0x1601), "x"))
+    assert cli.asked_partly_private(argv) == keys
+
+
+def test_a_command_that_ends_in_an_error_still_says_which_bytes_are_hidden(p4, root, capsys):
+    (root / "runs" / "2026-11-20").mkdir(parents=True)
+    with pytest.raises(SystemExit):
+        p4("events", "FD4A", "--date", "2026-11-31")
+    assert "1011:FD4A: bytes 0-35 are private" in capsys.readouterr().err
+
+
+def test_ledger_by_word_says_which_dids_it_found_are_private_in_part(p4, root):
+    day = root / "runs" / "2026-11-20"
+    day.mkdir(parents=True)
+    (day / "marks.jsonl").write_text("".join(json.dumps({"t": "2026-11-20T10:0%d:00+00:00" % m, "mark": "seat " + x}) + "\n" for m, x in ((1, "on"), (2, "off"))))
+    raw = [PART_ID + b"state1", PART_ID2 + b"state1"]
+    (day / "watch-x.log").write_text("\n".join(["2026-11-20T10:00:00+00:00 connected: 2 reads per pass -> x", "2026-11-20T10:00:01+00:00 1001:D904 " + raw[0].hex(),
+        "2026-11-20T10:00:01+00:00 1601:E37B 03", "2026-11-20T10:01:02+00:00 1001:D904 CHANGE %s -> %s" % (raw[0].hex(), raw[1].hex()),
+        "2026-11-20T10:03:30+00:00 1601:E37B CHANGE 03 -> 05"]) + "\n")
+    for argv in (("ledger", "seat"), ("ledger", "--now"), ("ledger", "seat", "--json")):
+        out = p4(*argv)
+        assert "private in part, given as zeros, so a change in those bytes alone is not shown: 1001:D904 (docs" in p4.err and no_part(out + p4.err), argv
+    p4("ledger", "seat", "1601:E37B")
+    assert "private in part" not in p4.err
+    p4("ledger", "seat", "1001:D904")
+    assert "private in part" not in p4.err and "1001:D904: bytes 0-35 are private" in p4.err
 
 
 def test_import_legacy_hides_partly_private_bytes(p4, root, tmp_path):
@@ -3367,3 +3416,13 @@ def test_a_watch_writes_no_decoded_text_for_a_partly_private_did(p4, root, sim, 
     p4("watch", "1011:FD4A", "1601:E37B", "--passes", "1", "--name", "t", "--baseline", "0")
     text = next(root.glob("runs/*/watch-t.log")).read_text()
     assert text.count("text=") == 1 and no_part(text)
+
+
+def test_a_sweep_watch_writes_no_decoded_text_for_a_partly_private_did(p4, root, sim, monkeypatch):
+    from p4doip import cli
+    sim.modules.setdefault(0x1011, {}).update({0xFD4A: PART_KEYS["1011:FD4A"], 0xFD40: b"\x01"})
+    monkeypatch.setattr(cli.decode, "index", lambda sigs: {(0x1011, 0xFD4A): ["x"], (0x1011, 0xFD40): ["x"]})
+    monkeypatch.setattr(cli.decode, "describe", lambda sigs, payload, *a: "text=" + payload[:36].decode("latin-1"))
+    p4("sweep", "--plan", write_plan(root, "slots:\n  - {module: '1011', ranges: '', watch: 'FD40,FD4A', watch_secs: 0.4}\n"), "--timeout", "0.05")
+    text = next(root.glob("runs/*/watch-sweep-1011.log")).read_text()
+    assert "1011:FD4A " in text and text.count("text=") == 1 and no_part(text)

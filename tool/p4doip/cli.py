@@ -25,7 +25,7 @@ from . import __version__, analysis, census, decode, doipudp, faults, hazards, i
 from .client import (NACK_UNKNOWN_TARGET, ActivationRefused, BlockedRead, CautionedRead, ConnectionLost, DoIP, FunctionalTarget,
                      Lanes, Result, blocked_reason, caution_reason, is_functional, is_transient, nrc_name, split_reply)
 from .privacy import MASKED_DIDS  # noqa: F401 - re-exported (see below)
-from .privacy import FAILURE_TEXT, KEY_FILE, PRIVATE_KEYS, UNRELATED_ELSEWHERE, decodes_to_identifier, export_value, hidden_note, hides_text, identifier_key, mask, partly_private, private_key, readable_runs, readable_text, screen_change, screen_partly, screen_value, stand_in_key, stored_value, withheld_key
+from .privacy import FAILURE_TEXT, KEY_FILE, PARTLY_PRIVATE, PRIVATE_KEYS, UNRELATED_ELSEWHERE, decodes_to_identifier, export_value, hidden_note, hides_text, identifier_key, mask, partly_private, private_key, readable_runs, readable_text, screen_change, screen_partly, screen_value, stand_in_key, stored_value, withheld_key
 
 IDENTITY_DIDS = [0xF180, 0xF181, 0xF182, 0xF183, 0xF184, 0xF186, 0xF187, 0xF188, 0xF189, 0xF18A, 0xF18B,
                  0xF18C, 0xF18E, 0xF18F, 0xF191, 0xF192, 0xF193, 0xF194, 0xF195, 0xF196, 0xF197, 0xF198,
@@ -1982,6 +1982,7 @@ def cmd_snapshot(args):
     """Read every known-OK DID of the given modules once and save it under a name."""
     link = Link(args)
     snap = {}
+    started = store.stamp()
     for tgt in targets(args):
         dids = store.known_ok(tgt, getattr(args, "allow_caution", False))
         if not dids:
@@ -2000,7 +2001,7 @@ def cmd_snapshot(args):
         os.replace(path, kept)
         print("kept the earlier snapshot of that name as %s" % kept, file=sys.stderr)
     with open(path, "w") as f:
-        json.dump({"t": store.stamp(), "values": snap}, f, indent=1, sort_keys=True)
+        json.dump({"t": store.stamp(), "started": started, "values": snap}, f, indent=1, sort_keys=True)
     print("%d values -> %s" % (len(snap), path))
 
 
@@ -2050,6 +2051,18 @@ def screen_snapshot(values: dict) -> dict:
     return {k: screen_partly(k, v) if isinstance(v, str) else v for k, v in values.items()}
 
 
+def asked_partly_private(argv: list[str]) -> list[str]:
+    """The partly private DIDs a command line names: as MOD:DID[,DID], or as a DID of its own ("events FD4A", "--module 1011"), then on the
+    modules the line names, or on every module when it names none."""
+    asked = {"%s:%s" % (m.upper(), d.upper()) for a in argv
+             for m, ds in re.findall(r"\b([0-9a-fA-F]{4}):([0-9a-fA-F]{4}(?:,[0-9a-fA-F]{4}(?!:))*)", a) for d in ds.split(",")}
+    alone = {m[1].upper() for a in argv if ":" not in a for x in re.split(r"[=,]", a) if (m := re.fullmatch(r"(?:0[xX])?([0-9a-fA-F]{4})", x))}
+    if bare := {k for k in PARTLY_PRIVATE if k[5:] in alone}:
+        modules = alone & {"%04X" % m for m in catalogue_modules()}   # not any number: "--window 1800"
+        asked |= {k for k in bare if not modules or k[:4] in modules}
+    return sorted(k for k in asked if partly_private(k))
+
+
 def load_snapshot_values(name: str) -> dict:
     with open(find_snapshot(name)) as f:
         return screen_snapshot(json.load(f)["values"])
@@ -2073,6 +2086,14 @@ def cmd_flips(args):
         print("%s %s%s" % (key, " ".join(analysis.shorten(screen_value(key, v), args.short) for v in vals[:2]),
                             label_for(key, sigs, dids)))
     print("%d flipped over %d snapshots" % (len(out), len(names)))
+    unscreened = []
+    for n in names:
+        with open(find_snapshot(n)) as f:
+            unscreened.append({k: v for k, v in json.load(f)["values"].items() if partly_private(k)})
+    if unseen := sorted({k for k, _ in analysis.flips(unscreened, include_noise=args.all)} - {k for k, _ in out}):
+        print("%d flipped only in bytes that are hidden, and are not listed: %s. Snapshots from before these bytes were hidden (2027-01-01) "
+              "and later ones differ there even when nothing changed, and so do ones saved with another privacy key or without one."
+              % (len(unseen), " ".join(unseen)), file=sys.stderr)
     if stats["skipped"]:
         print("%d keys skipped (not in every snapshot)" % stats["skipped"], file=sys.stderr)
 
@@ -4905,6 +4926,10 @@ def cmd_ledger(args):
         print(ledger.as_json(led, sigs, picked, keys, args.now))
     else:
         print("\n".join(ledger.report(led, sigs, picked, words, keys, args.now, args.all)))
+    if words or args.now:  # found by the marks, not named on the command line (those get hidden_note)
+        seen = {k for n in picked for k in [*led.polled.get(n, set()), *led.quiet.get(n, {})]} if not keys else set()
+        if part := sorted(k for k in seen if partly_private(k)):
+            print("private in part, given as zeros, so a change in those bytes alone is not shown: %s (docs/private-data.md)" % " ".join(part), file=sys.stderr)
 
 
 def main(argv=None):
@@ -5301,10 +5326,9 @@ def main(argv=None):
         args.fn(args)
     except FunctionalTarget as e:
         raise SystemExit(str(e))
-    asked = {"%s:%s" % (m.upper(), d.upper()) for a in (sys.argv[1:] if argv is None else argv)
-             for m, ds in re.findall(r"\b([0-9a-fA-F]{4}):([0-9a-fA-F]{4}(?:,[0-9a-fA-F]{4}(?!:))*)", a) for d in ds.split(",")}
-    for key in sorted(k for k in asked if partly_private(k)):
-        print(hidden_note(key), file=sys.stderr)
+    finally:  # also when the command ends in an error, which can come after it has shown such a reply
+        for key in asked_partly_private(sys.argv[1:] if argv is None else argv):
+            print(hidden_note(key), file=sys.stderr)
 
 
 if __name__ == "__main__":
