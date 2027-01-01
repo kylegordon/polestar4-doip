@@ -1,0 +1,13 @@
+# Power mode 01 to 02: the driver's door or the person (watch 1601:DD0A 1A01:DD0A,430F,42F2,20A8,42F6,41A1,45A1 1631:DD0A 1A11:DD0A 1A12:4054 1012:DA13
+# 1011:D901 1201:D93A 1015:FE13 1212:D900). In P, in the driver's seat at the start, car not switched on, nobody else in it. With the driver's door shut
+# the voice cannot be heard outside: the first step says all that is done there, and the lock and the door date it. Then car on and off twice.
+Get out and lock the car. Count to ten and unlock it. Then open the driver's door, but do not get in. | pause 0 | hold 120 | expect 1A12:4054=01,1A12:4054=03 | settle 0
+Stand by the open door. | wait 90 | expect 1A01:42F2=2?,1A01:42F2=3?,1A01:42F2=6?,1A01:42F2=7?,1A01:42F2=a?,1A01:42F2=b?,1A01:42F2=e?,1A01:42F2=f? | settle 10
+Shut the driver's door, count to ten, then open it again. Do not get in. | pause 0 | hold 60 | expect 1A01:42F2=0?,1A01:42F2=1?,1A01:42F2=4?,1A01:42F2=5?,1A01:42F2=8?,1A01:42F2=9?,1A01:42F2=c?,1A01:42F2=d? | settle 0
+Stand by the open door again. | wait 60 | expect 1A01:42F2=2?,1A01:42F2=3?,1A01:42F2=6?,1A01:42F2=7?,1A01:42F2=a?,1A01:42F2=b?,1A01:42F2=e?,1A01:42F2=f? | settle 10
+Sit in the driver's seat and shut the door. | pause 0 | hold 60 | expect 1A01:20A8=00 | settle 10
+repeat 2
+Press the brake pedal to switch the car on. Stay in P. | pause 0 | hold 60 | expect 1A01:DD0A=0d | settle 10
+Switch the car off, and stay in the seat. | pause 0 | hold 60 | expect 1A01:DD0A=02,1A01:DD0A=01 | settle 10
+end
+All steps are done. Thank you. | wait 1

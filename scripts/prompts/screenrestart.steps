@@ -1,0 +1,6 @@
+# Restart of the infotainment (watch all of 1202 and 1201, with 1A01:42F6 read again between every 12 others, about 9 s a pass): do the numbers in the
+# 1202 logs DB50, DB51 and DB52 count from its start. In P, in the driver's seat, car switched on. The voice comes from the laptop once the screen is off.
+Keep the car in P. Leave everything alone for twenty seconds. | wait 20
+Restart the screen with the two steering wheel buttons. When it goes dark, hold the brake pedal down for two seconds. | pause 0 | hold 90 | expect 1A01:42F6=01 | settle 15
+When the screen is back, hold the brake pedal down for two seconds. | wait 180 | expect 1A01:42F6=01 | settle 30
+All steps are done. Thank you. | wait 1

@@ -1,0 +1,22 @@
+# Door mirror glass and fold positions (watch 1A12:A4A2,A4A3,A4A4,4053 1A13:A4A2,A4A3,A4A4,4053 1A01:42F6 1012:DA13). In P, in the driver's seat, car
+# switched on, mirrors unfolded. No reading is known to follow the glass, so a press of the brake pedal (1A01:42F6) dates those steps; the fold is
+# dated by the fold state (4053: 01 folded, 02 unfolded). Automatic tilt and fold settings do not matter in P.
+Keep the car in P. Choose the driver's mirror for adjusting, then press the brake pedal once. | wait 60 | expect 1A01:42F6=01 | settle 3
+repeat 2
+Tilt the driver's mirror fully up, then press the brake pedal once. | pause 0 | hold 45 | expect 1A01:42F6=01 | settle 3
+Tilt the driver's mirror fully down, then press the brake pedal once. | pause 0 | hold 45 | expect 1A01:42F6=01 | settle 3
+Tilt the driver's mirror fully to the left, then press the brake pedal once. | pause 0 | hold 45 | expect 1A01:42F6=01 | settle 3
+Tilt the driver's mirror fully to the right, then press the brake pedal once. | pause 0 | hold 45 | expect 1A01:42F6=01 | settle 3
+end
+Choose the passenger mirror for adjusting, then press the brake pedal once. | wait 60 | expect 1A01:42F6=01 | settle 3
+repeat 2
+Tilt the passenger mirror fully up, then press the brake pedal once. | pause 0 | hold 45 | expect 1A01:42F6=01 | settle 3
+Tilt the passenger mirror fully down, then press the brake pedal once. | pause 0 | hold 45 | expect 1A01:42F6=01 | settle 3
+Tilt the passenger mirror fully to the left, then press the brake pedal once. | pause 0 | hold 45 | expect 1A01:42F6=01 | settle 3
+Tilt the passenger mirror fully to the right, then press the brake pedal once. | pause 0 | hold 45 | expect 1A01:42F6=01 | settle 3
+end
+repeat 2
+Fold both mirrors. | pause 0 | hold 45 | expect 1A12:4053=01 | settle 5
+Unfold both mirrors. | pause 0 | hold 45 | expect 1A12:4053=02 | settle 5
+end
+Set both mirrors back to where you want them. All steps are done. Thank you. | wait 1

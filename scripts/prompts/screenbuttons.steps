@@ -1,0 +1,11 @@
+# Charge port and tailgate opened and shut from the car's screen (watch all of 1A15 and 1A01, with 1A01:42F6,EFF5 and 1A15:D906 read again between
+# every 24 others, about 22 s a pass). In P, in the driver's seat, no charging cable, clear space behind the car and above the tailgate. 1A01:EFF5 is the
+# charge lid (40 open, c0 shut), 1A15:D906 the tailgate. A press shorter than a pass can be missed; states, counters and logs are not.
+Keep the car in P. Leave everything alone for half a minute. | wait 30
+repeat 2
+On the screen, open the charge port. | pause 0 | hold 60 | expect 1A01:EFF5=40* | settle 24
+On the screen, shut the charge port. | pause 0 | hold 60 | expect 1A01:EFF5=c0* | settle 24
+On the screen, open the tailgate. | pause 0 | hold 60 | expect 1A15:D906=010c* | settle 24
+On the screen, shut the tailgate. | pause 0 | hold 60 | expect 1A15:D906=0100000d34 | settle 24
+end
+All steps are done. Thank you. | wait 1

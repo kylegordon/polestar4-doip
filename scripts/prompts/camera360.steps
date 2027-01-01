@@ -1,0 +1,9 @@
+# Does the park assist module follow the 360 camera view (watch all of 1015, with 1A01:42F6 read again between every 12 others, about 8 s a pass). In P, in
+# the driver's seat, car switched on, nobody walking round the car (the same module reads the parking sensors). No reading is known to follow the view,
+# so a press of the brake pedal dates each step; the settle time is two passes.
+Keep the car in P. Leave the camera view closed for a moment. | wait 16
+repeat 2
+Open the 360 camera view, then hold the brake pedal down for two seconds. | pause 0 | hold 45 | expect 1A01:42F6=01 | settle 16
+Close the 360 camera view, then hold the brake pedal down for two seconds. | pause 0 | hold 45 | expect 1A01:42F6=01 | settle 16
+end
+All steps are done. Thank you. | wait 1

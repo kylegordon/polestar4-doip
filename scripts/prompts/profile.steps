@@ -1,0 +1,11 @@
+# Which reading shows the driver's profile (watch every DID of every module outside the gated list, with 1A01:42F6 read again between every 12 others,
+# about 100 s a pass). In P, in the driver's seat, car switched on, both profiles set up. A "ready" step ends when every DID has been read once more:
+# local/unattended/jobs/seated.sh gives the order. Seat, mirrors and climate may move with the profile: those readings follow it without being it.
+Keep the car in P, on your own profile. Leave everything alone until the next line. It takes about two minutes. | ready
+repeat 2
+On the screen, switch to the other driver's profile. Then hold the brake pedal down for two seconds. | pause 0 | hold 90 | expect 1A01:42F6=01 | settle 1
+Leave everything alone until the next line. It takes about two minutes. | ready
+On the screen, switch back to your own profile. Then hold the brake pedal down for two seconds. | pause 0 | hold 90 | expect 1A01:42F6=01 | settle 1
+Leave everything alone until the next line. It takes about two minutes. | ready
+end
+All steps are done. Thank you. | wait 1
