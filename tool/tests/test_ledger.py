@@ -722,6 +722,24 @@ def test_a_slowed_watch_is_judged_by_its_real_pass_length(root, capsys):
     assert "not read at 1: 20:01:40" in text                # LEFT, and only LEFT
 
 
+def test_a_step_in_the_one_long_pass_of_a_slowed_watch_is_not_read(root, capsys):
+    """Passes of 11 s and one of 21 s (a read missed in it): moved at LEFT in that one, read at its end."""
+    marks(root, STEPS)
+    lines = [(0, "connected: 20 reads per pass, gap 0.5s, timeout 10s -> x"), (1, "1612:DD00 00"), (10, VENT + " 323221"),
+             (119, VENT + " CHANGE 323221 -> 040421"), (240, "1612:DD00 CHANGE 00 -> 01")]
+    ends = [(t, 11) for t in range(11, 110, 11)] + [(120, 21)] + [(t, 11) for t in range(131, 240, 11)]
+    lines += [(t, "pass %d: %d.000s, 20 answered, 0 failed" % (n, s)) for n, (t, s) in enumerate(ends, 1)]
+    put(root, "watch-a.log", ["%s %s" % (at(t), x) for t, x in sorted(lines, key=lambda x: x[0])])
+    assert "not read at 1: 20:01:40" in run(capsys, "vents", VENT)
+
+
+def test_a_slowed_watch_stopped_in_its_first_pass_tested_nothing(root, capsys):
+    marks(root, [(5, "vents: UP"), (20, "vents: LEFT")])
+    put(root, "watch-a.log", ["%s %s" % (at(t), x) for t, x in [(0, "connected: 20 reads per pass, gap 0.5s, timeout 10s -> x"), (1, VENT + " 323221"),
+                              (2, "1612:DD00 00"), (13, "1612:DD01 no response"), (24, "1612:DD02 no response"), (35, "1612:DD03 no response"), (46, "1612:DD04 no response")]])
+    assert "no change at 2 step(s)" not in run(capsys, "vents", VENT)
+
+
 def test_an_ordinary_watch_is_judged_as_before_whatever_its_pass_lines_say(root, capsys):
     marks(root, STEPS)
     paced(root, "connected: 20 reads per pass -> x", 20, [(2, "323221"), (119, "040421")])
@@ -734,11 +752,11 @@ def test_the_pass_length_of_a_slowed_watch():
     head = at(0) + " connected: 20 reads per pass, gap 1s, timeout 3s -> x"
     st: dict = {}
     analysis.readings([head, at(1) + " 1612:DD00 00"], day, st, utc=True)
-    assert [x for x in st["paced"].values()] == [(21.0, 21.0)]                # no pass finished: by the gap
+    assert [x for x in st["paced"].values()] == [21.0]                # no pass finished: by the gap
     st = {}
     rs = analysis.readings([head, at(1) + " 1612:DD00 00"] + [at(t) + " pass %d: %d.000s, 20 answered, 0 failed" % (n, s)
                             for n, (t, s) in enumerate([(20, 20), (41, 21), (71, 30)], 1)], day, st, utc=True)
-    assert list(st["paced"].values()) == [(21.0, 30.0)]
+    assert list(st["paced"].values()) == [30.0]
     assert sources._timeline(rs, st["break_info"], {"1612:DD00"}, st["paced"])[0].settle == 30
     assert sources._timeline(rs, st["break_info"], {"1612:DD00"})[0].settle == sources.SETTLED
     st = {}

@@ -423,7 +423,7 @@ def _timeline(rs: list, break_info: list, keys: set[str], paced: dict | None = N
     if start is not None and last is not None:
         runs.append((start, max(start, epoch(last))))
     return Runs(runs, max((b[3] or 0 for b in break_info), default=0),
-                max((longest for _, longest in (paced or {}).values()), default=0)), seqs
+                max((paced or {}).values(), default=0)), seqs
 
 
 def read_watch(want: Wanted, item: tuple[str, str]) -> dict:
