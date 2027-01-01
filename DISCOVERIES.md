@@ -673,6 +673,15 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 
 **Leads**
 
+#### 1011 Telematics (TEM)
+- `1011:D94C` bytes 4-7: might follow the mobile cell or band in use
+  - Three fixed values in 41 snapshots, all three seen with the car parked in one place.
+  - Rest of the reply: not decoded; the same in every read.
+- `1011:D99F`: might be the mobile signal level
+  - 2 or 3 in 38 snapshots parked in one place; 4, 4 and 3 in three snapshots on drives.
+  - 3 to 2 and back four times in two hours parked on 2026-12-25, about 20 s each time.
+  - Missing: a phone's signal level read beside it on a drive through strong and weak coverage.
+
 #### 1023 Key system control module (BNCM)
 - `1023:D953`: perhaps a log of accepted key cards
   - Ten time-stamped entries. A new one at each of three card unlocks; none at card, app or walk-away locks or at failed card reads.

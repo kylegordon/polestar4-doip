@@ -38,6 +38,8 @@ What has been learned about one car, module by module, including leads that are 
 - **Temperature**: `module_temp_1011` (`D949`, whole degrees C, P) and `module_temp_2_1011` (`D9A0`, x 0.1, P) move together (r 0.961), the second 2 to 8 degrees lower. Read 10 to 39 C and 7 to 35 C. The offsets are not proven.
 - **Settings that never changed** (all snapshots and scans): the brand name (`D910`), the country `GB` (`D932`, `D933`), the emergency number `112` (`D081`, `D908`, `D931`), and two dates, 2025-07-24 (`D916`) and 2024-11-07 (`D9B8`), whose meaning is not known.
 - **Leads**:
+  - `D99F` might be the mobile signal level: 2 or 3 in 38 snapshots with the car parked in one place, 4, 4 and 3 in three on drives, and short drops from 3 to 2 while parked. Missing: a phone's signal level read beside it on a drive through strong and weak coverage.
+  - `D94C` bytes 4-7 might follow the mobile cell or band in use: three fixed values, all seen with the car parked in one place. The other bytes never changed.
   - `FD4A` names the latest update package (`P417_4.3.0_Market_EMEA_Customer_…`): installed since 2026-11-22, and still named after the install.
   - `D9AE`-`D9B7` read like the update campaign log (`ASSIGNMENT-WITHDRAWN`, `DOWNLOAD-STARTED`, `DOWNLOAD-COMPLETED`, `CONFIGURATION-OK`, each with a time). `FD4D`-`FD4F` hold download attempts; reasons seen include `TIMEOUT`, `NO-AVAILABLE-ASSIGNMENT-FROM-SERVER` and `SIGNATURE-VERIFICATION-FAILED`.
   - A server entry for GB/T 32960 (the Chinese national standard for remote monitoring of electric vehicles) is configured on this UK car. Whether it ever sends anything is not known.
