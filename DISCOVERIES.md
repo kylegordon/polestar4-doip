@@ -383,6 +383,11 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 
 **New Provisional**
 
+#### 1001 Gateway (VGM)
+- `1001:FD40` byte 0: car on or in tow mode
+  - `01` in 12 of 12 snapshots in those two modes, `00` in 40 of 40 others.
+  - Rest of the reply: not decoded.
+
 #### 1011, 1023, 1317, 1601, 1675, 1691, 1701, 1A27, 1A28, 1A29 Ten modules with a packed clock (TEM, BNCM, ?, VDDM, ?, ?, BSCM, SMD, SMP, SMB)
 - `9007`: date and time, packed in bits
   - Year, month, day, hour, minute, second and a fraction, in 40 bits. UTC.
@@ -426,6 +431,12 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - equal in 33 of 33 snapshots, over 9 different values
   - r 1.000 in 1 log, 30 pairs; 0.14 when shifted 60 s
   - Rest of the reply: bytes 1-30 never changed and are not decoded
+- `1023:D952` bytes 3-6: time of the newest entry in the key system log
+  - Never later than the car clock in 41 snapshots, and never fell.
+  - Rest of the reply: bytes 0-2 are the type of the entry, not decoded; the others are four older entries.
+- `1023:D959` bytes 4-7: time of the newest entry in the second key system log
+  - 0.1 or 0.2 s before that of the first log in 35 of 41 snapshots.
+  - Rest of the reply: bytes 0-3 are the type of the entry, not decoded; the others are four older entries.
 - `1023:D960` byte 1 (low half) to byte 3: vehicle speed, 20 bits, 9/20480 km/h per count
   - 411 readings from 20 to 117 km/h against the confirmed vehicle speed: r 1.0000, median difference 0.01 km/h, largest 1.14.
   - Followed two rises and three falls of 5 km/h or more. 0 in 38 parked snapshots.
@@ -453,6 +464,9 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - 1,132 changes in seven logs, 0 to 117 km/h, r 0.9996 against the confirmed vehicle speed.
   - Reads 1 km/h above it below 20 km/h, and 4 above it at 100 km/h.
   - 24 rises and 28 falls of 5 km/h or more. 0 in 74 parked snapshots.
+- `1201:FEFC` byte 0: power mode, second reading
+  - Equal to the module's power mode in 66 of 66 snapshots, four values.
+  - Rest of the reply: not decoded.
 
 #### 1213 Rear seat entertainment (RSEM)
 - `1213:D137`: 12 V supply at the module, mV
@@ -523,6 +537,9 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - Seven other modules give the same temperature within 1 C in every snapshot: 58 on the brake system, 43 on the central electronics, 44 on the steering angle sensor, 25 on each door.
   - r -0.990 with the raw reading of the right-hand door mirror over 25 snapshots.
   - Against the battery's outside temperature: 1.5 C below it to 3.5 C above it, r 0.81.
+- `1601:E304` byte 0: 12 V supply in whole volts, rounded down
+  - Right in 57 of 57 snapshots at 12, 14 and 15 V; 11 to 15 V in 57 logs, r 0.946 over 334 values.
+  - Rest of the reply: not decoded.
 - `1601:E38F`: battery discharge power limit, whole kW
   - Equal to the battery's discharge power limit rounded down to whole kW in 30 of 31 snapshots on 10 days, from 172 to 429 kW
   - r 0.999 against that limit over 194 passes on 3 days, the same way in 14 of 14 logs
@@ -553,6 +570,8 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 - `1601:E3D6`: drive torque at the wheels, perhaps one axle's share
   - Equal to the total between 50 and 1,000 (middle ratio 0.998, 1,612 rows); 0.56 to 0.62 of it above 1,000 (251 rows); 0.35 to 0.41 of it under -300 (658 rows).
   - Highest value 3960, the top value of the axle limit, with the total at 4332.
+- `1601:E44F`: second reading of a level that is probably a coolant pump speed
+  - Equal to the first in 53 of 54 snapshots, four levels.
 - `1601:E470`: regeneration force, probably the limit
   - 0 standing; middle -2554 at 20 to 40 km/h, -2375 at 60 to 80, -2208 at 80 to 100, -2088 at 100 to 120, -1946 above. 163 same-pass rows in 56 logs on 8 days.
   - At 80 to 100 km/h it stayed between -2359 and -2115 in 46 rows.
@@ -588,6 +607,8 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - Rest of the reply: Bytes 5-6 hold the speed again. Bytes 0 and 4 are flags (0 or 8). Bytes 3 and 7 move with `E3C9`, meaning not known
 - `1601:EE1F`: battery cooling loop temperature, 0.1 C steps
   - r 0.992 with the whole-degree reading over 31 snapshots on 10 days, 4 to 15 C. The offset is fitted.
+- `1601:EFFD` bytes 0-1 and 2-3: 12 V supply, two readings in 0.01 V steps
+  - r 0.997 with the module's supply reading over 57 snapshots and over 310 values in 55 logs, 11.93 to 15.28 V.
 
 #### 1614 Suspension (SUM)
 - `1614:D901` bytes 1-4: damper command, second reading
@@ -609,6 +630,8 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - Equal in 55 of 56 snapshots and scans; the odd one had 00 there and 01 here
   - The match goes away when one side is moved 60 s (r 0.16)
   - `02` seen 9 times from 2026-11-11 to 2026-11-14, `01` seen 59 times
+- `1631:E346`, `1631:EEC5`: car on
+  - Right in 14 of 14 snapshots with the car on and 38 of 38 others.
 - `1631:E347`: temperature inside the drive unit, second reading
   - Equal to the first in 54 of 54 snapshots on 12 days, 6 to 29 C.
 - `1631:E358`: front motor rotor angle
@@ -643,8 +666,14 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 - `1635:4AF3` bytes 0-5: raw counts behind two of the high-voltage levels
   - r 1.0000 with them over 46 snapshots on 15 days, 0 to 585. Each level is 0.415 x (counts - 245).
   - Rest of the reply: not decoded.
+- `1635:D110`: 12 V supply, 1 mV a count
+  - r 0.998 with the module's supply reading over 46 snapshots, 12.10 to 14.95 V.
 - `1635:D962`, `1635:D963`: 2 C above and 2 C below the battery cooling loop temperature
   - Exact in 42 of 46 snapshots on 15 days, 1 C off in the other four. Always 4.00 C apart.
+- `1635:EE06`: outside temperature, second reading
+  - Equal to the first in 43 of 49 snapshots, 1.5 to 10 C, 0.5 C apart at most.
+- `1635:EE96`: battery temperature, whole degrees
+  - Within 2 C of the battery cooling loop in 46 of 46 snapshots, equal in 27, 14 to 25 C.
 
 #### 1637 Rear inverter / e-machine (IEM)
 - `1637:E306`: temperature in the drive unit, close to the cooling loop
@@ -724,6 +753,8 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - 4.0 to 6.6 kW while charging and -0.8 to 0 kW otherwise; one rise and one fall read against the wallbox.
 
 #### 1701 Brake system (BSCM)
+- `1701:207F`: car on
+  - Right in 14 of 14 snapshots with the car on and 36 of 36 others.
 - `1701:2B1A`: parking brake position, the brake system's copy
   - Applied for 126 s only while the vehicle dynamics module's confirmed reading said applied, applying for 2 s only while it said applying.
   - Released for 1,036 s with it at released, and for 4 s with it at applied, at a change.
@@ -740,6 +771,12 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - Rest of the reply: bit `0x08` was always set.
 - `1701:D90F`, `1701:D911`: parking brake applied or released
   - Agree with the brake system's parking brake position in 62 of 62 snapshots on 14 days, 11 changes.
+- `1701:D916` byte 0: brake applied
+  - Set with brake pressure and clear without in 60 of 62 snapshots.
+  - Rest of the reply: bytes 1-2 are a coarse brake pressure, Provisional.
+- `1701:D916` bytes 1-2: brake pressure, coarse
+  - Follows a finer pressure reading, r 0.997 over 62 snapshots, about 210 of its counts to one; 500 with the brake off.
+  - Rest of the reply: byte 0 is the brake applied flag, Provisional.
 - `1701:D941`, `D942`, `D943`, `D944`: four wheel speeds
   - 614 to 620 readings each, 0 to 69 km/h: r 0.9990 to 0.9997 and slope 0.997 to 1.001 against the mean of the four confirmed wheel speeds.
   - Which wheel each one is, is not settled: 121 readings in turns did not separate them.
@@ -758,6 +795,10 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - 07 at every marked lock from the app, 05 at both marked times the car locked itself again after a remote unlock and within a minute of two other remote unlocks, 03 at one press of the inside button.
   - 04 in 51 records and 09 in 70: locks at the car, not told apart.
   - Rest of the reply: bytes 15-18 are the time and bytes 24-26 the odometer at the last locking (Confirmed). The other bytes are not decoded.
+- `1A01:40F0` bytes 15-18 and 24-26: time and odometer of the newest of ten records
+  - The time was never later than the car clock in 122 snapshots.
+  - The odometer equals the car's in 119 of 122 snapshots and is 3 to 7 km behind in three.
+  - Rest of the reply: the nine older records; the other bytes of each are not decoded.
 - `1A01:41A1`, `1A01:45A1`: car on
   - One value with the car on and another otherwise in 122 of 122 snapshots on 16 days.
 - `1A01:4262` bytes 5-8: time of the newest event in a five-event log (car clock)
@@ -807,6 +848,10 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - Rose 253 times, never fell, from 59657 to 75974
   - Same 8-byte layout as the counters of the other flaps
   - Rest of the reply: bytes 4-5 took two values and bytes 6-7 did not change, not decoded
+- `1A11:FDE1` bytes 52, 64 and 70: coarse second readings of three face vent positions
+  - Driver left up/down, driver right up/down and passenger left left/right: r -0.93, -0.99 and -1.00 with the Confirmed positions over 81 snapshots.
+  - 50 changes between snapshots, all the opposite way.
+  - Rest of the reply: not decoded.
 
 #### 1A12 Driver door (DDM)
 - `1A12:4096` byte 0: output level set by the supply
@@ -830,6 +875,14 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 - `1A12:FE13` bytes 4-9: 12 V supply at the module, further readings
   - r 0.9995 or better with the module's own supply reading over 64 snapshots on 16 days, 12.2 to 15.2 V. About 0.005 V a count.
   - Rest of `1A12:FE13`: bytes 0-3 have always been 0.
+
+#### 1A12, 1A13, 1A21, 1A22 Doors, window records and a finer output level (DDM, PDM, RLDM, RRDM)
+- `1A12:D938`, `1A13:D938`, `1A21:D938`, `1A22:D938` bytes 6-9: time of the newest stored window record
+  - Never later than the car clock in the 117 snapshots with a record, and never fell.
+  - Rest of `1A12:D938`: bytes 3-4 are where that run of the window ended, Provisional; the older records have the same layout.
+  - Rest of `1A13:D938`, `1A21:D938` and `1A22:D938`: not decoded; the older records have the same layout.
+- `1A12:FE16`, `1A13:FE16`, `1A21:FE16`, `1A22:FE16`: output level set by the supply, finer second reading
+  - 0.55 % at most from the first in 241 snapshots, r 0.987 to 0.992 on each door.
 
 #### 1A13 Passenger door (PDM)
 - `1A13:4096` byte 0: output level set by the supply

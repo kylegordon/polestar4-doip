@@ -2347,3 +2347,69 @@
    examples: [{raw: "00005139", value: 2079.3}]}
 - {id: drive_loop_temp_ee22_1691, module: "1691", did: "EE22", name: "Motor cooling loop temperature, another copy in whole degrees (probably coolant), at the second address", type: u, add: -40, unit: " C", confidence: P,
    examples: [{raw: "35", value: 13}]}
+# 1001 FD40 byte 0 (P, 2027-01-01): 01 in 11 of 11 snapshots with the car on and in the one in tow mode, 00 in 40 of 40 others. C needs the car switched on and off twice with it read.
+- {id: car_on_fd40_1001, module: "1001", did: "FD40", name: "Car on or in tow mode, as seen by the gateway", offset: 0, len: 1, values: {"00": "no", "01": "yes"}, confidence: P,
+   examples: [{raw: "00010100000101010001000000000000", value: "no"}]}
+# 1023 D952 (P, 2027-01-01): five 7-byte entries, newest first, each three type bytes and a car clock stamp. The newest stamp was never later than the clock in 41 snapshots, rose and never fell. D959 holds the same kind in 8-byte entries, stamped 0.1 or 0.2 s earlier in 35 of 41 snapshots.
+- {id: key_log_newest_time_d952_1023, module: "1023", did: "D952", name: "Time of the newest entry in the key system log (car clock)", offset: 3, len: 4, type: u, scale: 0.1, unit: " s", confidence: P,
+   examples: [{raw: "02060218c0a41802060218c0a2e702060218c0a2dd02060218c0a2d302060218bfd584", value: 41527810.4}]}
+# 1023 D959 (P, 2027-01-01): see D952. Which event each type stands for is not known.
+- {id: key_log_newest_time_d959_1023, module: "1023", did: "D959", name: "Time of the newest entry in the second key system log (car clock)", offset: 4, len: 4, type: u, scale: 0.1, unit: " s", confidence: P,
+   examples: [{raw: "0206000018c0a4170206000018c0a2e60206000018c0a2dc0206000018c0a2d10206000018bfd582", value: 41527810.3}]}
+# 1201 FEFC byte 0 (P, 2027-01-01): equal to the module's DD0A in 66 of 66 snapshots, four values, tow mode included.
+- {id: power_mode_copy_fefc_1201, module: "1201", did: "FEFC", name: "Power mode, second reading", offset: 0, len: 1, values: {"01": "as DD0A 01", "02": "as DD0A 02", "0b": "tow mode active", "0d": "on"}, confidence: P,
+   examples: [{raw: "01000902470dfa003f0000271000000700000000", value: "as DD0A 01"}]}
+# 1601 E304 byte 0 (P, 2027-01-01): the supply DD02 rounded down to whole volts in 57 of 57 snapshots (12, 14 and 15); 11 to 15 in 57 logs, r 0.946 over 334 values.
+- {id: supply_v_whole_e304_1601, module: "1601", did: "E304", name: "12 V supply, whole volts, rounded down", offset: 0, len: 1, type: u, unit: " V", confidence: P,
+   examples: [{raw: "0ec2000000", value: 14}]}
+# 1601 EFFD (P, 2027-01-01): two supply readings in 0.01 V: r 0.997 with DD02 over 57 snapshots, 12.2 to 15.3 V, and over 310 values in 55 logs, 11.93 to 15.28 V. The halves are equal in 31 of 57 snapshots and a few counts apart in the rest.
+- {id: supply_v_effd_1601, module: "1601", did: "EFFD", name: "12 V supply at the module, 0.01 V steps (first of two)", offset: 0, len: 2, type: u, scale: 0.01, unit: " V", confidence: P,
+   examples: [{raw: "05970597", value: 14.31}]}
+- {id: supply_v_effd2_1601, module: "1601", did: "EFFD", name: "12 V supply at the module, 0.01 V steps (second of two)", offset: 2, len: 2, type: u, scale: 0.01, unit: " V", confidence: P,
+   examples: [{raw: "05970597", value: 14.31}]}
+# 1601 E44F (P, 2027-01-01): equal to 988A in 53 of 54 snapshots, four levels, and in 78 of 101 log values; the two are read seconds apart and change in bursts.
+- {id: pump_level_e44f_1601, module: "1601", did: "E44F", name: "Second reading of 1601 988A (probably a coolant pump speed, tenths of a percent)", type: u, confidence: P,
+   examples: [{raw: "000002c6", value: 710}]}
+# 1631 E346 (P, 2027-01-01): 03 in 14 of 14 snapshots with the car on, 00 in 38 of 38 others. C needs the car switched on and off twice with it read.
+- {id: car_on_e346_1631, module: "1631", did: "E346", name: "Car on, as seen by the front drive motor controller", values: {"00": "not on", "03": "on"}, confidence: P,
+   examples: [{raw: "03", value: "on"}]}
+# 1631 EEC5 (P, 2027-01-01): 02 in 14 of 14 snapshots with the car on, 01 in 38 of 38 others. C needs the car switched on and off twice with it read.
+- {id: car_on_eec5_1631, module: "1631", did: "EEC5", name: "Car on, as seen by the front drive motor controller (second reading)", values: {"01": "not on", "02": "on"}, confidence: P,
+   examples: [{raw: "02", value: "on"}]}
+# 1635 D110 (P, 2027-01-01): r 0.998 with the module's DD02 over 46 snapshots, 12.10 to 14.95 V, never more than 0.1 V off the line. In no log: C needs it read through two starts and stops of the 12 V converter.
+- {id: supply_v_d110_1635, module: "1635", did: "D110", name: "12 V supply at the battery module", type: u, scale: 0.001, unit: " V", confidence: P,
+   examples: [{raw: "36ab", value: 13.995}]}
+# 1635 EE06 (P, 2027-01-01): equal to EE07 in 43 of 49 snapshots, 1.5 to 10 C, 0.54 C apart at most; r 0.992 over 32 values in 11 logs.
+- {id: outside_temp_ee06_1635, module: "1635", did: "EE06", name: "Outside temperature, second reading", type: u, scale: 0.01, add: -50, unit: " C", confidence: P,
+   examples: [{raw: "16a8", value: 8.0}]}
+# 1635 EE96 (P, 2027-01-01): within 2 C of the battery loop temperature 4804 in 46 of 46 snapshots, equal in 27, 14 to 25 C. Whether it is the loop or a sensor in the pack is not known.
+- {id: battery_temp_ee96_1635, module: "1635", did: "EE96", name: "Battery temperature, whole degrees (close to the cooling loop)", type: u, add: -40, unit: " C", confidence: P,
+   examples: [{raw: "37", value: 15}]}
+# 1701 D916 byte 0 (P, 2027-01-01): 1 with brake pressure on D948 and 0 without in 60 of 62 snapshots, five changes up and six down together. Bytes 1-2 less 500: D949 less 10000 at one count per 210, r 0.997 over the same snapshots.
+- {id: brake_applied_d916_1701, module: "1701", did: "D916", name: "Brake applied, brake system flag", offset: 0, len: 1, values: {"00": "not applied", "01": "applied"}, confidence: P,
+   examples: [{raw: "0001f4", value: "not applied"}]}
+- {id: brake_pressure_d916_1701, module: "1701", did: "D916", name: "Brake pressure, coarse second reading (counts, 0 = none)", offset: 1, len: 2, type: u, add: -500, confidence: P,
+   examples: [{raw: "0001f4", value: 0}]}
+# 1701 207F (P, 2027-01-01): 01 in 14 of 14 snapshots with the car on, 00 in 36 of 36 others, tow mode included.
+- {id: car_on_207f_1701, module: "1701", did: "207F", name: "Car on, as seen by the brake system (third reading)", values: {"00": "not on", "01": "on"}, confidence: P,
+   examples: [{raw: "01", value: "on"}]}
+# 1A01 40F0 (P, 2027-01-01): ten records of 28 bytes, newest first. Bytes 15-18 of the newest were never later than the car clock in 122 snapshots. Bytes 24-26: the odometer in 119 of 122, 3 to 7 km behind in three. What adds a record is not known.
+- {id: newest_record_time_40f0_1a01, module: "1A01", did: "40F0", name: "Time of the newest record in a ten-record log (car clock)", offset: 15, len: 4, type: u, scale: 0.1, unit: " s", confidence: P,
+   examples: [{raw: "0103010101010101010102020202021715fc29031803208d0042c0020109010101010101010102020202011715edd6031803207d0042c002010b0101010101010101010202020d1715d24003200320960042c00202030000000002020202020202020d1715d21203200320960042c0020109010101010101010102020202011715b4b3032003207a0042ba020202000000000202020202020202011715b383032003207a0042ba020202000000000202020202020202011715a4d3032003207a0042ba02010901010101010101010202020201171588af0322032a7b0042ba02020200000000020202020202020201171587ba032203207c0042ba02010b0101010101010101010202020d1715706a03170320970042ba02", value: 38731677.7}]}
+- {id: newest_record_odometer_40f0_1a01, module: "1A01", did: "40F0", name: "Odometer at the newest record in a ten-record log", offset: 24, len: 3, type: u, unit: " km", confidence: P,
+   examples: [{raw: "0103010101010101010102020202021715fc29031803208d0042c0020109010101010101010102020202011715edd6031803207d0042c002010b0101010101010101010202020d1715d24003200320960042c00202030000000002020202020202020d1715d21203200320960042c0020109010101010101010102020202011715b4b3032003207a0042ba020202000000000202020202020202011715b383032003207a0042ba020202000000000202020202020202011715a4d3032003207a0042ba02010901010101010101010202020201171588af0322032a7b0042ba02020200000000020202020202020201171587ba032203207c0042ba02010b0101010101010101010202020d1715706a03170320970042ba02", value: 17088}]}
+# 1A11 FDE1 byte 52 (P, 2027-01-01) against D95B: r -0.929 over 81 snapshots and -0.929 over 474 log values; 23 changes, all the opposite way. A few counts for the whole travel.
+- {id: vent_driver_left_ud_coarse_fde1_1a11, module: "1A11", did: "FDE1", name: "Driver left (centre) face vent, up/down position, coarse second reading (runs the opposite way)", offset: 52, len: 1, type: u, confidence: P,
+   examples: [{raw: "030000000000000000000000000000000000000000000000000000000000000000000000000000000000004209b12b130780059c2a13078908572b1307c505072b13078208532b1307bd06e32813076009c02b1307c70520291307000000000007aaaaaa", value: 42}]}
+# 1A11 FDE1 byte 64 (P, 2027-01-01) against D95F: r -0.990 over 81 snapshots and -0.913 over 474 log values; 21 changes, all the opposite way. A few counts for the whole travel.
+- {id: vent_driver_right_ud_coarse_fde1_1a11, module: "1A11", did: "FDE1", name: "Driver right (door-side) face vent, up/down position, coarse second reading (runs the opposite way)", offset: 64, len: 1, type: u, confidence: P,
+   examples: [{raw: "030000000000000000000000000000000000000000000000000000000000000000000000000000000000004209b12b130780059c2a13078908572b1307c505072b13078208532b1307bd06e32813076009c02b1307c70520291307000000000007aaaaaa", value: 43}]}
+# 1A11 FDE1 byte 70 (P, 2027-01-01) against D961: r -0.997 over 81 snapshots and -0.963 over 474 log values; 6 changes, all the opposite way. A few counts for the whole travel.
+- {id: vent_pass_left_lr_coarse_fde1_1a11, module: "1A11", did: "FDE1", name: "Passenger left (door-side) face vent, left/right position, coarse second reading (runs the opposite way)", offset: 70, len: 1, type: u, confidence: P,
+   examples: [{raw: "030000000000000000000000000000000000000000000000000000000000000000000000000000000000004209b12b130780059c2a13078908572b1307c505072b13078208532b1307bd06e32813076009c02b1307c70520291307000000000007aaaaaa", value: 43}]}
+# FE16 on the doors (P, 2027-01-01): as a share of 255 it is 4096 or 409D (345 over the supply voltage, in percent) in finer steps: r 0.987 to 0.992 over 57 to 64 snapshots a door, 0.55 apart at most.
+- {id: output_duty_fine_fe16_doors, module: "1A12,1A13,1A21,1A22", did: "FE16", name: "Output level set by the supply, finer second reading", type: u, scale: 0.392157, unit: "%", confidence: P,
+   examples: [{raw: "3f", value: 24.705891}]}
+# D938 on the doors (P, 2027-01-01): ten records of 10 bytes, newest first. Bytes 6-9 of each are a car clock stamp: never later than the clock in the 44, 20, 14 and 39 snapshots with a record, never falling, and in order inside every reply. 0: no record.
+- {id: window_last_run_time_d938_doors, module: "1A12,1A13,1A21,1A22", did: "D938", name: "Time of the newest stored window record (car clock, 0 = none)", offset: 6, len: 4, type: u, scale: 0.1, unit: " s", confidence: P,
+   examples: [{raw: "11051d03e80718d7fee61103e805020218d7fd020000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000", value: 41680867.8}]}
