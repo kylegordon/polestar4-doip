@@ -1073,7 +1073,7 @@
 - {id: mobileye_build_time, module: "1301", did: "D911", name: "Mobileye software package build time (seconds since 1970, UTC)", type: u, unit: " s", confidence: P,
    examples: [{raw: "697643b1", value: 1769358257}]}
 # 1301 9007 (P, 2027-01-01): bits from the top: year - 2000 (7), month (4), day (5), hour (5), minute (6), second (6), 7 unused. A valid UTC time in all 23 reads on 9 days, 0 to 218 s
-# behind the stamp, which is written at the end of a snapshot. Not the layout of 9007 on the other modules. The example is a made-up time.
+# behind the stamp, which is written at the end of a snapshot. Not the layout of 9007 on the other modules. The example is a made-up time; so are the values in the FE13 and F1F0 examples below.
 - {id: clock_packed_mobileye, module: "1301", did: "9007", name: "Date and time, UTC, packed: year 7 bits, month 4, day 5, hour 5, minute 6, second 6", encoding: raw, confidence: P,
    examples: [{raw: "3442108400", value: "3442108400"}]}
 # E4AF (P, 2026-12-28): 10,581 reads fall on 30 start times, those of one start mostly within 1 to 6 s; steady at 9.996 counts a second in 65 of 70 logs.
@@ -2052,3 +2052,188 @@
 # 1637 E309: Equal to the drive engaged reading `E307` in 51 of 52 snapshots, and for all 676 s of the one log that holds both. `E307` has a third value that this reading has not shown. It changed only 2 times in the logs, so a confirmed grade needs repeated changes between P, R and D recorded beside `E307`.
 - {id: "drive_engaged_copy_1637", module: "1637", did: "E309", name: "Inverter drive engaged (second reading)", values: {"01": "not engaged", "02": "engaged (R or D)"}, confidence: P,
    examples: [{raw: "01", value: "not engaged"}]}
+# 9007 on ten modules (P, 2027-01-01): bits from the top: year - 2000 (10), month (4), day (5), hour (5), minute (6), second (6), 4 more, the lowest of them always 0 except on 1023
+# (eighths or sixteenths of a second, not proven). A valid UTC time in all 491 snapshot reads, 15 days on 1011 and 1023, 4 to 332 s behind the stamp written at the end of a snapshot.
+# 1316 has the same layout and its clock was never set: 2000-01-01 00:00:00 in all 39 snapshots and 183 logs. 1301 has a shorter year (clock_packed_mobileye). The example is a made-up time; so are the values in the FE13 and F1F0 examples below.
+# C needs two reads beside an outside clock with the read time known to the second.
+- {id: clock_packed, module: "1011,1023,1316,1317,1601,1675,1691,1701,1A27,1A28,1A29", did: "9007", name: "Date and time, UTC, packed: year 10 bits, month 4, day 5, hour 5, minute 6, second 6, fraction 4 (1316: never set, 2000-01-01)", encoding: raw, confidence: P,
+   examples: [{raw: "0684210840", value: "0684210840"}]}
+# 1001 FE03 and FD00 (C, 2027-01-01): each against the gateway's own D111 in 53 snapshots on 15 days and 189 to 285 passes of one log, 11.9 to 15.1 V: FE03 bytes 2-3 and 18-19 r 0.9988 (snapshots and log),
+# within 0.06 V in the snapshots; FD00 byte 3 r 0.9986 and 0.997, within 0.11 V; FD00 byte 19 r 0.990 and 0.996, within 0.13 V. Scales of FE03 and of byte 19 are the fitted line.
+# C, 2027-01-01: the DC-DC converter started and stopped twice (climate on and off twice, parked): every reading rose both times and fell both times, with no overlap between the levels at 12.1 to 12.35 V and at 14.2 V of 1656 D110.
+- {id: supply_v_fe03_1001, module: "1001", did: "FE03", name: "12 V supply at the gateway, fine reading (scale fitted)", offset: 2, len: 2, type: u, scale: 0.00702, add: -0.08, unit: " V", confidence: C,
+   examples: [{raw: "002408600c0907f206090000054c00000000063900010000000006e2", value: 14.97088}]}
+- {id: supply_v_fe03b_1001, module: "1001", did: "FE03", name: "12 V supply at the gateway, second fine reading (scale fitted)", offset: 18, len: 2, type: u, scale: 0.00951, add: -0.17, unit: " V", confidence: C,
+   examples: [{raw: "002408600c0907f206090000054c00000000063900010000000006e2", value: 14.97943}]}
+- {id: supply_v_fd00_1001, module: "1001", did: "FD00", name: "12 V supply at the gateway, 0.1 V steps", offset: 3, len: 1, type: u, scale: 0.1, unit: " V", confidence: C,
+   examples: [{raw: "0001009600310020000c0000000a0000000000490000000000000056", value: 15.0}]}
+- {id: supply_v_fd00b_1001, module: "1001", did: "FD00", name: "12 V supply at the gateway, 0.2 V steps (scale fitted)", offset: 19, len: 1, type: u, scale: 0.203, add: 0.2, unit: " V", confidence: C,
+   examples: [{raw: "0001009600310020000c0000000a0000000000490000000000000056", value: 15.019}]}
+# Doors FE04 (C) and FE13 (P), 2027-01-01: counts that rise in a straight line with the door's own D110, 12.1 to 15.2 V, 57 to 64 snapshots on 16 days a door: r 0.9995 to 0.9999, nine in ten within 0.04 V.
+# FE04 also over 299 to 370 log passes a door, r 0.9993 to 0.9997. They read 0 at about 0.8 V. FE13 holds five words; on 1A12 the first two and on 1A13 the middle three are always 0.
+# Scales are fitted lines, one for all doors. FE04 is C, 2027-01-01: the DC-DC converter started and stopped twice (climate on and off twice, parked): every reading rose both times and fell both times, with no overlap between the levels at 12.1 to 12.35 V and at 14.2 V of 1656 D110. FE13 was not polled then.
+- {id: supply_v_fe04_doors, module: "1A12,1A13,1A21,1A22", did: "FE04", name: "12 V supply at the door modules, further reading (scale fitted)", type: u, scale: 0.00505, add: 0.81, unit: " V", confidence: C,
+   examples: [{raw: "0a48", value: 14.1016}]}
+- {id: supply_v_fe13_1a12, module: "1A12", did: "FE13", name: "12 V supply at the driver door module, three further readings (scale fitted)", offset: 4, len: 6, repeat: {count: 3, len: 2, type: u, scale: 0.00523, add: 0.88, unit: " V"}, confidence: P,
+   examples: [{raw: "000000000a280a2809c4", value: [14.478, 14.478, 13.955]}]}
+- {id: supply_v_fe13a_1a13, module: "1A13", did: "FE13", name: "12 V supply at the passenger door module, further reading (scale fitted)", offset: 0, len: 2, type: u, scale: 0.0052, add: 0.83, unit: " V", confidence: P,
+   examples: [{raw: "09f900000000000009f1", value: 14.1056}]}
+- {id: supply_v_fe13b_1a13, module: "1A13", did: "FE13", name: "12 V supply at the passenger door module, further reading (scale fitted)", offset: 8, len: 2, type: u, scale: 0.0052, add: 0.84, unit: " V", confidence: P,
+   examples: [{raw: "09f900000000000009f1", value: 14.074}]}
+- {id: supply_v_fe13_rear_doors, module: "1A21,1A22", did: "FE13", name: "12 V supply at the rear door modules, five further readings (scale fitted)", len: 10, repeat: {count: 5, len: 2, type: u, scale: 0.00524, add: 0.79, unit: " V"}, confidence: P,
+   examples: [{raw: "09f609f609f609f609f6", value: [14.152, 14.152, 14.152, 14.152, 14.152]}]}
+# 1A12 and 1A13 4096, 1A21 and 1A22 409D (P, 2027-01-01): byte 0 is 345 divided by the supply voltage (the door's own D110): 337 to 355 in all 241 snapshots, 23 at 15.1 V to 29 at 12.1 V; exact after rounding in
+# 45 to 63 of 57 to 64 snapshots a door. That is how a duty cycle is set to hold an output at about 3.5 V. Bytes 1-2 are 1000 in them, perhaps its frequency in Hz.
+# In the logs of the front doors they read 800 or 5897 for single passes, with byte 0 then up to a quarter above the rule; three of those five came within 5 s of the window motor request. What it drives is not known.
+- {id: output_duty_doors, module: "1A12,1A13", did: "4096", name: "Output level: 345 divided by the supply voltage (probably a duty cycle in percent)", offset: 0, len: 1, type: u, confidence: P,
+   examples: [{raw: "1803e8", value: 24}]}
+- {id: output_duty_rear_doors, module: "1A21,1A22", did: "409D", name: "Output level: 345 divided by the supply voltage (probably a duty cycle in percent)", offset: 0, len: 1, type: u, confidence: P,
+   examples: [{raw: "1803e8", value: 24}]}
+# Seats F1F0 (P) and F1F1 (C), 2027-01-01: against 220A (1A27, 1A28) or FD01 (1A29), 12.1 to 15.2 V, 61, 66 and 74 snapshots on 18 or 19 days: every word listed here r 0.9987 to 0.9991, nearly all within 0.1 V. Scales are fitted lines.
+# F1F0 on 1A27 and 1A28: words 1-6 and 9-10 (bytes 2-13 and 18-21); words 0 and 7 are equal and have four values, a coarse reading (r 0.976); word 8 (bytes 16-17) is not decoded.
+# 1A29 has ten words: bytes 0-1 and 6-7, and 2-3 and 8-9, are the supply; the other six are not decoded. F1F1 is C, 2027-01-01: the DC-DC converter started and stopped twice (climate on and off twice, parked): every reading rose both times and fell both times, with no overlap between the levels at 12.1 to 12.35 V and at 14.2 V of 1656 D110. F1F0 was not polled then.
+- {id: supply_v_f1f1_seats, module: "1A27,1A28,1A29", did: "F1F1", name: "12 V supply at the seat modules, fine reading (scale fitted)", type: u, scale: 0.0196, add: 1.03, unit: " V", confidence: C,
+   examples: [{raw: "02a1", value: 14.2208}]}
+- {id: supply_v_f1f0_1a27, module: "1A27", did: "F1F0", name: "12 V supply at the driver seat module, six further readings (scale fitted)", offset: 2, len: 12, repeat: {count: 6, len: 2, type: u, scale: 0.0488, add: 1.1, unit: " V"}, confidence: P,
+   examples: [{raw: "016200f500f500f500f500f500f50162017602ac02ab", value: [13.056, 13.056, 13.056, 13.056, 13.056, 13.056]}]}
+- {id: supply_v_f1f0_1a28, module: "1A28", did: "F1F0", name: "12 V supply at the passenger seat module, six further readings (scale fitted)", offset: 2, len: 12, repeat: {count: 6, len: 2, type: u, scale: 0.0367, add: 1.08, unit: " V"}, confidence: P,
+   examples: [{raw: "01620168016801680168016801680162017602ac02ab", value: [14.292, 14.292, 14.292, 14.292, 14.292, 14.292]}]}
+- {id: supply_v_f1f0b_seats, module: "1A27,1A28", did: "F1F0", name: "12 V supply at the front seat modules, two fine readings (scale fitted)", offset: 18, len: 4, repeat: {count: 2, len: 2, type: u, scale: 0.0194, add: 1.01, unit: " V"}, confidence: P,
+   examples: [{raw: "01620168016501690168016801680162017602ad02ad", value: [14.299, 14.299]}]}
+- {id: supply_v_f1f0a_1a29, module: "1A29", did: "F1F0", name: "12 V supply at the rear seat module, further reading (scale fitted)", offset: 0, len: 2, type: u, scale: 0.0358, add: 1.06, unit: " V", confidence: P,
+   examples: [{raw: "016c02b600c8016c02b600df01c101c501120143", value: 14.0912}]}
+- {id: supply_v_f1f0b_1a29, module: "1A29", did: "F1F0", name: "12 V supply at the rear seat module, further reading (scale fitted)", offset: 2, len: 2, type: u, scale: 0.019, add: 0.95, unit: " V", confidence: P,
+   examples: [{raw: "016c02b600c8016c02b600df01c101c501120143", value: 14.136}]}
+- {id: supply_v_f1f0c_1a29, module: "1A29", did: "F1F0", name: "12 V supply at the rear seat module, further reading (scale fitted)", offset: 6, len: 2, type: u, scale: 0.0358, add: 1.06, unit: " V", confidence: P,
+   examples: [{raw: "016c02b600c8016c02b600df01c101c501120143", value: 14.0912}]}
+- {id: supply_v_f1f0d_1a29, module: "1A29", did: "F1F0", name: "12 V supply at the rear seat module, further reading (scale fitted)", offset: 8, len: 2, type: u, scale: 0.0189, add: 1.0, unit: " V", confidence: P,
+   examples: [{raw: "016c02b600c8016c02b600df01c101c501120143", value: 14.1166}]}
+# 1C01 D127 (C, 2027-01-01): 0.01 V a count; r 0.9987 with the module's own D128 in 45 snapshots on 15 days (within 0.1 V) and 0.969 over 1,590 log passes. C, 2027-01-01: the DC-DC converter started and stopped twice (climate on and off twice, parked): every reading rose both times and fell both times, with no overlap between the levels at 12.1 to 12.35 V and at 14.2 V of 1656 D110.
+- {id: supply_v_d127_1c01, module: "1C01", did: "D127", name: "12 V supply at the airbag module, second reading", type: u, scale: 0.01, unit: " V", confidence: C,
+   examples: [{raw: "0582", value: 14.1}]}
+# 1635 4AF3 (P, 2027-01-01): bytes 0-1 and 4-5 are equal and go with 4974, bytes 2-3 with 497A: r 1.0000 over 46 snapshots on 15 days, 0 to 585: that reading = 0.415 x (counts - 245), within 3.5.
+# Bytes 6-7 (229 to 257) are about the count at which it starts and may be the zero point; not decoded.
+- {id: hv_level_raw_4af3, module: "1635", did: "4AF3", name: "Raw counts behind the two high-voltage levels 4974 and 497A (0.415 x (counts - 245))", len: 6, repeat: {count: 3, len: 2, type: u}, confidence: P,
+   examples: [{raw: "05a3059d05a300ee0000", value: [1443, 1437, 1443]}]}
+# 1635 D962 and D963 (P, 2027-01-01): 0.01 C a count with -50, 2 C above and 2 C below the battery loop temperature 4804: exact in 42 of 46 snapshots on 15 days (4 to 15 C), 1 C off in the other four; always 4.00 C apart.
+# Whole degrees only. Not read beside 4804 in a log yet.
+- {id: battery_loop_temp_upper, module: "1635", did: "D962", name: "2 C above the battery cooling loop temperature (what it is for is not known)", type: u, scale: 0.01, add: -50, unit: " C", confidence: P,
+   examples: [{raw: "1644", value: 7.0}]}
+- {id: battery_loop_temp_lower, module: "1635", did: "D963", name: "2 C below the battery cooling loop temperature (what it is for is not known)", type: u, scale: 0.01, add: -50, unit: " C", confidence: P,
+   examples: [{raw: "14b4", value: 3.0}]}
+# E347 (P, 2027-01-01): equal to E305 in 54 of 54 snapshots on 1631 (12 days) and 51 of 52 on 1637 (13 days; 1 C off in the other). In the logs 29 of 37 passes equal while it moved.
+# E306: within 2 C of E305 in 54 of 54 snapshots on 1631 and 50 of 52 on 1637 (4 and 10 C above it in the other two), not a copy: equal in 33 and 9. Closest to the cooling loop 1601 4A34 (r 0.995 and 0.988).
+- {id: drive_unit_inner_temp_copy, module: "1631,1637", did: "E347", name: "Temperature inside the drive unit, second reading", type: u, add: -50, unit: " C", confidence: P,
+   examples: [{raw: "41", value: 15}]}
+- {id: drive_unit_temp_3, module: "1631,1637", did: "E306", name: "Temperature in the drive unit, another reading close to the cooling loop", type: u, add: -50, unit: " C", confidence: P,
+   examples: [{raw: "41", value: 15}]}
+# 1637 EEB7 (P, 2027-01-01): falls as the battery's charge power limit 1635 489C rises: r -0.9999 over 40 snapshots on 11 days, 61 to 171 kW; 1026 less 1.85 counts per kW, within 1.2 kW. No log holds both.
+- {id: charge_limit_follow_1637, module: "1637", did: "EEB7", name: "Follows the battery charge power limit: 1026 less 1.85 counts per kW (read as the limit, scale fitted)", type: u, scale: -0.54139, add: 555.3, unit: " kW", confidence: P,
+   examples: [{raw: "0369", value: 82.66653}]}
+# 1691 E36E (P, 2027-01-01): the speed of 1601 E36E at the unit's second address: r 1.0000 over 656 log passes on 5 days, 0 to 122 km/h, slope 1/256 km/h, nine in ten within 0.2 km/h.
+- {id: vddm_speed_1691, module: "1691", did: "E36E", name: "Vehicle speed, as 1601 E36E", type: u, scale: 0.00390625, unit: " km/h", confidence: P,
+   examples: [{raw: "3200", value: 50.0}]}
+# 1601 E39F byte 1 (P, 2027-01-01): with the charger's 12 V output: r 0.991 with its current (1650 EE06, 0 to 53 A) and 0.991 with its power (EE09, 0 to 783 W) over 25 snapshots on 10 days, nine steps up and eight down together;
+# about 2.8 A or 43 W a count above 4. No log holds both. Byte 0 was 0x10 in all 57 snapshots.
+- {id: dcdc_load_e39f, module: "1601", did: "E39F", name: "Follows the load on the 12 V output of the DC-DC converter (4 to 29, about 43 W a count)", offset: 1, len: 1, type: u, confidence: P,
+   examples: [{raw: "1012", value: 18}]}
+# 1A11 DD0B byte 1 bit 04 (C, 2027-01-01): went 00 -> 04 at five marked climate starts and back at five marked stops on 2026-11-22, each within about 6 s (watch-climate-TA.log, watch-climate-TB.log).
+# The same as 9804 byte 3 in 88 of 88 snapshots, with 19 changes, and in 223 of 236 log passes; 12 of the other 13 are passes in which it changed, one is 9 s from a change.
+- {id: climate_running_dd0b, module: "1A11", did: "DD0B", name: "Climate running, second reading", values: {"000000": "climate off", "000400": "climate on"}, confidence: C,
+   examples: [{raw: "000400", value: "climate on"}]}
+# More 12 V readings (P, 2027-01-01 every-byte sweep), snapshots that read both, 12.0 to 15.5 V: 1601 D951 against the module's DD02 r 0.990 (57); 1633 D909 against D904 r 0.998 (41); 1637 EEC3 against EEC4 r 0.997 (52),
+# 0.4 V below it; 1650 FD41 byte 1 against the C reading 1656 D110 r 0.9989, within 0.07 V (33); 1675 D111 against FD11 r 0.998 (41); 1670 and 1676 D111 against their DD02: 0.1 V a count from 4.65 V (53 and 38, within 0.15 V);
+# 1A12 D955 against D110 r 0.9998 (64) and over 366 log passes r 0.9997. C needs the DC-DC converter started and stopped twice with them polled.
+- {id: supply_v_d951_1601, module: "1601", did: "D951", name: "12 V supply at the vehicle dynamics module, second reading", type: u, scale: 0.25, unit: " V", confidence: P,
+   examples: [{raw: "39", value: 14.25}]}
+- {id: supply_v_d909_1633, module: "1633", did: "D909", name: "12 V supply at the gear stalk, second reading", type: u, scale: 0.1, unit: " V", confidence: P,
+   examples: [{raw: "8e", value: 14.2}]}
+- {id: supply_v_eec3_1637, module: "1637", did: "EEC3", name: "12 V supply at the rear inverter, second reading", type: u, scale: 0.25, unit: " V", confidence: P,
+   examples: [{raw: "39", value: 14.25}]}
+- {id: supply_v_fd41_1650, module: "1650", did: "FD41", name: "12 V supply at the charger", offset: 1, len: 1, type: u, scale: 0.1, unit: " V", confidence: P,
+   examples: [{raw: "008e", value: 14.2}]}
+- {id: supply_v_d111_1675, module: "1675", did: "D111", name: "12 V supply at the second brake unit, fourth reading", type: u, scale: 0.1, unit: " V", confidence: P,
+   examples: [{raw: "8d", value: 14.1}]}
+- {id: supply_v_d111_psc, module: "1670,1676", did: "D111", name: "12 V supply at the power steering (scale fitted)", type: u, scale: 0.1, add: 4.65, unit: " V", confidence: P,
+   examples: [{raw: "5e", value: 14.05}]}
+- {id: supply_v_d955_1a12, module: "1A12", did: "D955", name: "12 V supply at the driver door module, fine reading (scale fitted)", type: u, scale: 0.00505, unit: " V", confidence: P,
+   examples: [{raw: "0b00", value: 14.2208}]}
+# 1601 EE1F (P, 2027-01-01): 0.1 C a count with -60 (fitted, not proven); r 0.992 with the battery loop temperature 1635 4804 over 31 snapshots on 10 days, 4 to 15 C, within 0.9 C of the fitted line. 4804 is in whole degrees.
+- {id: battery_loop_temp_ee1f, module: "1601", did: "EE1F", name: "Battery cooling loop temperature, 0.1 C steps (offset fitted)", type: u, scale: 0.1, add: -60, unit: " C", confidence: P,
+   examples: [{raw: "028f", value: 5.5}]}
+# 1C01 D114 (P, 2027-01-01): 0.5 C a count with -40; within 1 C of 1601 DD05 (whole degrees) in 29 snapshots on 11 days, 2 to 10 C, r 0.978.
+- {id: outside_temp_d114_1c01, module: "1C01", did: "D114", name: "Outside temperature at the airbag module, 0.5 C steps", type: u, scale: 0.5, add: -40, unit: " C", confidence: P,
+   examples: [{raw: "60", value: 8.0}]}
+# 1701 D949 (P, 2027-01-01): 10000 with the brakes off, up to 13250; r 0.9998 with FE08 bytes 4-5 (brake_pressure_ch3) over 62 snapshots on 14 days, 21 steps up or down together, and 0.9990 over 17 log passes. About 12.4 counts to one of FE08.
+- {id: brake_pressure_d949, module: "1701", did: "D949", name: "Brake pressure? second reading of pair 2 word a (counts, 0 = none)", type: u, add: -10000, confidence: P,
+   examples: [{raw: "2710", value: 0}]}
+# 1701 D90F and D911 (P, 2027-01-01): one value each with the parking brake applied (2B1A 0042) and released (0108) in 62 of 62 snapshots on 14 days, 11 changes. D9A2 reads 0 released and 2B39 reads 0 applied in the same 62.
+# In 2B1A 0210 they read as released, one pass.
+- {id: epb_state_d90f, module: "1701", did: "D90F", name: "Parking brake applied or released, brake system copy", values: {"1b1b": "applied", "3636": "released"}, confidence: P,
+   examples: [{raw: "3636", value: "released"}]}
+- {id: epb_state_d911, module: "1701", did: "D911", name: "Parking brake applied or released, second copy", values: {"01": "applied", "00": "released"}, confidence: P,
+   examples: [{raw: "01", value: "applied"}]}
+# Front doors D90D byte 1 (P, 2027-01-01): equal to D90C byte 0 in all 121 snapshots, 64 and 57. The rear doors: rear_door_lock_d90d.
+- {id: door_handle_copy, module: "1A12,1A13", did: "D90D", name: "Door handle, second reading (codes as D90C)", offset: 1, len: 1, type: u, confidence: P,
+   examples: [{raw: "0001", value: 1}]}
+# A4A3 (P, 2027-01-01): 1A12 1927 to 1941 unfolded (17 snapshots) and 3182 to 3225 folded (36); 1A13 2485 to 2525 (17) and 3213 to 3242 (30), by 4053 (C). Not watched through a fold.
+- {id: mirror_fold_position, module: "1A12,1A13", did: "A4A3", name: "Mirror fold position (about 3200 folded; unfolded about 1930 driver, 2500 passenger)", type: u, confidence: P,
+   examples: [{raw: "0ca7", value: 3239}]}
+# 1601 E3C5 and E3C6 (P, 2027-01-01): equal in 148 of 148 log passes; 17384 in all 57 snapshots and 49 passes with Pilot Assist off (E3B7 00), 20824 to 21456 in 100 passes with it active (0f) and 11 with it requested (09), 9 days.
+# 22 changes together in the logs. What the number is, is not known; it does not follow the steering angle (r -0.09).
+- {id: pilot_assist_level_e3c5, module: "1601", did: "E3C5", name: "Pilot Assist: 0 off, about 3400 to 4100 requested or active (meaning unknown)", type: u, add: -17384, confidence: P,
+   examples: [{raw: "43e8", value: 0}]}
+- {id: pilot_assist_level_e3c6, module: "1601", did: "E3C6", name: "Pilot Assist: 0 off, about 3400 to 4100 requested or active, second reading (meaning unknown)", type: u, add: -17384, confidence: P,
+   examples: [{raw: "43e8", value: 0}]}
+# Car-on readings (P, 2027-01-01), against the module's own power mode DD0A: 1A01 41A1 and 45A1 change only with mode 0d, 122 of 122 snapshots on 16 days; 1201 D93A 03 in all 20 at 0d and never otherwise (77 snapshots; 01 twice);
+# 1015 FE13 bit 08 clear in mode 01 and set in all others, 58 snapshots on 17 days and 41 log passes. 1212 D900 has bit 04 set in the 11 at 0d and clear in the other 40. C needs the car put in Drive-ready and off twice, polled.
+- {id: car_on_41a1, module: "1A01", did: "41A1", name: "Car on", values: {"00": "not on", "80": "on"}, confidence: P,
+   examples: [{raw: "80", value: "on"}]}
+- {id: car_on_45a1, module: "1A01", did: "45A1", name: "Car on, second reading", values: {"01": "not on", "02": "on"}, confidence: P,
+   examples: [{raw: "02", value: "on"}]}
+- {id: car_on_1201, module: "1201", did: "D93A", name: "Car on, as seen by the infotainment", values: {"00": "not on", "01": "seen twice, not on", "03": "on"}, confidence: P,
+   examples: [{raw: "03", value: "on"}]}
+- {id: car_awake_1015, module: "1015", did: "FE13", name: "Car awake or on, as seen by the park assist module", values: {"00": "parked (power mode 01)", "08": "awake or on", "0c": "on"}, confidence: P,
+   examples: [{raw: "08", value: "awake or on"}]}
+- {id: car_on_1212, module: "1212", did: "D900", name: "Car on, as seen by the audio amplifier (bit 04)", values: {"31": "not on", "32": "not on", "38": "not on", "39": "not on", "3c": "on", "3d": "on"}, confidence: P,
+   examples: [{raw: "3c", value: "on"}]}
+# 1601 D287 (P, 2027-01-01): bytes 0 and 2 are 01 exactly when D902 is, in 57 of 57 snapshots on 15 days and 79 of 79 log passes. Byte 1 varies on its own.
+- {id: climate_d902_copy, module: "1601", did: "D287", name: "Second reading of 1601 D902 (climate)", offset: 0, len: 1, type: u, confidence: P,
+   examples: [{raw: "010001", value: 1}]}
+# 1601 E4CA to E4CD (P, 2027-01-01): bytes 1-2 are the speed of E4CE: r 0.9999 or better over 358 to 1,023 log passes on 10 or 11 days, 0 to 123 km/h, nine in ten equal, the rest within 1.1 km/h. Bytes 5-6 hold it again.
+- {id: speed_e4ca_1601, module: "1601", did: "E4CA", name: "Vehicle speed (one of four readings beside 1601 E4CE)", offset: 1, len: 2, type: u, scale: 0.0078125, unit: " km/h", confidence: P,
+   examples: [{raw: "00190000001900a0", value: 50.0}]}
+- {id: speed_e4cb_1601, module: "1601", did: "E4CB", name: "Vehicle speed (one of four readings beside 1601 E4CE)", offset: 1, len: 2, type: u, scale: 0.0078125, unit: " km/h", confidence: P,
+   examples: [{raw: "00190000001900a0", value: 50.0}]}
+- {id: speed_e4cc_1601, module: "1601", did: "E4CC", name: "Vehicle speed (one of four readings beside 1601 E4CE)", offset: 1, len: 2, type: u, scale: 0.0078125, unit: " km/h", confidence: P,
+   examples: [{raw: "00190000001900a0", value: 50.0}]}
+- {id: speed_e4cd_1601, module: "1601", did: "E4CD", name: "Vehicle speed (one of four readings beside 1601 E4CE)", offset: 1, len: 2, type: u, scale: 0.0078125, unit: " km/h", confidence: P,
+   examples: [{raw: "00190000001900a0", value: 50.0}]}
+# 1691 copies of 1601 readings (P, 2027-01-01), 18 snapshots on 7 days that read both: r 0.9967 or better with the 1601 reading of the same code, 9 to 18 values each, the reads seconds to minutes apart. E3E9: r 1.0000 with the speed over 661 log passes on 5 days.
+# Names and scales are those of 1601. C needs the same marked steps as 1601, with 1691 polled.
+- {id: climate_2059_1691, module: "1691", did: "2059", name: "Heat pump pressure, low side, second copy (kPa scale provisional), at the second address", type: u, unit: " kPa", confidence: P,
+   examples: [{raw: "000001bd", value: 445}]}
+- {id: climate_rise_4a31_1691, module: "1691", did: "4A31", name: "Heat pump temperature (near outside when settled; degree scale provisional), at the second address", type: u, scale: 0.1, add: -40, unit: " C", confidence: P,
+   examples: [{raw: "000001fb", value: 10.7}]}
+- {id: climate_rise_4a33_1691, module: "1691", did: "4A33", name: "Heat pump temperature, hot side (first of two; degree scale provisional), at the second address", type: u, scale: 0.1, add: -40, unit: " C", confidence: P,
+   examples: [{raw: "00000247", value: 18.3}]}
+- {id: drive_loop_temp_1691, module: "1691", did: "4A34", name: "Motor cooling loop temperature (probably coolant), at the second address", type: u, scale: 0.1, add: -40, unit: " C", confidence: P,
+   examples: [{raw: "00000235", value: 16.5}]}
+- {id: heat_pump_pressure_low_d281_1691, module: "1691", did: "D281", name: "Heat pump pressure, low side (kPa scale provisional), at the second address", offset: 0, len: 4, type: u, unit: " kPa", confidence: P,
+   examples: [{raw: "0000014e000001fb", value: 334}]}
+- {id: heat_pump_pressure_high_d281_1691, module: "1691", did: "D281", name: "Heat pump pressure, high side, second copy (kPa scale provisional), at the second address", offset: 4, len: 4, type: u, unit: " kPa", confidence: P,
+   examples: [{raw: "0000014e000001fb", value: 507}]}
+- {id: displayed_soc_fine_1691, module: "1691", did: "E37A", name: "Displayed state of charge (fine steps), at the second address", type: u, scale: 0.05155, unit: "%", confidence: P,
+   examples: [{raw: "0427", value: 54.79765}]}
+- {id: discharge_power_limit_e38f_1691, module: "1691", did: "E38F", name: "Battery discharge power limit, whole kW, at the second address", type: u, scale: 1, unit: " kW", confidence: P,
+   examples: [{raw: "01a5", value: 421}]}
+- {id: dcdc_load_e39f_1691, module: "1691", did: "E39F", name: "Follows the load on the 12 V output of the DC-DC converter (4 to 29, about 43 W a count), at the second address", offset: 1, len: 1, type: u, confidence: P,
+   examples: [{raw: "1012", value: 18}]}
+- {id: motor_speed_rear_1691, module: "1691", did: "E3E9", name: "Rear motor speed (0 = stopped; unit rpm is provisional), at the second address", type: u, add: -20000, unit: " rpm", confidence: P,
+   examples: [{raw: "4e20", value: 0}]}
+- {id: displayed_soc_1691, module: "1691", did: "E4A1", name: "Displayed state of charge (whole percent at rest, tenths while AC charging), at the second address", type: u, scale: 0.1, unit: "%", confidence: P,
+   examples: [{raw: "0226", value: 55.0}]}
+- {id: vddm_uptime_1691, module: "1691", did: "E4AF", name: "Time since the module started, at the second address", type: u, scale: 0.1, unit: " s", confidence: P,
+   examples: [{raw: "00005139", value: 2079.3}]}
+- {id: drive_loop_temp_ee22_1691, module: "1691", did: "EE22", name: "Motor cooling loop temperature, another copy in whole degrees (probably coolant), at the second address", type: u, add: -40, unit: " C", confidence: P,
+   examples: [{raw: "35", value: 13}]}

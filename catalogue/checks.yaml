@@ -134,7 +134,7 @@
   note: A met bar shows the two readings share a scale, not what E312 measures. The bar does not test the 0x4000 offset; check that the report's Intercept is near zero. Both come from the same module, and agreement between readings of speed is one source, not a second measurement. It does not tell road speed from rear axle speed either; that needs wheel slip or a tight turn.
 
 - id: speed-1691-same-as-1601
-  signal: lead:1691:E3E9
+  signal: motor_speed_rear_1691
   hypothesis: 1691:E3E9 reads the same as the rear motor speed 1601:E3E9 through a drive.
   kind: linear
   a: {did: "1691:E3E9", add: -20000}

@@ -8,6 +8,10 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 - `AGENTS.md`: what a write-up of a DID has to say before the DID counts as worked through.
 - `./p4 replies` (`scripts/replies.py`, new): every byte of every reply of a module; `--check` judges the write-ups against the replies.
 
+## 2027-01-01 - Readings from the every-byte sweep
+
+- `catalogue/signals.yaml`, `docs/findings.md`, `DISCOVERIES.md`: climate running (`1A11:DD0B`) and further 12 V supply readings on the gateway, doors, seats and airbag module Confirmed; Provisional: a packed clock on ten modules, more 12 V supply readings, drive unit and battery loop temperatures, the 12 V load, a charge limit follower, car-on states, mirror position, brake, parking brake and Pilot Assist copies, four speeds, and thirteen readings of `1601` at its second address `1691`. The event log on the seat modules is laid out.
+
 ## 2027-01-01 - Cabin temperature and charger power
 
 - `catalogue/signals.yaml`, `docs/findings.md`, `DISCOVERIES.md`: cabin temperature (`1A11:9800`) Confirmed and charger power (`1601:E4A3`) Provisional, from the app's values that had not been compared before.

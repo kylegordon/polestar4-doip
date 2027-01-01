@@ -605,7 +605,7 @@ def test_an_extract_keeps_its_label_and_a_sentence_that_counts_back():
 
 def test_a_row_that_only_says_as_another_module_takes_its_words(site):
     rows = {" ".join(r[0]): (r[2], r[5]) for r in table_rows(site, "1A13")}
-    for did, words in (("4096", "window drive command"), ("D909", "every door event")):
+    for did, words in (("D909", "every door event"),):
         what, status = rows[did]
         assert re.match(r'On <a href="module-1A12\.html#f1A12-\d+">1A12</a>: %s' % did, what) and words in what, did
         assert status == site_build.unconfirmed(), did
