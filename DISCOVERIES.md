@@ -161,12 +161,21 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - 7.4 to 22.4 C. A second reading holds the same ten.
 - `1301:D018` bytes 0-3: 12 V supply at the unit, mV
   - Within 0.2 V of the unit's other supply reading in 27 snapshots on 11 days, 12.0 to 15.0 V, r 0.996.
-  - Rest of the reply: 44 more voltages inside the unit (Provisional).
-- `1301:D018`: 45 voltages inside the unit, mV
-  - Three follow the 12 V supply. Most of the others stay within 1 % in 585 reads on 12 days.
-  - A second reading holds the same 45.
+  - Rest of the reply: bytes 8-11 the unit's current, bytes 12-179 42 voltages (Provisional); bytes 4-7 follow the 12 V supply too.
+- `1301:D018` bytes 8-11: current drawn by the unit, mA (scale not proven)
+  - 1.89 to 2.00 A in 16 readings with the low-power state set, 2.54 to 4.46 A in 25 of 26 without it: 27 to 28 W and 35 to 55 W.
+  - In the other it fell from 3.22 to 1.93 A within one snapshot, early in a charge.
+  - A 0.88 V supply inside the unit sags as it rises: r -0.78 over 39 readings.
+  - Rest of the reply: bytes 0-3 the 12 V supply, bytes 12-179 42 voltages (Provisional); bytes 4-7 follow the 12 V supply too.
+- `1301:D018` bytes 12-179: 42 voltages inside the unit, mV
+  - One follows the 12 V supply. Most of the others stay within 1 % in 585 reads on 12 days.
+  - A second reading holds the same numbers.
+  - Rest of the reply: bytes 0-3 the 12 V supply and bytes 8-11 the unit's current (Provisional); bytes 4-7 follow the 12 V supply too.
 - `1301:D112`: 12 V supply at the unit, 0.08 V steps
   - Within 0.25 V of the unit's other supply reading in 27 snapshots on 11 days, 11.8 to 14.9 V, r 0.997.
+- `1301:D365`: the unit draws low power while the car charges
+  - Set in 11 of 12 reads while charging, clear in all 15 without.
+  - In the one miss the unit's current fell within that snapshot.
 - `1301:D911`: build time of the unit's software package
   - Both values, one for each car software release, are within 36 s of the packaging time in the package name.
 - `1301:D92B` bytes 0-7: seconds awake with the car not on, since the last read
@@ -181,6 +190,8 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 - `1301:D92B` bytes 40-47: mean length of those periods, s
   - Equal to the two times together divided by the number of periods in all 213 reads.
   - Rest of the reply: bytes 0-7 and 8-15 the two times and bytes 32-39 the number of periods (Provisional); bytes 16-31 not decoded.
+- `1301:D9FE`: the unit draws low power while the car charges, second reading
+  - Set in all 9 reads while charging, clear in all 16 without.
 - `1301:EE08`: number of times the unit has started
   - Went up over all 10 steps between snapshots in which the unit had restarted, and over none of the other 11.
   - It read 2,342 on 2026-12-25, up from 2,003 on 2026-11-11.
@@ -657,6 +668,13 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - Only the first half of the byte is the lock state. The second half belongs to a speed, so the byte also reads `b1` to `b4` on a drive with the car locked.
   - Rest of the reply: the low half of byte 1 to byte 3 is the vehicle speed (Provisional); byte 0 not decoded.
 
+#### 1301 Mobileye SuperVision ECU (ADCU3)
+- `1301:D018` bytes 8-11: not a voltage but the current the unit draws
+  - Rest of the reply: bytes 0-3 the 12 V supply, bytes 12-179 42 voltages (Provisional); bytes 4-7 follow the 12 V supply too.
+- `1301:D910`: the ending `GAS52_231231_v25h` is missing in 3 of 52 reads, not in one
+- `1301:D921` to `1301:D927`: the seven camera entries fit the seven long-range cameras Mobileye lists for SuperVision, in its order
+  - The four surround cameras are listed on the surround-view module.
+
 #### 1633 Gear stalk (EGSM)
 - The wiper button is on the lighting stalk, not the gear stalk as the notes implied.
   - Single wipe and washer presses changed nothing on the gear stalk module. The wiper setting and washer request are on the central electronic module.
@@ -718,9 +736,7 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 
 #### 1301 Mobileye SuperVision ECU (ADCU3)
 - `1301:D05B`: ten states of three bits each
-  - All ten in one state in 28 of 30 reads with the car not driving. On one drive six, then nine, then all ten had reached another state, over 11 minutes.
-- `1301:D365`, `1301:D9FE`: perhaps states of the unit while the car charges
-  - The second split 23 reads into charging and not charging without a miss; the first 25 reads with one miss, early in a charge.
+  - All ten in one state (2) in 28 of 30 reads with the car not driving. On one drive six, then nine, then all ten were at 6 and the rest at 0, over 11 minutes. Perhaps camera calibration; not tested.
 - `1301:D92B` bytes 16-23: part of the time with the car on, 0 to 47 % of it
   - Not the time moving, nor the time over one speed. Driver assistance was not recorded beside it.
 
@@ -776,6 +792,11 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - All of 0000-FFFF read there on each, apart from nine codes on the head-up display and three on the charging controller.
   - No new failed or confirmed fault code on the 18 that give a fault code list. On the right headlamp and the airbags, 44 and 114 stored codes at status 40 (test not completed) went off the list.
 
+#### 1301 Mobileye SuperVision ECU (ADCU3)
+- Mobileye's road map (Road Experience Management): nothing in the 132 codes the unit answers.
+  - 41 of the 126 codes that are not private have ever changed. None holds a map tile, a position, an upload or distance counter, or a changing identifier.
+  - No text in 10 MB of replies from all modules names a road map.
+
 #### 1A15 Tailgate (POT)
 - The foot sensor under the rear bumper, with no key in range: nothing in 16 codes.
   - Two kicks and two holds of 6 s, read every 0.73 s on 2026-12-31. The tailgate stayed shut.
@@ -799,7 +820,7 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
   - `1344` 97FB29 (signal invalid): set again on 2026-12-27, cleared by 2026-12-29.
   - `1675` E65587 (missing message): set on 2026-12-24, cleared by 2026-12-29.
 - Driver assistance computer codes, and the dash:
-  - `1301` 948500, 939600, 92BE00, 92BD00 and 92BF00: failing in all 54 lists read from 2026-12-23 to 2026-12-31. 50C000 and 500101 were not failing in 8 of those lists, on 2026-12-25 and 2026-12-26, and were failing again on 2026-12-31. The owner saw no driver assistance warning on the dash on 2026-12-31.
+  - `1301` 948500, 939600, 92BE00, 92BD00 and 92BF00: failing in all 54 lists read from 2026-12-23 to 2026-12-31, and so were 50C000 and 500101 (status 2F in 8 lists, on 2026-12-25 and 2026-12-26 while charging, 6D in the others). The owner saw no driver assistance warning on the dash on 2026-12-31.
 
 **Identification codes**
 

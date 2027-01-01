@@ -1033,12 +1033,23 @@
 # 1301 EE08 (P, 2026-12-31): went up over each of the 10 steps between snapshots in which the unit had restarted (by its uptime EE04) and stood still over the other 11.
 - {id: mobileye_starts, module: "1301", did: "EE08", name: "Mobileye unit start count", type: u, confidence: P,
    examples: [{raw: "00000926", value: 2342}]}
-- {id: supply_v_d018_1301, module: "1301", did: "D018", offset: 0, len: 4, name: "12 V supply at the Mobileye unit (first of 45 voltages)", type: u, scale: 0.001, unit: " V", confidence: P,
+- {id: supply_v_d018_1301, module: "1301", did: "D018", offset: 0, len: 4, name: "12 V supply at the Mobileye unit (first of 45 supply readings)", type: u, scale: 0.001, unit: " V", confidence: P,
    examples: [{raw: "00003721", value: 14.113}]}
 # 1301 D018 (P, 2027-01-01): 45 big-endian words; EE00 holds the same 45 little-endian. Words 0, 1 and 5 follow the 12 V supply; most of the others stay within 1 % in 585 reads
-# of EE00 on 12 days. Words 20, 29 and 41 read about 0 or 0.09 to 0.25 V; word 2 moves between 1.9 and 4.5 V.
-- {id: mobileye_voltages, module: "1301", did: "D018", name: "45 voltages inside the Mobileye unit", repeat: {count: 45, len: 4, type: u, scale: 0.001, unit: " V"}, confidence: P,
-   examples: [{raw: "000036da000036a800000afc00000cf800000cf90000369a00002f58000013700000136700001367000013850000135e000002ec000002ed000003560000035900000358000003590000037500000373000000be0000038300000416000004520000044a000004510000044e000004460000044a000000f0000005da0000070900000707000007060000070700000707000007070000070a0000070a0000070400000706000000f800000cfd00000ce700000d02", value: [14.042, 13.992, 2.812, 3.32, 3.321, 13.978, 12.12, 4.976, 4.967, 4.967, 4.997, 4.958, 0.748, 0.749, 0.854, 0.857, 0.856, 0.857, 0.885, 0.883, 0.19, 0.899, 1.046, 1.106, 1.098, 1.105, 1.102, 1.094, 1.098, 0.24, 1.498, 1.801, 1.799, 1.798, 1.799, 1.799, 1.799, 1.802, 1.802, 1.796, 1.798, 0.248, 3.325, 3.303, 3.33]}]}
+# of EE00 on 12 days. Words 20, 29 and 41 read about 0 or 0.09 to 0.25 V. Word 2 is mobileye_supply_current.
+- {id: mobileye_voltages, module: "1301", did: "D018", offset: 12, name: "42 voltages inside the Mobileye unit", repeat: {count: 42, len: 4, type: u, scale: 0.001, unit: " V"}, confidence: P,
+   examples: [{raw: "000036da000036a800000afc00000cf800000cf90000369a00002f58000013700000136700001367000013850000135e000002ec000002ed000003560000035900000358000003590000037500000373000000be0000038300000416000004520000044a000004510000044e000004460000044a000000f0000005da0000070900000707000007060000070700000707000007070000070a0000070a0000070400000706000000f800000cfd00000ce700000d02", value: [3.32, 3.321, 13.978, 12.12, 4.976, 4.967, 4.967, 4.997, 4.958, 0.748, 0.749, 0.854, 0.857, 0.856, 0.857, 0.885, 0.883, 0.19, 0.899, 1.046, 1.106, 1.098, 1.105, 1.102, 1.094, 1.098, 0.24, 1.498, 1.801, 1.799, 1.798, 1.799, 1.799, 1.799, 1.802, 1.802, 1.796, 1.798, 0.248, 3.325, 3.303, 3.33]}]}
+# 1301 D018 word 2 (P, 2027-01-01): no fixed level like the voltages beside it. 1.89 to 2.00 in all 16 readings of 8 snapshots with D365 at 00008000, 2.54 to 4.46 in 25 of 26 of 13
+# without; times the supply voltage that is 27 to 28 W and 35 to 55 W. Word 19, a 0.88 V supply, sags as it rises (r -0.78, 39 readings). The scale is not proven: C needs an
+# outside measure of the unit's current.
+- {id: mobileye_supply_current, module: "1301", did: "D018", offset: 8, len: 4, name: "Current drawn by the Mobileye unit (scale not proven)", type: u, scale: 0.001, unit: " A", confidence: P,
+   examples: [{raw: "000036da000036a800000afc00000cf800000cf90000369a00002f58000013700000136700001367000013850000135e000002ec000002ed000003560000035900000358000003590000037500000373000000be0000038300000416000004520000044a000004510000044e000004460000044a000000f0000005da0000070900000707000007060000070700000707000007070000070a0000070a0000070400000706000000f800000cfd00000ce700000d02", value: 2.812}]}
+# 1301 D365, D9FE (P, 2027-01-01): both follow charging and the unit's current. D9FE: 00 in all 9 reads while charging, 01 in all 16 without. D365: 00008000 in 11 of 12 and zero in
+# all 15; in the one miss (2026-12-05) the current fell from 3.22 to 1.93 within that snapshot. C needs two marked charge starts and stops with both polled.
+- {id: mobileye_low_power_d365, module: "1301", did: "D365", name: "Mobileye unit drawing low power while the car charges", values: {"00000000": "normal", "00008000": "low power"}, confidence: P,
+   examples: [{raw: "00008000", value: "low power"}]}
+- {id: mobileye_low_power_d9fe, module: "1301", did: "D9FE", name: "Mobileye unit drawing low power while the car charges (second reading)", values: {"00": "low power", "01": "normal"}, confidence: P,
+   examples: [{raw: "00", value: "low power"}]}
 # 1301 D017 (P, 2027-01-01): the mean of the ten follows the battery cooling loop (1635:4804) at r 0.985 over 26 snapshots, 8.8 counts a degree, so about 0.1 C a count.
 # EE01 holds the same ten little-endian.
 - {id: mobileye_temps, module: "1301", did: "D017", name: "Ten temperatures inside the Mobileye unit (scale and offset not proven)", repeat: {count: 10, len: 2, type: u, scale: 0.1, unit: " C"}, confidence: P,

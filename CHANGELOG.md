@@ -9,6 +9,7 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 
 ## 2027-01-01 - Mobileye unit: every reading worked through
 
+- `catalogue/signals.yaml`, `DISCOVERIES.md`, `docs/findings.md`: `1301`: the unit's current (`D018` bytes 8-11, until now listed as a voltage) and its low-power state (`D365`, `D9FE`) Provisional; cameras, chip generation and road map (not found) written up; corrections to `D910`, `D91E`, `D928` and two fault codes.
 - `catalogue/signals.yaml`, `DISCOVERIES.md`, `docs/findings.md`: eight new Provisional signals on `1301` (packed clock, ten temperatures, 45 voltages, use since the last read, software build time), and new or reworded leads.
 
 ## 2027-01-01 - Telematics module worked through
