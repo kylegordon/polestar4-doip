@@ -948,6 +948,12 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 - `1A11:D94F`: answers only in the extended diagnostic session
   - 1 byte reading 00, in one read. The driver door answers the same code in the default session.
 
+#### 1C01 Airbags (SRS)
+- Passenger airbag sign on the overhead console: lights when the diagnostic laptop connects to a parked car that is not switched on
+  - Three connections and three disconnections on 2027-01-01, airbag switch at ON, power mode `02` throughout. The sign was dark before each connection.
+  - After connecting it showed OFF within 3 to 7 s, then ON within 7 to 9 s. After disconnecting it was dark within 4 to 5 s. The same all three times.
+  - OFF has not been seen with the car switched on. What the airbag itself does while the sign shows OFF is not known.
+
 **Corrections**
 
 #### 1023 Key system control module (BNCM)
