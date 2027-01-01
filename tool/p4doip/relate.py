@@ -30,13 +30,14 @@ refsweep. For each reference, over the watch logs that hold it and the snapshots
   (30 and 60 s either way), whichever is larger. Two readings that both change only while driving meet often by themselves;
 - a number: DIDs that rise and fall with it (rank correlation of the paired passes), and in how many single logs they do. A reply
   of up to 4 bytes is compared as one number, and of every reply each byte that differs in any one read beside a reference, and each 2-byte word
-  that holds one (a part is listed only when it goes better with the reference than the whole, a word than its bytes). A reply too short to
-  have a byte has no number there; each number is tried signed too. Two readings that both only grow
+  that holds one (a part is listed only when it goes better with the reference than the whole, a word than its bytes, and of the two byte orders the better). A reply too short to
+  have a byte has no number there; each number is tried signed too, and one of 2 to 4 bytes also low byte first. Two readings that both only grow
   go together too: `p4 pair` shows whether more than a trend links them;
 - a state (at most FEW values): DIDs whose value, or one byte of it that moves, tells its states apart (the byte instead of the whole when
   it does as well with fewer values; its values are not shown where the DID may hold an identifier). A reply too short to have the byte counts as "absent". Purity weighs each state the same; two states count
   from PURE_2, more from PURE_N, when each was seen at least twice. With two states 0.5 is what a DID that knows nothing gets.
-Each section says how many DIDs, and parts of others, had too little data to be judged there: "none" says nothing about those.
+Bytes that only some replies of a DID are long enough for, and that are the same in all of those, are listed in one line. The times a DID gave no
+value are counted (a log has one line for each, however many reads it lasted). Each section says how many DIDs, and parts of others, had too little data to be judged there: "none" says nothing about those.
 """
 import bisect
 import collections
@@ -713,31 +714,32 @@ class Part(NamedTuple):
     seconds: dict[bytes, float]                                             # per value of the reference
     changes: int
     co: dict[str, tuple[int, float, int]]                                   # DID -> together, expected, its changes
-    level: dict[str, tuple[list[float], list[int], int]]                    # channel -> the reference's numbers, its own, bits of its own
+    level: dict[str, tuple[list[float], list[bytes], frozenset[int] | None]]    # DID -> the reference's numbers, the replies, the bytes that are the reference
     states: dict[str, dict[bytes, tuple[dict[str, float], int]]]            # DID -> state -> (seconds per value, episodes)
     beside: set[str]                                                        # every DID the log reads
     reach: dict[str, int]                                                   # the longest reply of a DID whose replies differ in length
+    failed: dict[str, int]                                                  # DID -> lines of the log that give no value: refused, or no answer
 
 
 class Shape(NamedTuple):
     at: tuple[int, ...]      # the bytes that differ between the replies of a DID, or are missing in some
     mixed: bool              # replies of several lengths
+    gone: frozenset[int] = frozenset()      # those of them that are the same wherever they are there
 
 
 Moves = dict[str, Shape]     # by DID
 STILL = Shape((), False)
 
 
-def _moving(replies: Iterable[bytes]) -> tuple[bytes, set[int]]:
-    """(one reply, the bytes that differ between them or are missing in some)."""
-    first, out = b"", set()
-    for i, p in enumerate(dict.fromkeys(replies)):
-        if not i:
-            first = p
-        elif p != first:
-            short = min(len(p), len(first))
-            out |= {j for j in range(short) if p[j] != first[j]} | set(range(short, max(len(p), len(first))))
-    return first, out
+def _moving(replies: Iterable[bytes]) -> tuple[bytes, set[int], set[int]]:
+    """(the longest reply, the bytes that differ between them, those that are missing in some)."""
+    replies = list(dict.fromkeys(replies))
+    first = max(replies, key=len, default=b"")      # every other one is compared with it over its whole length
+    differ: set[int] = set()
+    for p in replies:
+        if p != first[:len(p)]:
+            differ |= {j for j, (x, y) in enumerate(zip(p, first)) if x != y}
+    return first, differ, set(range(min(map(len, replies), default=0), len(first)))
 
 
 def _moves_log(runs: loader.Archive, job: tuple[str, str]) -> dict[str, tuple[bytes, set[int], dict[int, str], set[int]]]:
@@ -746,7 +748,8 @@ def _moves_log(runs: loader.Archive, job: tuple[str, str]) -> dict[str, tuple[by
     for k, rs in w.reads.items():
         values = {r.value for r in rs if analysis.payload(r.value) is not None}
         if values:
-            out[k] = (*_moving(map(bytes.fromhex, sorted(values))), _suspect(values), {len(v) // 2 for v in values})
+            first, differ, _ = _moving(map(bytes.fromhex, sorted(values)))
+            out[k] = (first, differ, _suspect(values), {len(v) // 2 for v in values})
     return out
 
 
@@ -769,34 +772,56 @@ def _all_moves(runs: loader.Archive, logs: list[tuple[str, str]], snaps: list[lo
                 firsts[k].add(p)
                 sizes.setdefault(k, set()).add(len(p))
                 suspect.setdefault(k, {}).update(_suspect([v]))
-    return {k: Shape(tuple(sorted(moves.get(k, set()) | _moving(sorted(ps))[1])), len(sizes[k]) > 1) if max(sizes[k]) > 1 else STILL for k, ps in firsts.items() if ps}, {k for k, n in suspect.items() if _may_identify(n, k in known)}
+    out = {}
+    for k, ps in firsts.items():
+        if ps and max(sizes[k]) > 1:
+            differ = moves.get(k, set()) | _moving(sorted(ps))[1]
+            missing = set(range(min(sizes[k]), max(sizes[k])))
+            out[k] = Shape(tuple(sorted(differ | missing)), len(sizes[k]) > 1, frozenset(missing - differ))
+        elif ps:
+            out[k] = STILL
+    return out, {k for k, n in suspect.items() if _may_identify(n, k in known)}
 
 
-def channels(key: str, reply: bytes, moves: Moves) -> dict[str, tuple[int, int]]:
-    """The numbers of a reply that are compared, with their bits: the whole of one of up to 4 bytes, each byte that moves and each 2-byte word
-    that holds one; replies of each length by themselves where a DID has several. A long one that never moves gives its first byte: it was compared, and stands still."""
-    shape = moves.get(key, STILL)
-    whole = "%s (%d bytes)" % (key, len(reply)) if shape.mixed else key
-    out = {whole: (int.from_bytes(reply, "big"), 8 * len(reply))} if 0 < len(reply) <= 4 else {}
-    at = [i for i in shape.at if i < len(reply)]
-    out.update({"%s byte %d" % (key, i): (reply[i], 8) for i in at or ((0,) if len(reply) > 4 else ())})
-    if at and (len(reply) > 2 or shape.mixed):
-        out.update({"%s byte %d-%d" % (key, i, i + 1): (reply[i] << 8 | reply[i + 1], 16) for i in sorted({j for i in at for j in (i - 1, i)}) if 0 <= i < len(reply) - 1})
+def channels(key: str, size: int, shape: Shape) -> dict[str, tuple[int, int]]:
+    """The numbers of a reply of `size` bytes that are compared, as (first byte, bytes): the whole of one of up to 4 bytes, each byte that moves and
+    each 2-byte word that holds one; replies of each length by themselves where a DID has several. A long one that never moves gives its first
+    byte: it was compared, and stands still."""
+    whole = "%s (%d bytes)" % (key, size) if shape.mixed else key
+    out = {whole: (0, size)} if 0 < size <= 4 else {}
+    at = [i for i in shape.at if i < size]
+    out.update({"%s byte %d" % (key, i): (i, 1) for i in at or ((0,) if size > 4 else ())})
+    if at and (size > 2 or shape.mixed):
+        out.update({"%s byte %d-%d" % (key, i, i + 1): (i, 2) for i in sorted({j for i in at for j in (i - 1, i)}) if 0 <= i < size - 1})
     return out
 
 
-PLACE = re.compile(r"(\S+)(?: byte (\d+)(-\d+)?| \((\d+) bytes\))?")
+LOW = " low byte first"
+PLACE = re.compile(r"(\S+)(?: byte (\d+)(-\d+)?| \((\d+) bytes\))?(%s)?" % LOW)
 
 
 def _worth(rows: list[tuple]) -> list[tuple]:
-    """Without the 2-byte words that go no better with the reference than one of their own bytes, and the parts that go no better than the whole."""
-    got = {(m[1], m[2], m[3]): round(abs(x[1]), 3) for x in rows if (m := PLACE.match(x[0])) and not m[4]}
-    def better(x: tuple) -> bool:
-        key, i, more, _ = PLACE.match(x[0]).groups()   # type: ignore[union-attr]
-        over: list[tuple] = [(key, None, None)] if i else []
-        over += [(key, str(int(i) + j), None) for j in (0, 1)] if more else []
-        return all(round(abs(x[1]), 3) > got.get(k, 0) for k in over)
-    return [x for x in rows if better(x)]
+    """Without the 2-byte words that go no better with the reference than one of their own bytes, and the parts that go no better than the whole.
+    A number read low byte first has to go better than the same bytes read high byte first and than each byte alone (its last byte nearly
+    sets the order); then it stands in place of the first, and of a part that goes less well than a whole reply read so."""
+    got = {m.groups(): round(abs(x[1]), 3) for x in rows if (m := PLACE.match(x[0]))}
+
+    def beaten(x: tuple) -> bool:
+        key, i, more, size, low = PLACE.match(x[0]).groups()   # type: ignore[union-attr]
+        mine = round(abs(x[1]), 3)
+        over: list[tuple] = [(key, None, None, None, None)] if i else []
+        over += [(key, str(int(i) + j), None, None, None) for j in (0, 1)] if more else []
+        if low:
+            over += [(key, i, more, size, None)]
+            over += [(key, None, None, None, LOW)] if i else [(key, str(j), None, None, None) for j in range(4)]
+        return any(mine <= got.get(k, 0) for k in over) or not low and any(mine < got.get(k, 0) for k in {(key, i, more, size, LOW), (key, None, None, None, LOW)})
+    def turn(x: tuple) -> int:
+        return 2 if LOW not in x[0] else 1 if " byte " in x[0].partition(LOW)[0] else 0
+    for now in range(3):      # first the whole replies read low byte first, then such parts, then the rest: one that is not listed stands in no other's place
+        rows = [x for x in rows if turn(x) != now or not beaten(x)]
+        kept = {PLACE.match(x[0]).groups() for x in rows}   # type: ignore[union-attr]
+        got = {k: r for k, r in got.items() if k in kept or k[4] is None}
+    return rows
 
 
 def _telling(rows: list[tuple], values: dict[str, int]) -> list[tuple]:
@@ -818,10 +843,13 @@ def _judge(bad: Iterable[str], good: Iterable[str], wholes: bool = False) -> tup
 
 
 def _packed_digits(value: str) -> bool:
-    """Digits packed two to a byte: a run of 8 with the noughts beside it, 7 of them from the first to the last that is not 0. Its single
-    bytes would pass any test. Eight zero bytes or more are padding, not part of a number."""
+    """Digits packed two to a byte: a run of 8 with the noughts beside it, 7 of them from the first to the last that is not 0, or 7 and a
+    filler f that makes the bytes full. Its single bytes would pass any test. Eight zero bytes or more are padding, not part of a number."""
     parts = re.split(rb"\x00{8,}", bytes.fromhex(value))
-    return any(len(run.strip("0")) >= 7 for p in parts for run in re.findall(r"\d{8,}", "00%s00" % p.hex()))
+    if any(len(run.strip("0")) >= 7 for p in parts for run in re.findall(r"\d{8,}", "00%s00" % p.hex())):
+        return True
+    runs = (m for p in parts for m in re.finditer(r"(?<![\df])f*(\d{7,})f*(?![\df])", p.hex()))
+    return any(len(m[1]) % 2 == 1 and len(m[1].strip("0")) >= 7 and "f" in m[0] and (m.start(1) % 2 == 0 or m.start(1) > m.start()) and (m.end(1) % 2 == 0 or m.end(1) < m.end()) for m in runs)
 
 
 def _suspect(values: Iterable[str]) -> dict[int, str]:
@@ -843,29 +871,118 @@ def _own_bytes(ref: Ref, size: int) -> set[int]:
     return {a + 256 * b for a, b in zip(low or b"", high or b"")}
 
 
-def _others(ref: Ref, size: int, moves: Moves) -> tuple[Moves, set[int]]:
-    """(the moves of the reference's own DID without the reference, the bytes that are the reference): the rest of its reply is compared
+def _others(ref: Ref, size: int, shape: Shape) -> tuple[Shape, frozenset[int]]:
+    """(the shape of the reference's own DID without the reference, the bytes that are the reference): the rest of its reply is compared
     like any other."""
-    mine = _own_bytes(ref, size)
-    return {ref.key: Shape(tuple(i for i in moves.get(ref.key, STILL).at if i not in mine), True)}, mine
+    mine = frozenset(_own_bytes(ref, size))
+    return Shape(tuple(i for i in shape.at if i not in mine), True, shape.gone - mine), mine
 
 
-def best_r(xs: list, ys: list[int], bits: int) -> tuple[float | None, list[int], str]:
-    """(rank correlation, the numbers it is of, " signed" when they are): signed or not, whichever goes better with xs."""
-    r = rank_r(xs, ys)
-    half = 1 << (bits - 1)
-    if min(ys, default=0) < half <= max(ys, default=0):
-        zs = [y - 2 * half if y >= half else y for y in ys]
-        other = rank_r(xs, zs)
-        if other is not None and (r is None or abs(other) > abs(r)):
-            return other, zs, " signed"
-    return r, ys, ""
+class Entry(NamedTuple):
+    """The numbers of the reference in one log, or in the snapshots, and the replies of another DID read beside them."""
+    day: str
+    numbers: list[float]
+    replies: list[bytes]
+    mine: frozenset[int] | None = None      # of the reference's own DID: the bytes that are the reference
 
 
-def _parts_of(key: str, reply: bytes, moves: Moves, mine: set[int] | None) -> dict[str, tuple[int, int]]:
-    """channels(); of the reference's own reply (mine: its bytes there) only the bytes and words that hold none of them."""
-    got = channels(key, reply, moves)
-    return got if mine is None else {ch: x for ch, x in got.items() if (m := PLACE.match(ch)) and m[2] and moves[key].at and not mine & {int(m[2]), int(m[2]) + bool(m[3])}}
+class Column(NamedTuple):
+    """One number of the replies, in every entry that has it."""
+    channel: str
+    size: int                # bytes
+    numbers: list[float]     # of the reference
+    ranks: list[float]       # of those, centred
+    own: list[int]           # high byte first
+    days: int
+    ends: list[int]          # where each entry ends
+
+
+def columns(key: str, entries: list[Entry], shape: Shape) -> Iterable[Column]:
+    """channels() of all these replies. Those that only some replies are long enough for have only the rows of these."""
+    where: dict[str, tuple[int, int]] = {}
+    groups: dict[str, list[tuple[int, frozenset[int] | None]]] = {}
+    for size, mine in dict.fromkeys((len(r), e.mine) for e in entries for r in e.replies):
+        left = shape if mine is None else Shape(tuple(i for i in shape.at if i not in mine), True)
+        for ch, (first, n) in channels(key, size, left).items():
+            if mine is None or " byte " in ch and left.at and not mine & set(range(first, first + n)):
+                where[ch] = first, n
+                groups.setdefault(ch, []).append((size, mine))
+    same: dict[tuple, list[str]] = {}
+    for ch, which in groups.items():
+        same.setdefault(tuple(which), []).append(ch)
+    for have, chs in same.items():
+        xs: list[float] = []
+        replies: list[bytes] = []
+        ends, days = [0], set()
+        for e in entries:
+            rows = [(x, r) for x, r in zip(e.numbers, e.replies) if (len(r), e.mine) in have]
+            if rows:
+                xs += [x for x, _ in rows]
+                replies += [r for _, r in rows]
+                ends.append(len(xs))
+                days.add(e.day)
+        middle = (len(xs) - 1) / 2
+        rx = [x - middle for x in ranks(xs)]
+        for ch in chs:
+            first, n = where[ch]
+            yield Column(ch, n, xs, rx, [r[first] for r in replies] if n == 1 else [int.from_bytes(r[first:first + n], "big") for r in replies], len(days), ends)
+
+
+def _signed(y: int, size: int) -> int:
+    return y - (1 << 8 * size) if y >> 8 * size - 1 else y
+
+
+def _turned(y: int, size: int) -> int:
+    return int.from_bytes(y.to_bytes(size, "big"), "little")
+
+
+def best_r(c: Column) -> list[tuple[str, float, Callable[[int], int]]]:
+    """(channel, rank correlation, how its number is made of the one read high byte first), for each byte order; signed or not, whichever goes better. Empty when either stands still."""
+    each: dict[int, list[float]] = {}        # number -> how often, sum of the reference's ranks there
+    for x, y in zip(c.ranks, c.own):
+        got = each.setdefault(y, [0, 0.0])
+        got[0] += 1
+        got[1] += x
+    varies = math.sumprod(c.ranks, c.ranks)
+    if len(c.own) < 3 or len(each) < 2 or varies <= 0:
+        return []
+
+    def r_of(order: Callable[[int], int]) -> float:
+        below = top = bottom = 0.0
+        for y in sorted(each, key=order):
+            n, total = each[y]
+            rank = below + (n - 1) / 2 - (len(c.own) - 1) / 2
+            below += n
+            top += total * rank
+            bottom += n * rank * rank
+        return top / math.sqrt(varies * bottom)
+    out = []
+    for name, turn in (("", lambda y: y), (LOW, lambda y: _turned(y, c.size))) if c.size > 1 else (("", lambda y: y),):
+        ys = {turn(y) for y in each}
+        r, how, half = r_of(turn), turn, 1 << 8 * c.size - 1
+        if min(ys) < half <= max(ys):
+            def both(y: int, turn: Callable[[int], int] = turn) -> int:
+                return _signed(turn(y), c.size)
+            if abs(other := r_of(both)) > abs(r):
+                r, how, name = other, both, name + " signed"
+        out.append((c.channel + name, r, how))
+    return out
+
+
+def _level_job(job: tuple[str, list[Entry], Shape, int]) -> tuple[list[tuple], list[str], list[str]]:
+    """(the numbers that go with the reference, those there was enough of to judge, those there was too little of) of one DID."""
+    key, entries, shape, need_days = job
+    out, judged, thin = [], [], []
+    for c in columns(key, entries, shape):
+        if c.days < need_days or len(c.own) < RANK_N:
+            thin.append(c.channel)
+            continue
+        judged.append(c.channel)
+        for name, r, how in best_r(c):
+            if abs(r) >= RANK_MIN:
+                alone = [x for i, j in zip(c.ends, c.ends[1:]) if j - i >= 8 and (x := rank_r(c.numbers[i:j], [how(y) for y in c.own[i:j]])) is not None]
+                out.append((name, r, len(c.own), c.days, sum(x * r > 0 for x in alone), len(alone)))
+    return out, judged, thin
 
 
 def _sweep_log(runs: loader.Archive, job: tuple) -> dict[str, Part]:
@@ -876,47 +993,47 @@ def _sweep_log(runs: loader.Archive, job: tuple) -> dict[str, Part]:
     polled = max(1.0, w.seconds())
     changed = {k: [c.t for c in w.changes(k)] for k in w.reads}
     reach = {k: max((len(s.value) // 2 for s in w.spans(k)), default=0) for k in w.reads if moves.get(k, STILL).mixed}
+    failed = {k: n for k, rs in w.reads.items() if (n := sum(analysis.payload(r.value) is None for r in rs))}
     for text in refs:
         ref = ref_of(text, sigs)
         spans = _stretches(w, ref)
         if not spans:
             continue
-        part = Part({}, 0, {}, {}, {}, {k for k in w.reads if k != ref.key and w.spans(k)}, reach)
+        part = Part({}, 0, {}, {}, {}, {k for k in w.reads if k != ref.key and w.spans(k)}, reach, failed)
         for a, b, x, _ in spans:
             part.seconds[x] = part.seconds.get(x, 0.0) + b - a
         own = _changed(w, ref)
-        rest, mine = _others(ref, max(len(s.value) // 2 for s in w.spans(ref.key)), moves)
+        rest, mine = _others(ref, max(len(s.value) // 2 for s in w.spans(ref.key)), moves.get(ref.key, STILL))
         for k in w.reads:
             same = k == ref.key
-            at = (rest if same else moves).get(k, STILL).at
+            at = (rest if same else moves.get(k, STILL)).at
             if same and not at:
                 continue
             ts = changed[k]
             if own and ts:
-                apart = _apart(w, ref.key, k)
+                meet = Meetings(own, ts, _apart(w, ref.key, k), polled)
                 if not same:
-                    part.co[k] = (*_met(own, ts, apart, polled), len(ts))
-                by_byte: dict[int, list[float]] = {}
-                for c in w.changes(k):
+                    part.co[k] = (*meet.of(range(len(ts))), len(ts))
+                by_byte: dict[int, list[int]] = {}
+                for n, c in enumerate(w.changes(k)):
+                    old, new = bytes.fromhex(c.old), bytes.fromhex(c.new)
                     for i in at:
-                        if c.old[2 * i:2 * i + 2] != c.new[2 * i:2 * i + 2]:
-                            by_byte.setdefault(i, []).append(c.t)
-                for i, times in by_byte.items():
-                    part.co["%s byte %d" % (k, i)] = (*_met(own, times, apart, polled), len(times))
+                        if old[i:i + 1] != new[i:i + 1]:
+                            by_byte.setdefault(i, []).append(n)
+                for i, which in by_byte.items():
+                    part.co["%s byte %d" % (k, i)] = (*meet.of(which), len(which))
             if as_number[text]:
                 if len(part.seconds) > 1:
                     both = [(ref.number(b), b) for s in w.spans(k) for b in [bytes.fromhex(s.value)]] if same else [(p.a, p.b) for p in w.pairs(ref.key, k, ref.number, _bytes)]
-                    for a_, reply in both:
-                        if a_ is not None:
-                            for ch, (y, bits) in _parts_of(k, reply, rest if same else moves, mine if same else None).items():
-                                xs, ys, _ = part.level.setdefault(ch, ([], [], bits))
-                                xs.append(a_)
-                                ys.append(y)
+                    if kept := [(x, b) for x, b in both if x is not None]:
+                        part.level[k] = [x for x, _ in kept], [b for _, b in kept], mine if same else None
             else:
+                met = _overlaps(spans, w.spans(k))
                 if not same:
-                    part.states[k] = _held(spans, w.spans(k))
+                    part.states[k] = _held(met, [s.value for s in w.spans(k)])
+                replies = [bytes.fromhex(s.value) for s in w.spans(k)]
                 for i in at:
-                    part.states["%s byte %d" % (k, i)] = _held(spans, [s._replace(value=s.value[2 * i:2 * i + 2]) for s in w.spans(k)])      # "": the reply is too short to have it
+                    part.states["%s byte %d" % (k, i)] = _held(met, [b[i:i + 1].hex() for b in replies])      # "": the reply is too short to have it
         out[text] = part._replace(changes=len(own))
     return out
 
@@ -932,13 +1049,31 @@ def _apart(w: loader.Watch, a: str, b: str) -> Callable[[float], float]:
     return lambda t: gaps[max(0, bisect.bisect_right(starts, t) - 1)] if gaps else 0.0
 
 
+class Meetings:
+    """Which changes of the reference (`own`) another DID changed at too (`other`), for all its changes or those of one byte. `apart`: _apart."""
+
+    def __init__(self, own: list[float], other: list[float], apart: Callable[[float], float], polled: float):
+        gaps = [apart(t) for t in own]
+        width = 2 * CO_S + 1
+        self.widths = collections.Counter(width + min(width, abs(g)) for g in gaps)
+        self.polled = polled
+        # for each shift: change of the other DID -> the changes of the reference it meets, one bit each
+        self.meets = [[0] * len(other) for _ in (0, *MOVED)]
+        for by, row in zip((0, *MOVED), self.meets):
+            for n, (t, gap) in enumerate(zip(own, gaps)):
+                for d in {0.0, gap}:
+                    for i in range(bisect.bisect_left(other, t + by + d - CO_S), bisect.bisect_right(other, t + by + d + CO_S)):
+                        row[i] |= 1 << n
+
+    def of(self, which: Sequence[int]) -> tuple[int, float]:
+        """(changes of the reference met by these changes of the other DID, the number expected without a link)."""
+        first, *moved = (functools.reduce(int.__or__, map(row.__getitem__, which), 0).bit_count() for row in self.meets)
+        rate = sum(n * min(1.0, len(which) * width / self.polled) for width, n in self.widths.items())
+        return first, max(rate, sum(moved) / len(MOVED))
+
+
 def _met(own: list[float], other: list[float], apart: Callable[[float], float], polled: float) -> tuple[int, float]:
-    """(changes of the reference that the other DID changed at too, the number expected without a link). `apart`: _apart."""
-    def count(by: float) -> int:
-        return sum(any((i := bisect.bisect_left(other, t + by + d - CO_S)) < len(other) and other[i] <= t + by + d + CO_S for d in {0.0, apart(t)}) for t in own)
-    width = 2 * CO_S + 1
-    rate = sum(min(1.0, len(other) * (width + min(width, abs(apart(t)))) / polled) for t in own)
-    return count(0), max(rate, sum(count(by) for by in MOVED) / len(MOVED))
+    return Meetings(own, other, apart, polled).of(range(len(other)))
 
 
 def _stretches(w: loader.Watch, ref: Ref) -> list[tuple[float, float, bytes, int]]:
@@ -955,23 +1090,31 @@ def _stretches(w: loader.Watch, ref: Ref) -> list[tuple[float, float, bytes, int
     return out
 
 
-def _held(ref: list[tuple[float, float, bytes, int]], other: list[sources.Span]) -> dict[bytes, tuple[dict[str, float], int]]:
-    """state -> (seconds the other DID held each value in it, stretches of the state in which it was read)."""
-    seconds: dict[bytes, dict[str, float]] = {}
-    seen: dict[bytes, set[int]] = {}
+def _overlaps(ref: list[tuple[float, float, bytes, int]], other: list[sources.Span]) -> list[tuple[bytes, int, float, int]]:
+    """(state, number of the stretch, seconds, number of the other DID's span) of each piece of time in which both stood."""
+    out = []
     i = j = 0
     while i < len(ref) and j < len(other):
         a, b, x, stretch = ref[i]
         s = other[j]
         lo, hi = max(a, s.start), min(b, s.end)
         if hi > lo:
-            by = seconds.setdefault(x, {})
-            by[s.value] = by.get(s.value, 0.0) + hi - lo
-            seen.setdefault(x, set()).add(stretch)
+            out.append((x, stretch, hi - lo, j))
         if b <= s.end:
             i += 1
         else:
             j += 1
+    return out
+
+
+def _held(met: list[tuple[bytes, int, float, int]], values: list[str]) -> dict[bytes, tuple[dict[str, float], int]]:
+    """state -> (seconds the other DID held each value in it, stretches of the state in which it was read). `values`: of each of its spans."""
+    seconds: dict[bytes, dict[str, float]] = {}
+    seen: dict[bytes, set[int]] = {}
+    for x, stretch, n, j in met:
+        by = seconds.setdefault(x, {})
+        by[values[j]] = by.get(values[j], 0.0) + n
+        seen.setdefault(x, set()).add(stretch)
     return {x: (by, len(seen[x])) for x, by in seconds.items()}
 
 
@@ -999,15 +1142,8 @@ class Swept(NamedTuple):
     held: int                                    # those and the ones whose reply does not reach its bytes
     need_days: int                               # days a correlation needs: RANK_DAYS, or 1 when one day was chosen
     hidden: set[str]                             # DIDs that may hold an identifier: their values are not shown
-
-
-def _rank_job(job: tuple) -> tuple:
-    ch, parts, days = job
-    xs = [x for a, _, _ in parts for x in a]
-    r, ys, signed = best_r(xs, [y for _, b, _ in parts for y in b], max(bits for _, _, bits in parts))
-    ends = list(itertools.accumulate((len(a) for a, _, _ in parts), initial=0))
-    alone = [x for i, j in zip(ends, ends[1:]) if j - i >= 8 and (x := rank_r(xs[i:j], ys[i:j])) is not None] if r is not None and abs(r) >= RANK_MIN else []
-    return ch + signed, r, len(xs), days, sum(x * (r or 0) > 0 for x in alone), len(alone)
+    gone: dict[str, frozenset[int]]              # DID -> its bytes that differ only in being there or not
+    failed: tuple[int, int, int, int]            # lines without a value: of the reference, of other DIDs beside it, those DIDs; reads in the snapshots that hold it
 
 
 def _is_state(runs: loader.Archive, ref: Ref) -> bool:
@@ -1039,11 +1175,13 @@ def _merged(ref: Ref, number: bool, parts: list[tuple[str, Part]], snaps: list[l
     beside: dict[str, list[int]] = {}      # DID -> logs in which it was read and the reference changed, those changes
     reach: dict[str, list[tuple[int, int]]] = {}      # DID of several lengths -> (longest reply, changes of the reference) per log
     co: dict[str, list] = {}
-    level: dict[str, tuple[list, set[str]]] = {}
+    level: dict[str, list[Entry]] = {}
+    failed: collections.Counter = collections.Counter()
     states: dict[str, dict[bytes, tuple[collections.Counter, list[int]]]] = {}
     for day, p in parts:
         days[day] = days.get(day, 0) + p.changes
         seconds.update(p.seconds)
+        failed.update(p.failed)
         for k in p.beside:
             b = beside.setdefault(k, [0, 0])
             b[0] += p.changes > 0
@@ -1058,10 +1196,8 @@ def _merged(ref: Ref, number: bool, parts: list[tuple[str, Part]], snaps: list[l
             if near:
                 c[3] += 1
                 c[4].add(day)
-        for ch, xy in p.level.items():
-            got = level.setdefault(ch, ([], set()))
-            got[0].append(xy)
-            got[1].add(day)
+        for k, (xs, replies, mine) in p.level.items():
+            level.setdefault(k, []).append(Entry(day, xs, replies, mine))
         for k, by_state in p.states.items():
             for x, (by, n) in by_state.items():
                 total = states.setdefault(k, {}).setdefault(x, (collections.Counter(), [0]))
@@ -1079,19 +1215,19 @@ def _merged(ref: Ref, number: bool, parts: list[tuple[str, Part]], snaps: list[l
                 short.append("%s byte %d" % (k, i))
     alone = [p.changes for _, p in parts if p.changes]
     if moves.get(ref.key, STILL).at:      # the rest of the reference's own reply, where each log that has it counts; + 257: the reference can end after the last byte that moves
-        for i in _others(ref, max(moves[ref.key].at) + 257, moves)[0][ref.key].at:
+        for i in _others(ref, max(moves[ref.key].at) + 257, moves[ref.key])[0].at:
             seen = [n for size, n in reach[ref.key] if size > i and n] if ref.key in reach else alone
             if len(seen) < CO_LOGS or sum(seen) < CO_MIN:
                 short.append("%s byte %d" % (ref.key, i))
-    jobs = [(ch, xy, len(ds)) for ch, (xy, ds) in level.items() if len(ds) >= need_days and sum(len(a) for a, _, _ in xy) >= RANK_N]
+    jobs = [(k, entries, moves.get(k, STILL), need_days) for k, entries in level.items()]
     if len(jobs) < loader.POOL_FROM:
-        ranked = [_rank_job(j) for j in jobs]
+        ranked = [_level_job(j) for j in jobs]
     else:
         with ProcessPoolExecutor(min(loader.WORKERS, os.cpu_count() or 1)) as pool:
-            ranked = list(pool.map(_rank_job, jobs, chunksize=16))
-    level_out = sorted(_worth([x for x in ranked if x[1] is not None and abs(x[1]) >= RANK_MIN]), key=lambda x: (-round(abs(x[1]), 3), -x[2], x[0]))
-    judged = {ch for ch, _, _ in jobs}
-    thin: dict[str, Any] = {"co": _judge([*(k for k, (n, changes) in beside.items() if n < CO_LOGS or changes < CO_MIN), *short], [k for k, (n, changes) in beside.items() if n >= CO_LOGS and changes >= CO_MIN]), "level": _judge([*beside, *(set(level) - judged)], judged)}
+            ranked = list(pool.map(_level_job, jobs, chunksize=4))
+    level_out = sorted(_worth([x for rows, _, _ in ranked for x in rows]), key=lambda x: (-round(abs(x[1]), 3), -x[2], x[0]))
+    judged = {ch for _, chs, _ in ranked for ch in chs}
+    thin: dict[str, Any] = {"co": _judge([*(k for k, (n, changes) in beside.items() if n < CO_LOGS or changes < CO_MIN), *short], [k for k, (n, changes) in beside.items() if n >= CO_LOGS and changes >= CO_MIN]), "level": _judge([*beside, *(ch for _, _, chs in ranked for ch in chs)], judged)}
     told: dict[str, int] = {}      # channel -> its values
     state_out = []
     for k, totals in states.items():
@@ -1107,7 +1243,8 @@ def _merged(ref: Ref, number: bool, parts: list[tuple[str, Part]], snaps: list[l
     snap_level, snap_states, thin["snap"], snap_many = _in_snapshots(ref, number, snaps, moves)
     thin["many"], thin["snap many"] = _too_many(told, PURE_VALUES), snap_many
     return Swept(ref, number, len(parts), days, dict(seconds), co_out, level_out, state_out, snap_level, snap_states, thin,
-                 sum(_usable(ref, number, x) for x in snaps), sum(ref.key in x.values for x in snaps), need_days, hidden)
+                 sum(_usable(ref, number, x) for x in snaps), sum(ref.key in x.values for x in snaps), need_days, hidden, {k: x.gone for k, x in moves.items() if x.gone},
+                 (failed[ref.key], sum(n for k, n in failed.items() if k != ref.key), sum(k != ref.key for k in failed), sum(x.failed for x in snaps if ref.key in x.values)))
 
 
 def _too_many(told: dict[str, int], most: int) -> tuple[int, int, int]:
@@ -1121,33 +1258,36 @@ def _usable(ref: Ref, number: bool, s: loader.Snapshot) -> bool:
 
 
 def _in_snapshots(ref: Ref, number: bool, snaps: list[loader.Snapshot], moves: Moves) -> tuple[list[tuple], list[tuple], tuple, tuple]:
-    xy: dict[str, tuple[list, list, int]] = {}
+    beside: dict[str, list[Entry]] = {}
     held: dict[str, dict[bytes, collections.Counter]] = {}
     for s in snaps:
         p = bytes.fromhex(s.values.get(ref.key, ""))
         x = ref.number(p) if number else ref.word(p)
         if x is None:
             continue
-        rest, mine = _others(ref, len(p), moves)
+        rest, mine = _others(ref, len(p), moves.get(ref.key, STILL))
         for k, v in s.values.items():
             same = k == ref.key
             if number:
-                for ch, (y, bits) in _parts_of(k, bytes.fromhex(v), rest if same else moves, mine if same else None).items():
-                    got = xy.setdefault(ch, ([], [], bits))
-                    got[0].append(x)
-                    got[1].append(y)
+                rows = beside.setdefault(k, [])
+                own = mine if same else None
+                if not rows or rows[-1].mine != own:
+                    rows.append(Entry("", [], [], own))
+                rows[-1].numbers.append(x)   # type: ignore[arg-type]
+                rows[-1].replies.append(bytes.fromhex(v))
             else:
                 if not same:
                     held.setdefault(k, {}).setdefault(x, collections.Counter())[v] += 1   # type: ignore[arg-type]
-                for i in (rest if same else moves).get(k, STILL).at:
+                for i in (rest if same else moves.get(k, STILL)).at:
                     held.setdefault("%s byte %d" % (k, i), {}).setdefault(x, collections.Counter())[v[2 * i:2 * i + 2]] += 1   # type: ignore[arg-type]
-    level = []
+    found = []
     enough: dict[str, bool] = {}
-    for ch, (xs, ys, bits) in xy.items():
-        enough[ch] = len(xs) >= SNAP_N and len(set(xs)) > 1 and (len(set(ys)) >= DISTINCT or len(set(ys)) == 1)
-        r, _, signed = best_r(xs, ys, bits) if len(xs) >= SNAP_N and len(set(ys)) >= DISTINCT else (None, ys, "")
-        if r is not None and abs(r) >= RANK_MIN:
-            level.append((ch + signed, r, len(xs)))
+    for k, entries in beside.items():
+        for c in columns(k, entries, moves.get(k, STILL)):
+            many = len(set(c.own))
+            enough[c.channel] = len(c.own) >= SNAP_N and len(set(c.numbers)) > 1 and (many >= DISTINCT or many == 1)
+            if len(c.own) >= SNAP_N and many >= DISTINCT:
+                found += [(name, r, len(c.own)) for name, r, _ in best_r(c) if abs(r) >= RANK_MIN]
     states = []
     told: dict[str, int] = {}
     for k, by_state in held.items():
@@ -1158,8 +1298,38 @@ def _in_snapshots(ref: Ref, number: bool, snaps: list[loader.Snapshot], moves: M
             told[k] = values
             if 2 <= values <= SNAP_VALUES and pure >= (SNAP_PURE_2 if len(twice) == 2 else SNAP_PURE_N):
                 states.append((k, pure, twice))
-    return (sorted(_worth(level), key=lambda x: (-round(abs(x[1]), 3), -x[2], x[0])), sorted(_telling(states, told), key=lambda x: (-round(x[1], 3), x[0])),
+    return (sorted(_worth(found), key=lambda x: (-round(abs(x[1]), 3), -x[2], x[0])), sorted(_telling(states, told), key=lambda x: (-round(x[1], 3), x[0])),
             _judge([k for k, x in enough.items() if not x], [k for k, x in enough.items() if x]), _too_many(told, SNAP_VALUES))
+
+
+THERE = "there"
+
+
+def _once(rows: list[tuple], gone: dict[str, frozenset[int]]) -> list[tuple]:
+    """Bytes that some replies of a DID are too short for and that are the same in all others say one thing: how long the reply is. Those with the
+    same figures give one row."""
+    def alike(x: Any) -> Any:
+        if isinstance(x, dict):
+            return tuple((k, alike(v)) if isinstance(k, bytes) else (k and THERE, v) for k, v in sorted(x.items()))
+        return tuple(map(alike, x)) if isinstance(x, tuple) else x
+
+    def named(x: Any) -> Any:
+        if isinstance(x, dict):
+            return {k if isinstance(k, bytes) or not k else THERE: named(v) for k, v in x.items()}
+        return tuple(map(named, x)) if isinstance(x, tuple) else x
+    groups: dict[tuple, list[tuple]] = {}
+    for n, x in enumerate(rows):
+        m = PLACE.match(x[0])
+        groups.setdefault((m[1], alike(x[1:])) if m and m[2] and int(m[2]) in gone.get(m[1], ()) else (n,), []).append(x)
+    out = []
+    for key, same in groups.items():
+        if len(same) > 1:
+            at = sorted(int(x[0].split()[-1]) for x in same)
+            runs = [[i for _, i in g] for _, g in itertools.groupby(enumerate(at), key=lambda q: q[1] - q[0])]
+            out.append(("%s bytes %s, missing in some replies and else the same" % (key[0], ", ".join("%d-%d" % (r[0], r[-1]) if len(r) > 1 else str(r[0]) for r in runs)), *named(same[0][1:])))
+        else:
+            out.append(same[0])
+    return out
 
 
 def sweep_report(found: list[Swept], sigs: list[dict], top: int) -> list[str]:
@@ -1174,7 +1344,7 @@ def sweep_report(found: list[Swept], sigs: list[dict], top: int) -> list[str]:
 
     def values(by: dict[str, float], unit: str, hide: bool) -> str:
         most = sorted(by.items(), key=lambda x: (-x[1], x[0]))
-        return ", ".join("%s %d%s" % ("absent" if not v else "[hidden]" if hide and len(v) <= 2 * SHOW else shown(v), n, unit) for v, n in most[:3]) + (", +%d" % (len(most) - 3) if len(most) > 3 else "")
+        return ", ".join("%s %d%s" % ("absent" if not v else THERE if v == THERE else "[hidden]" if hide and len(v) <= 2 * SHOW else shown(v), n, unit) for v, n in most[:3]) + (", +%d" % (len(most) - 3) if len(most) > 3 else "")
 
     def section(out: list[str], title: str, rows: list[str], thin: int | tuple[int, int, int], needs: str, many: tuple[int, int, int] = (0, 0, 0), most: int = 0) -> None:
         def some(n: int | tuple[int, int, int], what: str) -> list[str]:
@@ -1197,13 +1367,16 @@ def sweep_report(found: list[Swept], sigs: list[dict], top: int) -> list[str]:
             out.append("changes per day: " + ", ".join("%s %d" % x for x in dates[-DATES:]) + (", %d day(s) before" % (len(dates) - DATES) if len(dates) > DATES else ""))
         if s.held > s.snaps:
             out.append("%d more snapshot(s) hold a reply that gives no value of the reference" % (s.held - s.snaps))
-        out.append("compared: whole replies and each byte of them that moves%s" % ("; numbers are big-endian, of up to 4 bytes as a whole reply and of 1 or 2 inside one" if s.number else ""))
+        refused, beside, dids, in_snaps = s.failed
+        if refused or beside or in_snaps:
+            out.append("times a read gave no value (refused or no answer; a log has one line however long it lasts), not compared: %d of the reference and %d of %d other DIDs in those logs, %d in those snapshots" % (refused, beside, dids, in_snaps))
+        out.append("compared: whole replies and each byte of them that moves%s" % ("; numbers of up to 4 bytes as a whole reply and of 1 or 2 inside one, high byte first and low byte first" if s.number else ""))
         if s.ref.word(b"\xff" * 256) != s.ref.raw(b"\xff" * 256):
             out.append("the other bits of the reference's own bytes are not compared")
         if not s.number:
             out.append("values: " + ", ".join("%s %d s" % (state(s, x), n) for x, n in sorted(s.seconds.items(), key=lambda x: -x[1])))
         section(out, "change with it", ["%s: %d of its changes, %.1f expected, in %d log(s) on %d day(s); %d changes of its own" % (tag(k), near, e, logs, days, own)
-                                        for k, near, e, own, logs, days in s.co], s.thin["co"], "%d logs or %d changes of the reference" % (CO_LOGS, CO_MIN))
+                                        for k, near, e, own, logs, days in _once(s.co, s.gone)], s.thin["co"], "%d logs or %d changes of the reference" % (CO_LOGS, CO_MIN))
         if s.number:
             section(out, "rise and fall with it", ["%s: r %.3f over %d passes on %d day(s); the same way in %d of %d single logs" % (tag(ch), r, n, days, same, logs)
                                                    for ch, r, n, days, same, logs in s.level], s.thin["level"], "%d passes or %d day(s) in which it changed" % (RANK_N, s.need_days))
@@ -1211,9 +1384,9 @@ def sweep_report(found: list[Swept], sigs: list[dict], top: int) -> list[str]:
                     "%d snapshots, %d different values or 2 of the reference" % (SNAP_N, DISTINCT))
         else:
             section(out, "tell its states apart", ["%s: %.2f; %s" % (tag(k), p, " | ".join("%s (%d times): %s" % (state(s, x), n, values(by, " s", k[:9] in s.hidden)) for x, (n, by) in sorted(st.items())))
-                                                   for k, p, st in s.states], s.thin["states"], "two states seen twice", s.thin["many"], PURE_VALUES)
+                                                   for k, p, st in _once(s.states, s.gone)], s.thin["states"], "two states seen twice", s.thin["many"], PURE_VALUES)
             section(out, "the same, in snapshots", ["%s: %.2f; %s" % (tag(k), p, " | ".join("%s: %s" % (state(s, x), values(by, "", k[:9] in s.hidden)) for x, by in sorted(st.items())))
-                                                    for k, p, st in s.snap_states], s.thin["snap"], "two states seen twice", s.thin["snap many"], SNAP_VALUES)
+                                                    for k, p, st in _once(s.snap_states, s.gone)], s.thin["snap"], "two states seen twice", s.thin["snap many"], SNAP_VALUES)
     return out[1:]
 
 

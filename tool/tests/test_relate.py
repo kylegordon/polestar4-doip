@@ -1,6 +1,8 @@
 """`p4 pair`, `copies`, `findseries` and `refsweep` (p4doip/relate.py). Every value here is made up."""
 import json
+import random
 import re
+import time
 
 import pytest
 
@@ -658,6 +660,111 @@ def test_a_signed_number_after_a_reply_of_another_length(root, run):
     assert "1601:BBBB (2 bytes) signed: r 1.000" in run("refsweep", "--number", A)
 
 
+LONG = [(i * 7919) % 2003 for i in range(80)]
+
+
+def turned(x, size=2):
+    return (x & (1 << 8 * size) - 1).to_bytes(size, "little").hex()
+
+
+@pytest.mark.parametrize("reply, name", [
+    (lambda x: turned(x), "1601:BBBB low byte first"), (lambda x: turned(x, 4), "1601:BBBB low byte first"),
+    (lambda x: "00" * 70 + turned(x), "1601:BBBB byte 70-71 low byte first"), (lambda x: "00" * 70 + turned(x - 900), "1601:BBBB byte 70-71 low byte first signed")])
+def test_a_number_stored_low_byte_first_is_found(root, run, reply, name):
+    rows = [{A: "%04x" % x, B: reply(x)} for x in LONG]
+    for day in (DAY, NEXT):
+        log(root, "a", rows, day=day, every=9)
+    for i, r in enumerate(rows[:16]):
+        snap(root, i, r)
+    out = run("refsweep", "--number", A)
+    assert "  %s: r 1.000 over 160 passes" % name in out and "  %s: r 1.000 over 16\n" % name in out
+
+
+def test_a_number_read_low_byte_first_is_listed_only_where_it_goes_better():
+    def left(**r):
+        names = {"whole": "K", "low": "K low byte first", "b0": "K byte 0", "b1": "K byte 1", "word": "K byte 4-5", "turned": "K byte 4-5 low byte first signed", "b5": "K byte 5"}
+        kept = [x[0] for x in relate._worth([(names[k], v) for k, v in r.items()])]
+        return [k for k in r if names[k] in kept]
+    assert left(whole=.95, low=.95) == ["whole"] and left(whole=.95, low=.99) == ["low"]
+    assert left(low=.99, b1=.99) == ["b1"] and left(low=.99, b1=.98) == ["low"]
+    assert left(whole=.93, low=.95, b1=.95) == ["whole", "b1"]          # not listed itself, so it hides nothing
+    assert left(low=.99, turned=.98) == ["low"] and left(low=.955, b1=.96, turned=.95) == ["b1", "turned"]
+    assert left(word=-.99, turned=.9, b5=.85) == ["word", "b5"] and left(word=.9, turned=-.99, b5=.98) == ["turned", "b5"]
+
+
+def test_the_faster_count_of_common_changes_is_the_plain_one():
+    def plain(own, other, apart, polled):
+        def count(by):
+            return sum(any(abs(x - t - by - d) <= relate.CO_S for x in other for d in (0.0, apart(t))) for t in own)
+        width = 2 * relate.CO_S + 1
+        rate = sum(min(1.0, len(other) * (width + min(width, abs(apart(t)))) / polled) for t in own)
+        return count(0), max(rate, sum(count(by) for by in relate.MOVED) / 4)
+    rnd = random.Random(4)
+    for _ in range(60):
+        own, other = (sorted(float(rnd.randrange(900)) for _ in range(rnd.randrange(1, 40))) for _ in range(2))
+        gap = rnd.choice([0.0, 1.0, 7.0, -12.0])
+        which = sorted(rnd.sample(range(len(other)), rnd.randrange(len(other) + 1)))
+        apart = lambda t: gap if t > 300 else 0.0      # noqa: E731, B023
+        got = relate.Meetings(own, other, apart, 1000.0).of(which)
+        assert got == pytest.approx(plain(own, [other[i] for i in which], apart, 1000.0))
+
+
+def test_the_faster_rank_correlation_is_the_plain_one():
+    rnd = random.Random(8)
+    for values in (range(20), range(65500, 65536), [3, 256, 40000], range(0, 65536, 77)):
+        entries = [relate.Entry(day, [float(rnd.randrange(15)) for _ in range(90)], [rnd.choice(values).to_bytes(2, "big") for _ in range(90)]) for day in (DAY, NEXT)]
+        xs = [x for e in entries for x in e.numbers]
+        whole = next(c for c in relate.columns(B, entries, relate.Shape((0, 1), False)) if c.channel == B)
+        got = relate.best_r(whole)
+        assert len(got) == 2
+        for name, r, how in got:
+            ys = [int.from_bytes(p, "little" if relate.LOW in name else "big", signed="signed" in name) for e in entries for p in e.replies]
+            assert r == pytest.approx(relate.rank_r(xs, ys)) and ys == [how(y) for y in whole.own]
+
+
+def test_only_missing_bytes_with_the_same_figures_share_a_line():
+    gone = {B: frozenset({1, 2, 3, 4})}
+    rows = [("%s byte %d" % (B, i), n, 2.5) for i, n in ((1, 8), (2, 8), (3, 6), (4, 8), (5, 8))] + [(B, 8, 2.5), (C + " byte 1", 8, 2.5)]
+    got = relate._once(rows, gone)
+    assert sorted(x[0] for x in got) == sorted([B + " bytes 1-2, 4, missing in some replies and else the same", B + " byte 3", B + " byte 5", B, C + " byte 1"])
+    assert all(x[1:] == ((6, 2.5) if x[0].endswith("byte 3") else (8, 2.5)) for x in got)
+
+
+def test_a_long_random_reply_is_quick(root, run):
+    rnd = random.Random(1)
+    for day in (DAY, NEXT):
+        log(root, "a", [{A: "%04x" % x, B: "%0800x" % rnd.getrandbits(3200)} for x in LONG * 4], day=day)
+    begin = time.perf_counter()
+    assert "rise and fall with it: none\n" in run("refsweep", "--number", A)
+    assert time.perf_counter() - begin < 20      # 2 s on the owner's PC
+
+
+def test_reads_without_a_value_are_counted(root, run):
+    log(root, "a", [{A: "NRC 22" if i == 9 else "%02x" % i, B: "no response" if i % 10 == 5 else "01", C: "00"} for i in range(40)])
+    (root / "runs" / DAY / "snap-s1.json").write_text(json.dumps({"t": "%sT11:00:00+00:00" % DAY, "values": {A: "05", B: "NRC 31", C: "no response"}}))
+    (root / "runs" / DAY / "snap-s2.json").write_text(json.dumps({"t": "%sT11:10:00+00:00" % DAY, "values": {B: "NRC 31"}}))
+    out = run("refsweep", "--number", A)
+    assert "times a read gave no value (refused or no answer; a log has one line however long it lasts), not compared: 1 of the reference and 4 of 1 other DIDs in those logs, 2 in those snapshots\n" in out
+    log(root, "a", [{A: "%02x" % i} for i in range(9)], day=NEXT)
+    assert "gave no value" not in run("refsweep", "--number", A, "--date", NEXT)
+
+
+def test_bytes_that_are_only_missing_in_some_replies_give_one_line(root, run):
+    for day in (DAY, NEXT):
+        log(root, "a", [{A: s, B: "%02x" % (i % 200) + ("00" * 69 + "0705a%s" % s[1] if s == "01" else "")} for i, s in enumerate(STATES)], day=day)
+    for i, s in enumerate(STATES[30:60]):
+        snap(root, i, {A: s, B: "%02x" % i + ("00" * 69 + "0705a%s" % s[1] if s == "01" else "")})
+    out = run("refsweep", "--state", A)
+    line = "  1601:BBBB bytes 1-72, missing in some replies and else the same: "
+    assert out.count(line) == 3 and out.count("1601:BBBB") == 3
+    assert line + "8 of its changes" in out and line + "1.00; 00 (6 times): absent" in out and re.search(r"01 \(4 times\): there \d+ s", out) and "01: there" in out
+
+
+def test_a_byte_that_also_differs_is_not_called_only_missing():
+    first, differ, missing = relate._moving([b"\x01", b"\x01\x02\x03", b"\x01\x02\x04", b"\x01\x02"])
+    assert len(first) == 3 and differ == {2} and missing == {1, 2}
+
+
 def test_a_short_reply_does_not_hide_a_part_of_the_long_ones(root, run):
     for day in (DAY, NEXT):
         log(root, "a", [{A: "%02x" % x, B: "00" * 70 + "%02x" % (x // 3) if i % 4 else "%02x" % x} for i, x in enumerate(i * 37 % 101 for i in range(160))], day=day, every=9)
@@ -686,7 +793,9 @@ def test_bytes_too_few_logs_reach_are_counted_as_not_judged(root, run):
 
 
 @pytest.mark.parametrize("value, private", [("123456789f", True), ("a123456789", True), ("12345678", True), ("8944" "1000" "123456" "789012", True), ("1234567890" + "00" * 10, True),
-    ("00" * 10 + "0123456789", True), ("000001", False), ("00000001", False), ("010203", False), ("ff12345678ff", True), ("0000000102", False), ("00" * 70 + "a031", False), ("12" + "00" * 10 + "34", False)])
+    ("00" * 10 + "0123456789", True), ("000001", False), ("00000001", False), ("010203", False), ("ff12345678ff", True), ("0000000102", False), ("00" * 70 + "a031", False), ("12" + "00" * 10 + "34", False),
+    ("1234567f", True), ("f1234567", True), ("00001234567f", True), ("ab1234567fcd", True), ("a1234567fb", False), ("123456ff", False), ("0000012f", False), ("ff34567f", False),
+    ("ffff1234567f", True), ("fff1234567ff", True), ("ffff123456ff", False), ("a1234567ff", False)])
 def test_what_may_be_an_identifier(value, private):
     assert relate._may_identify(relate._suspect([value])) is private
 

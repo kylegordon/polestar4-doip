@@ -9,6 +9,10 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 - `./p4 replies --check` (`scripts/replies.py`): a DID with a signal no longer passes as it is. The write-up has to place every byte its signals leave out, but for padding.
 - `tool/p4doip/decode.py`: `covered` and `Rest` say which bits of a reply the signals name.
 
+## 2027-01-01 - The reference sweep reads both byte orders
+
+- `./p4 refsweep`: numbers of 2 to 4 bytes are tried low byte first too, and listed so where that goes better. The times a reading gave no value are counted. Bytes that are only missing in some replies give one line for the DID. Seven packed digits with a filler count as a possible identifier. A long reply of random bytes takes about a quarter of the time it did.
+
 ## 2027-01-01 - 12 V supply readings Confirmed
 
 - `catalogue/signals.yaml`, `docs/findings.md`, `DISCOVERIES.md`: 41 entries for the 12 V supply, on 39 modules, are Confirmed from two starts and two stops of the 12 V converter. `DD02` on `1676` did not answer and stays Provisional, as an entry of its own.
