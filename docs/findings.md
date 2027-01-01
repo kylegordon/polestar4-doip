@@ -34,10 +34,17 @@ What has been learned about one car, module by module, including leads that are 
 - **What it is**: the car's mobile connection (TEM), confirmed: a used unit labelled Telematics Module carries its supplier code and the next part number ([siblings](siblings.md#part-numbers-matched-to-used-parts)). 119 DIDs. They hold SIM and modem identifiers, two assistance phone numbers, the current date and time, a release string (`P417_4.2.11_…`) and server names. `./p4 strings` masks the identifiers, and they are not published.
 - **Position**: `FD50` bytes 0-7 (C) are the car's position: two signed 32-bit big-endian values in milliarcseconds (degrees x 3,600,000), longitude then latitude. They crossed the same boundary as the owner's phone on three drives out and three back, within four minutes each time (the phone reports late), and a second boundary about 12 km away once each way within ten. Bytes 8-9 (P) are the height above sea level in metres: a few metres from the phone's at one place, and at 30 places passed on two or more days the readings differ by 2 m (median). Values are never published, and it is not in `catalogue/signals.yaml`, which holds no private readings.
 - **12 V supply**: `supply_v_d110_1011` (`D110`, x 0.1 V, P) is the module's own 12 V supply reading.
+- **Car on**: `car_on_1011` (`D901`, P) is `01` with the power mode at on and `00` otherwise, in 41 of 41 snapshots.
+- **Temperature**: `module_temp_1011` (`D949`, whole degrees C, P) and `module_temp_2_1011` (`D9A0`, x 0.1, P) move together (r 0.961), the second 2 to 8 degrees lower. Read 10 to 39 C and 7 to 35 C. The offsets are not proven.
+- **Settings that never changed** (all snapshots and scans): the brand name (`D910`), the country `GB` (`D932`, `D933`), the emergency number `112` (`D081`, `D908`, `D931`), and two dates, 2025-07-24 (`D916`) and 2024-11-07 (`D9B8`), whose meaning is not known.
 - **Leads**:
   - `FD4A` names the latest update package (`P417_4.3.0_Market_EMEA_Customer_…`): installed since 2026-11-22, and still named after the install.
   - `D9AE`-`D9B7` read like the update campaign log (`ASSIGNMENT-WITHDRAWN`, `DOWNLOAD-STARTED`, `DOWNLOAD-COMPLETED`, `CONFIGURATION-OK`, each with a time). `FD4D`-`FD4F` hold download attempts; reasons seen include `TIMEOUT`, `NO-AVAILABLE-ASSIGNMENT-FROM-SERVER` and `SIGNATURE-VERIFICATION-FAILED`.
   - A server entry for GB/T 32960 (the Chinese national standard for remote monitoring of electric vehicles) is configured on this UK car. Whether it ever sends anything is not known.
+  - `FE81`: not zero (`20` or `02`) only in the nine snapshots with the car on. What the two bits mean is not known.
+  - `D07E`: the day and time, in UTC+8, of something that happened up to 75 minutes before each read. The event is not known.
+  - `D915`: a date that went from 2026-03-04 to 2026-11-22, the day the car software 4.3.0 was installed.
+  - `D9A1`, `D9A2`: two slow numbers, 2558 to 2602 and 41 to 42, that rise together.
 - **Not found**: tyre pressures. The phone app shows them; a scan of the whole range found none here.
 - **Extended diagnostic session**: all of 0000-FFFF read there once, parked, on 2026-12-27. 120 DIDs answer, two only there: `D922` (1 byte, `00`) and `D925` (2 bytes, `80c0`). 7 DIDs refused with NRC 31 in the default session get NRC 33 there. Fault codes unchanged.
 

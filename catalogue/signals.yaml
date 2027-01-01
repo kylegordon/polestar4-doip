@@ -1557,6 +1557,16 @@
    examples: [{raw: "01", value: "on"}]}
 - {id: supply_v_d110_1011, module: "1011", did: "D110", name: "12 V supply at the telematics module", type: u, scale: 0.1, unit: " V", confidence: P,
    examples: [{raw: "0079", value: 12.1}]}
+# 1011 D901 (P, 2027-01-01): 01 in all 9 snapshots with the power mode (1011 DD0A) at 0d, 00 in the other 32 (modes 01 and 02), 2026-11-11 to 2026-12-28. C needs the car
+# put in Drive-ready and switched off twice with it polled.
+- {id: car_on_1011, module: "1011", did: "D901", name: "Car on, as seen by the telematics module", values: {"00": "not on", "01": "on"}, confidence: P,
+   examples: [{raw: "01", value: "on"}]}
+# 1011 D949 and D9A0 (P, 2027-01-01): r 0.961 with each other over 41 snapshots, D949 the higher by 2 to 8 (middle 4). D949 follows the Confirmed rear seat heater
+# temperature (1A29 41F4) at r 0.90 over 29 snapshots, 10 to 34; in 2 hours awake and parked (2026-12-25) it stayed at 34 to 39. The offset of neither is proven.
+- {id: module_temp_1011, module: "1011", did: "D949", name: "Temperature inside the telematics module (offset not proven)", type: u, unit: " C", confidence: P,
+   examples: [{raw: "1d", value: 29}]}
+- {id: module_temp_2_1011, module: "1011", did: "D9A0", name: "Second temperature inside the telematics module (whole degrees, offset not proven)", type: u, scale: 0.1, unit: " C", confidence: P,
+   examples: [{raw: "0104", value: 26}]}
 - {id: supply_v_d111_1015, module: "1015", did: "D111", name: "12 V supply at the park assist module", type: u, scale: 0.25, unit: " V", confidence: P,
    examples: [{raw: "39", value: 14.25}]}
 # 1A30 D111 (P, 2026-12-31), 0.1 V a count: r 0.997 with 1A12 D110 over 34 snapshots (-0.07 to +0.17 V from it), 0 to 0.5 V above the module's own DD02 in all 73, and

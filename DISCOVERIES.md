@@ -85,6 +85,14 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 #### 1011 Telematics (TEM)
 - `1011:D110`: 12 V supply at the module
   - Against the module's other supply reading: within 0.1 V in 41 snapshots on 15 days.
+- `1011:D901`: car on, as seen by the telematics module
+  - 01 in all 9 snapshots with the power mode at on, 00 in the other 32.
+- `1011:D949`: temperature inside the telematics module
+  - Follows the rear seat heater temperature at r 0.90 over 29 snapshots; 10 to 34 in 41 snapshots, 34 to 39 in two hours awake and parked.
+  - The offset is not proven.
+- `1011:D9A0`: second temperature inside the telematics module
+  - r 0.961 with the first over 41 snapshots, 2 to 8 degrees lower; whole degrees in steps of 10 counts.
+  - The offset is not proven.
 - `1011:FD50` bytes 8-9: height above sea level, whole metres
   - A few metres from the phone's height at one place, after allowing for the phone's different zero.
   - 30 places passed on two or more days: median difference 2 m.

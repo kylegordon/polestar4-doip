@@ -3,6 +3,10 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2027-01-01 - Telematics module worked through
+
+- `catalogue/signals.yaml`, `docs/findings.md`, `DISCOVERIES.md`: three Provisional readings on `1011` (`D901`, `D949`, `D9A0`), its constant settings, and four new leads.
+
 ## 2027-01-01 - The reference sweep and the census compare every byte
 
 - `./p4 refsweep` compared the first 16 bytes of a long reply, and a state only with whole replies; it now compares every byte that moves, each 2-byte word for a number, and counts the parts it could not judge (`tool/p4doip/relate.py`).
