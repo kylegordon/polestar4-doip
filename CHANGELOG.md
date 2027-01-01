@@ -3,6 +3,12 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2027-01-01 - Which bytes are hidden, said in more places
+
+- `./p4`: the note on a reply that is private in part also comes when the command ends in an error, when the DID is given apart from its module (`events FD4A`), and for the DIDs `ledger WORD` finds by itself.
+- `./p4 flips` names the DIDs that flip only in hidden bytes.
+- `./p4 events D913` shows the short readings on six modules where the code is not private.
+
 ## 2027-01-01 - `./p4 crosscheck` against the app: how old a reading is
 
 - `tool/p4doip/sources.py`: a value of a slow watch counts as read up to one pass earlier, and a value of a snapshot as read at any time while the snapshot was taken, so an old reading is no longer paired as fresh. The report says how many outside values were left out for it.

@@ -46,7 +46,7 @@ PRIVATE_KEYS = {"1011:FD50", "1A01:281F", "1601:EFE8", "1691:EFE8", "1601:F802",
                 "1A01:C01F", "1A01:C021", "1A01:C024", "1A01:C02B", *(m + ":D03A" for m in _D03A_MODULES)}
 # Codes of PRIVATE_KEYS that are an unrelated reading on other modules (1A15:D907 is the tailgate's movement):
 # `p4 events` hides these only on the module they are private on, every other private code on all modules.
-UNRELATED_ELSEWHERE = {0xD907, 0xD90B, 0xD957, 0xD970, 0xD973, 0xD995, 0xD999}
+UNRELATED_ELSEWHERE = {0xD907, 0xD90B, 0xD913, 0xD957, 0xD970, 0xD973, 0xD995, 0xD999}
 
 # Replies of which only some bytes are private (owner 2027-01-01), by module and DID: the same codes are other readings elsewhere (1601:E30F
 # is the gear direction). "ids": a 36-character ID starts at each of these bytes, and any other text of that form in the reply is hidden
@@ -319,7 +319,7 @@ def hidden_note(key: str) -> str:
     rule = PARTLY_PRIVATE[key.upper()]
     where = ("bytes " + " and ".join("%d-%d" % (a, a + _ID_LEN - 1) for a in rule[1]) if rule[0] == "ids"
              else "all but bytes " + ", ".join("%d-%d" % (a, b - 1) for a, b in rule[2]))
-    return "%s: %s are private and given as zeros; a change in them alone is not shown as a difference (docs/private-data.md)" % (key.upper(), where)
+    return "%s: %s are private and given as zeros; a change in them alone is not shown, or shows the same value on both sides (docs/private-data.md)" % (key.upper(), where)
 
 
 def withheld_key(key: str) -> bool:
