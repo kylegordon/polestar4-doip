@@ -1,8 +1,9 @@
+# The park step has no time limit: get out is never said while the car is in gear (jobs/around.sh, park_guard).
 # Steering column lock, twice each way (watch 1615, 1601:E4A9, 1A01:20A8,43D6). Parked on level ground, starting in the driver's seat just after an unlock.
 # The person hears the lock and says afterwards at which steps. It leaves P with the foot on the brake: run it with --on-driver keep.
 repeat 2
 Keep your foot on the brake. Select neutral, and listen for the steering lock. | pause 0 | hold 40 | expect 1601:E4A9=02 | settle 8
-Select park. | pause 0 | hold 40 | expect 1601:E4A9=00 | settle 5
+Select park. | ready | expect 1601:E4A9=00 | settle 5
 Get out, shut the door and lock the car. Listen for the steering lock. After one minute, unlock it and sit down again. | pause 0 | hold 120 | expect 1A01:20A8=80
 Sit in the driver's seat. | pause 0 | hold 300 | expect 1A01:20A8=00 | settle 5
 end
