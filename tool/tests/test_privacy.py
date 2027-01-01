@@ -599,7 +599,7 @@ def test_a_camera_reply_keeps_its_text_only(keyroot):
 
 def test_partly_private_goes_by_module_and_is_safe_without_one(keyroot):
     assert privacy.stored_value(0xE30F, b"\x01", 0x1601) == "01" == privacy.screen_partly("1601:E30F", "01")  # the gear direction
-    assert privacy.stored_value(0xE30F, b"\x01", 0x1015) != "01"
+    assert privacy.stored_value(0xE30F, b"\x01" * 16, 0x1015) != "01" * 16   # one byte alone equals its stand-in once in 256 keys
     assert NEW_ID.hex() not in privacy.stored_value(0xFD4A, NEW_ID)  # no module given: hidden
     assert not privacy.PRIVATE_KEYS & set(privacy.PARTLY_PRIVATE) and not any(privacy.identifier_key(k) for k in privacy.PARTLY_PRIVATE)
     assert all(privacy.withheld_key(k) for k in ("1011:FD4A", "1011:FD50", "1601:ED20", "1A01:F18C")) and not privacy.withheld_key("1601:E30F")

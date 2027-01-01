@@ -137,7 +137,7 @@ class Pass(NamedTuple):
 HEADER = re.compile(r"^(connected: |baseline|ERROR )")
 CONNECTED = re.compile(r"^connected: (\d+) reads per pass")
 # A watch with --gap or --timeout says so there: `connected: 96 reads per pass, gap 0.05s, timeout 3s -> LOG`.
-PACED = re.compile(r"^connected: \d+ reads per pass, gap ([\d.]+)s, timeout ([\d.]+)s ")
+PACED = re.compile(r"^connected: \d+ reads per pass, gap ([\d.]+(?:e-\d+)?)s, timeout ([\d.]+)s ")
 USUAL_READ_S = 0.05  # one read at the rate sources.READS_PER_S
 # A logged value: hex bytes, or one of the failure texts client.Result writes ("NRC 22", "NACK 06", "no response").
 VALUE = re.compile(r"^(?:(?:[0-9a-fA-F]{2})+|(?:NRC|NACK) [0-9a-fA-F]{2}|no response)$")

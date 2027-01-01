@@ -2690,7 +2690,7 @@ def cmd_watch(args):
     if size is not None and size < 2:
         raise SystemExit("--multi needs 2 or more (DIDs in one request)")
     gap, timeout = getattr(args, "gap", 0.0), getattr(args, "timeout", 1.0)
-    if not 0 <= gap <= 1:  # longer, and a pass writes nothing for so long that scripts/prompts.sh takes the watch for lost
+    if not 0 <= gap <= 1:  # a minute without a line, and scripts/prompts.sh takes the watch for lost: keep gap x DIDs well under that
         raise SystemExit("--gap is 0 to 1 second")
     if not 1 <= timeout <= 10:  # under 1 s, a refusal that comes late could pass for the next DID's (it names no DID)
         raise SystemExit("--timeout is 1 to 10 seconds")

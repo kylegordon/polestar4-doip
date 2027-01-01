@@ -649,6 +649,8 @@ def test_a_paced_watch_names_its_settings_and_events_allows_for_them(p4, sim, ro
     assert analysis.pass_reads(plain) == 2 and analysis.pass_reads("ERROR x") is None
     assert analysis.first_pass_secs(analysis.pass_reads(paced)) >= 2 * (0.05 + 3 + 2) + 2
 
+    assert analysis.pass_reads("connected: 2 reads per pass, gap %gs, timeout %gs -> x" % (0.00005, 6)) == 6
+
     def change(header):
         day = "2027-01-01T10:%s.000+00:00 "
         log = [day % "00:00" + "connected: 1 reads per pass -> x", day % "00:01" + "1601:E37B 03", day % "01:00" + "ERROR connection lost: x; reconnecting",
