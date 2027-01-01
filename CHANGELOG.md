@@ -9,6 +9,11 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 - `./p4 replies --check` (`scripts/replies.py`): a DID with a signal no longer passes as it is. The write-up has to place every byte its signals leave out, but for padding.
 - `tool/p4doip/decode.py`: `covered` and `Rest` say which bits of a reply the signals name.
 
+## 2027-01-01 - The census compares over all logs together
+
+- `./p4 census`: numbers that no single watch log holds often enough are compared with the Confirmed numbers over the same-pass pairs of all logs together (claim `pooled`, `tool/p4doip/pooled.py`). A match has to hold in both halves of the days, in most single logs, step by step, and against 200 random turns of the signal inside each log. The report gives how many match, how many do with the signal turned by half of each log, and how many had too little data.
+- `loader.Archive.map` has `long`, for a few jobs that each read every file.
+
 ## 2027-01-01 - The reference sweep reads both byte orders
 
 - `./p4 refsweep`: numbers of 2 to 4 bytes are tried low byte first too, and listed so where that goes better. The times a reading gave no value are counted. Bytes that are only missing in some replies give one line for the DID. Seven packed digits with a filler count as a possible identifier. A long reply of random bytes takes about a quarter of the time it did.

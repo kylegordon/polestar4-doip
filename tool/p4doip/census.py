@@ -32,6 +32,8 @@ What a DID follows. Its moving bytes (as big-endian numbers: single bytes, 2-byt
   either made in the logs that polled both, but for logs in which both change more than CO_BUSY (300) times;
 - snapshots: the rank correlation of the values and that of the steps from one snapshot to the next. The time itself is one more signal
   here ("clock"). A snapshot has one time for all its DIDs, though it takes minutes.
+- pooled: what too few logs could say at all, or could not hold against the signal shifted by 60 s, over the same-pass pairs of all logs
+  together: pooled.py, with its own controls.
 Levels and snapshots are then held against the same signal shifted in time (LAGS, 60 and 300 s either way; one snapshot either way).
 A match is claimed only when the shifted signal leaves at least TWICE as much unexplained (1 - r2) as the signal read together with the
 DID over the same moments, a level only when the logs allow the shift by 60 s; one that does not is listed as "same trend": it goes up and down with the signal, but the data does not say that it follows it. The report gives how many
@@ -45,7 +47,7 @@ import os
 import re
 from typing import Iterable, NamedTuple
 
-from . import analysis, decode, hazards, loader, relate, sources, store
+from . import analysis, decode, hazards, loader, pooled, relate, sources, store
 from .privacy import decodes_to_identifier
 
 Spans = list[tuple[float, float]]
@@ -530,7 +532,7 @@ def _compare(runs: loader.Archive, job: tuple[list[tuple[str, str]], dict[str, l
 
 
 class Claim(NamedTuple):
-    kind: str            # level, switch, snapshots, or trend: not told apart from the signal shifted in time
+    kind: str            # level, switch, pooled, snapshots, or trend: not told apart from the signal shifted in time
     ref: str
     strength: float      # |r|, or the share of the changes made together
     text: str
@@ -619,7 +621,22 @@ def _snap_job(runs: loader.Archive, job: tuple[str, list[Field], dict[str, str],
     return out, judged, enough
 
 
-ORDER = {"clock": -1, "level": 0, "switch": 1, "snapshots": 2, "trend": 3}
+ORDER = {"clock": -1, "level": 0, "pooled": 1, "switch": 2, "snapshots": 3, "trend": 4}
+
+
+def settled(got: list[float]) -> bool:
+    """Whether the logs by themselves could judge a number: enough of them, and the signal shifted by LAGS[0] either way."""
+    return got[0] >= CHANGES and got[2] >= LOGS and min(got[6], got[9]) >= got[0] / 2
+
+
+def _pool_job(runs: loader.Archive, job: tuple[dict[str, list[Field]], list[str], dict[str, set[tuple[int, int]]], decode.Rest]) -> dict[str, pooled.Result]:
+    wanted, texts, done, rest = job
+    refs: dict[str, list] = {}
+    for i, text in enumerate(texts):
+        if (ref := _ref(text)).numeric:
+            refs.setdefault(ref.key, []).append((i, functools.partial(_number, ref)))
+    logs = pooled.collect(runs, list(wanted), refs, rest)
+    return {key: pooled.compare(key, [f.of for f in ffs], logs[key], refs, done.get(key, set())) for key, ffs in wanted.items()}
 
 
 # -- the census ----------------------------------------------------------------
@@ -645,6 +662,7 @@ class Census(NamedTuple):
     unused: list[str]    # what of the input could not be used, besides relate.input_notes
     claimed: int         # level claims, one per DID, field and signal
     refs: int
+    pooled: tuple[int, ...]    # numbers with a signal judged over all logs together, those with too little data, those judged in single logs that were tried by the size of the signal, those with too little data for that, matches, matches with the signal turned by half of each log
 
 
 def others(row: Row) -> set[str]:
@@ -768,6 +786,19 @@ def take(runs: loader.Archive) -> Census:
             compared.setdefault(key, set()).add(refs[i])
         if c := switch_claim(got, refs[i]):
             claims.setdefault(key, []).append(c)
+    done: dict[str, set[tuple[int, int]]] = {}
+    for (key, n, i), got in level.items():
+        if settled(got):
+            done.setdefault(key, set()).add((n, i))
+    by_work = sorted(wanted, key=lambda k: (-len(wanted[k]) * min(stats[k].logs, 100), k))
+    parts = [{k: wanted[k] for k in by_work[i::loader.WORKERS]} for i in range(min(loader.WORKERS, len(by_work)))]      # each reads the signals of every log
+    pool = [0] * 6
+    for results in runs.map(_pool_job, [(p, refs, {k: done[k] for k in p if k in done}, rest) for p in parts], long=True):
+        for key, res in results.items():
+            compared.setdefault(key, set()).update(refs[i] for _, i in res.judged)
+            enough.setdefault(key, set()).update(wanted[key][n] for n, _ in res.judged)
+            claims.setdefault(key, []).extend(Claim("pooled", refs[f.ref], abs(f.r), "%s%s: %s" % (wanted[key][f.field], " with its size" if f.size else "", f.text), wanted[key][f.field]) for f in res.found)
+            pool = [a + b for a, b in zip(pool, (len(res.judged), res.thin, *res.by_size, len({(f.field, f.ref) for f in res.found}), res.by_chance))]
     timed = sorted((s for s in snaps if s.t is not None), key=lambda s: s.t or 0)
     theirs: list[tuple[str, dict[str, float]]] = [("clock", {s.name: s.t or 0 for s in timed})]
     for text in refs:
@@ -787,7 +818,7 @@ def take(runs: loader.Archive) -> Census:
         kind = ("once" if st.reads == 1 else "constant") if len(st.values) == 1 else "clock" if key in clocks else "counter" if key in counters else "few states" if len(st.values) <= FEW else "number"
         best = sorted(claims.get(key, []), key=lambda c: (ORDER[c.kind], -round(c.strength, 2), -c.tie, c.ref))
         rows.append(Row(key, group[key], kind, st, max(len(v) for v in st.values) // 2, moving(st.values), best, len(compared.get(key, ())), len(wide.get(key, ())), len(enough.get(key, ())), key in hidden))
-    return Census(rows, polled, by_chance, tried, _unused(runs, snaps, scans), claimed, len(refs))
+    return Census(rows, polled, by_chance, tried, _unused(runs, snaps, scans), claimed, len(refs), tuple(pool))
 
 
 # -- the report ----------------------------------------------------------------
@@ -810,7 +841,7 @@ def rank(row: Row) -> tuple | None:
     return None
 
 
-TIERS = {1: "Follows a Confirmed signal better than that signal shifted in time, changes with one far more often than by chance, or (listed last) follows the time itself: check the raw lines (`./p4 pair`, `./p4 copies`), then catalogue it",
+TIERS = {1: "Follows a Confirmed signal better than that signal shifted in time (in single logs, in all of them together or in snapshots), changes with one far more often than by chance, or (listed last) follows the time itself: check the raw lines (`./p4 pair`, `./p4 copies`), then catalogue it",
          2: "A few states, seen changing in a watch: a marked step can name it",
          3: "A number or counter seen moving in watches, no match among the Confirmed signals it could be compared with: needs an outside measure, or a watch beside other signals",
          4: "Differs between snapshots or logs, hardly ever seen changing: needs a watch while it changes"}
@@ -838,7 +869,7 @@ def _why(row: Row) -> str:
         c = row.claims[0]
         if c.kind == "clock":
             return "a clock: " + c.text
-        return "%s `%s`: %s; %s" % ({"level": "follows", "switch": "changes with", "snapshots": "follows in snapshots", "trend": "same trend as"}[c.kind], c.ref, c.text, judged)
+        return "%s `%s`: %s; %s" % ({"level": "follows", "switch": "changes with", "pooled": "follows over all logs together", "snapshots": "follows in snapshots", "trend": "same trend as"}[c.kind], c.ref, c.text, judged)
     if row.kind == "few states" and row.hidden:
         return "values not shown: they may be an identifier; " + judged
     if row.kind == "few states":
@@ -861,6 +892,8 @@ def report(c: Census, runs: loader.Archive, modules: dict[str, str], top: int) -
            + " (states overlap), and %.1f in no state that is known." % ((c.polled.get("all", 0) - c.polled.get("", 0)) / 3600),
            "- The catalogue has %d Confirmed signals to compare with; a DID is compared only with those read beside it. %d level matches (a DID's number with a signal) beat the signal shifted in time; with the signal shifted by %d s in its place %d do, of %d comparisons in which that could be tried." % (
                c.refs, c.claimed, LAGS[-1], c.by_chance, c.tried),
+           "- Over the same-pass pairs of all logs together (at most %d a log) %d more pairs of a number and a signal could be judged (%d had too few pairs or stood still), and %d that single logs had judged were tried by the size of a signal that takes both signs (%d had too little for that): %d match; with the signal turned round by half of each log in its place %d do. Only signals that are numbers. A pair is left at once when its correlation is under %s on %d of its pairs." % (
+               pooled.PER, *c.pooled, pooled.SCREEN_R, pooled.SCREEN),
            "- Of the %d numbers of these DIDs, clocks apart, %d had enough data to be compared with a signal (columns `numbers` and `judged` of the table). That a DID changes with a signal is judged by its whole reply, or by all the bytes no signal names." % (
                sum(r.numbers for r in c.rows if r.kind != "clock"), sum(r.judged for r in c.rows)),
            "- Numbers are read big-endian: single bytes, 2-byte words, and runs of 3 or 4 moving bytes as a whole. Of a DID with a catalogued signal the bytes that no signal names are compared, the signal itself is not.",

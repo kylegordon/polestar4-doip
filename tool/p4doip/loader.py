@@ -622,13 +622,13 @@ class Archive:
             yield Scan(day, "%s/%s" % (day, name), {k: [(self._time(t), v) for t, v in rs] for k, rs in reads.items()},
                        info["status"], info["broken"], info["private"])
 
-    def map(self, fn: Callable, items: list) -> list:
+    def map(self, fn: Callable, items: list, long: bool = False) -> list:
         """[fn(archive, item) for each item], in several processes when that is worth it and the index is on disk. fn is a
-        function of a module, not a lambda."""
-        if len(items) < POOL_FROM or self.in_memory:
+        function of a module, not a lambda. long: each item reads all the files, so a few of them are worth it too."""
+        if (len(self.files("watch")) if long else len(items)) < POOL_FROM or self.in_memory:
             return [fn(self, x) for x in items]
         with ProcessPoolExecutor(min(WORKERS, os.cpu_count() or 1), initializer=_worker, initargs=(self.root, self.days, self.exact)) as pool:
-            return list(pool.map(_in_worker, [(fn, x) for x in items], chunksize=4))
+            return list(pool.map(_in_worker, [(fn, x) for x in items], chunksize=1 if long else 4))
 
     def marks(self) -> sources.Marks:
         """The hand-made marks of the chosen days (marks.jsonl and local/session-log.md), taken-back ones left out."""
