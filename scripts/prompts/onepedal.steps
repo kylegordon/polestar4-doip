@@ -1,0 +1,10 @@
+# One Pedal Drive level on the modules not tried before (all but 1601 1201 1202 1012 1001, and 1301 1670 1676, which are left out). In P, where the setting
+# can be changed, in the driver's seat, car switched on, One Pedal Drive at low. About 150 s a pass; "ready" steps as in profile.steps.
+Keep the car in P, with one pedal drive at low. Leave everything alone until the next line. It takes about two minutes. | ready
+repeat 2
+On the screen, set one pedal drive to off. Then hold the brake pedal down for two seconds. | pause 0 | hold 90 | expect 1A01:42F6=01 | settle 1
+Leave everything alone until the next line. It takes about two minutes. | ready
+On the screen, set one pedal drive to low. Then hold the brake pedal down for two seconds. | pause 0 | hold 90 | expect 1A01:42F6=01 | settle 1
+Leave everything alone until the next line. It takes about two minutes. | ready
+end
+All steps are done. Thank you. | wait 1

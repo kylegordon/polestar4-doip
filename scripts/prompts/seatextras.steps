@@ -1,0 +1,16 @@
+# Small parked extras: steering lock to lock (1672:2017), mirror heater (1A12:4196), rear fog (1A01:4222 byte 2). Watch 1672:2017,3019 1A12:4196,4051
+# 1A01:4219,421C,4222,42F6 1012:DA13. In P, in the driver's seat, car switched on, standing on ground where the wheels can turn freely. Steering angle
+# 1672:3019 is signed, left positive: 1d to 20 in its first byte is left lock, e0 to e2 right lock. The mirror heater warms slowly, so it is given 20 s.
+repeat 2
+Keep the car in P. Turn the steering wheel fully left, and hold it there. | pause 0 | hold 30 | expect 1672:3019=1d??,1672:3019=1e??,1672:3019=1f??,1672:3019=20?? | settle 4
+Turn the steering wheel fully right, and hold it there. | pause 0 | hold 30 | expect 1672:3019=e0??,1672:3019=e1??,1672:3019=e2?? | settle 4
+end
+Turn the steering wheel back to the middle. | wait 15
+repeat 2
+On the screen, switch mirror defrost on. | pause 0 | hold 45 | expect 1A12:4051=02 | settle 20
+On the screen, switch mirror defrost off. | pause 0 | hold 45 | expect 1A12:4051=01 | settle 20
+end
+Switch the headlights to dipped beam, then press the brake pedal once. | wait 45 | expect 1A01:42F6=01 | settle 2
+Switch the rear fog lamp on. | pause 0 | hold 45 | expect 1A01:421C=0000ffff | settle 3
+Switch the rear fog lamp off. | pause 0 | hold 45 | expect 1A01:421C=00000000 | settle 3
+Put the headlights back to automatic. All steps are done. Thank you. | wait 1

@@ -1,0 +1,9 @@
+# Rain sensor (watch all of 1A01, with 42F6 read again between every 12 others, about 18 s a pass). In P, in the driver's seat, car switched on,
+# dry weather, a spray bottle of water in hand, the driver's window already open. Hands stay off the glass: the wipers can start by themselves.
+# With nothing else touched, a press of the brake pedal dates each step; the settle time is a full pass and a bit.
+Keep the car in P. Set the wipers to automatic, then hold the brake pedal down for two seconds. | wait 60 | expect 1A01:42F6=01 | settle 40
+repeat 2
+Spray the windscreen in front of the mirror, hands off the glass. Then hold the brake pedal down for two seconds. | pause 0 | hold 60 | expect 1A01:42F6=01 | settle 22
+Wipe once, and wait until the glass is dry. Then hold the brake pedal down for two seconds. | pause 0 | hold 120 | expect 1A01:42F6=01 | settle 22
+end
+Switch the wipers off. All steps are done. Thank you. | wait 1

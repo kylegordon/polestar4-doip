@@ -1,0 +1,20 @@
+# Front passenger seat slide and its switches, driver's seat empty, rear window switches on the driver's door (watch 1A28:40A3,40A8 1A01:42F9,20A8,42F6
+# 1C01:5857 1A12:4035 1A22:4048,42C6,D938,DD00). The right rear window runs its whole way, for its log D938. In P, car unlocked, rear windows shut, nothing behind the front passenger seat. A seat or window step ends when the switch is
+# let go (1A28:40A8 back to rest) or is seen at the named position. The raw value of a backward press is not known yet: the log keeps it.
+Keep the car in P. Get out, and sit in the front passenger seat. | pause 0 | hold 90 | expect 1C01:5857=ff00 | settle 2
+repeat 2
+Hold the seat switch forward until the seat stops, then let go. | pause 0 | hold 60 | expect 1A28:40A8=c003fc | settle 2
+Hold the seat switch back until the seat stops, then let go. | pause 0 | hold 60 | expect 1A28:40A8=c003fc | settle 2
+end
+Go back to the driver's seat. | pause 0 | hold 90 | expect 1A01:20A8=00 | settle 2
+repeat 2
+Rear left window: press the switch down lightly and hold for two seconds. | pause 0 | hold 20 | expect 1A12:4035=010000 | settle 3
+Rear left window: press the switch down fully, then let go. | pause 0 | hold 20 | expect 1A12:4035=020000 | settle 4
+Rear left window: pull the switch up lightly and hold for two seconds. | pause 0 | hold 20 | expect 1A12:4035=008000 | settle 3
+Rear left window: pull the switch up fully, then let go. | pause 0 | hold 20 | expect 1A12:4035=018000 | settle 4
+Rear right window: press the switch down lightly and hold for two seconds. | pause 0 | hold 20 | expect 1A12:4035=002000 | settle 3
+Rear right window: press the switch down fully, then let go. | pause 0 | hold 20 | expect 1A12:4035=004000 | settle 14
+Rear right window: pull the switch up lightly and hold for two seconds. | pause 0 | hold 20 | expect 1A12:4035=001000 | settle 3
+Rear right window: pull the switch up fully, then let go. | pause 0 | hold 20 | expect 1A12:4035=003000 | settle 10
+end
+All steps are done. Thank you. | wait 1

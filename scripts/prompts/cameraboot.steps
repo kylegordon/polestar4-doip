@@ -1,0 +1,6 @@
+# Does the 360 camera view come up before the Mobileye unit has started (watch 1A01:42F6 1301:EE04). The car has slept, and the driver has just got in. Run
+# with spoken.sh, not spoken-heard.sh: the first seconds count. 1301:EE04 is that unit's time since start in ms, and it does not answer for about 30 s
+# after the car wakes, so a press before it answers, or a press dated before its start, clears it as the source of the picture.
+Keep the car in P. Open the 360 camera view now, and press the brake pedal when the picture shows. | pause 0 | hold 90 | expect 1A01:42F6=01 | settle 15
+Leave the car as it is for a minute. | wait 60
+All steps are done. Thank you. | wait 1

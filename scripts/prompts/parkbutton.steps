@@ -1,0 +1,6 @@
+# Which reading of the gear stalk module follows its park button (watch every DID of 1633 that is not a part number, and 1601:E4A9). Parked and in P throughout: pressing
+# the button in P changes no gear. In the driver's seat. Run it with --on-driver keep.
+repeat 3
+Keep the car in park. Press and hold the park button on the gear stalk. | pause 1 | hold 3 | release | gap 4
+end
+All steps are done. Thank you. | wait 1

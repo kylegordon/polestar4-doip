@@ -1,0 +1,9 @@
+# Gear readings and the rear motor's phase current (watch 1601:E4A9,E30F 1633:D920,DA02 1637:EE9C,EE9D,EE9E,E358,E307). Parked on level ground, in the
+# driver's seat, car switched on, foot on the brake throughout. It leaves P: run it with --on-driver keep.
+repeat 2
+Foot on the brake. Select reverse. | pause 0 | hold 40 | expect 1601:E4A9=01 | settle 5
+Foot on the brake. Select neutral. | pause 0 | hold 40 | expect 1601:E4A9=02 | settle 5
+Foot on the brake. Select drive. | pause 0 | hold 40 | expect 1601:E4A9=03 | settle 5
+Foot on the brake. Select park. | pause 0 | hold 40 | expect 1601:E4A9=00 | settle 5
+end
+All steps are done. Thank you. | wait 1

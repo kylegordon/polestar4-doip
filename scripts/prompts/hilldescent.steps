@@ -1,0 +1,13 @@
+# Hill Descent Control on the modules outside the gated list (the gated ones are read in P only, and most were tried in D on 2026-11-14 and 2026-11-20). The setting is greyed out in P, so this
+# LEAVES P: level ground, belt on, foot on the brake throughout, standing still. The car can go to P by itself after some minutes. The foot rests on the brake, so no press can date
+# a step: the change into D (1601:E4A9) starts it and a "ready" order, given once every DID has been read again, ends each state. About 100 s a pass.
+Belt on, and foot on the brake until the end. Select drive. If the car goes to park by itself, select drive again. | pause 0 | hold 60 | expect 1601:E4A9=03 | settle 2
+Keep hill descent control off. Leave everything alone until the next line. It takes about two minutes. | ready
+repeat 2
+On the screen, switch hill descent control on, and leave it on. | pause 0 | hold 15
+Leave everything alone until the next line. It takes about two minutes. | ready
+On the screen, switch hill descent control off, and leave it off. | pause 0 | hold 15
+Leave everything alone until the next line. It takes about two minutes. | ready
+end
+Select park. | pause 0 | hold 60 | expect 1601:E4A9=00 | settle 2
+All steps are done. Thank you. | wait 1
