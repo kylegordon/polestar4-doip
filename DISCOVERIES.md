@@ -475,6 +475,10 @@ The 12 V supply readings of 39 modules are now Confirmed, from two starts and tw
   - Within 0.09 V of the confirmed supply reading of module `1656` in 29 snapshots on 11 days, 12.1 to 15.2 V, r 0.997.
   - The code that holds this supply on most modules reads 0 here.
 
+#### 1251 Head-up display (HUD)
+- `1251:D110`: 12 V supply at the module, 0.01 V steps
+  - Within 0.03 V of the battery module's supply reading in 7 snapshots on two days: 13.98 to 13.99 V and 14.82 to 14.85 V, r 0.999.
+
 #### 1301 Mobileye SuperVision ECU (ADCU3)
 - `1301:9007`: date and time, UTC, packed in bits
   - A valid time in all 23 reads on nine days, 0 to 218 s behind the time the reading was filed.
@@ -1206,6 +1210,11 @@ The 12 V supply readings of 39 modules are now Confirmed, from two starts and tw
 - `1601:E322`: about -2.9 times the motor's upper torque limit
   - -990 where that limit reads 342, -739 at 255, -607 at 210, -559 at 193; 305 same-pass rows in 56 logs.
   - The reading two before it mirrors it: r -1.000 over 424 rows.
+- `1601:E46B`, `1601:E46C`: perhaps one force and the same as a torque at the wheel
+  - The second is 0.371 of the first, both counted from their middle value: 140 same-pass rows, r 0.9996. The drive force and torque readings give the same wheel radius, 0.371 m.
+- `1601:E47E`, `1601:E484`, `1601:E486`: change with the regeneration force
+  - 265 of 307, 91 of 92 and 91 of 92 of their changes come with one of its changes, on five days; 50, 16 and 16 expected by chance.
+  - Their size follows no catalogued reading closely, r 0.90 at best.
 - `1601:E324`, `1601:E325`: perhaps the drive torque as the motors see it
   - 0 standing; -329 to 708 and -321 to 689 on drives; within a few counts of each other, r 0.997 over 387 rows.
   - Sign the same as the pack current's in 260 of 276 and 264 of 278 rows over 20 A either way.

@@ -166,6 +166,7 @@ What has been learned about one car, module by module, including leads that are 
 ## 1251 Head-up display
 
 - **What it is**: label guess. A used head-up display from a left-hand-drive car has its supplier code (`F18A` 512035) but another part number ([siblings](siblings.md#part-numbers-matched-to-used-parts)). 23 DIDs. Answers physical addressing only, not the `1FFF` broadcast.
+- **12 V supply**: `supply_v_d110_1251` (`D110`, 0.01 V steps, P) is within 0.03 V of `1635:D110` in 7 snapshots on two days, at 13.98 to 13.99 V and at 14.82 to 14.85 V.
 - **Not found**: the speed limit shown in the car (40 and 50 mph called out during a watch): none of the nine caution DIDs follows it.
 - **Hazards**: continuous polling of `D110`, `D904`, `D905`, `D992`, `D993`, `D995`-`D998` while driving makes the car show Pilot Assist as unavailable, again and again until the reads stop (2026-11-15, three passes; the owner judged it not unsafe). Single reads, five quick reads of `D110` and one pass of all nine did nothing; a 10-second continuous loop was enough. Not yet tried parked. The nine are **caution** in `catalogue/hazards.yaml`.
 - **Extended diagnostic session**: all of 0000-FFFF read there, parked, on 2026-12-29; 13 DIDs answer, none only there. Its nine caution DIDs were skipped. It gives no fault code list; the DIDs read before and after were the same.
@@ -310,6 +311,7 @@ What has been learned about one car, module by module, including leads that are 
   - `E3A6` last byte, bit `40`: on for about 6 s after a left pad press that changed One Pedal Drive (2 of 2) or the speed limit warnings (3 of 3), with quick presses merging into one. Holding the unused button did not set it. It may mean "a setting was just changed".
   - `E4CA`-`E4CD` (8-byte records, the same layout as `E4CE`) carry speed twice, in bytes 1-2 and 5-6 at 1/128 km/h (r 0.99 against `E36E`, 115 to 118 steady reads, 5 days); bytes 0 and 4 are flags, not part of the speed.
   - `E3D2`, `E3D3`, `E497`-`E49B` and `E49D` form pairs like the motor torque limits under the pedal (one pass); `E3D2` and `E3D3` do not follow speed.
+  - `E46B` (30000 = none) and `E46C` (16384 = none) look like one thing as a force and as a torque at the wheel: `E46C` is 0.371 of `E46B`, the wheel radius in m that the drive force and torque readings give (140 same-pass rows, r 0.9996). `E47E`, `E484` and `E486` (16384 = none) change with the regeneration force, but follow no catalogued reading closely (r 0.90 at best).
   - `E322` (2047 = none) is about -2.9 times the motor's upper torque limit in every speed band (-990 where that reads 342, -607 at 210; 305 same-pass rows), and `E320` mirrors it (r -1.000, 424 rows).
   - `E324` and `E325` (`07ff` = none) read 0 standing and -329 to 708 and -321 to 689 on drives, within a few counts of each other (r 0.997, 387 rows), with the sign of the pack current in 260 of 276 and 264 of 278 rows over 20 A either way. They may be the drive torque as the motors see it.
   - `D9AC` toggles between `5280` and `51e0` while driving (weak; ~12-20 s sampling). Four others once listed with it as wheel-speed or yaw candidates follow climate (C, above).

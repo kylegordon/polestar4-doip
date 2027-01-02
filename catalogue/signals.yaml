@@ -1696,6 +1696,9 @@
    examples: [{raw: "7a", value: 12.2}]}
 - {id: supply_v_eec4_1637, module: "1637", did: "EEC4", name: "12 V supply at the rear inverter (reads 0.25 to 0.5 V high)", type: u, scale: 0.25, unit: " V", confidence: C,
    examples: [{raw: "3e", value: 15.5}]}
+# 1251 D110 (P, 2027-01-02): within 0.03 V of 1635:D110 in 7 snapshots on 2 days, 13.98 to 13.99 V and 14.82 to 14.85 V (r 0.999). A caution DID (hazards.yaml): not to be polled on a drive.
+- {id: supply_v_d110_1251, module: "1251", did: "D110", name: "12 V supply at the head-up display", type: u, scale: 0.01, unit: " V", confidence: P,
+   examples: [{raw: "0576", value: 13.98}]}
 # Four more 12 V supply readings (P, 2027-01-01), found from the Confirmed ones in snapshots on 11 to 14 days: 1213:D137 within 0.09 V of 1656:D110 in 29 (r 0.997), 12.1 to 15.2 V, though
 # 1213:DD02 reads 00; 1631:EEC3 within 0.13 V of it in 29 (r 0.997) and 1631:EEC4 0.02 to 0.29 V above it (r 0.993); 1701:D111 within 0.10 V of 1701:F442 in 53 (r 1.000), 12.2 to 15.3 V. C needs the DC-DC converter started and stopped twice with them read.
 - {id: supply_mv_d137_1213, module: "1213", did: "D137", name: "12 V supply at the rear-seat entertainment unit", type: u, scale: 0.001, unit: " V", confidence: P,
