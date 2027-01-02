@@ -799,6 +799,7 @@ The 12 V supply readings of 39 modules are now Confirmed, from two starts and tw
   - The count of the module's own clock divided by 600, never later than that clock in 62 snapshots.
   - That clock counted tenths of a second until the update to 4.3.0 on 2026-11-22 and counts whole seconds since, in all 20 snapshots, so one step was a minute and is now 10 minutes.
   - Each new moment moves the older ones down by two codes: the five pairs are `FD31` to `FD3A`.
+  - 66 different moments. A new one lies between the snapshots on either side of three P stops; none came with the marked R and N, a switch-off or three pull-aways, and one does not fit P.
   - Rest of the reply: bytes 3-6 were always `00 00 03 04`, not decoded.
 
 #### 1A01 Central electronics (CEM)

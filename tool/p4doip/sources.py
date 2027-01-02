@@ -453,6 +453,8 @@ class Passes:
             reads, usual = next(((count, secs) for at, count, secs in reversed(connected) if at <= start), (0, 0.0))
             took = max(first[k], usual, before[1] if before[0] == reads else 0.0)   # a resumed watch logs no first pass, or the rest of it
             before = (reads, took)
+            if any(epoch(p.t) <= start for p in st["passes"]):     # a watch that writes a line when a pass ends: this stretch held no whole one
+                took = max(took, runs.runs[k][1] - start)
             self.flat.append(None if lined[k] else took)
 
     def gap(self, k: int, start: float, end: float) -> float:

@@ -45,6 +45,7 @@ import math
 import os
 import re
 import sqlite3
+import statistics
 import sys
 import urllib.request
 import zlib
@@ -113,6 +114,11 @@ class Watch:
     def pass_s(self) -> float:
         """Seconds one pass can take: at the gateway's usual rate, or as long as a watch with --gap or --timeout took. 0 when the log does not say."""
         return max(self.per_pass / sources.READS_PER_S, self._slowed)
+
+    @property
+    def usual_pass_s(self) -> float:
+        """Seconds a pass usually takes, for counting passes: one pass full of missed reads does not make a slowed watch slower throughout."""
+        return statistics.median(p.seconds for p in self.passes) if self._slowed and self.passes else self.pass_s
 
     def _segment(self, n: int) -> int:
         """The segment that reading line n belongs to. By line and not by time: two can share a second."""

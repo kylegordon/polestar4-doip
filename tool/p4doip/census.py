@@ -273,7 +273,7 @@ def _stats(runs: loader.Archive, job: tuple[list[tuple[str, str]], dict[str, Spa
         for x, yes in [*near.items(), ("", sources._joined(itertools.chain.from_iterable(near.values())))]:
             polled[x] = polled.get(x, 0) + sources._seconds(sources._overlap(lines, yes))
         polled["all"] = polled.get("all", 0) + sources._seconds(lines)
-        one_pass = min(w.pass_s, 60) or 1
+        one_pass = min(w.usual_pass_s, 60) or 1
         for key in w.reads:
             spans = w.spans(key)
             if not spans:
@@ -426,7 +426,7 @@ def shifted_r(a: Vector, b: Vector, lag: int, whole: float) -> tuple[float, floa
 
 def moments(w: loader.Watch) -> tuple[list[float], float]:
     """(evenly spaced moments of the time the watch polled, the seconds between two: small enough for the shortest shift unless one pass takes longer)."""
-    step = max(1.0, w.pass_s, min(w.seconds() / GRID, LAGS[0] / 2))
+    step = max(1.0, w.usual_pass_s, min(w.seconds() / GRID, LAGS[0] / 2))
     out, left = [], 0.0
     for s in w.segments:
         t = s.start + left
@@ -485,7 +485,7 @@ def _compare(runs: loader.Archive, job: tuple[list[tuple[str, str]], dict[str, l
         times, step = moments(w)
         lags = [round(s / step) for s in LAGS]       # 0 where one pass takes too long for the shift
         polled = max(1.0, w.seconds())
-        passes = max(1.0, polled / w.pass_s) if w.pass_s else polled
+        passes = max(1.0, polled / w.usual_pass_s) if w.usual_pass_s else polled
         theirs = []
         for i, r in refs:
             if spans := w.spans(r.key):

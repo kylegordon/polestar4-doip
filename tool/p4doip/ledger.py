@@ -34,8 +34,10 @@ import bisect
 import collections
 import datetime
 import json
+import math
 import os
 import re
+from collections.abc import Callable
 from typing import Any, NamedTuple
 
 from . import analysis, crosscheck, sources
@@ -237,7 +239,10 @@ def read_watch(want: Wanted, item: tuple[str, str]) -> dict:
     if lo == hi:
         return out
     began = [(sources.epoch(b[0]), st["paced"].get(b[0], b[3] / sources.READS_PER_S)) for b in st["break_info"] if b[3]]
-    passes = {i: next((p for t, p in reversed(began) if t <= marks[i].t), began[0][1] if began else 0) for i in range(lo, hi)}
+    pass_at = _pass_at(began, st)
+    # of every pass between the marks on either side: a step's window, and the end of the one before it, reach that far
+    passes = {i: pass_at(marks[i].t, began[0][1] if began else 0, marks[i - 1].t if i else marks[i].t - AFTER,
+                         min(marks[i + 1].t if i + 1 < len(marks) else math.inf, marks[i].t + AFTER)) for i in range(lo, hi)}
     votes: dict[int, list[int]] = collections.defaultdict(lambda: [0, 0])
     for key, seq in seqs.items():
         live = sources._live(seq, runs)
@@ -266,7 +271,7 @@ def read_watch(want: Wanted, item: tuple[str, str]) -> dict:
             close = min(since, until) <= AFTER
             if key in keys and (close or 0 <= i < len(marks) - 1 and marks[i].test == marks[i + 1].test):
                 out["changes"].setdefault(key, []).append((t, old, new))
-            slow = next((p for x, p in reversed(began) if x <= t), 0)
+            slow = pass_at(t, 0)
             made = t - slow / 2                                   # on average half a pass before it was read
             i = bisect.bisect_right(times, made) - 1
             since = made - times[i] if i >= 0 else AFTER + 1
@@ -283,6 +288,28 @@ def read_watch(want: Wanted, item: tuple[str, str]) -> dict:
                     votes[test][since > until] += 1
     out["votes"] = dict(votes)
     return out
+
+
+def _pass_at(began: list[tuple[float, float]], st: dict) -> Callable[..., float]:
+    """The seconds of a pass at time t, or the second argument before the first watch. A watch with --gap or --timeout is taken by its own pass lines:
+    the longest of those that ran between a and b (t, when not given) and the ones beside them, since one pass of missed reads says nothing about the rest
+    of the log. Where the last one never ended, the longest of all."""
+    slowed = {sources.epoch(t) for t in st["paced"]}
+    starts = [t for t, _ in began]
+    own: list[tuple[list[float], list[float]]] = [([], []) for _ in began]
+    for p in st["passes"]:
+        if (k := bisect.bisect_right(starts, sources.epoch(p.t)) - 1) >= 0:
+            own[k][0].append(sources.epoch(p.t))
+            own[k][1].append(p.seconds)
+
+    def at(t: float, before: float, a: float | None = None, b: float | None = None) -> float:
+        k = bisect.bisect_right(starts, t) - 1
+        if k < 0:
+            return before
+        ends, secs = own[k]
+        i, j = bisect.bisect_left(ends, t if a is None else a), bisect.bisect_left(ends, t if b is None else b)
+        return max(secs[max(i - 1, 0):j + 2]) if starts[k] in slowed and j < len(ends) else began[k][1]
+    return at
 
 
 def _known(runs: sources.Runs, at: list[float], t: float) -> bool:

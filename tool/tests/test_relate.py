@@ -427,6 +427,10 @@ def test_a_slowed_watch_is_taken_at_the_length_its_passes_had(root, header, plac
     w = next(loader.Archive().watches())
     assert {relate._apart(w, A, C)(c.t) for c in w.changes(A)} == {place}
     assert w.runs.settle == max(settle, sources.SETTLED) and w.pass_s == (13 if place else 4.8)
+    with open(d / "watch-a.log", "a") as f:
+        f.write("%s pass 9: 50.0s, 0 answered, 96 failed\n" % clock(154))      # one pass of missed reads
+    w = next(loader.Archive().watches())
+    assert (w.pass_s, w.usual_pass_s) == ((50, 13) if place else (4.8, 4.8))
 
 
 @pytest.mark.parametrize("between,stretches", [("new", {0, 1}), ("lost", {0})])

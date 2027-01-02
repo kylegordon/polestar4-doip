@@ -191,6 +191,7 @@ def readings(lines, day: datetime.date, stats: dict | None = None, utc: bool = F
     seen: list[tuple] = []
     passes: dict[int, list] = {}
     took: dict[int, list[float]] = {}
+    quiet: dict[int, float] = {}
     paced: dict[int, tuple[datetime.datetime, float]] = {}  # connection -> its `connected:` line, and a pass by the gap alone
     conn = 0
     st = stats if stats is not None else {}
@@ -226,6 +227,7 @@ def readings(lines, day: datetime.date, stats: dict | None = None, utc: bool = F
                     per_pass, slow = CONNECTED.match(body), PACED.match(body)
                     if per_pass and slow:
                         paced[conn] = (t, int(per_pass.group(1)) * (float(slow.group(1)) + USUAL_READ_S))
+                        quiet[conn] = max(STALL_S, int(per_pass.group(1)) * (float(slow.group(1)) + float(slow.group(2))))
                     st["break_info"].append((t, "connected" if body.startswith("connected") else "error", len(out),
                                              int(per_pass.group(1)) if per_pass else None))
             else:
@@ -246,7 +248,14 @@ def readings(lines, day: datetime.date, stats: dict | None = None, utc: bool = F
         seen.append((t, "read", len(out), len(st["break_info"]), conn))
         out.append(Reading(t, m.group(1), privacy.screen_partly(m.group(1), value), kind))
     _stalls(seen, passes, st)
-    end = {c: t for t, _, _, _, c in seen}
+    end = {c: passes[c][-1] if c in passes else t for c, (t, _) in paced.items()}   # where the pass it was stopped in was last seen reading
+    slept = set()       # quiet: the longest a pass can go without a line, every read of it missed
+    for line_t, _, _, _, c in seen:       # a laptop that slept in the middle of a pass was not reading: nothing after such a silence counts
+        if c in end and c not in slept and line_t > end[c]:
+            if (line_t - end[c]).total_seconds() > quiet[c]:
+                slept.add(c)
+            else:
+                end[c] = line_t
     st["paced"] = {t: max(*took[c], (end[c] - passes[c][-1]).total_seconds()) if c in took else max(by_gap, (end[c] - t).total_seconds())
                    for c, (t, by_gap) in paced.items()}
     return out
