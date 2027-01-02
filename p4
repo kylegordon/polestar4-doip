@@ -27,6 +27,11 @@ if [ "${1:-}" = "replies" ]; then
     -v "$ROOT":/w -w /w --entrypoint python "$IMG" scripts/replies.py "$@"
 fi
 
+# catalogue/networks.yaml against the saved fault code lists (scripts/networks.py). Offline.
+if [ "${1:-}" = "networks" ]; then
+  exec docker run --rm --init --network none --user "$(id -u):$(id -g)" -v "$ROOT":/w:ro -w /w --entrypoint python "$IMG" scripts/networks.py
+fi
+
 # Find the subcommand (first argument that is not a global option or its value).
 SUB=""
 skip=0

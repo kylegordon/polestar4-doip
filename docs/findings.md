@@ -388,6 +388,19 @@ What has been learned about one car, module by module, including leads that are 
   - **Codes dated (2026-12-27)**: `1015` 503448 on 2026-11-23, in the second the car pulled away, and 9B4835 on 2026-12-11 and again on 2026-12-22, both on drives; `1A13` 90EC15 on 2026-11-24; `1A01` D32401 on 2026-12-06, parked at night; `1A22` 910D15 on 2026-12-10 and 909154 on 2026-12-11, `1A12` 90EB15 on 2026-12-11 and `1A21` 910C15 on 2026-12-17, each parked or within a minute of it; `1344` E73002 on 2026-12-22, parked and unlocked; `1675` E65587 on 2026-12-24, parked and unlocked, a minute before the drive.
   - **Two records**: a freeze frame holds record `20`, record `21` or both. On the two codes where they differ (`1015` 9B4835, `1601` E81593) `20` is the earlier time, and on `1650` 0D9000 `21` moved to the later one when the code was set again.
   - **Status `40` is not a fault**: of 1,953 status changes from one list to the next from 2026-11-14 to 21:00 on 2026-12-27, 1,856 only moved the bits that a new cycle moves, mostly `40` (test not completed this cycle) coming and going, most on `1C01`, `1BB4`, `1BB3`, `1A12` and `1A30`, with no code failing (432 of them between the stored and the supported list of one read). 64 of the other 97 are one reset of the stored results on `1614` between 2026-12-22 and 2026-12-25, and six are the two lists of one read disagreeing on `1C01`.
+- **Networks (2027-01-02)**: 36 modules gave lists of supported codes, and 32 of them name one or more networks in it, each by a "bus off" code (U..., failure type `88`). Modules that name the same one are probably on the same network (Provisional: no wiring or traffic was looked at). 21 networks are named, nine of them by more than one module ([`catalogue/networks.yaml`](../catalogue/networks.yaml)):
+  - U0037 (`1A01`, `1A12`, `1A13`, `1A21`, `1A22`, `1BB3`, `1BB4`): central electronics, the four doors and both headlamps.
+  - U1C60 (`1A11`, `1A15`, `1A30`): climate, tailgate and interior lighting.
+  - U1C40 (`1301`, `1670`, `1675`, `1676`, `1701`): both brake units and both steering channels, with the Mobileye unit.
+  - U1C50 (`1015`, `1670`, `1675`, `1676`, `1701`): both brake units and both steering channels, with park assist.
+  - U1C45 (`1631`, `1637`, `1675`, `1701`): both brake units and the two drive motor controllers.
+  - U0064 (`1001`, `1601`, `1633`, `1635`, `1C01`): gateway, vehicle dynamics, gear stalk, high-voltage battery and airbags.
+  - U0028 (`1601`, `1656`, `1672`): vehicle dynamics, the charging-related module at `1656` and the steering angle sensor.
+  - U102A (`1001`, `1011`, `1023`): gateway, telematics and key system.
+  - U1C00 (`1201`, `1212`, `1213`): infotainment, audio amplifier and rear-seat screen.
+  - No network (`1314`, `1316`, `1317`, `1650`): their lists name none.
+  - No list (`1012`, `1202`, `1251`, `1615`, `1691`, `1A27`, `1A28`, `1A29`, `1B61`): these gave no list, so they can be on any of the networks.
+  - Each code was in every list its modules gave.
 - **`1635`** supports 0AA800 and 127900, the two codes per Polestar bulletin TJ 37772 (replacement of the combined charger unit). Neither is set.
 
 ## 1631 Front drive motor controller

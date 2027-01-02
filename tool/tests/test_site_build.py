@@ -20,7 +20,7 @@ from p4doip.site.inputs import Inputs  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # What the builder reads; a tree holding only these (plus poisoned private dirs) must build.
-INPUTS = ["catalogue/signals.yaml", "catalogue/hazards.yaml", "catalogue/dids.yaml", "catalogue/hardware.yaml", "catalogue/modules.yaml", "catalogue/software.yaml", "catalogue/checks.yaml", "docs/coverage.csv", "docs/did-map.csv", "docs/findings.md",
+INPUTS = ["catalogue/signals.yaml", "catalogue/hazards.yaml", "catalogue/dids.yaml", "catalogue/hardware.yaml", "catalogue/modules.yaml", "catalogue/networks.yaml", "catalogue/software.yaml", "catalogue/checks.yaml", "docs/coverage.csv", "docs/did-map.csv", "docs/findings.md",
           "DISCOVERIES.md", "docs/did-entries.md", "docs/did-sessions.md", "scripts/patterns.txt"]
 
 
@@ -43,8 +43,40 @@ def page(site, name):
 
 
 def test_builds_the_phase1_pages(site):
-    assert site[1] == ["index.html", "modules.html", "hazards.html", "signals.html", "findings.html", "help.html",
+    assert site[1] == ["index.html", "modules.html", "hazards.html", "signals.html", "findings.html", "networks.html", "help.html",
                        "contribute.html", "glossary.html", "ai.html"] + ["module-%s.html" % a for a in module_addrs()]
+
+
+def test_networks_page_matches_the_catalogue(site):
+    nets = decode.load_networks(os.path.join(REPO, "catalogue", "networks.yaml"))
+    text = page(site, "networks.html")
+    grid = text.split('<table class="grid">')[1].split("</table>")[0]
+    codes = re.findall(r"<th><code>(\w+)</code></th>", grid)
+    shown = {c: set() for c in codes}
+    for row in re.findall(r"<tr><td>.*?</tr>", grid, re.S):
+        addr = re.search(r"<code>(\w{4})</code>", row)[1]
+        cells = re.findall(r'<td( class="on")?>(?:&#9679;|)</td>', row)
+        assert len(cells) == len(codes)
+        for c, on in zip(codes, cells):
+            shown[c] |= {addr} if on else set()
+    assert shown == {n["code"]: set(n["modules"]) for n in nets.named.values() if len(n["modules"]) > 1}
+    alone, none, silent = (text.split("<h2>%s</h2>" % h)[1].split("<h2>")[0].split("<footer")[0]
+                           for h in ("Named by one module only", "Modules that name no network", "Not known"))
+    single = {}
+    for n in nets.named.values():
+        if len(n["modules"]) == 1:
+            single.setdefault(n["modules"][0], []).append(n["code"])
+    rows = [re.findall(r"<code>(\w+)</code>", row) for row in re.findall(r"<tr><td>.*?</tr>", alone, re.S)]
+    assert {r[0]: r[1:] for r in rows} == single
+    assert set(re.findall(r"<li><a [^>]*><code>(\w{4})", none)) == nets.no_network
+    assert set(re.findall(r"<li><a [^>]*><code>(\w{4})", silent)) == nets.no_list
+    assert "Provisional" in text and "\u25cf" in (site[0] / "networks.md").read_text()
+
+
+def test_module_pages_name_their_networks(site):
+    assert '<span class="badge p">Provisional</span> <code>U0037</code> (with 6 others)' in page(site, "module-1A12.html")
+    assert "<code>U1C78</code> (no other module)" in page(site, "module-1344.html")
+    assert "its fault codes name none" in page(site, "module-1650.html") and "it gave no list of fault codes" in page(site, "module-1A27.html")
 
 
 def module_addrs():

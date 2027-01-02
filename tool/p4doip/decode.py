@@ -18,7 +18,7 @@ has no value; those decode to NOT_AVAILABLE instead of a number. It is per signa
 import functools
 import os
 import re
-from typing import Iterable, Literal
+from typing import Iterable, Literal, NamedTuple
 
 import yaml
 
@@ -164,6 +164,45 @@ def load_failure_types(path: str | None = None) -> dict[int, str]:
             raise ValueError("dtc-failure-types.yaml: %s appears twice" % e["ftb"])
         out[int(e["ftb"], 16)] = e["name"]
     return out
+
+
+BUS_OFF = 0x88
+
+
+class Networks(NamedTuple):
+    named: dict[str, dict]   # bus-off code as the car sends it -> its entry, with "modules" as a list
+    no_network: set[str]     # modules whose lists hold no bus-off code
+    no_list: set[str]        # modules that never gave a list
+
+
+def load_networks(path: str | None = None) -> Networks:
+    """catalogue/networks.yaml. ValueError says what is wrong with it."""
+    with open(path or os.path.join(store.root(), "catalogue", "networks.yaml")) as f:
+        doc = yaml.safe_load(f)
+    if not isinstance(doc, dict) or set(doc) != {"networks", "no_network", "no_list"}:
+        raise ValueError("networks.yaml: it holds networks, no_network and no_list, nothing else")
+
+    def modules(text: object) -> list[str]:
+        mods = text.split(",") if isinstance(text, str) else []
+        if not mods or mods != sorted(set(mods)) or not all(re.fullmatch("[0-9A-F]{4}", m) for m in mods):
+            raise ValueError("networks.yaml: modules are quoted addresses, each once and in order, got %r" % (text,))
+        return mods
+
+    named: dict[str, dict] = {}
+    for e in doc["networks"]:
+        dtc = e.get("dtc")
+        if not isinstance(dtc, str) or not re.fullmatch("[0-9A-F]{6}", dtc) or int(dtc, 16) & 0xFF != BUS_OFF:
+            raise ValueError("networks.yaml: dtc must be a quoted bus-off code, got %r" % (dtc,))
+        if dtc_code(int(dtc, 16)) != "%s-%02X" % (e.get("code"), BUS_OFF):
+            raise ValueError("networks.yaml: %s is %s, not %s" % (dtc, dtc_code(int(dtc, 16)), e.get("code")))
+        if dtc in named:
+            raise ValueError("networks.yaml: %s appears twice" % dtc)
+        named[dtc] = {**e, "modules": modules(e.get("modules"))}
+    none, silent = set(modules(doc["no_network"])), set(modules(doc["no_list"]))
+    both = none & silent | (none | silent) & {m for e in named.values() for m in e["modules"]}
+    if both:
+        raise ValueError("networks.yaml: in more than one group: %s" % ", ".join(sorted(both)))
+    return Networks(named, none, silent)
 
 
 def dtc_code(dtc: int) -> str:

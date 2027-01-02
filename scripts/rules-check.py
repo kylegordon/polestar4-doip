@@ -13,6 +13,9 @@ Exit 0 = clean, 1 = a rule is broken (each line says where and what to do), 2 = 
   answered   the "Open questions" section of docs/findings.md holds only what is open: no item says found, Confirmed or C
              (a C reading named only as a reference fails too: leave its grade out there)
   hazard     a hazard added, changed or removed since the last release is named in the unreleased entry
+  network    a network added, changed or removed in catalogue/networks.yaml since the last release, or a change in its two groups of modules
+             without a network, is in the unreleased entry; docs/findings.md has the two groups and each network that several modules share;
+             both write it as the code (or "No network", "No list") with exactly its modules: U0037 (`1A01`, `1A12`)
   layout     the unreleased entry: its heading; module headings with the catalogue's addresses and labels, in order; signals
              in DID order, opening with their code, under a heading of their module; "Rest of the reply"; no codes in the
              opening paragraph or as MODULE:DID in evidence; no word on how a test was prompted
@@ -27,11 +30,12 @@ import sys
 
 HEX = r"[0-9A-F]{4}"
 SIGNALS, HAZARDS, MODULES = "catalogue/signals.yaml", "catalogue/hazards.yaml", "catalogue/modules.yaml"
+NETWORKS = "catalogue/networks.yaml"
 CHECKS, LOG, PAGES = "catalogue/checks.yaml", "DISCOVERIES.md", ".github/workflows/pages.yml"
 DID_MAP = "docs/did-map.csv"
 FINDINGS = "docs/findings.md"
 PINNED = ("tool/requirements.txt", "tool/requirements-dev.txt")
-NEEDED = (SIGNALS, HAZARDS, MODULES, CHECKS, LOG, PAGES, DID_MAP, FINDINGS, *PINNED)
+NEEDED = (SIGNALS, HAZARDS, MODULES, NETWORKS, CHECKS, LOG, PAGES, DID_MAP, FINDINGS, *PINNED)
 
 
 class CannotRun(Exception):
@@ -346,6 +350,40 @@ def check_hazards(new, old, opened):
     return out
 
 
+GROUPS = {"no_network": "No network", "no_list": "No list"}
+
+
+def networks(text):
+    """{code: its modules, as written}, and the two groups of modules without a network"""
+    out = {_key(i, "code"): _key(i, "modules") for i in _items(text)}
+    out.update((GROUPS[k], v) for k, v in re.findall(r'(?m)^(no_network|no_list): *"([^"]*)"', text))
+    return out
+
+
+def network_lines(text):
+    """Each statement of a network in a text, as (code, its modules)."""
+    return [(m[1], set(re.findall(HEX, m[2]))) for m in re.finditer(r"(?<![\w`])(U[0-3][0-9A-F]{3}|No network|No list) \(((?:`%s`(?:, | and )?)+)\)" % HEX, text)]
+
+
+def check_networks(new, old, opened, findings):
+    entry, out = "\n".join("\n".join(e[2]) for e in opened), []
+    now = {code: set(mods.split(",")) for code, mods in new.items()}
+    for path, text in ((LOG, entry), (FINDINGS, findings)):
+        for code, mods in network_lines(text):
+            if mods != now.get(code):
+                out.append("%s: network: it gives %s as %s, networks.yaml as %s" % (path, code, ",".join(sorted(mods)), new.get(code) or "gone"))
+    said = dict(network_lines(entry))
+    for code in sorted({**(old or {}), **new}) if old is not None else ():
+        if new.get(code) != old.get(code) and not (code in said if code in new else re.search(r"\b%s\b" % code, entry)):
+            out.append("%s: network: %s is %s in networks.yaml, %s at the last release: the unreleased entry does not say so" % (
+                LOG, code, new.get(code) or "gone", old.get(code) or "not there"))
+    said = dict(network_lines(findings))
+    for code in sorted(now):
+        if (len(now[code]) > 1 or code in GROUPS.values()) and code not in said:
+            out.append("%s: network: it does not give %s with its modules (%s)" % (FINDINGS, code, new[code]))
+    return out
+
+
 def check_layout(text, opened, module_labels, sizes):
     out = []
     versions = [v for v, _, _ in entries(text)]
@@ -498,10 +536,13 @@ def main():
     if tag:
         problems += check_grades(sigs, signals(show(tag, SIGNALS)), opened)
         problems += check_hazards(hazards(prose[HAZARDS]), hazards(show(tag, HAZARDS)), opened)
+        before = show(tag, NETWORKS) if git("ls-tree", "--name-only", tag, NETWORKS).strip() else ""    # the file is newer than some releases
+        problems += check_networks(networks(prose[NETWORKS]), networks(before), opened, prose[FINDINGS])
     elif have_head and git("rev-parse", "--is-shallow-repository").strip() == "true":
         raise CannotRun("a shallow clone without release tags: fetch the whole history (fetch-depth: 0)")
     else:
-        print("NOTE: no release tag here (git fetch --tags): grade and hazard changes were not compared with the discovery log")
+        print("NOTE: no release tag here (git fetch --tags): grade, hazard and network changes were not compared with the discovery log")
+        problems += check_networks(networks(prose[NETWORKS]), None, opened, prose[FINDINGS])
 
     asks = next_md()
     base = git("rev-parse", "-q", "--verify", "origin/main", ok=(0, 1)).strip() if have_head else ""

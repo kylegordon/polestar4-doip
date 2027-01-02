@@ -11,7 +11,7 @@ FAKE_VIN = "YSM" + "4ZPAA0TF000000"  # split so this file never holds a whole VI
 
 
 # What scripts/rules-check.py reads: it stops with an error when one is missing.
-RULES_READ = ["catalogue/signals.yaml", "catalogue/hazards.yaml", "catalogue/modules.yaml", "catalogue/checks.yaml", "DISCOVERIES.md", "docs/did-map.csv", "docs/findings.md",
+RULES_READ = ["catalogue/signals.yaml", "catalogue/hazards.yaml", "catalogue/modules.yaml", "catalogue/networks.yaml", "catalogue/checks.yaml", "DISCOVERIES.md", "docs/did-map.csv", "docs/findings.md",
               ".github/workflows/pages.yml", "tool/requirements.txt", "tool/requirements-dev.txt"]
 
 

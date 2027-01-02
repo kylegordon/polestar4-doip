@@ -10,6 +10,29 @@ New Provisional, Stronger, still Provisional, Corrections, Leads, Not found). Wi
 heading per module from catalogue/modules.yaml (a short group name when one heading covers several modules), in address order. Each signal is one bullet, "`MODULE:DID` plain name", in DID order,
 with the evidence as plain sub-bullets that name other signals in words, not codes. -->
 
+## Unreleased - Which modules share a network
+
+The lists of supported fault codes show which networks each module checks. Modules that name the same one are probably connected to it. The public site has a page for them.
+
+**New Provisional**
+
+- Networks (no DID), from the "bus off" codes (failure type 88) in the lists of supported codes of 32 modules: 21 are named, nine of them by more than one module. In `catalogue/networks.yaml`.
+  - U0037 (`1A01`, `1A12`, `1A13`, `1A21`, `1A22`, `1BB3`, `1BB4`): central electronics, the four doors and both headlamps.
+  - U1C60 (`1A11`, `1A15`, `1A30`): climate, tailgate and interior lighting.
+  - U1C40 (`1301`, `1670`, `1675`, `1676`, `1701`): both brake units and both steering channels, with the Mobileye unit.
+  - U1C50 (`1015`, `1670`, `1675`, `1676`, `1701`): both brake units and both steering channels, with park assist.
+  - U1C45 (`1631`, `1637`, `1675`, `1701`): both brake units and the two drive motor controllers.
+  - U0064 (`1001`, `1601`, `1633`, `1635`, `1C01`): gateway, vehicle dynamics, gear stalk, high-voltage battery and airbags.
+  - U0028 (`1601`, `1656`, `1672`): vehicle dynamics, the charging-related module at `1656` and the steering angle sensor.
+  - U102A (`1001`, `1011`, `1023`): gateway, telematics and key system.
+  - U1C00 (`1201`, `1212`, `1213`): infotainment, audio amplifier and rear-seat screen.
+  - Named by one module only: U0080 (`1601`), U1029 (`1001`), U10B9 (`1A30`), U1440 (`1023`), U1C20 (`1201`), U1C55 (`1614`),
+    U1C78 (`1344`), U1C7A (`1015`), U1CC1 (`1301`), U1CC2 (`1301`), U1CC3 (`1301`), U2E50 (`1A01`).
+  - No network (`1314`, `1316`, `1317`, `1650`): the dash camera, the pair at `1316` and `1317`, and the charger name none.
+  - No list (`1012`, `1202`, `1251`, `1615`, `1691`, `1A27`, `1A28`, `1A29`, `1B61`): these gave no list.
+  - Each code was in every list its modules gave, read on 8 to 11 days.
+  - No wiring or traffic was looked at. It is an assumption that the maker's own codes mean the same on every module.
+
 ## 2027.01.02 - 12 V supply on 39 modules, gear stalk, park button, rear motor currents, cabin temperature and the lock log confirmed
 
 The 12 V supply readings of 39 modules are now Confirmed, from two starts and two stops of the 12 V converter. So are the gear direction, two more channels of the gear stalk, the park button, the rear motor's three phase currents, the tailgate's movement, the cabin temperature, the power from the charger, the charging hours and a flag for the car being on in thirteen modules. The car keeps a log of its last ten lockings: the time and odometer of each are Confirmed, how it was locked is Provisional, and a second log is probably one of unlockings. The telematics module holds the car's position and height above sea level; the values are kept private. Provisional readings include vehicle speed on four more modules, torque and force at the wheels, front motor currents, body movement at each corner, a date and time in one packed form on ten modules, and how long each headlamp light has been lit. The Mobileye unit gives its clock, temperatures, voltages and hours of use. More of the tyre sensors' own radio message is decoded, 37 modules were read in the extended diagnostic session, and some notes are corrected.

@@ -1,0 +1,35 @@
+# Which modules name the same network in their fault codes. Found 2027-01-02 in the lists of supported codes (./p4 dtc).
+# A module that supports a "bus off" network code (U..., failure type 88, catalogue/dtc-failure-types.yaml) is taken to be connected to that network, so modules
+# that support the same one are probably on the same network. Provisional: no wiring or traffic was looked at, and that the maker's own
+# codes (U1xxx, U2xxx) mean the same on every module is an assumption.
+# - code: the five-character code; dtc: the same as the car sends it, with the failure type.
+# - modules: every module that supports it. One module alone: no other module that gave a list names that network.
+# - name: only where the code has a standard description, per SAE J2012.
+# no_network: modules whose lists hold no such code. Codes of type 88 with another letter are left out, as they do not name a network:
+# C105B (1301, 1314, 1316, 1317, 1C01), and the body and powertrain ones on 1023 and 1A30.
+# no_list: modules that have never given a list of supported codes. Their networks are not known; absence above says nothing about them.
+# ./p4 networks compares this file with the lists in runs/ and names each difference.
+networks:
+- {code: U0028, dtc: "C02888", name: "Vehicle Communication Bus A", modules: "1601,1656,1672"}
+- {code: U0037, dtc: "C03788", name: "Vehicle Communication Bus B", modules: "1A01,1A12,1A13,1A21,1A22,1BB3,1BB4"}
+- {code: U0064, dtc: "C06488", name: "Vehicle Communication Bus E", modules: "1001,1601,1633,1635,1C01"}
+- {code: U0080, dtc: "C08088", name: "Vehicle Communication Bus F", modules: "1601"}
+- {code: U1029, dtc: "D02988", modules: "1001"}
+- {code: U102A, dtc: "D02A88", modules: "1001,1011,1023"}
+- {code: U10B9, dtc: "D0B988", modules: "1A30"}
+- {code: U1440, dtc: "D44088", modules: "1023"}
+- {code: U1C00, dtc: "DC0088", modules: "1201,1212,1213"}
+- {code: U1C20, dtc: "DC2088", modules: "1201"}
+- {code: U1C40, dtc: "DC4088", modules: "1301,1670,1675,1676,1701"}
+- {code: U1C45, dtc: "DC4588", modules: "1631,1637,1675,1701"}
+- {code: U1C50, dtc: "DC5088", modules: "1015,1670,1675,1676,1701"}
+- {code: U1C55, dtc: "DC5588", modules: "1614"}
+- {code: U1C60, dtc: "DC6088", modules: "1A11,1A15,1A30"}
+- {code: U1C78, dtc: "DC7888", modules: "1344"}
+- {code: U1C7A, dtc: "DC7A88", modules: "1015"}
+- {code: U1CC1, dtc: "DCC188", modules: "1301"}
+- {code: U1CC2, dtc: "DCC288", modules: "1301"}
+- {code: U1CC3, dtc: "DCC388", modules: "1301"}
+- {code: U2E50, dtc: "EE5088", modules: "1A01"}
+no_network: "1314,1316,1317,1650"
+no_list: "1012,1202,1251,1615,1691,1A27,1A28,1A29,1B61"

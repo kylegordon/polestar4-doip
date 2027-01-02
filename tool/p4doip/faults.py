@@ -70,6 +70,7 @@ class Saved(NamedTuple):
     reads: dict[str, list[Read]]     # module -> its answered lists, oldest first
     silent: dict[str, int]           # module -> lists it refused or did not answer
     frames: dict[str, list[Frame]]
+    no_list: dict[str, list[float]]  # module -> when it was asked for the supported codes and gave no list
 
 
 def epoch(text: object) -> float | None:
@@ -82,7 +83,7 @@ def epoch(text: object) -> float | None:
 
 def load(root: str, modules: set[str] | None = None) -> Saved:
     """Every fault code list and freeze frame in runs/: ./p4 dtc files, and the lists xscan reads before and after a scan."""
-    out = Saved(collections.defaultdict(list), collections.Counter(), collections.defaultdict(list))
+    out = Saved(collections.defaultdict(list), collections.Counter(), collections.defaultdict(list), collections.defaultdict(list))
     for path in sorted(glob.glob(os.path.join(root, "runs", "*", "dtc-????.jsonl")) + glob.glob(os.path.join(root, "runs", "*", "ext-????.jsonl"))):
         name = os.path.basename(path)
         mod = name[4:8].upper()
@@ -112,6 +113,8 @@ def load(root: str, modules: set[str] | None = None) -> Saved:
                     out.reads[mod].append(Read(t, kind, records(bytes.fromhex(raw))))
                 else:
                     out.silent[mod] += 1
+                    if kind == "supported":
+                        out.no_list[mod].append(t)
     for reads in out.reads.values():
         reads.sort(key=lambda r: r.t)
     for frames in out.frames.values():

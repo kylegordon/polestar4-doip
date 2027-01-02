@@ -44,13 +44,14 @@ def car_release(timeline: list) -> str:
     return release
 
 
-NAV = (("index.html", "Start here"), ("modules.html", "Modules"), ("hazards.html", "Hazards"), ("signals.html", "Signals"),
+NAV = (("index.html", "Start here"), ("modules.html", "Modules"), ("networks.html", "Networks"), ("hazards.html", "Hazards"), ("signals.html", "Signals"),
        ("findings.html", "Findings"), ("help.html", "Help wanted"), ("contribute.html", "Contribute"),
        ("glossary.html", "Glossary"), ("ai.html", "Use with AI"))
 # One line per page for llms.txt; a page without one fails the build.
 PAGE_NOTES = {
     "index.html": "what the project is and how sure its facts are",
     "modules.html": "every module, with counts of data items and signals",
+    "networks.html": "which modules are probably on the same network, from their fault codes",
     "hazards.html": "reads that upset the car, and how to recover. Read before suggesting any command",
     "signals.html": "every decoded value, with module, DID, unit and grade",
     "findings.html": "what is known about each module, leads included. Long",
@@ -262,6 +263,7 @@ pre{background:var(--card);padding:10px 12px;border-radius:6px;overflow-x:auto}
 .stats{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}.stats div{background:var(--card);border-radius:8px;padding:10px 14px;min-width:140px}
 .stats b{display:block;font-size:24px}
 .table{overflow-x:auto}
+.grid td.on{text-align:center;color:var(--acc);background:var(--card)}.grid tr>*:first-child{min-width:210px}
 table{border-collapse:collapse;width:100%;font-size:15px}th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
 th{color:var(--mut);font-weight:600}
 .badge{display:inline-block;border-radius:4px;padding:0 6px;font-size:13px;font-weight:600;white-space:nowrap}
@@ -365,6 +367,7 @@ class Site:
         self.signals = decode.load(inputs.input_path("catalogue/signals.yaml"))
         hazards.clear_cache()
         self.hazards = hazards.load(inputs.input_path("catalogue/hazards.yaml"))
+        self.networks = decode.load_networks(inputs.input_path("catalogue/networks.yaml"))
         self.release = car_release(yaml.safe_load(inputs.read_input("catalogue/software.yaml")))
         self.car = CAR_TEMPLATE % self.release
         known = set(self.modules)
@@ -372,6 +375,9 @@ class Site:
             for addr in sig["module"].split(","):
                 if addr.strip().upper() not in known:
                     raise ValueError("signal %s: module %s is not in catalogue/modules.yaml" % (sig["id"], addr))
+        grouped = {a for net in self.networks.named.values() for a in net["modules"]} | self.networks.no_network | self.networks.no_list
+        if grouped != known:
+            raise ValueError("catalogue/networks.yaml and catalogue/modules.yaml differ on: %s" % ", ".join(sorted(grouped ^ known)))
         for h in self.hazards:
             if "%04X" % h.module not in known:
                 raise ValueError("hazard %04X:%04X: module is not in catalogue/modules.yaml" % (h.module, h.did))
@@ -636,7 +642,8 @@ The numbers are counts only; they are regenerated from the project's scan record
             self.module_titles[name] = title
             parts = ['<p><a href="modules.html">All modules</a></p>']
             role = "" if m.get("role") in (None, "", "?") else t(m["role"])
-            facts = [("Name", t(label)), ("Role", role), ("Identified", STATUS[m["status"]]), ("Note", t(m.get("note") or ""))]
+            facts = [("Name", t(label)), ("Role", role), ("Identified", STATUS[m["status"]]), ("Note", t(m.get("note") or "")),
+                     ("Networks", self._networks_of(addr))]
             parts.append('<div class="card">%s</div>' % "".join("<p><b>%s:</b> %s</p>" % f for f in facts if f[1]))
 
             cov = self.coverage.get(addr, {"tried": 0, "answering": 0, "refused": 0})
@@ -692,6 +699,61 @@ The numbers are counts only; they are regenerated from the project's scan record
             self.write(name, title, "\n".join(parts), ["catalogue/modules.yaml", "catalogue/signals.yaml", "catalogue/hazards.yaml",
                                                        "catalogue/dids.yaml", "catalogue/hardware.yaml", "docs/findings.md", "docs/coverage.csv",
                                                        "docs/did-map.csv"] + [p for p, _ in NOTES], menu="modules.html")
+
+    def _networks_of(self, addr: str) -> str:
+        """The line on a module's own page."""
+        if addr in self.networks.no_list:
+            return 'not known, it gave no list of fault codes (<a href="networks.html">Networks</a>)'
+        nets = [(net["code"], len(net["modules"]) - 1) for net in self.networks.named.values() if addr in net["modules"]]
+        if not nets:
+            return 'its fault codes name none (<a href="networks.html">Networks</a>)'
+        return '%s %s. <a href="networks.html">Which modules name the same ones</a>' % (badge("P"), ", ".join(
+            "<code>%s</code> (%s)" % (code, "with %d other%s" % (n, "s" * (n > 1)) if n else "no other module") for code, n in nets))
+
+    def networks_page(self) -> None:
+        """After findings_page: the module names are its headings."""
+        def name(addr: str) -> str:
+            heading = self.module_findings.get(addr, ("", "", ""))[0].removeprefix(addr).strip()
+            return '<a href="%s"><code>%s</code></a> %s' % (module_page_name(addr), addr, e(heading or gate.clean(str(self.modules[addr].get("label") or ""))))
+
+        def names(addrs: set[str]) -> str:
+            return "<ul>\n%s\n</ul>" % "\n".join("<li>%s</li>" % name(a) for a in sorted(addrs))
+        nets = {net["code"]: net["modules"] for net in self.networks.named.values()}
+        left = {c: set(m) for c, m in nets.items() if len(m) > 1}
+        order: list[str] = []  # each network next to the one it shares most modules with, so that the marks sit together
+        while left:
+            order.append(min(left, key=lambda c: (-len(left[c] & set(nets[order[-1]])) if order else 0, c)))
+            del left[order[-1]]
+        rows = list(dict.fromkeys(a for c in order for a in nets[c]))
+        grid = "\n".join("<tr><td>%s</td>%s</tr>" % (name(a), "".join(
+            '<td class="on">&#9679;</td>' if a in nets[c] else "<td></td>" for c in order)) for a in rows)
+        alone: dict[str, list[str]] = {}
+        for code, mods in nets.items():
+            if len(mods) == 1:
+                alone.setdefault(mods[0], []).append("<code>%s</code>" % code)
+        body = """
+<p>A module that can report "bus off" for a network is taken to be connected to it, so modules that list the same code are
+probably on the same network. %s: this comes from the lists of fault codes the modules support, not from wiring or traffic, and
+it takes the car maker's own codes to mean the same on every module. A code in a list is a check the module can make, not a fault.</p>
+<h2>Networks named by several modules</h2>
+<p>One column per network, under its code. A mark means the module names it.</p>
+<div class="table"><table class="grid"><thead><tr><th>Module</th>%s</tr></thead><tbody>
+%s
+</tbody></table></div>
+<h2>Named by one module only</h2>
+<p>No other module that gave a list names these. The other end can be a part that does not answer here, or a module without a list.</p>
+<div class="table"><table><thead><tr><th>Module</th><th>Networks</th></tr></thead><tbody>
+%s
+</tbody></table></div>
+<h2>Modules that name no network</h2>
+%s
+<h2>Not known</h2>
+<p>These modules gave no list, so they can be on any of the networks above.</p>
+%s
+""" % (badge("P"), "".join("<th><code>%s</code></th>" % c for c in order), grid,
+       "\n".join("<tr><td>%s</td><td>%s</td></tr>" % (name(a), ", ".join(c)) for a, c in sorted(alone.items())),
+       names(self.networks.no_network), names(self.networks.no_list))
+        self.write("networks.html", "Networks", body, ["catalogue/networks.yaml", "catalogue/modules.yaml", "docs/findings.md"])
 
     @staticmethod
     def _recorded_in(h: hazards.Hazard) -> str:
@@ -1514,6 +1576,7 @@ wrong about your car: check what it says against the page it names.</p>
         self.hazards_page()
         self.signals_page()
         self.findings_page()
+        self.networks_page()
         self.help_page()
         self.contribute_page()
         self.glossary_page()

@@ -3,6 +3,12 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2027-01-02 - Networks
+
+- `catalogue/networks.yaml`: which modules name the same network in their fault codes. `./p4 networks` (`scripts/networks.py`) compares it with the lists in `runs/`.
+- Public site: a Networks page and a Networks line on each module's page, built from that file.
+- `AGENTS.md`, `scripts/rules-check.py`: a changed network is written up in the same push.
+
 ## 2027-01-02 - Release 2027.01.02
 
 - `DISCOVERIES.md`: one entry for everything since 2026.12.28.

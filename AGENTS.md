@@ -107,6 +107,13 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   (catalogue signals or confidence, hazards, findings, corrections) adds or updates the matching
   DISCOVERIES.md entry in the same commit. One entry per session or release; update today's entry
   rather than starting a second one.
+- Networks (owner 2027-01-02): after every new read of supported fault codes (`./p4 dtc`), and always after a car software update, run `./p4 networks`. It goes by each
+  module's newest list. Put each difference into `catalogue/networks.yaml` in the same piece of work, with the DISCOVERIES.md entry (every change) and the
+  Networks bullet under Fault codes in `docs/findings.md` (the networks several modules share, and the two groups without one). Both write a network as its code with exactly its
+  modules, on one line: U0037 (`1A01`, `1A12`); one that is gone is named by its code alone, and leaves findings. `scripts/rules-check.py` fails when one is missing or out of
+  date; the counts in the text are not checked, so correct them by hand. When a list
+  changed with no software update in between, read the module again before cataloguing it. The public Networks page and the line on each module's page are built from the
+  catalogue file and never edited by hand. Networks stay Provisional until wiring or traffic shows one.
 - DISCOVERIES.md layout (also the release notes): one bullet per signal, opening with `` `MODULE:DID` `` and its plain
   name, the evidence as plain sub-bullets, grouped under Now Confirmed / New Confirmed / New Provisional / Stronger,
   still Provisional / Corrections / Leads / Not found, and within each section under a `#### <address> <name> (<label>)`

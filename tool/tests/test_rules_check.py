@@ -409,12 +409,13 @@ def test_every_rule_is_wired_in(repo):
     (repo / "docs/findings.md").write_text("## Open questions\n\n- **A**: found\n")
     (repo / "catalogue/hazards.yaml").write_text('- {module: "1301", did: "EE14", action: block}\n')
     (repo / "catalogue/checks.yaml").write_text("- id: x\n  signal: lead:1635:4801\n")
+    (repo / R.NETWORKS).write_text(NET % "1A01,1A12")
     (repo / "DISCOVERIES.md").write_text(log("**Leads**\n\n#### 1999 X (Y)\n- `1635:4802`: x\n"))
     (repo / ".github/workflows/pages.yml").write_text("on: push\n\njobs:\n  build:\n    x: 1\n")
     add(repo)
     rc, out = run(repo)
     assert rc == 1
-    for rule in ("wording", "dates", "findings", "answered", "hazard", "layout", "lead", "pages"):
+    for rule in ("wording", "dates", "findings", "answered", "hazard", "network", "layout", "lead", "pages"):
         assert ": %s: " % rule in out, rule
 
 
@@ -466,3 +467,54 @@ def test_no_tag_is_said_and_a_missing_file_is_an_error(repo):
     subprocess.run(["git", "rm", "-q", "--cached", "catalogue/checks.yaml"], cwd=repo, check=True)
     rc, out = run(repo)
     assert rc == 2 and "catalogue/checks.yaml" in out
+
+
+# -- networks --
+
+NET = '- {code: U0037, dtc: "C03788", name: "Bus B", modules: "%s"}\n'
+SAID = "- Body: U0037 (`1A01` and `1A12`)\n"
+
+
+def test_a_network_change_is_said_with_its_modules():
+    old, new = R.networks(NET % "1A01"), R.networks(NET % "1A01,1A12")
+    assert R.check_networks(new, old, opened("**Leads**\n\n- Networks\n  - U0037 (`1A01`, `1A12`): a door.\n"), SAID) == []
+    for body in (CONFIRMED, "**Leads**\n\n- Networks\n  - U0037: a door.\n"):                                # the code alone is not enough
+        assert "U0037 is 1A01,1A12 in networks.yaml, 1A01 at" in R.check_networks(new, old, opened(body), SAID)[0]
+    assert "U0037 is gone" in R.check_networks({}, old, opened(CONFIRMED), "")[0]
+    assert R.check_networks({}, old, opened("**Leads**\n\n- U0037 is no longer listed\n"), "") == []
+    assert R.check_networks(new, new, opened(CONFIRMED), SAID) == R.check_networks(new, None, opened(CONFIRMED), SAID) == []
+
+
+@pytest.mark.parametrize("mods", ["1A01", "1A01,1A12,1A13", None])
+def test_an_out_of_date_network_fails_in_both_files(mods):
+    """A module gone, a module more, and the whole network gone, though the entry already names the code."""
+    new = R.networks(NET % mods) if mods else {}
+    got = R.check_networks(new, {}, opened("**Leads**\n\n- U0037 (`1A01`, `1A12`)\n"), SAID)
+    assert [p.split(":")[0] for p in got] == [R.LOG, R.FINDINGS] and all("it gives U0037 as 1A01,1A12" in p for p in got)
+
+
+def test_findings_name_shared_networks_and_the_groups():
+    new = R.networks(NET % "1A01,1A12")
+    assert "does not give U0037" in R.check_networks(new, new, [], "- `1A01`, `1A12` (U0037)\n")[0]
+    assert R.check_networks(R.networks(NET % "1A01"), R.networks(NET % "1A01"), [], "") == []      # one module alone is only in the catalogue
+    a, b = R.networks('no_network: "1650"\nno_list: "1A27,1B61"\n'), R.networks('no_network: "1650,1A27"\nno_list: "1B61"\n')
+    wrote = "- No network (`1650`)\n- No list (`1A27`, `1B61`)\n"
+    assert R.check_networks(a, a, opened(CONFIRMED), wrote) == []
+    assert len(R.check_networks(b, a, opened(CONFIRMED), wrote)) == 4                                # a seat gave its first list: both files, both groups
+
+
+def test_the_networks_parser_reads_the_file_as_yaml_does():
+    doc = yaml.safe_load(read(R.NETWORKS))
+    assert R.networks(read(R.NETWORKS)) == {**{n["code"]: n["modules"] for n in doc["networks"]}, "No network": doc["no_network"], "No list": doc["no_list"]}
+
+
+def test_networks_are_compared_with_a_release_from_before_the_file_and_without_a_tag(repo):
+    (repo / R.NETWORKS).unlink()
+    add(repo, ["commit", "-qm", "no file"], ["tag", "-f", "2026.12.27"])
+    (repo / R.NETWORKS).write_text(NET % "1A01,1A12")
+    add(repo)
+    rc, out = run(repo)
+    assert rc == 1 and "U0037 is 1A01,1A12 in networks.yaml, not there at the last release" in out and "does not give U0037" in out
+    subprocess.run(["git", "tag", "-d", "2026.12.27"], cwd=repo, check=True, capture_output=True)
+    rc, out = run(repo)
+    assert rc == 1 and "does not give U0037" in out and "at the last release" not in out
