@@ -1,0 +1,10 @@
+# Spoken by jobs/pilot1301.sh on a drive: readings of the driver assistance unit with Pilot Assist off and on. Not a list to run by itself.
+Pilot Assist test. Stay in park while the first readings are taken. | wait 1
+You can drive now. Leave Pilot Assist off until I ask for it. | wait 1
+When the road suits it, switch Pilot Assist on, and leave it on. | wait 1
+When it suits you, switch Pilot Assist off, and leave it off. | wait 1
+The Pilot Assist test is done. Drive as you like. One last reading follows when you park. | wait 1
+The Pilot Assist test has stopped early. Drive as you like. | wait 1
+Stay in park for one minute, for the last readings. | wait 1
+All readings are done. Thank you. | wait 1
+The Pilot Assist test did not start. Drive as you like. | wait 1
