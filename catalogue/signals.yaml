@@ -2733,22 +2733,22 @@
 # 1A29 FD02: A twelfth of a volt a count: within 0.25 V of the supply in 36 of 36 snapshots with it on, at four supply levels.
 - {id: heater_supply_fd02_1a29, module: "1A29", did: "FD02", name: "Supply voltage at an output that switches on and off (0 = off)", offset: 0, len: 1, type: u, scale: 0.0833333, unit: " V", confidence: P,
    examples: [{raw: "00", value: 0.0}, {raw: "a8", value: 13.999994}]}
-# 1BB4 4359 byte 0: 100 with the dipped beam on and 0 with it off in 232 passes of the 2026-11-10 and 2026-11-11 logs, and in 36 of 36 snapshots. Rest: the set and measured current of the channel and a slow last byte, as on the other channels.
+# 1BB4 4359 byte 0: 100 with the dipped beam on and 0 with it off in 232 passes of the 2026-11-10 and 2026-11-11 logs, and in 36 of 36 snapshots. Rest: three 12-bit numbers, the first probably a set current, and a last byte that is probably a temperature; not graded.
 - {id: dipped_level_4359_1bb4, module: "1BB4", did: "4359", name: "Dipped beam level, channel 4359, right headlamp", offset: 0, len: 1, type: u, unit: "%", confidence: P,
    examples: [{raw: "6432f00f3012800000016b", value: 100}, {raw: "000640000000000000015b", value: 0}]}
-# 1BB4 435B byte 0: 100 with the dipped beam on and 0 with it off in 272 passes of the 2026-11-10 and 2026-11-11 logs, one miss at a switch, and in 36 of 36 snapshots. Rest: the set and measured current of the channel and a slow last byte, as on the other channels.
+# 1BB4 435B byte 0: 100 with the dipped beam on and 0 with it off in 272 passes of the 2026-11-10 and 2026-11-11 logs, one miss at a switch, and in 36 of 36 snapshots. Rest: three 12-bit numbers, the first probably a set current, and a last byte that is probably a temperature; not graded.
 - {id: dipped_level_435b_1bb4, module: "1BB4", did: "435B", name: "Dipped beam level, channel 435B, right headlamp", offset: 0, len: 1, type: u, unit: "%", confidence: P,
    examples: [{raw: "000640000000000000065b", value: 0}, {raw: "643570014012900000066b", value: 100}]}
-# 1BB4 435E byte 0: 100 with the dipped beam on and 0 with it off in 256 passes of the 2026-11-10 and 2026-11-11 logs, and in 36 of 36 snapshots. Rest: the set and measured current of the channel and a slow last byte, as on the other channels.
+# 1BB4 435E byte 0: 100 with the dipped beam on and 0 with it off in 256 passes of the 2026-11-10 and 2026-11-11 logs, and in 36 of 36 snapshots. Rest: three 12-bit numbers, the first probably a set current, and a last byte that is probably a temperature; not graded.
 - {id: dipped_level_435e_1bb4, module: "1BB4", did: "435E", name: "Dipped beam level, channel 435E, right headlamp", offset: 0, len: 1, type: u, unit: "%", confidence: P,
    examples: [{raw: "643570017012b00000066b", value: 100}, {raw: "000640000000000000065b", value: 0}]}
-# 1BB4 4360 byte 0: Equal to the second position light channel (Provisional) in 256 of 256 passes and 35 of 35 snapshots; 3 rises and 3 falls. Rest: the set and measured current of the channel and a slow last byte, as on the other channels.
+# 1BB4 4360 byte 0: Equal to the second position light channel (Provisional) in 256 of 256 passes and 35 of 35 snapshots; 3 rises and 3 falls. Rest: three 12-bit numbers, the first probably a set current, and a last byte that is probably a temperature; not graded.
 - {id: position_light_level_4360_1bb4, module: "1BB4", did: "4360", name: "Position light level, channel 4360, right headlamp", offset: 0, len: 1, type: u, unit: "%", confidence: P,
    examples: [{raw: "0f2b20047009700000304c", value: 15}, {raw: "000640000000000000303f", value: 0}]}
-# 1BB4 4361 byte 0: Equal to the Confirmed position light channel in 204 of 204 passes and 35 of 35 snapshots; 3 rises and 3 falls. Rest: the set and measured current of the channel and a slow last byte, as on the other channels.
+# 1BB4 4361 byte 0: Equal to the second position light channel (Provisional) in 204 of 204 passes and 35 of 35 snapshots; 3 rises and 3 falls. Rest: three 12-bit numbers, the first probably a set current, and a last byte that is probably a temperature; not graded.
 - {id: position_light_level_4361_1bb4, module: "1BB4", did: "4361", name: "Position light level, channel 4361, right headlamp", offset: 0, len: 1, type: u, unit: "%", confidence: P,
    examples: [{raw: "0f", value: 15}, {raw: "000640000000000000303f", value: 0}]}
-# 1BB4 4363 byte 0: Equal to the Confirmed position light channel in 35 of 35 snapshots and 243 of 253 passes; in the other ten it stays at 15 while that one is at 0. Rest: the set and measured current of the channel and a slow last byte, as on the other channels.
+# 1BB4 4363 byte 0: Equal to the second position light channel (Provisional) in 35 of 35 snapshots and 243 of 253 passes; in the other ten it stays at 15 while that one is at 0. Rest: three 12-bit numbers, the first probably a set current, and a last byte that is probably a temperature; not graded.
 - {id: position_light_level_4363_1bb4, module: "1BB4", did: "4363", name: "Position light level, channel 4363, right headlamp (stays on while indicating)", offset: 0, len: 1, type: u, unit: "%", confidence: P,
    examples: [{raw: "0f13600f6009700000304c", value: 15}, {raw: "000640000000000000303f", value: 0}]}
 # 1601 D911: Equal to the highest of the 28 pack sensors in 31 of 31 snapshots; 7 rises and 5 falls.

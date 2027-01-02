@@ -967,7 +967,7 @@ What has been learned about one car, module by module, including leads that are 
 - **12 V supply**: `supply_v_4357_lamps` (`4357`, two readings x 0.1 V) (C): the module's own 12 V supply reading.
 - **Running and position lights**: `drl_level` and `drl_level_4362` (`435F` and `4362` byte 0, P) is 100 % in daylight, 15 % after dark and 0 while that side indicates.
 - **Running times**: `43A8` holds the seconds each LED channel has been lit: `dipped_beam_seconds`, `main_beam_seconds` and `drl_seconds` (P). On 2026-12-28 the left lamp read 134.4 h of dipped beam, 18.1 h of main beam and 423.7 h of running or position light; the right one 133.9, 18.0 and 422.6 h.
-- **LED channels**: the 11-byte replies `4359` to `4364` and `4367` share one layout: level, then three 12-bit numbers. The first is the current set for that channel (100 when off), the second a measured value (0 to 7 when off, bar the seconds after switching). The last byte rises while the lamp is lit and falls when it is dark, so it is probably a temperature; the running light rose from 71 to 93 in two minutes in daylight.
+- **LED channels**: the 11-byte replies `4359` to `4364` and `4367` share one layout: level, then three 12-bit numbers. The first is probably the current set for that channel (100 when off), the second a measured value (0 to 7 when off, bar the seconds after switching). The last byte rises while the lamp is lit and falls when it is dark, so it is probably a temperature; the running light rose from 71 to 93 in two minutes in daylight.
 - **Leads**:
   - `43D7` on this side toggles `0800`/`0000` every few seconds at rest; the right lamp stays `0000` (meaning unknown).
   - `43CE`-`43D2` moved with the lamps on a drive.
@@ -981,6 +981,7 @@ What has been learned about one car, module by module, including leads that are 
 - **Running and position lights, running times**: as `1BB3` (P). The right lamp was not read by day.
 - **Dipped beam channels**: `dipped_level_4359_1bb4` (`4359` byte 0, P), `dipped_level_435b_1bb4` (`435B` byte 0, P), `dipped_level_435e_1bb4` (`435E` byte 0, P) are 100 with the dipped beam on and 0 with it off.
 - **Position light channels**: `position_light_level_4360_1bb4` (`4360` byte 0, P), `position_light_level_4361_1bb4` (`4361` byte 0, P), `position_light_level_4363_1bb4` (`4363` byte 0, P); the last stays on while the lamp indicates.
+- **LED channels**: same layout as on `1BB3`: in `4359` to `4364` and `4367` the level is followed by three 12-bit numbers, the first probably the current set for that channel, and the last byte is probably a temperature. Only the level is graded.
 - **Leads**: as `1BB3`.
 - **Extended diagnostic session** (2026-12-27, parked): all of 0000-FFFF read there; 62 DIDs answer, none only there. The stored fault code list went from 75 to 31; the 44 that went all read `40` (test not completed), and none was new.
 

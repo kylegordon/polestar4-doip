@@ -403,22 +403,22 @@ The rest comes from working through 572 undecoded readings that change, using re
 #### 1BB4 Right headlamp (HCMR)
 - `1BB4:4359` byte 0: dipped beam level, channel 4359, right headlamp
   - 100 with the dipped beam on and 0 with it off in 232 passes of the 2026-11-10 and 2026-11-11 logs, and in 36 of 36 snapshots.
-  - Rest of the reply: the set and measured current of the channel and a slow last byte, as on the other channels.
+  - Rest of the reply: three 12-bit numbers, the first probably a set current, and a last byte that is probably a temperature; not graded.
 - `1BB4:435B` byte 0: dipped beam level, channel 435B, right headlamp
   - 100 with the dipped beam on and 0 with it off in 272 passes of the 2026-11-10 and 2026-11-11 logs, one miss at a switch, and in 36 of 36 snapshots.
-  - Rest of the reply: the set and measured current of the channel and a slow last byte, as on the other channels.
+  - Rest of the reply: three 12-bit numbers, the first probably a set current, and a last byte that is probably a temperature; not graded.
 - `1BB4:435E` byte 0: dipped beam level, channel 435E, right headlamp
   - 100 with the dipped beam on and 0 with it off in 256 passes of the 2026-11-10 and 2026-11-11 logs, and in 36 of 36 snapshots.
-  - Rest of the reply: the set and measured current of the channel and a slow last byte, as on the other channels.
+  - Rest of the reply: three 12-bit numbers, the first probably a set current, and a last byte that is probably a temperature; not graded.
 - `1BB4:4360` byte 0: position light level, channel 4360, right headlamp
   - Equal to the second position light channel (Provisional) in 256 of 256 passes and 35 of 35 snapshots; 3 rises and 3 falls.
-  - Rest of the reply: the set and measured current of the channel and a slow last byte, as on the other channels.
+  - Rest of the reply: three 12-bit numbers, the first probably a set current, and a last byte that is probably a temperature; not graded.
 - `1BB4:4361` byte 0: position light level, channel 4361, right headlamp
-  - Equal to the Confirmed position light channel in 204 of 204 passes and 35 of 35 snapshots; 3 rises and 3 falls.
-  - Rest of the reply: the set and measured current of the channel and a slow last byte, as on the other channels.
+  - Equal to the second position light channel (Provisional) in 204 of 204 passes and 35 of 35 snapshots; 3 rises and 3 falls.
+  - Rest of the reply: three 12-bit numbers, the first probably a set current, and a last byte that is probably a temperature; not graded.
 - `1BB4:4363` byte 0: position light level, channel 4363, right headlamp (stays on while indicating)
-  - Equal to the Confirmed position light channel in 35 of 35 snapshots and 243 of 253 passes; in the other ten it stays at 15 while that one is at 0.
-  - Rest of the reply: the set and measured current of the channel and a slow last byte, as on the other channels.
+  - Equal to the second position light channel (Provisional) in 35 of 35 snapshots and 243 of 253 passes; in the other ten it stays at 15 while that one is at 0.
+  - Rest of the reply: three 12-bit numbers, the first probably a set current, and a last byte that is probably a temperature; not graded.
 
 **Stronger, still Provisional**
 
