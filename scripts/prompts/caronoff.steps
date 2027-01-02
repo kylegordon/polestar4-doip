@@ -1,0 +1,14 @@
+# The car switched on and off twice, with the driver in the seat throughout (watch list: jobs/around.sh list caronoff). Cable out, level ground, belt undone, nobody else in the car.
+# LEAVES P: selecting drive switches the car on (the brake in P did not on 2027-01-01), so D is picked with the foot on the brake and P again at once. Run it with --on-driver keep.
+# Opening the driver's door in P switches it off within 2 s with the seat still taken (five of five in the logs). The door is shut in a step of its own, so that a reading that
+# follows the door and not the car shows. The park steps have no time limit: the door is never asked for while the car is in gear (park_guard).
+This test leaves park twice. The cable must be out, and the ground level. | wait 1
+If you hear nothing for half a minute with the car in drive, select park. | wait 1
+Stay in the seat to the end, with the belt undone. Open the driver's door, and leave it open. | wait 20 | expect 1A01:42F2=2?,1A01:42F2=3?,1A01:42F2=6?,1A01:42F2=7?,1A01:42F2=a?,1A01:42F2=b?,1A01:42F2=e?,1A01:42F2=f? | settle 8
+repeat 2
+Shut the driver's door. Do not touch the pedals. | pause 0 | hold 30 | expect 1A01:42F2=0?,1A01:42F2=1?,1A01:42F2=4?,1A01:42F2=5?,1A01:42F2=8?,1A01:42F2=9?,1A01:42F2=c?,1A01:42F2=d? | settle 6
+Foot on the brake, and keep it there. Select drive. | pause 0 | hold 40 | expect 1601:E4A9=03 | settle 3
+Foot on the brake. Select park. | ready | expect 1601:E4A9=00 | settle 10
+Stay in the seat. Open the driver's door, and leave it open. | pause 0 | hold 40 | expect 1A01:DD0A=02,1A01:DD0A=01 | settle 10
+end
+All steps are done. Thank you. | wait 1
