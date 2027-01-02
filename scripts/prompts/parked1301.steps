@@ -1,0 +1,7 @@
+# Lines of the parked read of one module with the car on (NEXT.md C36), spoken by its own job, which reads between them: about 15 min in P. The list is
+# here for the recordings and can be checked, but running it alone reads nothing. The other lines of that job are in drivercam.steps, hear.steps and others.
+Keep the car in P. | wait 1
+The readings start now. They take about fifteen minutes. Stay in P, and note any message on the screens. | wait 400
+Half of the readings are done. Stay in P. | wait 400
+The readings have stopped early. Note any message on the screens. | wait 1
+All readings are done. Note any message on the screens. Thank you. | wait 1

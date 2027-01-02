@@ -1,0 +1,9 @@
+# Lines of the drive that reads the driver assistance computer (NEXT.md D26), spoken by its own job. The list is here for the recordings and can be
+# checked, but running it alone reads nothing. The job speaks on the move only to say that the reads have stopped; the rest is said in P.
+Checking the readings. Stay in park. | wait 15
+Ready. Drive when you like, and keep Pilot Assist off. Press play when a sign comes up on the display. | wait 1
+The sign readings have stopped. Drive on as normal. | wait 1
+The sign readings are paused. If the dash shows no new warning and you want to go on, press the brake pedal twice. | wait 20
+Second round. Pass the same signs again, and press play at each. | wait 1
+Last readings. Stay in park. | wait 15
+The sign drive is finished. Thank you. | wait 1

@@ -8,6 +8,7 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 - `DISCOVERIES.md`: one entry for everything since 2026.12.28.
 - `1A01:40F0` is probably a log of unlockings, and a third of the times in `1314:D960` fall on its records (`docs/findings.md`, `catalogue/signals.yaml`).
 - New Provisional: `1251:D110`, the head-up display's 12 V supply. `1701:FD31` has its unit corrected: that module's clock counts whole seconds since the 4.3.0 update.
+- `tool/p4doip/` (`loader.py`, `relate.py`, `census.py`, `trips.py`, `analysis.py`, `ledger.py`, `sources.py`): a watch slowed with `--gap` or `--timeout` is taken at the length its passes had, step by step, and a laptop's sleep is not part of a pass. A reading in a stretch cut before its first pass ended is as old as that stretch ran. A pass made long by a module that stopped answering no longer counts as a break in the watch.
 
 ## 2027-01-01 - Readings from the day's drives graded
 

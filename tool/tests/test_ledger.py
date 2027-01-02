@@ -733,6 +733,151 @@ def test_a_step_in_the_one_long_pass_of_a_slowed_watch_is_not_read(root, capsys)
     assert "not read at 1: 20:01:40" in run(capsys, "vents", VENT)
 
 
+def test_one_long_pass_long_after_the_steps_does_not_change_how_they_are_judged(root, capsys):
+    """Passes of 1 s, steps read 2 s after their marks, and one pass of 31 s minutes later."""
+    marks(root, [(40, "vents: UP"), (72, "vents: LEFT"), (104, "vents: DOWN"), (136, "vents: RIGHT")])
+    points = [(2, "323221"), (74, "040421"), (138, "323221")]
+
+    def text(long):
+        last, lines = None, [(0, "connected: 20 reads per pass, gap 0.05s, timeout 3s -> x"), (1, "1612:DD00 00"), (650, "1612:DD00 CHANGE 00 -> 01")]
+        for t, v in points:
+            lines.append((t, "%s %s" % (VENT, v if last is None else "CHANGE %s -> %s" % (last, v))))
+            last = v
+        ends = [(t, 1) for t in range(1, 600)] + ([(631, 31)] if long else []) + [(t, 1) for t in range(632, 651)]
+        lines += [(t, "pass %d: %d.000s, 20 answered, 0 failed" % (n, s)) for n, (t, s) in enumerate(ends, 1)]
+        put(root, "watch-a.log", ["%s %s" % (at(t), x) for t, x in sorted(lines, key=lambda x: x[0])])
+        return run(capsys, "vents", VENT)
+    assert text(True) == text(False) and "not read at" not in text(True)
+
+
+def one_long(root, long_from, changes):
+    """Passes of 1 s but for one of 31 s that begins at long_from, and one DID."""
+    ends = [(t, 1) for t in range(1, long_from + 1)] + [(long_from + 31, 31)] + [(t, 1) for t in range(long_from + 32, 400)]
+    lines = [(0, "connected: 20 reads per pass, gap 0.05s, timeout 3s -> x"), (1, "1612:DD00 00"), (1, "1612:D95B 00"), (399, "1612:DD00 CHANGE 00 -> 01")]
+    lines += [(t, "1612:D95B CHANGE %s -> %s" % (a, b)) for t, a, b in changes]
+    lines += [(t, "pass %d: %d.000s, 20 answered, 0 failed" % (n, s)) for n, (t, s) in enumerate(ends, 1)]
+    put(root, "watch-a.log", ["%s %s" % (at(t), x) for t, x in sorted(lines, key=lambda x: x[0])])
+
+
+def paths(root):
+    return {i: o.path for i, o in ledger.gather(str(root), [DAY], {"1612:D95B"}).steps.get("1612:D95B", {}).items()}
+
+
+def test_a_change_read_late_in_a_long_pass_is_not_given_to_two_steps(root):
+    marks(root, [(40, "vents: UP"), (100, "vents: LEFT"), (160, "vents: DOWN"), (220, "vents: RIGHT")])
+    one_long(root, 30, [(55, "00", "01"), (158, "01", "02")])
+    got = paths(root)
+    assert got[0] == ("00", "01") and got.get(1) != ("00", "01")
+
+
+def test_a_step_before_a_long_pass_is_not_called_unchanged(root):
+    marks(root, [(40, "vents: UP"), (72, "vents: LEFT"), (104, "vents: DOWN"), (136, "vents: RIGHT")])
+    one_long(root, 43, [(71, "00", "01")])
+    assert paths(root).get(0) != ("00",)
+
+
+def test_a_step_in_the_last_finished_pass_waits_for_the_longer_one_after_it(root):
+    marks(root, [(150, "vents: UP"), (178, "vents: LEFT")])
+    lines = [(0, "connected: 20 reads per pass, gap 0.05s, timeout 3s -> x"), (1, "1612:DD00 00"), (1, "1612:D95B 00")]
+    lines += [(6 * n, "pass %d: 6.000s, 20 answered, 0 failed" % n) for n in range(1, 31)]
+    lines += [(183, "1612:DD01 no response"), (210, "1612:D95B CHANGE 00 -> 01"), (215, "1612:DD02 no response")]
+    put(root, "watch-a.log", ["%s %s" % (at(t), x) for t, x in lines])
+    led = ledger.gather(str(root), [DAY], {"1612:D95B"}, marks_are="before")
+    assert led.steps["1612:D95B"][1].path == ("00", "01")
+
+
+def test_a_log_that_ended_before_a_mark_does_not_set_its_pass(root):
+    """A slow watch ended 5 s before a note; the change after it belongs to the next step, seen by an ordinary watch."""
+    marks(root, [(105, "vents: note slow watch stopped"), (130, "vents: UP"), (160, "vents: DOWN")])
+    put(root, "watch-a.log", ["%s %s" % (at(t), x) for t, x in [
+        (0, "connected: 20 reads per pass, gap 0.05s, timeout 3s -> x"), (1, "1612:DD00 00"), (40, "pass 1: 40.000s, 20 answered, 0 failed"),
+        (80, "pass 2: 40.000s, 20 answered, 0 failed"), (100, "1612:DD00 CHANGE 00 -> 01")]])
+    put(root, "watch-b.log", ["%s %s" % (at(t), x) for t, x in [
+        (107, "connected: 20 reads per pass -> x"), (108, "1612:D95B 00"), (115, "1612:D95B CHANGE 00 -> 01"), (200, "1612:DD00 CHANGE 00 -> 01")]])
+    led = ledger.gather(str(root), [DAY], {"1612:D95B"}, marks_are="before")
+    t = sources.epoch(datetime.datetime.fromisoformat(at(115)))
+    assert [ledger._covers(led, i, t) for i in range(3)] == [False, True, False]
+
+
+def test_a_change_read_after_a_reconnect_belongs_to_the_mark_made_during_it(root):
+    marks(root, [(40, "vents: UP"), (100, "vents: LEFT"), (400, "vents: DOWN")])
+    put(root, "watch-a.log", ["%s %s" % (at(t), x) for t, x in [
+        (0, "connected: 600 reads per pass -> x"), (1, "1612:DD00 00"), (2, "1612:D95B 00"), (89, "1612:DD00 CHANGE 00 -> 01"),
+        (90, "ERROR connection lost: x; reconnecting"), (115, "connected: 600 reads per pass -> x"), (122, "1612:D95B CHANGE 00 -> 01"),
+        (500, "1612:DD00 CHANGE 01 -> 00")]])
+    led = ledger.gather(str(root), [DAY], {"1612:D95B"}, marks_are="before")
+    t = sources.epoch(datetime.datetime.fromisoformat(at(122)))
+    assert led.steps["1612:D95B"][1].path == ("00", "01") and [ledger._covers(led, i, t) for i in range(3)] == [False, True, False]
+
+
+def test_slow_passes_of_a_watch_that_pauses_between_them_are_no_sleep(root):
+    lines, t = [(0, "connected: 60 reads per pass -> x"), (1, "1612:DD00 00")], 0
+    for n in range(1, 36):
+        secs = 1 if n <= 30 else 90
+        t += secs + (5 if n > 1 else 0)
+        lines.append((t, "pass %d: %d.000s, 30 answered, 30 failed" % (n, secs)))
+    for late, want in ((0, ["connected"]), (200, ["connected", "stall", "resume"])):      # asleep for 200 s before the last pass line
+        st = {}
+        ledger.analysis.readings(["%s %s" % (at(t + late * (k == len(lines) - 1)), x) for k, (t, x) in enumerate(lines)],
+                                 datetime.date.fromisoformat(DAY), st, utc=True)
+        assert [b[1] for b in st["break_info"]] == want
+
+
+def test_a_sleep_late_in_a_long_pass_is_still_a_sleep(root):
+    """Asleep from 270 to 340 in a pass of 110 s awake: its seconds are as many as the silence, but the clock ran 70 s more."""
+    lines = [(0, "connected: 20 reads per pass, gap 0.05s, timeout 3s -> x"), (1, "1612:DD00 00")]
+    lines += [(6 * n, "pass %d: 6.000s, 20 answered, 0 failed" % n) for n in range(1, 31)]
+    lines += [(t, "1612:DD%02X no response" % n) for n, t in enumerate((210, 240, 270, 341), 1)] + [(360, "pass 31: 110.000s, 10 answered, 10 failed")]
+    st = {}
+    ledger.analysis.readings(["%s %s" % (at(t), x) for t, x in lines], datetime.date.fromisoformat(DAY), st, utc=True)
+    assert [b[1] for b in st["break_info"]] == ["connected", "stall", "resume"]
+
+
+def test_a_module_that_stops_answering_does_not_end_a_slowed_watch(root):
+    """60 passes of 6 s, then 20 of 101 s with half the reads missed: silent for over a minute each, but reading. A laptop asleep is still seen."""
+    ends = [(6 * n, 6) for n in range(1, 61)] + [(360 + 101 * n, 101) for n in range(1, 21)]
+    lines = [(0, "connected: 60 reads per pass, gap 0.05s, timeout 3s -> x"), (1, "1612:DD00 00"), (2, "1612:D95B 00"), (370, "1612:DD01 no response")]
+    lines += [(t, "pass %d: %d.000s, 30 answered, 30 failed" % (n, s)) for n, (t, s) in enumerate(ends, 1)]
+
+    def breaks(lines):
+        st = {}
+        ledger.analysis.readings(["%s %s" % (at(t), x) for t, x in sorted(lines, key=lambda x: x[0])], datetime.date.fromisoformat(DAY), st, utc=True)
+        return [b[1] for b in st["break_info"]]
+    assert breaks(lines) == ["connected"]
+    assert breaks(lines + [(700, "1612:DD02 CHANGE 00 -> 01")]) == ["connected"]
+    assert breaks([x for x in lines if x[0] < 800] + [(4400, "pass 81: 101.000s, 30 answered, 30 failed")]) == ["connected", "stall", "resume"]
+
+
+@pytest.mark.parametrize("at_marks,long_end,long,change,step", [
+    ((40, 80, 120, 160), 0, 0, 81, 1),            # no long pass: read within a pass of the second mark, so its step
+    ((40, 80, 120, 160), 0, 0, 85, 2),
+    ((40, 80, 120, 160), 62, 12, 85, 2),          # one long pass before the mark at 80, or after the one at 120
+    ((40, 80, 120, 160), 146, 12, 85, 2),
+    ((40, 80, 120, 160), 90, 12, 85, 1),          # the long pass the mark fell in: read late
+    ((40, 400, 440, 480), 140, 40, 415, 2),       # minutes earlier
+])
+def test_a_change_belongs_to_one_step_wherever_a_long_pass_falls(root, at_marks, long_end, long, change, step):
+    marks(root, list(zip(at_marks, ("vents: UP", "vents: LEFT", "vents: DOWN", "vents: RIGHT"))))
+    ends = [(t, 2) for t in range(2, 600, 2) if not long_end - long < t <= long_end] + ([(long_end, long)] if long else [])
+    lines = [(0, "connected: 20 reads per pass, gap 0.05s, timeout 3s -> x"), (1, "1612:DD00 00"), (1, "1612:D95B 00"), (change, "1612:D95B CHANGE 00 -> 01"),
+             (599, "1612:DD00 CHANGE 00 -> 01")]
+    lines += [(t, "pass %d: %d.000s, 20 answered, 0 failed" % (n, s)) for n, (t, s) in enumerate(sorted(ends), 1)]
+    put(root, "watch-a.log", ["%s %s" % (at(t), x) for t, x in sorted(lines, key=lambda x: x[0])])
+    led = ledger.gather(str(root), [DAY], {"1612:D95B"}, marks_are="before")
+    got = {i: o.path for i, o in led.steps["1612:D95B"].items()}
+    assert [i for i, p in got.items() if len(p) > 1] == [step], got
+    assert ledger._covers(led, step, change + sources.epoch(datetime.datetime.fromisoformat(at(0))))
+
+
+def test_a_step_in_the_pass_a_slowed_watch_was_stopped_in_is_not_called_unchanged(root):
+    marks(root, [(40, "vents: UP"), (72, "vents: LEFT")])
+    lines = [(0, "connected: 20 reads per pass, gap 0.05s, timeout 3s -> x"), (1, "1612:DD00 00"), (1, "1612:D95B 00")]
+    lines += [(t, "pass %d: 1.000s, 20 answered, 0 failed" % t) for t in range(1, 31)]
+    lines += [(60, "1612:DD01 no response"), (90, "1612:DD00 CHANGE 00 -> 01")]
+    put(root, "watch-a.log", ["%s %s" % (at(t), x) for t, x in sorted(lines, key=lambda x: x[0])])
+    assert paths(root).get(0) != ("00",)
+
+
 def test_a_slowed_watch_stopped_in_its_first_pass_tested_nothing(root, capsys):
     marks(root, [(5, "vents: UP"), (20, "vents: LEFT")])
     put(root, "watch-a.log", ["%s %s" % (at(t), x) for t, x in [(0, "connected: 20 reads per pass, gap 0.5s, timeout 10s -> x"), (1, VENT + " 323221"),
@@ -763,6 +908,15 @@ def test_the_pass_length_of_a_slowed_watch():
     analysis.readings([head, at(1) + " 1612:DD00 00", at(20) + " pass 1: 20.000s, 20 answered, 0 failed", at(30) + " 1612:DD01 no response",
                        at(50) + " 1612:DD02 no response", at(70) + " 1612:DD03 no response"], day, st, utc=True)
     assert list(st["paced"].values()) == [50.0]
+    for after in (" ERROR connection lost: x; reconnecting", " 1612:DD00 CHANGE 00 -> 01"):      # the laptop slept for two hours in the third pass
+        st = {}
+        analysis.readings([head, at(1) + " 1612:DD00 00", at(20) + " pass 1: 20.000s, 20 answered, 0 failed", at(40) + " pass 2: 20.000s, 20 answered, 0 failed",
+                           at(45) + " 1612:DD01 00", at(7245) + after], day, st, utc=True)
+        assert list(st["paced"].values()) == [20.0]
+    st = {}         # and in the second, when one pass line is all there is to go by
+    analysis.readings([head, at(1) + " 1612:DD00 00", at(20) + " pass 1: 20.000s, 20 answered, 0 failed", at(25) + " 1612:DD01 00",
+                       at(7225) + " ERROR connection lost: x; reconnecting"], day, st, utc=True)
+    assert list(st["paced"].values()) == [20.0]
     st = {}
     analysis.readings([at(0) + " connected: 20 reads per pass -> x", at(1) + " 1612:DD00 00"], day, st, utc=True)
     assert st["paced"] == {}

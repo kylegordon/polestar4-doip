@@ -467,6 +467,18 @@ def test_a_slowed_watch_resumed_without_a_pass_line_is_as_old_as_it_ran(root):
     assert gaps_of(root) == [29, 30]
 
 
+def test_a_watch_cut_again_before_a_pass_ended_is_as_old_as_it_ran(root):
+    head = "connected: 91 reads per pass -> x"
+    log(root, (0, head), START, *passes(5, 10, 15), (16, "ERROR connection lost: x"), (30, head), (31, "1601:DD01 CHANGE 000064 -> 000065"), *others(40, 110), (129, "ERROR connection lost: x"))
+    assert gaps_of(root)[-1] == 99
+
+
+def test_an_older_watch_without_pass_lines_in_the_same_file_is_judged_by_its_rate(root):
+    head = "connected: 20 reads per pass -> x"
+    log(root, (0, head), START, *others(20, 400, "CHANGE 00 -> 01"), (700, head), (701, "1601:DD01 000065"), *passes(701, 702, 703), (704, END))
+    assert gaps_of(root)[0] == 1
+
+
 def test_a_snapshot_saves_when_it_began(p4, root, monkeypatch):
     from p4doip import store
     p4("scan", "1601", "--ranges", "E37B")
