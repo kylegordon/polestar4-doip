@@ -64,6 +64,7 @@ Telematics group. Car on, temperatures and network.
 Torque group. Motor and drive force limits.
 Position group. Position and road speed.
 Grip group. Traction control and lane keeping.
+Screening group. Readings not yet seen on a drive.
 Steering lock group. Lock, gear and doors.
 Open leads group. Drive computer and climate.
 Wide look. Readings new to a drive.
