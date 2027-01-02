@@ -14,7 +14,7 @@ with the evidence as plain sub-bullets that name other signals in words, not cod
 
 The lists of supported fault codes show which networks each module checks. Modules that name the same one are probably connected to it. The public site has a page for them.
 
-The rest comes from working through 572 undecoded readings that change, using recordings already made: torque and force at each axle, battery temperatures, more copies of known states, and the time since the last software installation. The fine positions of five face vents and a second creep setting are Confirmed, from steps marked earlier.
+The rest comes from working through 572 undecoded readings that change, using recordings already made: torque and force at each axle, battery temperatures, more copies of known states, and the time since the last software installation. Two drives on 2027-01-02 added the brake pedal and the front drive unit in the state words of the vehicle dynamics module, and showed the torque and force limits level at constant power. The fine positions of five face vents and a second creep setting are Confirmed, from steps marked earlier.
 
 **New Confirmed**
 
@@ -162,6 +162,23 @@ The rest comes from working through 572 undecoded readings that change, using re
 - `1601:E421` byte 0: front motor turning, second reading
   - Agrees with the front motor speed in 131 of 136 rows of 57 logs; 22 changes together, 3 alone.
   - Rest of the reply: bytes 1-3 read 38 1e 02 in every read, not decoded.
+- `1601:E422` byte 0 bit 20: brake pedal pressed, second reading
+  - 9 of 9 steps of the Confirmed brake pedal switch in two drive logs (4 presses, 5 releases), and 49 of 49 snapshots, 14 of them pressed.
+  - Rest of the reply: the other bits of byte 0 are the Pilot Assist state (Provisional); bytes 1-3 are not decoded.
+- `1601:E423` byte 1 bit 10: front motor wanted
+  - Set within 1.3 s of the front drive unit becoming active in 5 of 5 starts, and cleared 1 to 6 s before it drops out in 4 of 4 ends.
+  - Set for 824 of 981 s with the front motor turning and 79 of 13,115 s with it still.
+- `1601:E423` byte 3 bit 80: brake pedal pressed, third reading
+  - The same steps and snapshots as the second reading; byte 2 bit 01 is the opposite.
+  - Rest of the reply: byte 0 and the other bits of bytes 1 to 3 are not decoded.
+- `1601:E42C` byte 0 bit 08: front drive unit active, as the vehicle dynamics module has it
+  - 9 of 9 steps of the front unit's own state in two drive logs (5 on, 4 off), within 1.1 s.
+  - Set for 936 of 979 s with the front motor turning and 83 of 13,101 s with it still, in 57 logs.
+  - Rest of the reply: bit 20 was set for about a second at some of the changes; the rest is not decoded.
+- `1601:E430` byte 0 bit 40: brake pedal held in D or R
+  - Set in 9 of 9 snapshots with the pedal pressed in D or R and in none of 5 pressed in P or N.
+  - 5 of 9 pedal steps in two drive logs; the 4 missed belong to two presses of under 2 s.
+  - Rest of the reply: byte 1 bits 04, 08 and 10 change with the front motor; the rest is not decoded.
 - `1601:E454`: rear axle torque at the wheels, second reading (unit not proven)
   - r 0.91 and 0.77 against the change of speed in two fast logs.
   - With the catalogued drive torque: 241 changes the same way and 68 opposite, r 0.698, read seconds apart.
@@ -380,6 +397,20 @@ The rest comes from working through 572 undecoded readings that change, using re
 - `1BB4:4363` byte 0: position light level, channel 4363, right headlamp (stays on while indicating)
   - Equal to the Confirmed position light channel in 35 of 35 snapshots and 243 of 253 passes; in the other ten it stays at 15 while that one is at 0.
   - Rest of the reply: the set and measured current of the channel and a slow last byte, as on the other channels.
+
+**Stronger, still Provisional**
+
+#### 1344 Front radar (FLR4)
+- `1344:FD05`: vehicle speed, front radar copy
+  - 0.990 of the speed worked out from the car's own position: r 0.997 over 46 stretches of 8 s, middle difference 0.4 km/h above 20 km/h. Three other speed readings are at 0.990 to 0.994 of it in the same stretches.
+
+#### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:E3C9`: drive torque at the wheels
+  - Against the change in speed it gives a car of 2,510 kg (1,077 rows, -3.3 to 2.7 m/s2; 2,494 and 2,677 in the two halves), so the numbers fit Nm.
+- `1601:E3CF`: most drive torque one motor can give
+  - Times the rear motor speed it is level at 205 kW from 6,000 to 9,000 rpm: 139 pairs, nine in ten within 203.4 to 205.7.
+- `1601:E471`: most drive force the car can give
+  - Times the speed it is level at 332 to 334 kW from 65 to 107 km/h (156 pairs), 0.89 of the battery's power limit at the time.
 
 **Corrections**
 
