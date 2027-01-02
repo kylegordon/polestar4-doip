@@ -244,7 +244,7 @@ def read_watch(want: Wanted, item: tuple[str, str]) -> dict:
     lag = {i: pass_at(marks[i].t, began[0][1] if began else 0) for i in range(max(lo - 1, 0), hi)}
     # for a step that comes after its mark: of every pass until the next mark
     longest = {i: pass_at(marks[i].t, lag[i], marks[i].t, min(marks[i + 1].t if i + 1 < len(marks) else math.inf, marks[i].t + AFTER)) for i in range(lo, hi)}
-    out["lag"] = {i: lag[i] for i in lag if any(a - BEFORE <= marks[i].t <= b + BEFORE for a, b in runs.runs)}
+    out["lag"] = {i: lag[i] for i in lag if runs.runs[0][0] - BEFORE <= marks[i].t <= runs.runs[-1][1] + BEFORE}
     votes: dict[int, list[int]] = collections.defaultdict(lambda: [0, 0])
     for key, seq in seqs.items():
         live = sources._live(seq, runs)

@@ -799,6 +799,30 @@ def test_a_log_that_ended_before_a_mark_does_not_set_its_pass(root):
     assert [ledger._covers(led, i, t) for i in range(3)] == [False, True, False]
 
 
+def test_a_change_read_after_a_reconnect_belongs_to_the_mark_made_during_it(root):
+    marks(root, [(40, "vents: UP"), (100, "vents: LEFT"), (400, "vents: DOWN")])
+    put(root, "watch-a.log", ["%s %s" % (at(t), x) for t, x in [
+        (0, "connected: 600 reads per pass -> x"), (1, "1612:DD00 00"), (2, "1612:D95B 00"), (89, "1612:DD00 CHANGE 00 -> 01"),
+        (90, "ERROR connection lost: x; reconnecting"), (115, "connected: 600 reads per pass -> x"), (122, "1612:D95B CHANGE 00 -> 01"),
+        (500, "1612:DD00 CHANGE 01 -> 00")]])
+    led = ledger.gather(str(root), [DAY], {"1612:D95B"}, marks_are="before")
+    t = sources.epoch(datetime.datetime.fromisoformat(at(122)))
+    assert led.steps["1612:D95B"][1].path == ("00", "01") and [ledger._covers(led, i, t) for i in range(3)] == [False, True, False]
+
+
+def test_slow_passes_of_a_watch_that_pauses_between_them_are_no_sleep(root):
+    lines, t = [(0, "connected: 60 reads per pass -> x"), (1, "1612:DD00 00")], 0
+    for n in range(1, 36):
+        secs = 1 if n <= 30 else 90
+        t += secs + (5 if n > 1 else 0)
+        lines.append((t, "pass %d: %d.000s, 30 answered, 30 failed" % (n, secs)))
+    for late, want in ((0, ["connected"]), (200, ["connected", "stall", "resume"])):      # asleep for 200 s before the last pass line
+        st = {}
+        ledger.analysis.readings(["%s %s" % (at(t + late * (k == len(lines) - 1)), x) for k, (t, x) in enumerate(lines)],
+                                 datetime.date.fromisoformat(DAY), st, utc=True)
+        assert [b[1] for b in st["break_info"]] == want
+
+
 def test_a_sleep_late_in_a_long_pass_is_still_a_sleep(root):
     """Asleep from 270 to 340 in a pass of 110 s awake: its seconds are as many as the silence, but the clock ran 70 s more."""
     lines = [(0, "connected: 20 reads per pass, gap 0.05s, timeout 3s -> x"), (1, "1612:DD00 00")]

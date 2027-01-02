@@ -167,7 +167,8 @@ def _stalls(seen: list[tuple], passes: dict[int, list], took: dict[int, list[flo
         if kind == "error" or conn not in limit or (t2 - t).total_seconds() <= limit[conn]:
             continue
         i = bisect.bisect_left(passes[conn], t2)
-        if i < len(passes[conn]) and passes[conn][i] - datetime.timedelta(seconds=took[conn][i] + 2) <= t and idle[conn][i] <= median_low(idle[conn]) + 2:
+        slack = median_low(idle[conn]) + 2
+        if i < len(passes[conn]) and passes[conn][i] - datetime.timedelta(seconds=took[conn][i] + slack) <= t and idle[conn][i] <= slack:
             continue
         add = [(t, "stall", before, None)]
         if kind2 not in ("error", "connected"):  # those say themselves what happened next
