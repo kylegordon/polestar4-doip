@@ -2,6 +2,7 @@
 
 Pure functions over snapshot dicts ({"MOD:DID": hex}) and watch-log lines; cli.py does the file lookup and printing.
 Nothing here touches the car."""
+import bisect
 import datetime
 import math
 import re
@@ -146,17 +147,22 @@ VALUE = re.compile(r"^(?:(?:[0-9a-fA-F]{2})+|(?:NRC|NACK) [0-9a-fA-F]{2}|no resp
 STALL_S = 60   # the shortest silence that counts as a stall (32,000 real pass intervals on 2026-12-31 were all under 2 s)
 
 
-def _stalls(seen: list[tuple], passes: dict[int, list], st: dict) -> None:
+def _stalls(seen: list[tuple], passes: dict[int, list], took: dict[int, list[float]], st: dict) -> None:
     """Add the silent stalls of the watches with pass lines to st's breaks and break_info. Such a watch writes a line
     at least once per pass, so much longer without one means it was not polling (a suspended or hung laptop). `seen`:
     every line as (time, keyword, readings before it, place in break_info, connection). The limit is three times the
     connection's usual pass interval (a watch with --interval pauses that long), STALL_S at least. A connection with
-    fewer than two pass lines, and a log without them, cannot be judged: there a quiet stretch may be a parked car."""
+    fewer than two pass lines, and a log without them, cannot be judged: there a quiet stretch may be a parked car.
+    A silence inside one pass whose own seconds (took; they stand still while the laptop sleeps) cover it is none: every
+    read of a module that no longer answers waits for its time-out, and only the first miss writes a line."""
     limit = {c: max(STALL_S, 3 * median_low([(y - x).total_seconds() for x, y in zip(t, t[1:])]))
              for c, t in passes.items() if len(t) > 1}
     found = []
     for (t, kind, _, _, conn), (t2, kind2, before, place, _) in zip(seen, seen[1:]):
         if kind == "error" or conn not in limit or (t2 - t).total_seconds() <= limit[conn]:
+            continue
+        i = bisect.bisect_left(passes[conn], t2)
+        if i < len(passes[conn]) and passes[conn][i] - datetime.timedelta(seconds=took[conn][i] + 2) <= t:
             continue
         add = [(t, "stall", before, None)]
         if kind2 not in ("error", "connected"):  # those say themselves what happened next
@@ -227,7 +233,7 @@ def readings(lines, day: datetime.date, stats: dict | None = None, utc: bool = F
                     per_pass, slow = CONNECTED.match(body), PACED.match(body)
                     if per_pass and slow:
                         paced[conn] = (t, int(per_pass.group(1)) * (float(slow.group(1)) + USUAL_READ_S))
-                        quiet[conn] = max(STALL_S, int(per_pass.group(1)) * (float(slow.group(1)) + float(slow.group(2))))
+                        quiet[conn] = max(STALL_S, int(per_pass.group(1)) * (float(slow.group(1)) + float(slow.group(2)) + 2))     # 2: the client's own pause after a miss
                     st["break_info"].append((t, "connected" if body.startswith("connected") else "error", len(out),
                                              int(per_pass.group(1)) if per_pass else None))
             else:
@@ -247,7 +253,7 @@ def readings(lines, day: datetime.date, stats: dict | None = None, utc: bool = F
             continue
         seen.append((t, "read", len(out), len(st["break_info"]), conn))
         out.append(Reading(t, m.group(1), privacy.screen_partly(m.group(1), value), kind))
-    _stalls(seen, passes, st)
+    _stalls(seen, passes, took, st)
     end = {c: passes[c][-1] if c in passes else t for c, (t, _) in paced.items()}   # where the pass it was stopped in was last seen reading
     slept = set()       # quiet: the longest a pass can go without a line, every read of it missed
     for line_t, _, _, _, c in seen:       # a laptop that slept in the middle of a pass was not reading: nothing after such a silence counts

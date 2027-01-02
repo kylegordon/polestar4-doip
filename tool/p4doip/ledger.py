@@ -184,14 +184,15 @@ def _span(path: str) -> tuple[float, float] | None:
     return a, b
 
 
-def _bounds(marks: list[Mark], i: int, way: str, one_pass: float) -> tuple[float, float]:
-    """The time a step's change is looked for in."""
+def _bounds(marks: list[Mark], i: int, way: str, lag: dict[int, float]) -> tuple[float, float]:
+    """The time a step's change is looked for in. lag: mark -> seconds of a pass at it, so that one step ends where the next begins."""
     t = marks[i].t
     if way.startswith("after"):
         last = min(t + AFTER, marks[i + 1].t - BEFORE if i + 1 < len(marks) else t + AFTER)
         return t - BEFORE, min(last, (t + marks[i + 1].t) / 2) if way.endswith(HALF) else last
 
     def end(k: int) -> float:  # a change made before the mark can be read up to a pass after it
+        one_pass = lag.get(k, 0)
         return marks[k].t + min(one_pass, (marks[k + 1].t - marks[k].t) / 2 if k + 1 < len(marks) else one_pass)
     first = max(t - AFTER, end(i - 1) if i else t - AFTER)
     return max(first, (marks[i - 1].t + t) / 2) if way.endswith(HALF) else first, end(i)
@@ -211,11 +212,11 @@ def _way(marks: list[Mark], i: int, way: dict[int, str]) -> str:
 
 def read_watch(want: Wanted, item: tuple[str, str]) -> dict:
     """{"polled": {test: {DID}}, "steps": {way: {DID: [Outcome]}}, "votes": {test: [after, before]}, "changes": {DID: [(time, old, new)]},
-    "pass": {test: seconds}, "quiet": {test: {DID: time of the log's last line}}, "clocks": {test: {DID left out}}, "unparsed": lines}
+    "pass": {test: seconds}, "lag": {mark: seconds}, "quiet": {test: {DID: time of the log's last line}}, "clocks": {test: {DID left out}}, "unparsed": lines}
     of one log; the changes only while a test was going on. The votes are over every DID, whichever are wanted."""
     day, path = item
     out: dict[str, Any] = {"name": "%s/%s" % (day, os.path.basename(path)), "polled": {}, "steps": {w + h: {} for w in WAYS for h in ("", HALF)}, "votes": {},
-                           "changes": {}, "pass": {}, "quiet": {}, "clocks": {}, "unparsed": 0}
+                           "changes": {}, "pass": {}, "lag": {}, "quiet": {}, "clocks": {}, "unparsed": 0}
     marks = want.marks
     times = [m.t for m in marks]
     span = _span(path)
@@ -240,9 +241,10 @@ def read_watch(want: Wanted, item: tuple[str, str]) -> dict:
         return out
     began = [(sources.epoch(b[0]), st["paced"].get(b[0], b[3] / sources.READS_PER_S)) for b in st["break_info"] if b[3]]
     pass_at = _pass_at(began, st)
-    # of every pass between the marks on either side: a step's window, and the end of the one before it, reach that far
-    passes = {i: pass_at(marks[i].t, began[0][1] if began else 0, marks[i - 1].t if i else marks[i].t - AFTER,
-                         min(marks[i + 1].t if i + 1 < len(marks) else math.inf, marks[i].t + AFTER)) for i in range(lo, hi)}
+    lag = {i: pass_at(marks[i].t, began[0][1] if began else 0) for i in range(max(lo - 1, 0), hi)}
+    # for a step that comes after its mark: of every pass until the next mark
+    longest = {i: pass_at(marks[i].t, lag[i], marks[i].t, min(marks[i + 1].t if i + 1 < len(marks) else math.inf, marks[i].t + AFTER)) for i in range(lo, hi)}
+    out["lag"] = {i: lag[i] for i in lag if i >= lo}
     votes: dict[int, list[int]] = collections.defaultdict(lambda: [0, 0])
     for key, seq in seqs.items():
         live = sources._live(seq, runs)
@@ -251,16 +253,15 @@ def read_watch(want: Wanted, item: tuple[str, str]) -> dict:
         restarts = [t for t, _, text in seq if text == sources.RESTART]
         moves = [(at[k], value[k - 1], value[k]) for k in range(1, len(seq)) if None not in (value[k - 1], value[k]) and value[k] != value[k - 1]]
         for i in range(lo, hi):
-            one_pass = passes[i]
             if sources._within(live, marks[i].t, BEFORE):
                 if key in clocks and key not in keys:
                     out["clocks"].setdefault(marks[i].test, set()).add(key)
                 if key not in keys:
                     continue
                 out["polled"].setdefault(marks[i].test, set()).add(key)
-                out["pass"][marks[i].test] = max(out["pass"].get(marks[i].test, 0), one_pass)
+                out["pass"][marks[i].test] = max(out["pass"].get(marks[i].test, 0), longest[i])
             for way in [w + h for w in WAYS for h in ("", HALF) if not h or _half(marks, i, w)]:
-                o = None if marks[i].note or key not in keys else _outcome(marks, i, way, one_pass, runs, live, at, value, restarts)
+                o = None if marks[i].note or key not in keys else _outcome(marks, i, way, longest[i] if way.startswith("after") else lag[i], lag, runs, live, at, value, restarts)
                 if o:
                     out["steps"][way].setdefault(key, []).append(o)
         by_test: dict[int, list[tuple[int, float, float]]] = {}
@@ -319,9 +320,9 @@ def _known(runs: sources.Runs, at: list[float], t: float) -> bool:
     return k is not None and x >= 0 and (at[x] >= runs.starts[k] or not runs.fresh(k, t))
 
 
-def _outcome(marks: list[Mark], i: int, way: str, one_pass: float, runs: sources.Runs, live: sources.Spans, at: list[float], value: list,
+def _outcome(marks: list[Mark], i: int, way: str, one_pass: float, lag: dict[int, float], runs: sources.Runs, live: sources.Spans, at: list[float], value: list,
              restarts: list[float]) -> Outcome | None:
-    begin, finish = _bounds(marks, i, way, one_pass)
+    begin, finish = _bounds(marks, i, way, lag)
     way = way.removesuffix(HALF)
     a, b, t = begin, finish, marks[i].t
     k = bisect.bisect_right(live, (b, float("inf"))) - 1
@@ -369,7 +370,8 @@ class Ledger(NamedTuple):
     way: dict[int, str]
     steps: dict[str, dict[int, Outcome]]        # DID -> mark -> outcome
     changes: dict[str, list[tuple[float, str, str]]]
-    one_pass: dict[int, float]
+    one_pass: dict[int, float]                   # test -> seconds of its longest pass
+    lag: dict[int, float]                        # mark -> seconds of a pass at it
     quiet: dict[int, dict[str, float]]          # test -> DID not shown to be polled -> its last log line shortly before
     clocks: dict[int, set[str]]                 # test -> clocks and event logs polled but left out
     unparsed: dict[str, int]                    # log -> lines not understood
@@ -391,6 +393,7 @@ def gather(root: str, days: list[str], keys: set[str], marks_are: str | None = N
     votes: dict[int, list[int]] = {}
     changes: dict[str, list[tuple[float, str, str, int]]] = {}
     one_pass: dict[int, float] = {}
+    lag: dict[int, float] = {}
     quiet: dict[int, dict[str, float]] = {}
     clocks: dict[int, set[str]] = {}
     for number, f in enumerate(files):
@@ -402,6 +405,8 @@ def gather(root: str, days: list[str], keys: set[str], marks_are: str | None = N
         for test, got in f["polled"].items():
             polled.setdefault(test, set()).update(got)
             one_pass[test] = max(one_pass.get(test, 0), f["pass"][test])
+        for i, secs in f["lag"].items():
+            lag[i] = max(lag.get(i, 0), secs)
         for test, (a, b) in f["votes"].items():
             v = votes.setdefault(test, [0, 0])
             v[0] += a
@@ -423,7 +428,7 @@ def gather(root: str, days: list[str], keys: set[str], marks_are: str | None = N
                         if old is None or len(o.path) > len(old.path):  # two logs saw the step: the one that saw more
                             steps[key][o.step] = o
     return Ledger(marks, tests, loaded.log, polled, {n: (v[0], v[1]) for n, v in votes.items()}, way, steps,
-                  {k: _once(v) for k, v in changes.items()}, one_pass,
+                  {k: _once(v) for k, v in changes.items()}, one_pass, lag,
                   {n: left for n, q in quiet.items() if (left := {k: t for k, t in q.items() if k not in polled.get(n, set())})}, clocks,
                   {f["name"]: f["unparsed"] for f in files if f["unparsed"]}, loaded.files["bad"], marks_are is not None)
 
@@ -633,7 +638,7 @@ def _away(led: Ledger, field: Field, only: set[int] | None) -> int:
 
 
 def _covers(led: Ledger, i: int, t: float) -> bool:
-    a, b = _bounds(led.marks, i, _way(led.marks, i, led.way), led.one_pass.get(led.marks[i].test, 0))
+    a, b = _bounds(led.marks, i, _way(led.marks, i, led.way), led.lag)
     return a <= t <= b
 
 
