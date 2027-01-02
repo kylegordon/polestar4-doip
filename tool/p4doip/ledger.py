@@ -244,7 +244,7 @@ def read_watch(want: Wanted, item: tuple[str, str]) -> dict:
     lag = {i: pass_at(marks[i].t, began[0][1] if began else 0) for i in range(max(lo - 1, 0), hi)}
     # for a step that comes after its mark: of every pass until the next mark
     longest = {i: pass_at(marks[i].t, lag[i], marks[i].t, min(marks[i + 1].t if i + 1 < len(marks) else math.inf, marks[i].t + AFTER)) for i in range(lo, hi)}
-    out["lag"] = {i: lag[i] for i in lag if i >= lo}
+    out["lag"] = {i: lag[i] for i in lag if any(a - BEFORE <= marks[i].t <= b + BEFORE for a, b in runs.runs)}
     votes: dict[int, list[int]] = collections.defaultdict(lambda: [0, 0])
     for key, seq in seqs.items():
         live = sources._live(seq, runs)
@@ -294,7 +294,7 @@ def read_watch(want: Wanted, item: tuple[str, str]) -> dict:
 def _pass_at(began: list[tuple[float, float]], st: dict) -> Callable[..., float]:
     """The seconds of a pass at time t, or the second argument before the first watch. A watch with --gap or --timeout is taken by its own pass lines:
     the longest of those that ran between a and b (t, when not given) and the ones beside them, since one pass of missed reads says nothing about the rest
-    of the log. Where the last one never ended, the longest of all."""
+    of the log. Where no pass ended after those, the longest of all: the watch may have been stopped in a longer one."""
     slowed = {sources.epoch(t) for t in st["paced"]}
     starts = [t for t, _ in began]
     own: list[tuple[list[float], list[float]]] = [([], []) for _ in began]
@@ -309,7 +309,7 @@ def _pass_at(began: list[tuple[float, float]], st: dict) -> Callable[..., float]
             return before
         ends, secs = own[k]
         i, j = bisect.bisect_left(ends, t if a is None else a), bisect.bisect_left(ends, t if b is None else b)
-        return max(secs[max(i - 1, 0):j + 2]) if starts[k] in slowed and j < len(ends) else began[k][1]
+        return max(secs[max(i - 1, 0):j + 2]) if starts[k] in slowed and j + 1 < len(ends) else began[k][1]
     return at
 
 

@@ -153,16 +153,21 @@ def _stalls(seen: list[tuple], passes: dict[int, list], took: dict[int, list[flo
     every line as (time, keyword, readings before it, place in break_info, connection). The limit is three times the
     connection's usual pass interval (a watch with --interval pauses that long), STALL_S at least. A connection with
     fewer than two pass lines, and a log without them, cannot be judged: there a quiet stretch may be a parked car.
-    A silence inside one pass whose own seconds (took; they stand still while the laptop sleeps) cover it is none: every
+    A silence inside one pass whose own seconds (took; they stand still while the laptop sleeps) account for it is none: every
     read of a module that no longer answers waits for its time-out, and only the first miss writes a line."""
     limit = {c: max(STALL_S, 3 * median_low([(y - x).total_seconds() for x, y in zip(t, t[1:])]))
              for c, t in passes.items() if len(t) > 1}
+    began: dict[int, datetime.datetime] = {}
+    for t, _, _, _, conn in seen:
+        began.setdefault(conn, t)
+    # seconds from one pass line to the next that the pass itself did not take: the pause of --interval, or a sleep
+    idle = {c: [(y - x).total_seconds() - s for x, y, s in zip([began[c], *ends], ends, took[c])] for c, ends in passes.items()}
     found = []
     for (t, kind, _, _, conn), (t2, kind2, before, place, _) in zip(seen, seen[1:]):
         if kind == "error" or conn not in limit or (t2 - t).total_seconds() <= limit[conn]:
             continue
         i = bisect.bisect_left(passes[conn], t2)
-        if i < len(passes[conn]) and passes[conn][i] - datetime.timedelta(seconds=took[conn][i] + 2) <= t:
+        if i < len(passes[conn]) and passes[conn][i] - datetime.timedelta(seconds=took[conn][i] + 2) <= t and idle[conn][i] <= median_low(idle[conn]) + 2:
             continue
         add = [(t, "stall", before, None)]
         if kind2 not in ("error", "connected"):  # those say themselves what happened next
