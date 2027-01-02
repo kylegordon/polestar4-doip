@@ -6,8 +6,8 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 ## 2027-01-02 - Release 2027.01.02.2
 
 - `DISCOVERIES.md`: one entry for everything since 2027.01.02.
-- New Provisional: `1601:E42D` byte 3, the front drive unit active (`catalogue/signals.yaml`, `docs/findings.md`).
-- `1301:EE14`: the fault code it sets does not clear by itself.
+- New Provisional from the drives of 2027-01-02 and earlier logs: brake pedal on `1601:E422`, `E423` and `E430`, front drive unit on `E423`, `E42C` and `E42D` (`catalogue/signals.yaml`, `docs/findings.md`).
+- `1301:EE14`: the fault code it sets was still failing 7 hours later.
 
 ## 2027-01-02 - What the blocked read 1301:EE14 does
 

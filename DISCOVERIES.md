@@ -168,6 +168,7 @@ The rest comes from working through 572 undecoded readings that change, using re
 - `1601:E423` byte 1 bit 10: front motor wanted
   - Set within 1.3 s of the front drive unit becoming active in 5 of 5 starts, and cleared 1 to 6 s before it drops out in 4 of 4 ends.
   - Set for 824 of 981 s with the front motor turning and 79 of 13,115 s with it still.
+  - Rest of the reply: byte 3 bit 80 is the brake pedal (Provisional); byte 0 and the other bits are not decoded.
 - `1601:E423` byte 3 bit 80: brake pedal pressed, third reading
   - The same steps and snapshots as the second reading; byte 2 bit 01 is the opposite.
   - Rest of the reply: byte 0 and the other bits of bytes 1 to 3 are not decoded.
@@ -424,7 +425,7 @@ The rest comes from working through 572 undecoded readings that change, using re
   - One read on 2027-01-02, parked: no answer in 3 minutes, and the unit's uptime counts from 0.06 s after the read was sent.
   - The gateway and the vehicle dynamics module answered every time meanwhile, so the refused connections after the read of 2026-11-14 are not shown to come from it. Nor is the blink of the passenger airbag lamp, which also follows the laptop connecting and disconnecting.
   - One fault code of the unit, D04549, went from not tested to failing and confirmed. It was also failing after the read of 2026-11-14, and not in the 40 reads of the list from 2026-12-23 to 2027-01-02.
-  - The code did not clear by itself: it was still failing in 12 lists 7 hours later, with the car on and after the day's drives. The screens showed no message.
+  - It was still failing in 12 lists 7 hours later, with the car on and after the day's drives. The screens showed no message.
   - The block stays.
 
 #### 1601 Vehicle dynamics / parking brake (VDDM)
@@ -445,7 +446,7 @@ The rest comes from working through 572 undecoded readings that change, using re
   - 116 of 124 different times are in both logs.
 - `1314:D237`: a log of ten states and times on the car's clock
   - 281 different times; the states are 2, 4, 5, 6 and 7 and mostly run 4, 5, 6.
-  - 4 of 290 times read are in one of the gateway's two logs and none in the other.
+  - Of 290 entries in snapshots that also hold the gateway's two logs, 4 are within 0.1 s of an entry in one of them and none in the other.
 
 **Not found**
 

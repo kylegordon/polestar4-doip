@@ -2031,7 +2031,8 @@
    examples: [{raw: "003e", value: 62}, {raw: "0000", value: 0}]}
 # FD05 is 0000 in every parked snapshot (33 of 33 answered) and moves only on drives. Summed over time between odometer steps it gives 0.0141 km/h per count
 # (79 km in 41 surround logs, 2026-11-15 to 2026-12-24; 95 % range 0.0140-0.0142), the scale of 1631:D003. Beside 1631 D003 in five surround logs on 2026-12-27:
-# 49 same-pass pairs, 36 over 5 km/h, up to 121 km/h, median difference 0, largest 0.63 km/h; 13 rises and 12 falls of over 5 km/h, all followed. 2026-12-28: 1,947 more pairs over 5 km/h, slope 0.9999. From the logs only: P.
+# 49 same-pass pairs, 36 over 5 km/h, up to 121 km/h, median difference 0, largest 0.63 km/h; 13 rises and 12 falls of over 5 km/h, all followed. 2026-12-28: 1,947 more pairs over 5 km/h, slope 0.9999.
+# Against the speed worked out from the car's own position: 0.990 of it, r 0.997 over 46 stretches of 8 s (2027-01-02). P: that position is the car's own reading, not an outside measure, and no step was marked.
 # 480C on the four door modules: 61, 55, 38, 19 in the drive snapshot at 10:30 on 2026-12-27 and 103, 102, 108, 106 at 13:41, where the odometer copies (DD01) bound the speed at 84 to 129 km/h; 33 at
 # 33.7 km/h on 2026-11-12; 0 in 167 of 167 parked reads. Not yet watched beside a C speed: P.
 - {id: vehicle_speed_doors, module: "1A12,1A13,1A21,1A22", did: "480C", name: "Vehicle speed, door module copy (whole km/h)", type: u, unit: " km/h", confidence: P,
