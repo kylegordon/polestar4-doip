@@ -33,6 +33,16 @@ The lists of supported fault codes show which networks each module checks. Modul
   - Each code was in every list its modules gave, read on 8 to 11 days.
   - No wiring or traffic was looked at. It is an assumption that the maker's own codes mean the same on every module.
 
+**Corrections**
+
+#### 1301 Mobileye SuperVision driver assistance (ADCU3)
+
+- `1301:EE14` blocked read: restarts the unit at once
+  - One read on 2027-01-02, parked: no answer in 3 minutes, and the unit's uptime counts from 0.06 s after the read was sent.
+  - The gateway and the vehicle dynamics module answered every time meanwhile, so the refused connections after the read of 2026-11-14 are not shown to come from it. Nor is the blink of the passenger airbag lamp, which also follows the laptop connecting and disconnecting.
+  - One fault code of the unit, D04549, went from not tested to failing and confirmed. It was also failing after the read of 2026-11-14, and not in the 40 reads of the list from 2026-12-23 to 2027-01-02.
+  - The block stays.
+
 ## 2027.01.02 - 12 V supply on 39 modules, gear stalk, park button, rear motor currents, cabin temperature and the lock log confirmed
 
 The 12 V supply readings of 39 modules are now Confirmed, from two starts and two stops of the 12 V converter. So are the gear direction, two more channels of the gear stalk, the park button, the rear motor's three phase currents, the tailgate's movement, the cabin temperature, the power from the charger, the charging hours and a flag for the car being on in thirteen modules. The car keeps a log of its last ten lockings: the time and odometer of each are Confirmed, how it was locked is Provisional, and a second log is probably one of unlockings. The telematics module holds the car's position and height above sea level; the values are kept private. Provisional readings include vehicle speed on four more modules, torque and force at the wheels, front motor currents, body movement at each corner, a date and time in one packed form on ten modules, and how long each headlamp light has been lit. The Mobileye unit gives its clock, temperatures, voltages and hours of use. More of the tyre sensors' own radio message is decoded, 37 modules were read in the extended diagnostic session, and some notes are corrected.
