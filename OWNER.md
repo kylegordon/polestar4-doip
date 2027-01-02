@@ -111,7 +111,11 @@ When they do apply, they replace the contributor rules. The shared rules in `AGE
   (owner 2026-12-21: four vent counters already had two clean marked rounds in the 2026-12-20 log, hidden by whole-log counts at 7 s reads). One simple step at a
   time; if the car cuts a test short (auto-P, sleep), offer to redo it at once. When a candidate is one or
   two passes from C, go straight into the extra passes. Never suggest ending the session.
-  Every test at the car runs by spoken steps (`scripts/prompts.sh`) without being asked (owner 2026-12-26): one action per
+  Before a test at the car, ask whether the owner has a Claude session with them (owner 2027-01-01). If so, run it live: take a hold
+  (`local/remote/car.sh hold`), keep one connection to the in-car laptop open, run the watch and its log there, stream the readings back and
+  type one step at a time, choosing the next from what they show; no scripts to upload or results to download. Use the voice only where a
+  reading may not move or the timing must be exact. Step times come from the readings, not from chat messages. Without a session, script it:
+  every such test runs by spoken steps (`scripts/prompts.sh`) without being asked (owner 2026-12-26): one action per
   step, the next step as soon as the watched reading changes, timers only as a fallback, and never an unconfirmed press
   logged. Tell the owner every few minutes what the readings have picked up so far. Name seats and doors by side as well
   as role: the car is right-hand drive, so front right is the driver (`1A27`) and front left the passenger (`1A28`).
