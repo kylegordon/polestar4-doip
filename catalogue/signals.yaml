@@ -2416,7 +2416,7 @@
 # D938 on the doors (P, 2027-01-01): ten records of 10 bytes, newest first. Bytes 6-9 of each are a car clock stamp: never later than the clock in the 44, 20, 14 and 39 snapshots with a record, never falling, and in order inside every reply. 0: no record.
 - {id: window_last_run_time_d938_doors, module: "1A12,1A13,1A21,1A22", did: "D938", name: "Time of the newest stored window record (car clock, 0 = none)", offset: 6, len: 4, type: u, scale: 0.1, unit: " s", confidence: P,
    examples: [{raw: "11051d03e80718d7fee61103e805020218d7fd020000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000", value: 41680867.8}]}
-# 1701 FD31-FD3A (P, 2027-01-01): five pairs of car clock minutes, newest first, lowest byte first. Never later than the clock in 62 snapshots, 63 different moments; each new one moves the
-# others down a pair. What writes them is not known: 29 of the moments lie inside a watch log, none beside a change that explains it.
-- {id: stored_minute_fd31_1701, module: "1701", did: "FD31", name: "Newest of five stored times (car clock, minutes)", offset: 0, len: 3, type: u, endian: little, unit: " min", confidence: P,
+# 1701 FD31-FD3A (P, 2027-01-02): five pairs of stored times, newest first, lowest byte first: the count of 1701:DD00 divided by 600. Never later than that clock in 62 snapshots; each new one moves the older ones down a pair.
+# 1701:DD00 counted 0.1 s like the other modules until the update to 4.3.0 on 2026-11-22 and whole seconds since (all 20 snapshots), so one count is a minute before it and 10 minutes after.
+- {id: stored_time_fd31_1701, module: "1701", did: "FD31", name: "Newest of five stored times (the module's clock divided by 600: minutes before 4.3.0, steps of 10 minutes since)", offset: 0, len: 3, type: u, endian: little, confidence: P,
    examples: [{raw: "85d90900000304", value: 645509}]}

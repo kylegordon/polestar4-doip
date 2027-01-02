@@ -7,6 +7,7 @@ observations about the car belong in docs/findings.md and DISCOVERIES.md, not he
 
 - `DISCOVERIES.md`: one entry for everything since 2026.12.28.
 - `1A01:40F0` is probably a log of unlockings, and a third of the times in `1314:D960` fall on its records (`docs/findings.md`, `catalogue/signals.yaml`).
+- New Provisional: `1251:D110`, the head-up display's 12 V supply. `1701:FD31` has its unit corrected: that module's clock counts whole seconds since the 4.3.0 update.
 
 ## 2027-01-01 - Readings from the day's drives graded
 
