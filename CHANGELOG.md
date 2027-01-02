@@ -3,6 +3,12 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2027-01-02 - Release 2027.01.02.2
+
+- `DISCOVERIES.md`: one entry for everything since 2027.01.02.
+- New Provisional: `1601:E42D` byte 3, the front drive unit active (`catalogue/signals.yaml`, `docs/findings.md`).
+- `1301:EE14`: the fault code it sets does not clear by itself.
+
 ## 2027-01-02 - What the blocked read 1301:EE14 does
 
 - `catalogue/hazards.yaml`, `tool/p4doip/hazards.py`, the public Hazards page: it restarts the unit at once. The airbag lamp and the refused connections are no longer given as its effects. The block is unchanged.

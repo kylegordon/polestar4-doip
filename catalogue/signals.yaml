@@ -1776,6 +1776,10 @@
 # turning (E3E8) and 83 of 13,101 s with it still, 57 logs. Bit 20 was set for about a second at some of the changes. P: no marked step.
 - {id: front_drive_engaged_e42c_1601, module: "1601", did: "E42C", name: "Front drive unit active, as the vehicle dynamics module has it", offset: 0, len: 1, bits: {"08": active}, confidence: P,
    examples: [{raw: "88000300", value: ["active"]}, {raw: "80000300", value: []}]}
+# 1601 E42D byte 3 bit 01 (P, 2027-01-02) against the same state in E42C: 25 of 25 steps (12 on, 13 off), 57 of 57 snapshots (4 on), 135 of 136 same-pass rows. Byte 3 reads 02 with the
+# unit not active and 05 or 85 with it active; what sets bit 80 is not known. Byte 2 is 01 in Performance. Bytes 0 and 1 are not decoded. P: no marked step.
+- {id: front_drive_engaged_e42d_1601, module: "1601", did: "E42D", name: "Front drive unit active, as the vehicle dynamics module has it (second reading)", offset: 3, len: 1, bits: {"01": active}, confidence: P,
+   examples: [{raw: "00440085", value: ["active"]}, {raw: "00000002", value: []}]}
 # 1601 E430 byte 0 bit 40 (P, 2027-01-02): set with the brake pedal pressed in D or R in 9 of 9 snapshots and in none of the 5 pressed in P or N; 5 of 9 pedal steps in two drive logs, the 4
 # missed belonging to two presses of under 2 s. Never set while charging.
 - {id: brake_in_gear_e430_1601, module: "1601", did: "E430", name: "Brake pedal held in D or R (not in P; short presses are missed)", offset: 0, len: 1, bits: {"40": held}, confidence: P,

@@ -10,7 +10,7 @@ New Provisional, Stronger, still Provisional, Corrections, Leads, Not found). Wi
 heading per module from catalogue/modules.yaml (a short group name when one heading covers several modules), in address order. Each signal is one bullet, "`MODULE:DID` plain name", in DID order,
 with the evidence as plain sub-bullets that name other signals in words, not codes. -->
 
-## Unreleased - Torque at each axle, fine vent positions, and which modules share a network
+## 2027.01.02.2 - Torque at each axle, fine vent positions, and which modules share a network
 
 The lists of supported fault codes show which networks each module checks. Modules that name the same one are probably connected to it. The public site has a page for them.
 
@@ -175,6 +175,10 @@ The rest comes from working through 572 undecoded readings that change, using re
   - 9 of 9 steps of the front unit's own state in two drive logs (5 on, 4 off), within 1.1 s.
   - Set for 936 of 979 s with the front motor turning and 83 of 13,101 s with it still, in 57 logs.
   - Rest of the reply: bit 20 was set for about a second at some of the changes; the rest is not decoded.
+- `1601:E42D` byte 3 bit 01: front drive unit active, as the vehicle dynamics module has it, second reading
+  - Changed with the first reading at 25 of 25 steps (12 on, 13 off).
+  - The same as the first reading in 57 of 57 snapshots, 4 of them active, and in 135 of 136 same-pass rows.
+  - Rest of the reply: byte 2 is 01 in Performance; the rest is not decoded.
 - `1601:E430` byte 0 bit 40: brake pedal held in D or R
   - Set in 9 of 9 snapshots with the pedal pressed in D or R and in none of 5 pressed in P or N.
   - 5 of 9 pedal steps in two drive logs; the 4 missed belong to two presses of under 2 s.
@@ -420,6 +424,7 @@ The rest comes from working through 572 undecoded readings that change, using re
   - One read on 2027-01-02, parked: no answer in 3 minutes, and the unit's uptime counts from 0.06 s after the read was sent.
   - The gateway and the vehicle dynamics module answered every time meanwhile, so the refused connections after the read of 2026-11-14 are not shown to come from it. Nor is the blink of the passenger airbag lamp, which also follows the laptop connecting and disconnecting.
   - One fault code of the unit, D04549, went from not tested to failing and confirmed. It was also failing after the read of 2026-11-14, and not in the 40 reads of the list from 2026-12-23 to 2027-01-02.
+  - The code did not clear by itself: it was still failing in 12 lists 7 hours later, with the car on and after the day's drives. The screens showed no message.
   - The block stays.
 
 #### 1601 Vehicle dynamics / parking brake (VDDM)
