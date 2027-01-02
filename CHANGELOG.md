@@ -3,6 +3,10 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2027-01-02 - What the blocked read 1301:EE14 does
+
+- `catalogue/hazards.yaml`, `tool/p4doip/hazards.py`, the public Hazards page: it restarts the unit at once. The airbag lamp and the refused connections are no longer given as its effects. The block is unchanged.
+
 ## 2027-01-02 - Networks
 
 - `catalogue/networks.yaml`: which modules name the same network in their fault codes. `./p4 networks` (`scripts/networks.py`) compares it with the lists in `runs/`.

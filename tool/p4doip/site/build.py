@@ -776,9 +776,9 @@ it takes the car maker's own codes to mean the same on every module. A code in a
                             self._recorded_in(h)))
             rules.append("%04X:%04X %s" % (h.module, h.did, h.action))
         body = """
-<p>A few reads have upset a module on this car: it stopped answering, and once a warning lamp blinked and the
-car refused new diagnostic connections until the adaptor was unplugged. No lasting harm has been seen, but
-these reads are best avoided. The project's tool refuses them before anything is sent.</p>
+<p>A few reads have upset a module on this car: it restarted or stopped answering, and one read left a fault code
+set in it. After one such read the car also refused new diagnostic connections until the adaptor was unplugged; that
+is not shown to come from the read. These reads are best avoided. The project's tool refuses them before anything is sent.</p>
 <h2>Two kinds of rule</h2>
 <ul>
 <li><span class="badge block">Never read</span>: the read is refused, on that module and on any broadcast that would
