@@ -402,6 +402,22 @@ The rest comes from working through 572 undecoded readings that change, using re
 - `1A01:41ED`: car standing still
   - It was described as not a clean standstill flag, from a comparison of levels at 18 s a pass. Ten changes each way all lie within one pass of a stop or a start.
 
+**Leads**
+
+#### 1314 Dash camera (DVR 12V)
+- `1314:D230`: a log of ten numbers and times, mostly the same events as the switch-off log
+  - 116 of 124 different times are in both logs.
+- `1314:D237`: a log of ten states and times on the car's clock
+  - 281 different times; the states are 2, 4, 5, 6 and 7 and mostly run 4, 5, 6.
+  - 4 of 290 times read are in one of the gateway's two logs and none in the other.
+
+**Not found**
+
+#### 1314 Dash camera (DVR 12V)
+- The emergency recording after hard braking
+  - 12 stops of 4 m/s2 or more in 27 h of recordings; the two logs of numbers and times reach back over 8 of them and have no entry within 10 s of any.
+  - None of the module's readings was taken within a minute after such a stop, so a state that lasts only as long as the recording is not ruled out.
+
 ## 2027.01.02 - 12 V supply on 39 modules, gear stalk, park button, rear motor currents, cabin temperature and the lock log confirmed
 
 The 12 V supply readings of 39 modules are now Confirmed, from two starts and two stops of the 12 V converter. So are the gear direction, two more channels of the gear stalk, the park button, the rear motor's three phase currents, the tailgate's movement, the cabin temperature, the power from the charger, the charging hours and a flag for the car being on in thirteen modules. The car keeps a log of its last ten lockings: the time and odometer of each are Confirmed, how it was locked is Provisional, and a second log is probably one of unlockings. The telematics module holds the car's position and height above sea level; the values are kept private. Provisional readings include vehicle speed on four more modules, torque and force at the wheels, front motor currents, body movement at each corner, a date and time in one packed form on ten modules, and how long each headlamp light has been lit. The Mobileye unit gives its clock, temperatures, voltages and hours of use. More of the tyre sensors' own radio message is decoded, 37 modules were read in the extended diagnostic session, and some notes are corrected.

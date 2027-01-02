@@ -74,6 +74,7 @@ Charge group. Battery and charger.
 Arrival group. Key, doors and lights.
 Key card group. Locks and card reader.
 Body group. Doors and seats.
+!Dash camera group. Brake test, only where the road is empty.
 # Steering wheel media buttons: local/unattended/wheelkeys.py.
 Switching to the pull recorder.
 The pull recorder is already on.

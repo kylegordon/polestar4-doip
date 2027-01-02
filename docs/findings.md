@@ -214,6 +214,9 @@ What has been learned about one car, module by module, including leads that are 
 - **End of a drive**: `last_drive_end_time_d960_1314` (`D960` bytes 4-7, P) is the time of the last switch-off at the end of a drive, the newest of ten; 12 of 13 recorded switch-offs have one 0.7 to 5.7 s before. Most also coincide with the unlocking when the car stops.
 - **Extended diagnostic session**: all of 0000-FFFF read there, parked, on 2026-12-27; the same 51 DIDs answer as in the default session, none only there. Fault codes unchanged.
 - **Leads**:
+  - `D230`: ten entries of the same layout as `D960`, a number (0 to 4) and a time. 116 of its 124 different times are in `D960` too, so it logs mostly the same events.
+  - `D237`: ten entries of a state (2, 4, 5, 6 or 7) and the car's clock; the states mostly run 4, 5, 6. Few times are shared with the gateway's logs (4 of 290 in `1001:D270`, none in `D271`).
+  - Emergency recording: per the Polestar 4 manual ([Dashcam app](https://www.polestar.com/uk/manual/polestar-4/2025/article/47d2c97fd33effd3c0a8cc3718c999b7-87d71ab427898257c0a8b0c12795cf23-8664b2fa77a7e089c0a8296870d1a409/)), a collision, emergency braking or an urgent intervention by the car starts one. Of 12 recorded stops of 4 m/s2 or more, `D230` and `D960` reach back over 8 and have no entry within 10 s of any. No DID here was read within a minute after such a stop, so a state that lasts only as long as the recording would not have been seen.
   - `D960`: a log of ten events, newest first. Each entry has a number (0 to 4) and a time on the clock in `DD00`, in 0.1 s; none of 420 times read was later than the clock. 33 of the 86 times that could be compared are within 5 s of a record in `1A01:40F0`, probably the log of unlockings; less than one by chance. The other 53 are not explained.
 
 ## 1316 Perhaps cabin occupant detection (left of a pair)
