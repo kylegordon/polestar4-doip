@@ -416,7 +416,11 @@ What has been learned about one car, module by module, including leads that are 
   - No network (`1314`, `1316`, `1317`, `1650`): their lists name none.
   - No list (`1012`, `1202`, `1251`, `1615`, `1691`, `1A27`, `1A28`, `1A29`, `1B61`): these gave no list, so they can be on any of the networks.
   - Each code was in every list its modules gave.
+- **Who expects data from whom (2027-01-02)**: standard codes of the kinds "Lost Communication With" and "Invalid Data Received From" name the module whose data is missing ([`catalogue/links.yaml`](../catalogue/links.yaml)). Both drive motor controllers (`1631`, `1637`) expect data from the high-voltage battery (`1635`, U0111) and the airbags (`1C01`, U0151): Provisional, as the code names say so and no traffic was looked at.
+- **The same value on several modules (2027-01-02)**: fifteen quantities, road speed, outside temperature and battery voltage among them, are given by two to twelve modules each, and the readings follow each other in the watch logs and snapshots (Provisional; the list is in the same file). That does not say which module is the source.
 - **`1635`** supports 0AA800 and 127900, the two codes per Polestar bulletin TJ 37772 (replacement of the combined charger unit). Neither is set.
+- **Leads**:
+  - 15 more links, where the code name is a general one and the module is our match by what it does: `1A01` as the body control module, `1601` as the powertrain controller (ECM/PCM A), `1701` as the ABS and park brake, `1637` and `1631` as drive motors A and B, `1650` as the converters and `1201` as the instrument cluster. Traffic between the modules, or a code set when one of them is silent, would settle each.
 
 ## 1631 Front drive motor controller
 

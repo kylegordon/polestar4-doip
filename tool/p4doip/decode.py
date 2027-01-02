@@ -205,6 +205,56 @@ def load_networks(path: str | None = None) -> Networks:
     return Networks(named, none, silent)
 
 
+class Links(NamedTuple):
+    expects: list[dict]           # code, from, match, and "module" as a list
+    values: dict[str, list[str]]  # quantity -> the modules that give it
+
+
+def load_links(path: str | None = None, dtcs: dict[int, dict] | None = None) -> Links:
+    """catalogue/links.yaml, checked against the fault code catalogue. ValueError says what is wrong with it."""
+    with open(path or os.path.join(store.root(), "catalogue", "links.yaml")) as f:
+        doc = yaml.safe_load(f)
+    if not isinstance(doc, dict) or set(doc) != {"expects", "values"}:
+        raise ValueError("links.yaml: it holds expects and values, nothing else")
+
+    def modules(text: object) -> list[str]:
+        mods = text.split(",") if isinstance(text, str) else []
+        if not mods or mods != sorted(set(mods)) or not all(re.fullmatch("[0-9A-F]{4}", m) for m in mods):
+            raise ValueError("links.yaml: modules are quoted addresses, each once and in order, got %r" % (text,))
+        return mods
+
+    supported = link_codes(load_dtcs() if dtcs is None else dtcs)
+    expects, seen = [], set()
+    for e in doc["expects"]:
+        if set(e) != {"code", "module", "from", "match"} or e["match"] not in ("plain", "guess"):
+            raise ValueError("links.yaml: an entry has code, module, from and match (plain or guess), got %r" % (e,))
+        mods, source = modules(e["module"]), modules(e["from"])
+        for m in mods:
+            if m not in supported.get(e["code"], ("", set()))[1]:
+                raise ValueError("links.yaml: dtc.yaml has no such code as %s on %s" % (e["code"], m))
+            if (e["code"], m) in seen or [m] == source or len(source) != 1:
+                raise ValueError("links.yaml: %s on %s: one other module, once" % (e["code"], m))
+            seen.add((e["code"], m))
+        expects.append({**e, "module": mods})
+    values = {str(v["name"]): modules(v["modules"]) for v in doc["values"]}
+    if len(values) != len(doc["values"]) or any(len(m) < 2 for m in values.values()):
+        raise ValueError("links.yaml: each value once, with two modules or more")
+    return Links(expects, values)
+
+
+def link_codes(dtcs: dict[int, dict]) -> dict[str, tuple[str, set[str]]]:
+    """The codes about another module's data: five-character code -> (its name, the modules that support it)."""
+    out: dict[str, tuple[str, set[str]]] = {}
+    for c, d in dtcs.items():
+        said = re.search(r"(?i)\b(?:lost communication with|invalid data received from) .*", d["name"])
+        if said:
+            mods = str(d.get("module") or "").split(",")
+            if not all(re.fullmatch("[0-9A-F]{4}", m) for m in mods):
+                raise ValueError("dtc.yaml: %s: a code about another module's data needs the modules that list it, got %r" % (dtc_code(c), d.get("module")))
+            out.setdefault(dtc_code(c)[:5], (said[0], set()))[1].update(mods)
+    return out
+
+
 def dtc_code(dtc: int) -> str:
     """The standard five-character code and the failure type byte: 0x9B4835 -> "B1B48-35"."""
     if not 0 <= dtc <= 0xFFFFFF:

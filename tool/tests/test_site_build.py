@@ -2,6 +2,7 @@
 import csv
 import functools
 import html
+import itertools
 import os
 import re
 import shutil
@@ -14,13 +15,13 @@ pytest.importorskip("markdown", reason="markdown not installed: rebuild the imag
 
 from p4doip import decode, hazards  # noqa: E402
 from p4doip.site import build as site_build  # noqa: E402
-from p4doip.site import gate  # noqa: E402
+from p4doip.site import diagram, gate  # noqa: E402
 from p4doip.site.__main__ import main  # noqa: E402
 from p4doip.site.inputs import Inputs  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # What the builder reads; a tree holding only these (plus poisoned private dirs) must build.
-INPUTS = ["catalogue/signals.yaml", "catalogue/hazards.yaml", "catalogue/dids.yaml", "catalogue/hardware.yaml", "catalogue/modules.yaml", "catalogue/networks.yaml", "catalogue/software.yaml", "catalogue/checks.yaml", "docs/coverage.csv", "docs/did-map.csv", "docs/findings.md",
+INPUTS = ["catalogue/signals.yaml", "catalogue/hazards.yaml", "catalogue/dids.yaml", "catalogue/hardware.yaml", "catalogue/modules.yaml", "catalogue/networks.yaml", "catalogue/links.yaml", "catalogue/dtc.yaml", "catalogue/software.yaml", "catalogue/checks.yaml", "docs/coverage.csv", "docs/did-map.csv", "docs/findings.md",
           "DISCOVERIES.md", "docs/did-entries.md", "docs/did-sessions.md", "scripts/patterns.txt"]
 
 
@@ -71,6 +72,83 @@ def test_networks_page_matches_the_catalogue(site):
     assert set(re.findall(r"<li><a [^>]*><code>(\w{4})", none)) == nets.no_network
     assert set(re.findall(r"<li><a [^>]*><code>(\w{4})", silent)) == nets.no_list
     assert "Provisional" in text and "\u25cf" in (site[0] / "networks.md").read_text()
+
+
+def test_networks_page_draws_the_catalogued_links(site):
+    links = decode.load_links(os.path.join(REPO, "catalogue", "links.yaml"))
+    text = page(site, "networks.html")
+    want = {(m, x["from"]): x["match"] == "plain" for x in links.expects for m in x["module"]}
+    drawn = {(a, b): not guess for guess, a, b in re.findall(r'<path class="arrow( guess)?" data-a="(\w+)" data-b="(\w+)"', text)}
+    assert drawn == want and len(want) == 19 and sum(want.values()) == 4
+    assert sorted(re.findall(r'<g class="node" data-m="(\w+)"', text)) == sorted(module_addrs())
+    rows = text.split("<h2>Who expects data from whom</h2>")[1].split("</table>")[0]
+    shown = {tuple(re.findall(r"<code>(\w{4})</code>", r)): "Provisional" in r for r in re.findall(r"<tr><td>.*?</tr>", rows, re.S)}
+    assert shown == want
+    options = dict(re.findall(r'<option value="all:([\w,]+)">(.*?): \d+ modules', text))
+    nets = decode.load_networks(os.path.join(REPO, "catalogue", "networks.yaml")).named.values()
+    assert all(options.get(",".join(n["modules"])) for n in nets if len(n["modules"]) > 1)
+    assert all(",".join(m) in options for m in links.values.values())
+
+
+def test_a_guessed_code_keeps_its_grade_beside_a_plain_one(tmp_path):
+    s = site_build.Site(Inputs(REPO, frozenset(INPUTS)), str(tmp_path / "out"))
+    s.links.expects.append({"code": "U0110", "module": ["1635"], "from": "1637", "match": "plain"})
+    s.links.expects.append({"code": "U0292", "module": ["1635"], "from": "1637", "match": "guess"})
+    s.links.expects[:] = [x for x in s.links.expects if not (x["code"] == "U0110" and x["match"] == "guess")]
+    (tmp_path / "out").mkdir()
+    s.networks_page()
+    text = (tmp_path / "out" / "networks.html").read_text()
+    rows = re.findall(r"<tr><td>.*?</tr>", text.split("<h2>Who expects data from whom</h2>")[1].split("</table>")[0], re.S)
+    pair = [(re.findall(r"\bU\w{4}\b", r), "Provisional" in r, "Unconfirmed" in r) for r in rows if re.findall(r"<code>(\w{4})</code>", r) == ["1635", "1637"]]
+    assert pair == [(["U0110"], True, False), (["U0292"], False, True)]
+    drawn = re.findall(r'<path class="arrow( guess)?" data-a="1635" data-b="1637"[^>]*><title>.*?(U\w{4})', text)
+    assert drawn == [(" guess", "U0292"), ("", "U0110")]
+
+
+def test_networks_drawing_is_laid_out_right(site):
+    """Arrows start at the module that expects data and end at the other; no module box covers another."""
+    text = page(site, "networks.html")
+    w, h = (int(x) for x in re.search(r'<svg id="net" viewBox="0 0 (\d+) (\d+)"', text).groups())
+    at = {m: (int(x), int(y)) for m, x, y in re.findall(r'data-m="(\w+)" transform="translate\((\d+) (\d+)\)"', text)}
+    nw, nh = diagram.NODE_W, diagram.NODE_H
+    assert all(0 <= x <= w - nw and 0 <= y <= h - nh for x, y in at.values())
+    for a, b in itertools.combinations(at, 2):
+        assert abs(at[a][0] - at[b][0]) >= nw or abs(at[a][1] - at[b][1]) >= nh, (a, b)
+
+    def beside(m, x, y):
+        return -5 <= x - at[m][0] <= nw + 5 and -5 <= y - at[m][1] <= nh + 5
+    arrows = re.findall(r'data-a="(\w+)" data-b="(\w+)" d="M(-?\d+),(-?\d+) Q\S+ (-?\d+),(-?\d+)" marker-end="url\(#tip\)"', text)
+    assert len(arrows) == text.count('<path class="arrow')
+    for a, b, x1, y1, x2, y2 in arrows:
+        assert beside(a, int(x1), int(y1)) and beside(b, int(x2), int(y2)), (a, b)
+
+
+def test_modules_joined_through_others_share_a_box():
+    assert diagram.joined({"A": ["1", "2"], "B": ["3", "4"], "C": ["2", "3"], "D": ["5", "6"], "E": ["7"]}) == [["1", "2", "3", "4"], ["5", "6"]]
+
+
+def test_networks_tables_give_the_codes_and_values(site):
+    links = decode.load_links(os.path.join(REPO, "catalogue", "links.yaml"))
+    text = page(site, "networks.html")
+    codes = {}
+    for x in links.expects:
+        for m in x["module"]:
+            codes.setdefault((m, x["from"]), set()).add(x["code"])
+    rows = re.findall(r"<tr><td>.*?</tr>", text.split("<h2>Who expects data from whom</h2>")[1].split("</table>")[0], re.S)
+    assert {tuple(re.findall(r"<code>(\w{4})</code>", r)): set(re.findall(r"\bU\w{4}\b", r)) for r in rows} == codes
+    tips = re.findall(r'data-a="(\w+)" data-b="(\w+)"[^>]*><title>(.*?)</title>', text)
+    assert {(a, b): set(re.findall(r"\bU\w{4}\b", tip)) for a, b, tip in tips} == codes
+    rows = re.findall(r"<tr><td>(.*?)</td><td>(.*?)</td></tr>", text.split("<h2>Modules that give the same value</h2>")[1].split("</table>")[0])
+    assert {name: re.findall(r"<code>(\w+)</code>", mods) for name, mods in rows} == links.values
+
+
+def test_every_unmatched_code_is_listed(site):
+    links = decode.load_links(os.path.join(REPO, "catalogue", "links.yaml"))
+    matched = {(x["code"], m) for x in links.expects for m in x["module"]}
+    rest = page(site, "networks.html").split("not matched to another module: ")[1].split("</table>")[0]
+    shown = {(r[0], m) for r in (re.findall(r"<code>(\w+)</code>", row) for row in re.findall(r"<tr><td>.*?</tr>", rest)) for m in r[1:]}
+    every = {(c, m) for c, (_, mods) in decode.link_codes(decode.load_dtcs(os.path.join(REPO, "catalogue", "dtc.yaml"))).items() for m in mods}
+    assert shown == every - matched and shown
 
 
 def test_module_pages_name_their_networks(site):
@@ -1385,7 +1463,7 @@ def test_markdown_copy_holds_all_the_text_of_the_page(site):
         return re.sub(r"[\s*`|\\\[\]#-]", "", text)
     for name in site[1]:
         html = page(site, name).split("</h1>")[1].split("</main>")[0]
-        html = re.sub(r"<(script|select|button)\b.*?</\1>|<a [^>]*>View as Markdown</a>", "", html, flags=re.S)
+        html = re.sub(r"<(script|select|button|svg)\b.*?</\1>|<a [^>]*>View as Markdown</a>", "", html, flags=re.S)
         body = md_page(site, name).split("\n\n", 2)[2].rsplit("\nSources: ", 1)[0]
         body = re.sub(r"^ *\d+\. ", "", re.sub(r"\]\(https?://[^)]*\)", "", body), flags=re.M)
         want, got = bare(unescape(gate.TAG.sub("", html))), bare(body)

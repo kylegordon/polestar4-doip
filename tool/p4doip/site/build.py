@@ -18,7 +18,7 @@ import yaml
 
 from .. import crosscheck, decode, hazards, privacy
 from ..render import DID_SPACE, TOKENS, e
-from . import gate
+from . import diagram, gate
 from .inputs import Inputs
 from .to_markdown import convert
 
@@ -281,7 +281,7 @@ button.copy:hover{border-color:var(--acc)}button.copy:focus-visible{outline:2px 
 .copy-row{font-size:14px;margin:8px 0}.copy-row a{margin-left:8px}
 pre.prompt{white-space:pre-wrap}
 footer{border-top:1px solid var(--line);padding-top:12px;padding-bottom:24px;font-size:14px;color:var(--mut)}
-@media (max-width:640px){
+""" + diagram.CSS + """@media (max-width:640px){
  table.cards thead{display:none}table.cards tr{display:block;border-bottom:1px solid var(--line);padding:6px 0}
  table.cards td{display:block;border:0;padding:2px 0}table.cards td[data-label]::before{content:attr(data-label) ": ";color:var(--mut)}
 }
@@ -368,6 +368,8 @@ class Site:
         hazards.clear_cache()
         self.hazards = hazards.load(inputs.input_path("catalogue/hazards.yaml"))
         self.networks = decode.load_networks(inputs.input_path("catalogue/networks.yaml"))
+        self.dtcs = decode.load_dtcs(inputs.input_path("catalogue/dtc.yaml"))
+        self.links = decode.load_links(inputs.input_path("catalogue/links.yaml"), self.dtcs)
         self.release = car_release(yaml.safe_load(inputs.read_input("catalogue/software.yaml")))
         self.car = CAR_TEMPLATE % self.release
         known = set(self.modules)
@@ -378,6 +380,9 @@ class Site:
         grouped = {a for net in self.networks.named.values() for a in net["modules"]} | self.networks.no_network | self.networks.no_list
         if grouped != known:
             raise ValueError("catalogue/networks.yaml and catalogue/modules.yaml differ on: %s" % ", ".join(sorted(grouped ^ known)))
+        linked = {m for x in self.links.expects for m in [*x["module"], x["from"]]} | {m for _, ms in decode.link_codes(self.dtcs).values() for m in ms} | {m for v in self.links.values.values() for m in v}
+        if linked - known:
+            raise ValueError("catalogue/links.yaml or dtc.yaml: not in catalogue/modules.yaml: %s" % ", ".join(sorted(linked - known)))
         for h in self.hazards:
             if "%04X" % h.module not in known:
                 raise ValueError("hazard %04X:%04X: module is not in catalogue/modules.yaml" % (h.module, h.did))
@@ -712,9 +717,12 @@ The numbers are counts only; they are regenerated from the project's scan record
 
     def networks_page(self) -> None:
         """After findings_page: the module names are its headings."""
-        def name(addr: str) -> str:
+        def plain(addr: str) -> str:
             heading = self.module_findings.get(addr, ("", "", ""))[0].removeprefix(addr).strip()
-            return '<a href="%s"><code>%s</code></a> %s' % (module_page_name(addr), addr, e(heading or gate.clean(str(self.modules[addr].get("label") or ""))))
+            return heading or gate.clean(str(self.modules[addr].get("label") or ""))
+
+        def name(addr: str) -> str:
+            return '<a href="%s"><code>%s</code></a> %s' % (module_page_name(addr), addr, e(plain(addr)))
 
         def names(addrs: set[str]) -> str:
             return "<ul>\n%s\n</ul>" % "\n".join("<li>%s</li>" % name(a) for a in sorted(addrs))
@@ -731,10 +739,36 @@ The numbers are counts only; they are regenerated from the project's scan record
         for code, mods in nets.items():
             if len(mods) == 1:
                 alone.setdefault(mods[0], []).append("<code>%s</code>" % code)
+        codes = decode.link_codes(self.dtcs)
+        pairs: dict[tuple[bool, str, str], list[dict]] = {}  # a guess first, so that a sure arrow between the same two is drawn over it
+        for x in self.links.expects:
+            for m in x["module"]:
+                pairs.setdefault((x["match"] == "plain", m, x["from"]), []).append(x)
+        short = {a: re.sub(r" *\(.*?\)", "", plain(a)) for a in self.modules}
+        said = {k: "; ".join("%s %s" % (x["code"], codes[x["code"]][0]) for x in xs) for k, xs in pairs.items()}
+        drawing = diagram.svg(short, nets, [(a, b, sure, "%s %s expects data from %s %s: %s" % (a, short[a], b, short[b], said[sure, a, b])) for sure, a, b in sorted(pairs)])
+        expected = "\n".join("<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>" % (
+            name(a), name(b), e(said[sure, a, b]), badge("P") if sure else unconfirmed()) for sure, a, b in sorted(pairs, key=lambda k: (not k[0], k)))
+        matched = {(x["code"], m) for x in self.links.expects for m in x["module"]}
+        open_codes = "\n".join("<tr><td><code>%s</code> %s</td><td>%s</td></tr>" % (c, e(codes[c][0]), ", ".join("<code>%s</code>" % m for m in left_over))
+                               for c in sorted(codes) if (left_over := sorted(m for m in codes[c][1] if (c, m) not in matched)))
+        values = "\n".join("<tr><td>%s</td><td>%s</td></tr>" % (e(v), ", ".join("<code>%s</code>" % m for m in mods)) for v, mods in self.links.values.items())
+        options = "".join('<optgroup label="%s">%s</optgroup>' % (label, "".join('<option value="%s:%s">%s</option>' % (kind, to, e(text)) for to, text in items)) for kind, label, items in (
+            ("all", "Same network", [(",".join(nets[c]), "%s: %d modules" % (c, len(nets[c]))) for c in order]),
+            ("all", "Same value", [(",".join(m), "%s: %d modules" % (v, len(m))) for v, m in self.links.values.items()]),
+            ("one", "Arrows of one module", [(a, "%s %s" % (a, short[a])) for a in sorted({m for k in pairs for m in k[1:]})])))
         body = """
 <p>A module that can report "bus off" for a network is taken to be connected to it, so modules that list the same code are
 probably on the same network. %s: this comes from the lists of fault codes the modules support, not from wiring or traffic, and
 it takes the car maker's own codes to mean the same on every module. A code in a list is a check the module can make, not a fault.</p>
+<h2>How the modules are joined</h2>
+<p>Modules in one box share a network, directly or through another module in it. The small codes are the shared networks each one names;
+those only one module names are in a table below. The tables hold everything in the drawing.
+An arrow runs from a module to the one it expects data from, by its "lost communication" and "invalid data" fault codes. Solid (%s): the code's
+name says which module. Dashed (%s): the name is a general one, and the module is our match to this car.</p>
+<div class="filters"><select id="share" aria-label="Highlight modules that share"><option value="">Highlight modules that share...</option>%s</select></div>
+<div class="table">%s</div>
+%s
 <h2>Networks named by several modules</h2>
 <p>One column per network, under its code. A mark means the module names it.</p>
 <div class="table"><table class="grid"><thead><tr><th>Module</th>%s</tr></thead><tbody>
@@ -745,15 +779,33 @@ it takes the car maker's own codes to mean the same on every module. A code in a
 <div class="table"><table><thead><tr><th>Module</th><th>Networks</th></tr></thead><tbody>
 %s
 </tbody></table></div>
+<h2>Who expects data from whom</h2>
+<p>The arrows as a table. Names of codes are per SAE J2012. No traffic was looked at.</p>
+<div class="table"><table><thead><tr><th>Module</th><th>Expects data from</th><th>Fault code</th><th>How sure</th></tr></thead><tbody>
+%s
+</tbody></table></div>
+<p>Codes of the same kind not matched to another module: it is not known which one is meant, or the name fits the module that lists
+the code:</p>
+<div class="table"><table><thead><tr><th>Code</th><th>Listed by</th></tr></thead><tbody>
+%s
+</tbody></table></div>
+<h2>Modules that give the same value</h2>
+<p>%s: the readings follow each other in recordings of this car. That does not say which module is the source.
+<code>1691</code> is left out: it is a second address of <code>1601</code>. <code>1650</code> is left out of the battery voltage: with
+the high-voltage system off it reads about 26 V while the battery keeps its voltage. <code>1631</code> and <code>1637</code> are left out of
+the battery current: each gives its own motor's share.</p>
+<div class="table"><table><thead><tr><th>Value</th><th>Modules</th></tr></thead><tbody>
+%s
+</tbody></table></div>
 <h2>Modules that name no network</h2>
 %s
 <h2>Not known</h2>
 <p>These modules gave no list, so they can be on any of the networks above.</p>
 %s
-""" % (badge("P"), "".join("<th><code>%s</code></th>" % c for c in order), grid,
+""" % (badge("P"), badge("P"), unconfirmed(), options, drawing, diagram.SCRIPT, "".join("<th><code>%s</code></th>" % c for c in order), grid,
        "\n".join("<tr><td>%s</td><td>%s</td></tr>" % (name(a), ", ".join(c)) for a, c in sorted(alone.items())),
-       names(self.networks.no_network), names(self.networks.no_list))
-        self.write("networks.html", "Networks", body, ["catalogue/networks.yaml", "catalogue/modules.yaml", "docs/findings.md"])
+       expected, open_codes, badge("P"), values, names(self.networks.no_network), names(self.networks.no_list))
+        self.write("networks.html", "Networks", body, ["catalogue/networks.yaml", "catalogue/links.yaml", "catalogue/dtc.yaml", "catalogue/modules.yaml", "docs/findings.md"])
 
     @staticmethod
     def _recorded_in(h: hazards.Hazard) -> str:

@@ -113,13 +113,13 @@ Read `README.md` (tool, hazards, commands), `docs/did.md` (DID backlog) and `CHA
   modules, on one line: U0037 (`1A01`, `1A12`); one that is gone is named by its code alone, and leaves findings. `scripts/rules-check.py` fails when one is missing or out of
   date; the counts in the text are not checked, so correct them by hand. When a list
   changed with no software update in between, read the module again before cataloguing it. The public Networks page and the line on each module's page are built from the
-  catalogue file and never edited by hand. Networks stay Provisional until wiring or traffic shows one.
+  catalogue file and `catalogue/links.yaml` (who expects data from whom, and shared values) and never edited by hand. Networks stay Provisional until wiring or traffic shows one.
   Three other sources count as well (owner 2027-01-02), and `./p4 networks` sees none of them, so the session that finds one compares it with the catalogue file in the same piece of work:
   - wiring: a manufacturer's schematic or manual, cited "per <source>" with the model it is for; one for another model is a lead;
   - bus traffic recorded on this car: say which modules were seen on which pins or bus; the recording itself stays in `captures/`;
   - another owner's fault code lists: credited and labelled as from their car; a difference from this car is a variant note and does not change this car's entry.
   Whether it agrees or differs, write the result up in the same three places. The first time a source other than this car's lists is used, give its entry in the catalogue file a field that names
-  the source, and have the page show it: the page now says that everything on it comes from fault code lists.
+  the source, and have the page show it: the page now says that its networks and links come from fault code lists, and its shared values from recordings.
 - DISCOVERIES.md layout (also the release notes): one bullet per signal, opening with `` `MODULE:DID` `` and its plain
   name, the evidence as plain sub-bullets, grouped under Now Confirmed / New Confirmed / New Provisional / Stronger,
   still Provisional / Corrections / Leads / Not found, and within each section under a `#### <address> <name> (<label>)`

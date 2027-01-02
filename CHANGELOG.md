@@ -3,6 +3,10 @@
 Owned by the project; newest first. This file records tool, catalogue and documentation changes —
 observations about the car belong in docs/findings.md and DISCOVERIES.md, not here.
 
+## 2027-01-02 - Networks page: drawing, expected data and shared values
+
+- `catalogue/links.yaml`: which modules expect data from which, by their fault codes, and which give the same value. The Networks page draws both over the networks (`tool/p4doip/site/diagram.py`), with a list to highlight modules.
+
 ## 2027-01-02 - Release 2027.01.02.2
 
 - `DISCOVERIES.md`: one entry for everything since 2027.01.02.

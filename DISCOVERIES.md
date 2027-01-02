@@ -10,6 +10,23 @@ New Provisional, Stronger, still Provisional, Corrections, Leads, Not found). Wi
 heading per module from catalogue/modules.yaml (a short group name when one heading covers several modules), in address order. Each signal is one bullet, "`MODULE:DID` plain name", in DID order,
 with the evidence as plain sub-bullets that name other signals in words, not codes. -->
 
+## Unreleased - Which modules expect data from which, and which give the same value
+
+Fault codes for lost communication and invalid data name the module that data is expected from. The public Networks page draws these links over the networks.
+
+**New Provisional**
+
+- Data expected from another module (no DID), from the standard codes for lost communication and invalid data: both drive motor controllers expect data from the high-voltage battery and the airbags. In `catalogue/links.yaml`.
+  - U0111 and U0151 are in the lists of both controllers, and their names say which module is meant.
+- The same value on several modules (no DID): fifteen quantities, each given by two to twelve modules. In `catalogue/links.yaml`.
+  - Road speed on twelve modules, outside temperature on eleven, the locked state on five, battery voltage on four, the other eleven on two or three.
+  - The readings follow each other in the watch logs and snapshots. Which module is the source is not shown by that.
+
+**Leads**
+
+- Data expected from another module (no DID): 15 more links, from standard codes with a general name, each matched to a module of this car by what that module does.
+  - Central electronics as the body control module, vehicle dynamics as the powertrain controller, the brakes as the ABS and park brake, the rear and front motors as drive motors A and B, the charger as the converters, infotainment as the instrument cluster.
+
 ## 2027.01.02.2 - Torque at each axle, fine vent positions, and which modules share a network
 
 The lists of supported fault codes show which networks each module checks. Modules that name the same one are probably connected to it. The public site has a page for them.

@@ -1,0 +1,40 @@
+# Which module expects data from which, and which modules give the same value. Found 2027-01-02. The Networks page draws it over catalogue/networks.yaml.
+# expects: from the "Lost Communication With ..." and "Invalid Data Received From ..." codes in the lists of supported fault codes
+# (catalogue/dtc.yaml, names per SAE J2012). A supported code is a check the module can make, not a fault.
+# - code: the five-character code; module: the modules that support it; from: the module the data comes from.
+# - match: plain = the code's name says which module it is (Provisional); guess = a generic name matched to this car's module by what that
+#   module does (Unconfirmed). No traffic was looked at.
+# Codes of these two kinds that are not here have no match; the page lists them. U0121 on 1701 would be that module itself, and U0100 on 1701
+# is left open: our match for the others, 1601, is not shown to be what the brakes mean.
+# values: modules whose readings of one quantity follow each other in the watch logs and snapshots (Provisional). It does not say which is the source. 1691 is left out, as a second address of 1601,
+# and 1650 from the battery voltage: with the high-voltage system off it reads about 26 V while the battery keeps its voltage.
+# 1631 and 1637 are left out of the battery current: each gives its own motor's share, and only the two together follow it.
+expects:
+- {code: U0100, module: "1631,1635,1637", from: "1601", match: guess}
+- {code: U0110, module: "1635", from: "1637", match: guess}
+- {code: U0111, module: "1631,1637", from: "1635", match: plain}
+- {code: U0121, module: "1301", from: "1701", match: guess}
+- {code: U0140, module: "1201,1601,1701,1C01", from: "1A01", match: guess}
+- {code: U0151, module: "1631,1637", from: "1C01", match: plain}
+- {code: U0155, module: "1701", from: "1201", match: guess}
+- {code: U0292, module: "1635", from: "1631", match: guess}
+- {code: U0296, module: "1701", from: "1650", match: guess}
+- {code: U0299, module: "1635", from: "1650", match: guess}
+- {code: U0411, module: "1631", from: "1637", match: guess}
+- {code: U0417, module: "1601", from: "1701", match: guess}
+values:
+- {name: "Road speed", modules: "1023,1201,1344,1601,1614,1631,1675,1701,1A12,1A13,1A21,1A22"}
+- {name: "Wheel speed", modules: "1601,1675,1701"}
+- {name: "Battery voltage", modules: "1601,1631,1635,1637"}
+- {name: "Battery current", modules: "1601,1635"}
+- {name: "Charge level", modules: "1601,1635"}
+- {name: "Steering angle", modules: "1670,1672,1676"}
+- {name: "Rear motor speed", modules: "1601,1637"}
+- {name: "Front motor speed", modules: "1601,1631"}
+- {name: "Brake pressure", modules: "1601,1675,1701"}
+- {name: "Acceleration", modules: "1601,1614,1701"}
+- {name: "Outside temperature", modules: "1601,1614,1635,1672,1701,1A01,1A12,1A13,1A21,1A22,1C01"}
+- {name: "Drive cooling temperature", modules: "1601,1631,1637"}
+- {name: "Charge pilot", modules: "1650,1656"}
+- {name: "Parking brake", modules: "1601,1701"}
+- {name: "Car locked", modules: "1023,1A12,1A13,1A21,1A22"}

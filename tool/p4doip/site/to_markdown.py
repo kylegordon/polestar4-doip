@@ -7,7 +7,7 @@ from html.parser import HTMLParser
 INLINE = {"a", "b", "strong", "em", "code", "span", "br"}
 BLOCK = {"p", "div", "h1", "h2", "h3", "ul", "ol", "li", "table", "thead", "tbody", "tr", "th", "td", "pre", "dl", "dt",
          "dd", "details", "summary"}
-DROPPED = {"script", "select", "input", "button"}  # with everything inside them
+DROPPED = {"script", "select", "input", "button", "svg"}  # with everything inside them
 VOID = {"br", "input"}
 LINE_BREAK = "\x01"  # stands for <br> until whitespace has been collapsed
 

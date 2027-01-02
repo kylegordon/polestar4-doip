@@ -22,6 +22,7 @@ The tracked-file list is passed in (`.site-files` and `_site/` are git-ignored).
 - [`catalogue/dtc.yaml`](catalogue/dtc.yaml): named diagnostic trouble codes (generic descriptions per SAE J2012, and codes from Polestar bulletins)
 - [`catalogue/dtc-failure-types.yaml`](catalogue/dtc-failure-types.yaml): what a fault code's last byte means (87 = missing message), per SAE J2012, with the sources checked
 - [`catalogue/networks.yaml`](catalogue/networks.yaml): which modules name the same network in their fault codes, so are probably connected to it
+- [`catalogue/links.yaml`](catalogue/links.yaml): which modules expect data from which, by their fault codes, and which give the same value
 - [`catalogue/checks.yaml`](catalogue/checks.yaml): open questions that new runs can answer (one DID against another, or against an outside measure such as the app), with the bar each must meet; `./p4 crosscheck` evaluates them
 - [`docs/did-map.csv`](docs/did-map.csv): every DID that answered on each module (or exists but refused), with status and response length; most are not decoded yet
 - [`docs/modules.md`](docs/modules.md): what each module is and the evidence

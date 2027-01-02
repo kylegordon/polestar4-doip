@@ -97,6 +97,40 @@ def test_a_wrong_file_is_refused(tmp_path, bad, match):
         decode.load_networks(str(p))
 
 
+@pytest.mark.parametrize("entry,match", [
+    ('{code: U0111, module: "1601", from: "1635", match: plain}', "no such code"), ('{code: U0111, module: "1631", from: "1635", match: sure}', "plain or guess"),
+    ('{code: U0111, module: "1631", from: "1631", match: plain}', "one other module"), ('{code: U0111, module: "1637,1631", from: "1635", match: plain}', "in order"),
+    ('{code: U0111, module: "1631", from: "1635,1637", match: plain}', "one other module")])
+def test_a_wrong_link_is_refused(tmp_path, entry, match):
+    p = tmp_path / "l.yaml"
+    p.write_text('expects:\n- %s\nvalues:\n- {name: "Speed", modules: "1601,1701"}\n' % entry)
+    with pytest.raises(ValueError, match=match):
+        decode.load_links(str(p), decode.load_dtcs(os.path.join(REPO, "catalogue", "dtc.yaml")))
+
+
+LINK = '{code: U0111, module: "1631", from: "1635", match: plain}'
+
+
+def test_codes_about_another_module_are_found_however_they_are_written():
+    got = decode.link_codes({0xC12287: {"name": "Lost communication with X", "module": "1701"}, 0xC41183: {"name": "U0411-83 Invalid Data Received From Y", "module": "1631"},
+                             0xC03788: {"name": "U0037-88 Vehicle Communication Bus B", "module": "1A01"}})
+    assert got == {"U0122": ("Lost communication with X", {"1701"}), "U0411": ("Invalid Data Received From Y", {"1631"})}
+    for bad in (None, "1701, 1999"):
+        with pytest.raises(ValueError, match="needs the modules"):
+            decode.link_codes({0xC12287: {"name": "Lost Communication With X", "module": bad}})
+
+
+@pytest.mark.parametrize("links,values,match", [
+    ([LINK, LINK.replace("1635", "1601")], ['{name: "Speed", modules: "1601,1701"}'], "once"),
+    ([LINK], ['{name: "Speed", modules: "1601,1701"}', '{name: "Speed", modules: "1631,1637"}'], "each value once"),
+    ([LINK], ['{name: "Speed", modules: "1601"}'], "two modules")])
+def test_links_and_values_are_given_once(tmp_path, links, values, match):
+    p = tmp_path / "l.yaml"
+    p.write_text("".join("%s:\n%s" % (k, "".join("- %s\n" % x for x in xs)) for k, xs in (("expects", links), ("values", values))))
+    with pytest.raises(ValueError, match=match):
+        decode.load_links(str(p), decode.load_dtcs(os.path.join(REPO, "catalogue", "dtc.yaml")))
+
+
 @pytest.mark.parametrize("code,body,end,said", [
     ("C03788", text(ENTRY), 0, "2 lists of supported codes read: no difference from each module"),
     ("C03787", text(ENTRY), 1, "1A01 U0037-88: catalogued, but not in its newest list (2026-12-22)"),
