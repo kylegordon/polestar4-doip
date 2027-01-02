@@ -10,9 +10,41 @@ New Provisional, Stronger, still Provisional, Corrections, Leads, Not found). Wi
 heading per module from catalogue/modules.yaml (a short group name when one heading covers several modules), in address order. Each signal is one bullet, "`MODULE:DID` plain name", in DID order,
 with the evidence as plain sub-bullets that name other signals in words, not codes. -->
 
-## Unreleased - Which modules share a network
+## Unreleased - Torque at each axle, fine vent positions, and which modules share a network
 
 The lists of supported fault codes show which networks each module checks. Modules that name the same one are probably connected to it. The public site has a page for them.
+
+The rest comes from working through 572 undecoded readings that change, using recordings already made: torque and force at each axle, battery temperatures, more copies of known states, and the time since the last software installation. The fine positions of five face vents and a second creep setting are Confirmed, from steps marked earlier.
+
+**New Confirmed**
+
+#### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:D3A0` byte 4: creep setting, second copy (confirmed in Park only)
+  - Creep switched on and off in Park on 2026-11-14 and on 2026-12-16: 02, 01, 02 both times.
+  - Equal to the first reading in 54 of 54 snapshots.
+  - Rest of the reply: bytes 0-3 and 6 are 0 and byte 5 is 40 in every read.
+
+#### 1A11 Climate (CCM)
+- `1A11:FDE1` bytes 45-46: driver left (centre) face vent, left/right position, fine second reading (motor counts, runs the opposite way)
+  - Moved at marked steps on 2026-11-22 and 2026-12-20: 18 rises and 11 falls, with the first position reading moving the other way.
+  - 478 same-pass rows, rank r -0.931, moves under way included.
+  - Rest of the reply: the three vent positions in coarse steps (bytes 52, 64 and 70, Provisional) and the travel of each motor two bytes before its position; the other bytes are not decoded.
+- `1A11:FDE1` bytes 57-58: driver right (door-side) face vent, left/right position, fine second reading (motor counts, runs the opposite way)
+  - Moved at marked steps on 2026-11-22 and 2026-12-20: 17 rises and 14 falls, with the first position reading moving the other way.
+  - 479 same-pass rows, rank r -0.944, moves under way included.
+  - Rest of the reply: the three vent positions in coarse steps (bytes 52, 64 and 70, Provisional) and the travel of each motor two bytes before its position; the other bytes are not decoded.
+- `1A11:FDE1` bytes 75-76: passenger left (door-side) face vent, up/down position, fine second reading (motor counts, runs the opposite way)
+  - Moved at marked steps on 2026-11-22 and 2026-12-20: 9 rises and 11 falls, with the first position reading moving the other way.
+  - 476 same-pass rows, rank r -0.975, moves under way included.
+  - Rest of the reply: the three vent positions in coarse steps (bytes 52, 64 and 70, Provisional) and the travel of each motor two bytes before its position; the other bytes are not decoded.
+- `1A11:FDE1` bytes 81-82: passenger right (centre) face vent, left/right position, fine second reading (motor counts, runs the opposite way)
+  - Moved at marked steps on 2026-11-22 and 2026-12-20: 16 rises and 12 falls, with the first position reading moving the other way.
+  - 477 same-pass rows, rank r -0.821, moves under way included.
+  - Rest of the reply: the three vent positions in coarse steps (bytes 52, 64 and 70, Provisional) and the travel of each motor two bytes before its position; the other bytes are not decoded.
+- `1A11:FDE1` bytes 87-88: passenger right (centre) face vent, up/down position, fine second reading (motor counts, runs the opposite way)
+  - Moved at marked steps on 2026-11-22 and 2026-12-20: 9 rises and 11 falls, with the first position reading moving the other way.
+  - 475 same-pass rows, rank r -0.991, moves under way included.
+  - Rest of the reply: the three vent positions in coarse steps (bytes 52, 64 and 70, Provisional) and the travel of each motor two bytes before its position; the other bytes are not decoded.
 
 **New Provisional**
 
@@ -33,6 +65,322 @@ The lists of supported fault codes show which networks each module checks. Modul
   - Each code was in every list its modules gave, read on 8 to 11 days.
   - No wiring or traffic was looked at. It is an assumption that the maker's own codes mean the same on every module.
 
+#### 1001 Gateway (VGM)
+- `1001:D091` bytes 0-22: time the car was last switched on (UTC, text)
+  - Within 2.7 s of the change of power mode at 6 of 6 switch-ons recorded live, tow mode included.
+  - 21 different times over 53 snapshots; unchanged between switch-ons.
+  - Rest of the reply: bytes 23-24 are not decoded.
+- `1001:FD40` byte 8: car on or in tow mode, as seen by the gateway (second byte)
+  - Equal to byte 0 in every read; 01 in 13 of 13 snapshots with the car on or in tow mode, 00 in the other 40.
+  - Rest of the reply: byte 0 is the same state (Provisional); the other bytes never changed.
+
+#### 1015 Park assist / 360 camera (WAM)
+- `1015:FD20` bytes 10-11: 12 V supply at the park assist module (raw, scale fitted)
+  - 26 of 26 steps of 0.5 V or more went the same way.
+  - Looser inside one voltage band: r 0.80 from 13.5 to 14.5 V.
+  - Rest of the reply: the other words are not decoded.
+- `1015:FD20` bytes 12-13: 12 V supply at the park assist module (raw, second word, scale fitted)
+  - Moves as the word before it; 25 of 25 steps of 0.5 V or more the same way.
+  - Looser inside one voltage band: r 0.80 from 13.5 to 14.5 V.
+  - Rest of the reply: the other words are not decoded.
+
+#### 1201 Infotainment (IHU)
+- `1201:FEFC` byte 2: power mode, a code of its own
+  - One code per power mode in 65 of 66 snapshots; 0a once, in the mode that otherwise gives 09.
+  - Rest of the reply: byte 0 is the power mode itself (Provisional); the other bytes are not decoded.
+
+#### 1202 Camera / vision (TVM)
+- `1202:DB51` bytes 2-5: time of the newest entry in an event log (4 s a count)
+  - 200 entries of six bytes, newest first: a code, then the time.
+  - Entries that two snapshots close in time both bound fit 4.00 s a count, none outside; 27,462 neighbouring entries of the two logs, none out of order.
+  - Rest of the reply: bytes 0-1 are the code of the newest entry and the rest 199 older entries; what the codes mean is not known.
+- `1202:DB52` bytes 2-5: time of the newest entry in an event log (4 s a count)
+  - 200 entries of six bytes, newest first: a code, then the time.
+  - Entries that two snapshots close in time both bound fit 4.00 s a count, none outside; 27,462 neighbouring entries of the two logs, none out of order.
+  - Rest of the reply: bytes 0-1 are the code of the newest entry and the rest 199 older entries; what the codes mean is not known.
+
+#### 1314 Dash camera (DVR 12V)
+- `1314:D960` bytes 4-7: time of the last switch-off at the end of a drive (car clock, newest of ten)
+  - 12 of 13 recorded switch-offs have an entry 0.7 to 5.7 s before the change; none of 7 switch-ons has.
+  - Never later than the clock in 42 snapshots, 15 different times.
+  - Rest of the reply: byte 3 is a number from 0 to 4 that is not decoded; nine older entries of the same layout follow.
+
+#### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:D911`: highest battery temperature, as the vehicle dynamics module has it
+  - Equal to the highest of the 28 pack sensors in 31 of 31 snapshots; 7 rises and 5 falls.
+- `1601:D912`: mean battery temperature, as the vehicle dynamics module has it
+  - Within 0.32 C of the mean of the 28 pack sensors in 31 of 31 snapshots; 7 rises and 4 falls.
+- `1601:D913`: lowest battery temperature, as the vehicle dynamics module has it
+  - Within 0.5 C of the lowest of the 28 pack sensors in 31 of 31 snapshots, equal in most; 8 rises and 6 falls.
+- `1601:E300`: accelerator pedal, first sensor (counts, 20 released)
+  - Lies on the curve of the matching byte of the Confirmed pedal reading (within 0.55 % in the middle).
+  - Rank r 0.53 over 165 close rows, 0.13 with one side moved a pass.
+- `1601:E301`: accelerator pedal, second sensor (counts, 7 released)
+  - Lies on the curve of the matching byte of the Confirmed pedal reading (within 0.64 % in the middle).
+  - Rank r 0.53 over 165 close rows, 0.13 with one side moved a pass.
+- `1601:E302`: accelerator pedal, third reading
+  - Pressed or released as the Confirmed pedal reading in 435 of 459 rows read up to 4 s apart in 21 logs.
+  - Rank r 0.53 over 165 close rows, 0.13 with one side moved a pass.
+- `1601:E31E`: front motor turning
+  - Agrees with the front motor speed in 130 of 136 rows of 56 logs; 21 changes together, 5 alone, read 4 s apart.
+  - 2 in four snapshots with that speed at 0; 0 once.
+- `1601:E323` bytes 2-3: front motor torque, finer reading (counts; scale not proven)
+  - Four times the coarse reading: 47 changes the same way, none opposite.
+  - Rest of the reply: bytes 0-1 are 0.
+- `1601:E324`: drive torque in coarse steps (counts, + = drive; scale not proven)
+  - With the catalogued drive torque: 251 changes the same way and 60 opposite, r 0.625 over 363 rows.
+  - The same sign as the pack current in 233 of 242 rows.
+- `1601:E325`: drive torque in coarse steps, second reading (counts, + = drive; scale not proven)
+  - With the catalogued drive torque: 251 changes the same way and 61 opposite, r 0.631 over 362 rows.
+  - The same sign as the pack current in 235 of 242 rows.
+- `1601:E326`: front motor torque in coarse steps (counts; scale not proven)
+  - Not 0 in 36 of 46 rows with the front motor turning, in 2 of 90 with it stopped; 17 changes together.
+- `1601:E3D5`: front axle torque at the wheels (+ = drive, - = regeneration; unit not proven)
+  - Not 0 in 34 of 45 rows with the front motor turning and in none of 91 with it stopped; 19 changes together.
+- `1601:E3F3`: front motor torque (unit not proven)
+  - A fixed part of the front axle torque: 41 changes the same way, none opposite. Within 12 of 0 in all rows with the front motor stopped.
+- `1601:E3F5`: rear axle torque at the wheels (+ = drive, - = regeneration; unit not proven)
+  - With the catalogued drive torque: 288 changes the same way and 25 opposite, r 0.921 over 352 rows; 0.06 with one side moved a pass.
+  - With the front torque added it gives the drive torque (-610 and -330 against -940).
+- `1601:E3F6`: rear motor torque (+ = drive, - = regeneration; unit not proven)
+  - 11.63 to 11.69 times smaller than the rear axle torque, the ratio of motor to wheel speed (11.58).
+  - With the catalogued drive torque: 285 changes the same way and 22 opposite, r 0.926.
+- `1601:E412` bytes 2-3: rear axle torque, the regenerating part plus about 862 (what the offset is for is not known)
+  - With the regenerating part: 75 changes the same way and 5 opposite, r 0.929.
+  - Rest of the reply: bytes 0-1 are 0.
+- `1601:E413` bytes 2-3: rear axle torque, the driving part (0 under regeneration; unit not proven)
+  - With the driving part of the rear axle torque: 278 changes the same way and 13 opposite, r 0.975 over 377 rows; 0.07 with one side moved a pass.
+  - Rest of the reply: bytes 0-1 are 0 in every read.
+- `1601:E414`: rear axle torque, the regenerating part as a positive number (unit not proven)
+  - With the regenerating part of the rear axle torque: 79 changes the same way and 1 opposite, r 0.939 over 373 rows.
+- `1601:E416`: rear axle torque, the driving part plus about 857 (what the offset is for is not known)
+  - With the driving part: 267 changes the same way and 24 opposite, r 0.971.
+- `1601:E417`: front axle torque, the driving part (unit not proven)
+  - Follows the driving part of the front axle torque: 28 changes the same way, 1 opposite, 7 logs.
+- `1601:E418`: front axle torque, the regenerating part as a positive number (unit not proven)
+  - Follows the regenerating part of the front axle torque: 15 changes the same way, 2 opposite, 5 logs.
+- `1601:E421` byte 0: front motor turning, second reading
+  - Agrees with the front motor speed in 131 of 136 rows of 57 logs; 22 changes together, 3 alone.
+  - Rest of the reply: bytes 1-3 read 38 1e 02 in every read, not decoded.
+- `1601:E454`: rear axle torque at the wheels, second reading (unit not proven)
+  - r 0.91 and 0.77 against the change of speed in two fast logs.
+  - With the catalogued drive torque: 241 changes the same way and 68 opposite, r 0.698, read seconds apart.
+- `1601:E456`: front axle torque at the wheels, second reading (unit not proven)
+  - Not 0 in 34 of 45 rows with the front motor turning and within 8 of 0 in all with it stopped; 18 changes together.
+- `1601:E465`: car moving
+  - Agrees with the road speed in 351 of 358 rows of 55 logs and in 41 of 41 snapshots, all standing.
+- `1601:E46E`: rear motor torque, second reading (unit not proven)
+  - A fixed 11.73 times smaller than the third axle torque reading: 294 changes the same way and 8 opposite.
+- `1601:E473`: front axle torque at the wheels, third reading (unit not proven)
+  - Not 0 in 34 of 45 rows with the front motor turning and within 8 of 0 in all with it stopped; 17 changes together.
+- `1601:E474`: rear axle torque at the wheels, third reading (unit not proven)
+  - r 0.91 and 0.78 against the change of speed in two fast logs.
+  - With the catalogued drive torque: 226 changes the same way and 85 opposite, r 0.609, read seconds apart.
+- `1601:E47F`: standing still in a driving gear
+  - Set in 30 of 31 rows standing in D or R and in none of 622 others; five changes each way together with that state, 5 logs.
+- `1601:E493`: rear drive force (- = regeneration; unit not proven)
+  - The same sign as the pack current in 221 of 254 rows.
+  - 0.37 of it, with the front force added, is the sum of the two axle torques, the wheel radius in m (152 rows).
+- `1601:E494`: front drive force (- = regeneration; unit not proven)
+  - 0 in all 91 rows with the front motor stopped and not in 36 of 45 with it turning; 18 changes together.
+- `1601:E4C0` byte 1: rear drive force in coarse steps (counts, scale not proven)
+  - With the rear drive force: 265 or 266 changes the same way and 16 or 17 opposite, r 0.92 to 0.93 over 369 rows; 0.09 with one side moved a pass.
+  - Rest of the reply: byte 5 is the same reading; byte 3, and byte 7 as its copy, is the front force (Provisional); bytes 0, 2, 4 and 6 stay at the zero of the same scale.
+- `1601:E4C0` byte 3: front drive force in coarse steps (counts, scale not proven)
+  - At its zero in 302 or 303 of 305 rows with the front motor stopped, off it in 34 of 45 with it turning; 15 changes together.
+  - Rest of the reply: byte 7 is the same reading; byte 1, and byte 5 as its copy, is the rear force (Provisional); bytes 0, 2, 4 and 6 stay at the zero of the same scale.
+- `1601:E4C1` byte 1: rear drive force in coarse steps (counts, scale not proven)
+  - With the rear drive force: 265 or 266 changes the same way and 16 or 17 opposite, r 0.92 to 0.93 over 369 rows; 0.09 with one side moved a pass.
+  - Rest of the reply: byte 5 is the same reading; byte 3, and byte 7 as its copy, is the front force (Provisional); bytes 0, 2, 4 and 6 stay at the zero of the same scale.
+- `1601:E4C1` byte 3: front drive force in coarse steps (counts, scale not proven)
+  - At its zero in 302 or 303 of 305 rows with the front motor stopped, off it in 34 of 45 with it turning; 15 changes together.
+  - Rest of the reply: byte 7 is the same reading; byte 1, and byte 5 as its copy, is the rear force (Provisional); bytes 0, 2, 4 and 6 stay at the zero of the same scale.
+- `1601:E4C2` byte 1: rear drive force in coarse steps (counts, scale not proven)
+  - With the rear drive force: 265 or 266 changes the same way and 16 or 17 opposite, r 0.92 to 0.93 over 369 rows; 0.09 with one side moved a pass.
+  - Rest of the reply: byte 5 is the same reading; byte 3, and byte 7 as its copy, is the front force (Provisional); bytes 0, 2, 4 and 6 stay at the zero of the same scale.
+- `1601:E4C2` byte 3: front drive force in coarse steps (counts, scale not proven)
+  - At its zero in 302 or 303 of 305 rows with the front motor stopped, off it in 34 of 45 with it turning; 15 changes together.
+  - Rest of the reply: byte 7 is the same reading; byte 1, and byte 5 as its copy, is the rear force (Provisional); bytes 0, 2, 4 and 6 stay at the zero of the same scale.
+- `1601:E4C3` byte 1: rear drive force in coarse steps (counts, scale not proven)
+  - With the rear drive force: 265 or 266 changes the same way and 16 or 17 opposite, r 0.92 to 0.93 over 369 rows; 0.09 with one side moved a pass.
+  - Rest of the reply: byte 5 is the same reading; byte 3, and byte 7 as its copy, is the front force (Provisional); bytes 0, 2, 4 and 6 stay at the zero of the same scale.
+- `1601:E4C3` byte 3: front drive force in coarse steps (counts, scale not proven)
+  - At its zero in 302 or 303 of 305 rows with the front motor stopped, off it in 34 of 45 with it turning; 15 changes together.
+  - Rest of the reply: byte 7 is the same reading; byte 1, and byte 5 as its copy, is the rear force (Provisional); bytes 0, 2, 4 and 6 stay at the zero of the same scale.
+- `1601:E4C4` byte 1: rear drive force in coarse steps (counts, scale not proven)
+  - With the rear drive force: 265 or 266 changes the same way and 16 or 17 opposite, r 0.92 to 0.93 over 369 rows; 0.09 with one side moved a pass.
+  - Rest of the reply: byte 5 is the same reading; byte 3, and byte 7 as its copy, is the front force (Provisional); bytes 0, 2, 4 and 6 stay at the zero of the same scale.
+- `1601:E4C4` byte 3: front drive force in coarse steps (counts, scale not proven)
+  - At its zero in 302 or 303 of 305 rows with the front motor stopped, off it in 34 of 45 with it turning; 15 changes together.
+  - Rest of the reply: byte 7 is the same reading; byte 1, and byte 5 as its copy, is the rear force (Provisional); bytes 0, 2, 4 and 6 stay at the zero of the same scale.
+- `1601:E4C5` byte 2: front drive force in coarse steps (counts, scale not proven)
+  - With the front drive force: 31 or 32 changes the same way and 4 or 5 opposite, r 0.75 to 0.79 over about 360 rows.
+  - Rest of the reply: byte 3, and byte 7 as its copy, is the rear force (Provisional); bytes 1, 5 and 6 go with the front force and bytes 0 and 4 loosely with the rear.
+- `1601:E4C5` byte 3: rear drive force in coarse steps (counts, scale not proven)
+  - With the rear drive force: 265 to 268 changes the same way and 16 to 20 opposite, r 0.91 to 0.92 over about 370 rows.
+  - Rest of the reply: byte 7 is the same reading; byte 2 is the front force (Provisional); bytes 1, 5 and 6 go with the front force and bytes 0 and 4 loosely with the rear.
+- `1601:E4C6` byte 2: front drive force in coarse steps (counts, scale not proven)
+  - With the front drive force: 31 or 32 changes the same way and 4 or 5 opposite, r 0.75 to 0.79 over about 360 rows.
+  - Rest of the reply: byte 3, and byte 7 as its copy, is the rear force (Provisional); bytes 1, 5 and 6 go with the front force and bytes 0 and 4 loosely with the rear.
+- `1601:E4C6` byte 3: rear drive force in coarse steps (counts, scale not proven)
+  - With the rear drive force: 265 to 268 changes the same way and 16 to 20 opposite, r 0.91 to 0.92 over about 370 rows.
+  - Rest of the reply: byte 7 is the same reading; byte 2 is the front force (Provisional); bytes 1, 5 and 6 go with the front force and bytes 0 and 4 loosely with the rear.
+- `1601:E4C7` byte 2: front drive force in coarse steps (counts, scale not proven)
+  - With the front drive force: 31 or 32 changes the same way and 4 or 5 opposite, r 0.75 to 0.79 over about 360 rows.
+  - Rest of the reply: byte 3, and byte 7 as its copy, is the rear force (Provisional); bytes 1, 5 and 6 go with the front force and bytes 0 and 4 loosely with the rear.
+- `1601:E4C7` byte 3: rear drive force in coarse steps (counts, scale not proven)
+  - With the rear drive force: 265 to 268 changes the same way and 16 to 20 opposite, r 0.91 to 0.92 over about 370 rows.
+  - Rest of the reply: byte 7 is the same reading; byte 2 is the front force (Provisional); bytes 1, 5 and 6 go with the front force and bytes 0 and 4 loosely with the rear.
+- `1601:E4C8` byte 2: front drive force in coarse steps (counts, scale not proven)
+  - With the front drive force: 31 or 32 changes the same way and 4 or 5 opposite, r 0.75 to 0.79 over about 360 rows.
+  - Rest of the reply: byte 3, and byte 7 as its copy, is the rear force (Provisional); bytes 1, 5 and 6 go with the front force and bytes 0 and 4 loosely with the rear.
+- `1601:E4C8` byte 3: rear drive force in coarse steps (counts, scale not proven)
+  - With the rear drive force: 265 to 268 changes the same way and 16 to 20 opposite, r 0.91 to 0.92 over about 370 rows.
+  - Rest of the reply: byte 7 is the same reading; byte 2 is the front force (Provisional); bytes 1, 5 and 6 go with the front force and bytes 0 and 4 loosely with the rear.
+- `1601:E4C9` byte 2: front drive force in coarse steps (counts, scale not proven)
+  - With the front drive force: 31 or 32 changes the same way and 4 or 5 opposite, r 0.75 to 0.79 over about 360 rows.
+  - Rest of the reply: byte 3, and byte 7 as its copy, is the rear force (Provisional); bytes 1, 5 and 6 go with the front force and bytes 0 and 4 loosely with the rear.
+- `1601:E4C9` byte 3: rear drive force in coarse steps (counts, scale not proven)
+  - With the rear drive force: 265 to 268 changes the same way and 16 to 20 opposite, r 0.91 to 0.92 over about 370 rows.
+  - Rest of the reply: byte 7 is the same reading; byte 2 is the front force (Provisional); bytes 1, 5 and 6 go with the front force and bytes 0 and 4 loosely with the rear.
+- `1601:E4D0` byte 2 bit 08: car moving
+  - Agrees with the road speed in 355 of 363 rows of 55 logs and in 41 of 41 snapshots, all standing.
+  - Rest of the reply: byte 0 bit 08 is set whenever the charging state is not 0, charging or not; the other bits are not decoded.
+- `1601:EEB2` byte 9: 12 V supply in whole volts (rounded down)
+  - Equal to the supply reading rounded down in 57 of 57 snapshots and 560 of 565 same-pass rows; the other five at a change.
+  - Rest of the reply: byte 10 is the same voltage; bytes 1-2 follow it loosely; the other bytes are not decoded.
+- `1601:EEB3` byte 1: 12 V supply in whole volts (rounded down)
+  - Equal to the supply reading rounded down in 57 of 57 snapshots and 59 of 63 same-pass rows; the other four at a change.
+  - Rest of the reply: the other bytes never changed.
+- `1601:EF07` byte 2 bits 40 and 80: gear in use
+  - Fits the gear reading in 71 of 71 rows and in 57 of 57 snapshots, N counted with P (neither bit).
+  - R rests on two snapshots of one session.
+  - Rest of the reply: byte 4 is the next entry; bit 10 of byte 2 goes with the brake, loosely; the other bytes are not decoded.
+- `1601:EF07` byte 4: car moving
+  - Agrees with the road speed in 356 of 359 rows and in 41 of 41 snapshots, all standing; five changes together.
+  - It missed half of the short stops.
+  - Rest of the reply: byte 2 bits 40 and 80 are the gear in use (Provisional); the other bytes are not decoded.
+- `1601:EF16` byte 4: 12 V supply in whole volts (rounded down)
+  - Equal to the supply reading rounded down in 57 of 57 snapshots and 200 of 203 same-pass rows; the other three at a change.
+  - Rest of the reply: not decoded.
+- `1601:EFAA` byte 6 bit 02: AC charging, as in the state words
+  - Equal to the Confirmed charging bit in 57 of 57 snapshots, 11 set, and in all rows of 56 logs, none set.
+  - Rest of the reply: the other state words are not decoded.
+- `1601:EFAB` byte 2 bit 02: AC charging, as in the state words
+  - Equal to the Confirmed charging bit in 57 of 57 snapshots, 11 set, and in all rows of 56 logs, none set.
+  - Rest of the reply: the other state words are not decoded.
+- `1601:EFD0` byte 3: 12 V supply in whole volts (rounded down)
+  - Equal to the supply reading rounded down in 57 of 57 snapshots and 263 of 267 same-pass rows; the other four at a change.
+  - Rest of the reply: byte 36 equals the power mode in the same snapshots; the state words in bytes 4-35 are not decoded.
+
+#### 1635 HV battery (BECM)
+- `1635:491B`: mean battery temperature (0.5 C steps)
+  - Within 0.32 C of the mean of the 28 pack sensors in 46 of 46 snapshots, r 0.992.
+- `1635:4945` bytes 1-2: highest battery sensor temperature
+  - Equal to the highest of the 28 pack sensors in 46 of 46 snapshots and 9 of 9 log rows; 11 rises and 11 falls.
+  - Rest of the reply: byte 0 is the number of that sensor, in 45 of 46.
+- `1635:49A1` bytes 1-2: lowest battery sensor temperature
+  - Equal to the lowest of the 28 pack sensors in 46 of 46 snapshots and 9 of 9 log rows.
+  - Rest of the reply: byte 0 is the number of that sensor, in 45 of 46.
+
+#### 1637 Rear inverter / e-machine (IEM)
+- `1637:E314`: leaves 0 when the high voltage is on (counts, first of a pair; what it stands for is not known)
+  - At its zero (8188) in 4 of 4 reads with the high voltage off and at 12147 in 49 of 50 with it on.
+- `1637:E315`: leaves 0 when the high voltage is on (counts, second of a pair; what it stands for is not known)
+  - At its zero (8188) in 4 of 4 reads with the high voltage off and at 4228 in 49 of 50 with it on.
+- `1637:E346`: car on, as seen by the rear drive motor controller
+  - On in 15 of 15 snapshots with the car on and in none of 37 others, as on the front unit.
+- `1637:EEC5`: car on, as seen by the rear drive motor controller (second reading)
+  - On in 15 of 15 snapshots with the car on and in none of 37 others, as on the front unit.
+- `1637:EED1` byte 2: high voltage off, as seen by the rear drive motor controller
+  - 10 in 4 of 4 reads with the high voltage off and 00 in 48 of 48 with it on; changed 1 s after the switch-off in the one log that holds one.
+  - Rest of the reply: bytes 0, 1 and 3 are 0.
+
+#### 1650 Charger / charge inlet (CDD)
+- `1650:EE04`: output of the 12 V converter (0.1 V a count, scale not proven)
+  - 143 to 146 at 14.2 V, 153 to 155 at 15.1 to 15.2 V asked for, 0 to 46 with the converter off, in 7,827 rows and 55 snapshots.
+  - Two switches inside logs, one each way.
+
+#### 1656 Charging controller (?)
+- `1656:D90B`: high with an AC cable in (raw; unit not known)
+  - No mismatch with the charge pilot level in 19,155 same-pass rows; three rises and three falls in 4 logs.
+
+#### 1670 Power steering (PSCM)
+- `1670:3017`: car on, as seen by the power steering
+  - On in 16 of 16 snapshots with the car on and in none of 37 others.
+
+#### 1676 Power steering, second channel (?)
+- `1676:3017`: car on, as seen by the power steering, second channel
+  - On in 5 of 5 snapshots with the car on and in none of 33 others.
+
+#### 1A01 Central electronics (CEM)
+- `1A01:40AF`: time since the last software installation (65535 = 18.2 hours or more)
+  - Counts one a second: five reads on 2026-12-16 all lead back to one start within 2 s.
+  - Both starts, on 2026-11-22 and 2026-12-16, lie within about 2 minutes of a new entry in the software history.
+  - 65535 in the other 116 snapshots.
+- `1A01:41ED`: car standing still
+  - Ten changes each way in 3 logs, each within one pass of a stop or a start.
+  - f0 in 52 of 52 snapshots taken at a standstill.
+- `1A01:7000` byte 0 bit 01: headlights on, second reading
+  - Equal to the headlight state in 122 of 122 snapshots, 22 on, and in 11 of 11 log rows.
+  - Rest of the reply: byte 11 bit 10 goes with the welcome lamp in the snapshots but not in the logs; the other bytes are not decoded.
+- `1A01:EE61` byte 5: number of entries in the software history
+  - 6, 7 and 8, each step at the same time as a new entry in the history (2026-11-22 and 2026-12-16).
+  - Rest of the reply: bytes 0-4 and 6-7 are 0.
+- `1A01:F011` byte 3 bit 02: steering wheel heating on, second reading
+  - Equal to the steering wheel heating state in 122 of 122 snapshots, 22 on, and in 42 of 42 log rows; once on and once off inside a log.
+  - Rest of the reply: not decoded.
+
+#### 1A12 Driver door (DDM)
+- `1A12:42C9` byte 0: number of the stored position set in use (1 or 2)
+  - 2 in 37 snapshots and 1 in 28; eight switches, four each way, in the same gaps on both front doors.
+  - The driver's stored mirror position splits with it, with no overlap.
+  - Rest of the reply: byte 1 bit 01 switches with how the last window run ended; the stored records in bytes 2-157 are not decoded.
+- `1A12:D921`: lock of the driver door
+  - Equal to the lock state of the same module in 65 of 65 snapshots, 47 locked and 18 unlocked; the same codes are Confirmed on the rear doors.
+- `1A12:FE11`: lock of the driver door, second code
+  - Equal to the lock state of the same module in 65 of 65 snapshots, 47 locked and 18 unlocked; the same codes are Confirmed on the rear doors.
+
+#### 1A12, 1A13, 1A21 Three doors (DDM, PDM, RLDM)
+- `D90A` bytes 2-3: window position stored during the last closing by the switch (0 = none since the module woke; what point of the run it is, is not known)
+  - Not 0 in 45 of 45 reads with such a closing in the stored window records, 0 in 217 of 228 without one.
+  - Inside the travel of that closing each time, short runs included.
+  - Rest of the reply: bytes 0 and 1 are not decoded.
+
+#### 1A13 Passenger door (PDM)
+- `1A13:42C9` byte 0: number of the stored position set in use (1 or 2)
+  - 2 in 32 snapshots and 1 in 26; eight switches, four each way, in the same gaps on both front doors.
+  - The driver's stored mirror position splits with it, with no overlap.
+  - Rest of the reply: byte 1 bit 01 switches with how the last window run ended; the stored records in bytes 2-157 are not decoded.
+- `1A13:D921`: lock of the passenger door
+  - Equal to the lock state of the same module in 58 of 58 snapshots, 39 locked and 19 unlocked; the same codes are Confirmed on the rear doors.
+- `1A13:FE11`: lock of the passenger door, second code
+  - Equal to the lock state of the same module in 58 of 58 snapshots, 39 locked and 19 unlocked; the same codes are Confirmed on the rear doors.
+
+#### 1A29 Rear seat (SMB)
+- `1A29:FD02`: supply voltage at an output that switches on and off (0 = off)
+  - A twelfth of a volt a count: within 0.25 V of the supply in 36 of 36 snapshots with it on, at four supply levels.
+
+#### 1BB4 Right headlamp (HCMR)
+- `1BB4:4359` byte 0: dipped beam level, channel 4359, right headlamp
+  - 100 with the dipped beam on and 0 with it off in 232 passes of the 2026-11-10 and 2026-11-11 logs, and in 36 of 36 snapshots.
+  - Rest of the reply: the set and measured current of the channel and a slow last byte, as on the other channels.
+- `1BB4:435B` byte 0: dipped beam level, channel 435B, right headlamp
+  - 100 with the dipped beam on and 0 with it off in 272 passes of the 2026-11-10 and 2026-11-11 logs, one miss at a switch, and in 36 of 36 snapshots.
+  - Rest of the reply: the set and measured current of the channel and a slow last byte, as on the other channels.
+- `1BB4:435E` byte 0: dipped beam level, channel 435E, right headlamp
+  - 100 with the dipped beam on and 0 with it off in 256 passes of the 2026-11-10 and 2026-11-11 logs, and in 36 of 36 snapshots.
+  - Rest of the reply: the set and measured current of the channel and a slow last byte, as on the other channels.
+- `1BB4:4360` byte 0: position light level, channel 4360, right headlamp
+  - Equal to the second position light channel (Provisional) in 256 of 256 passes and 35 of 35 snapshots; 3 rises and 3 falls.
+  - Rest of the reply: the set and measured current of the channel and a slow last byte, as on the other channels.
+- `1BB4:4361` byte 0: position light level, channel 4361, right headlamp
+  - Equal to the Confirmed position light channel in 204 of 204 passes and 35 of 35 snapshots; 3 rises and 3 falls.
+  - Rest of the reply: the set and measured current of the channel and a slow last byte, as on the other channels.
+- `1BB4:4363` byte 0: position light level, channel 4363, right headlamp (stays on while indicating)
+  - Equal to the Confirmed position light channel in 35 of 35 snapshots and 243 of 253 passes; in the other ten it stays at 15 while that one is at 0.
+  - Rest of the reply: the set and measured current of the channel and a slow last byte, as on the other channels.
+
 **Corrections**
 
 #### 1301 Mobileye SuperVision driver assistance (ADCU3)
@@ -42,6 +390,17 @@ The lists of supported fault codes show which networks each module checks. Modul
   - The gateway and the vehicle dynamics module answered every time meanwhile, so the refused connections after the read of 2026-11-14 are not shown to come from it. Nor is the blink of the passenger airbag lamp, which also follows the laptop connecting and disconnecting.
   - One fault code of the unit, D04549, went from not tested to failing and confirmed. It was also failing after the read of 2026-11-14, and not in the 40 reads of the list from 2026-12-23 to 2027-01-02.
   - The block stays.
+
+#### 1601 Vehicle dynamics / parking brake (VDDM)
+- `1601:D911` highest, `D912` mean and `D913` lowest: battery temperatures
+  - They were only described as values around 2,600 that are not tyre pressures.
+- `1601:EFAA` byte 6 bit 02: AC charging
+  - The one snapshot of 2026-12-16 listed as an exception is none: the Confirmed charging bit is set in it too.
+  - Rest of the reply: the other state words are not decoded.
+
+#### 1A01 Central electronics (CEM)
+- `1A01:41ED`: car standing still
+  - It was described as not a clean standstill flag, from a comparison of levels at 18 s a pass. Ten changes each way all lie within one pass of a stop or a start.
 
 ## 2027.01.02 - 12 V supply on 39 modules, gear stalk, park button, rear motor currents, cabin temperature and the lock log confirmed
 
