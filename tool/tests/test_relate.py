@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from p4doip import loader, relate
+from p4doip import loader, relate, sources
 from p4doip.cli import main
 
 DAY, NEXT = "2025-03-10", "2025-03-11"
@@ -412,6 +412,21 @@ def test_each_watch_has_its_own_place_in_the_pass(root):
     w.per_pass = 200
     apart = relate._apart(w, A, C)
     assert [apart(c.t) for c in w.changes(A)] == [0, 0, 0, 4, 4, 4]
+
+
+@pytest.mark.parametrize("header,place,settle", [("connected: 96 reads per pass, gap 0.05s, timeout 3s -> x", 8, 13), ("connected: 96 reads per pass -> x", 0, 5)])
+def test_a_slowed_watch_is_taken_at_the_length_its_passes_had(root, header, place, settle):
+    """Passes of 13 s, two DIDs read 8 s apart in each: further than the gateway's usual rate would put them."""
+    lines = ["%s %s" % (clock(0), header), "%s %s 00" % (clock(1), A), "%s %s 00" % (clock(9), C), "%s pass 1: 13.0s, 96 answered, 0 failed" % clock(13)]
+    for i in range(1, 8):
+        lines += ["%s %s CHANGE %02x -> %02x" % (clock(13 * i + s), k, i - 1, i) for s, k in ((1, A), (9, C))]
+        lines.append("%s pass %d: 13.0s, 96 answered, 0 failed" % (clock(13 * i + 13), i + 1))
+    d = root / "runs" / DAY
+    d.mkdir(parents=True)
+    (d / "watch-a.log").write_text("\n".join(lines) + "\n")
+    w = next(loader.Archive().watches())
+    assert {relate._apart(w, A, C)(c.t) for c in w.changes(A)} == {place}
+    assert w.runs.settle == max(settle, sources.SETTLED) and w.pass_s == (13 if place else 4.8)
 
 
 @pytest.mark.parametrize("between,stretches", [("new", {0, 1}), ("lost", {0})])

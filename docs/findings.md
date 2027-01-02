@@ -209,7 +209,7 @@ What has been learned about one car, module by module, including leads that are 
 - **12 V supply**: `supply_mv_d992_1314` (`D992`, mV, C) is the module's own 12 V supply reading, within 0.22 V of its `DD02` in 42 snapshots.
 - **Extended diagnostic session**: all of 0000-FFFF read there, parked, on 2026-12-27; the same 51 DIDs answer as in the default session, none only there. Fault codes unchanged.
 - **Leads**:
-  - `D960`: a log of ten events, newest first. Each entry has a number (0 to 4) and a time on the clock in `DD00`, in 0.1 s; none of 420 times read was later than the clock. What the events are is not known.
+  - `D960`: a log of ten events, newest first. Each entry has a number (0 to 4) and a time on the clock in `DD00`, in 0.1 s; none of 420 times read was later than the clock. 33 of the 86 times that could be compared are within 5 s of a record in `1A01:40F0`, probably the log of unlockings; less than one by chance. The other 53 are not explained.
 
 ## 1316 Perhaps cabin occupant detection (left of a pair)
 
@@ -713,7 +713,7 @@ What has been learned about one car, module by module, including leads that are 
 - **DID list with counters**: `EDC2` is a list of other DIDs with their values, including `4094`, `40CE`, `40D0`, `40CF`, `417E`, `40D4`, `42D2`, `42E3` and `42E4` (P).
 - **DID list with clock**: `EDC3` is a list of other DIDs with their values, including `417C`, `4028` and `4026`, with a copy of the clock in `DD00` in bytes 7-10 (P).
 - **Car on**: `car_on_41a1` (`41A1`, `80`) and `car_on_45a1` (`45A1`, `02`) have their own value only with the car on (power mode 0d), in 122 of 122 snapshots (P).
-- **Ten-record log**: `40F0` is ten records of 28 bytes, newest first. `newest_record_time_40f0_1a01` (bytes 15-18, P) is the newest one's time on the car clock and `newest_record_odometer_40f0_1a01` (bytes 24-26, P) the odometer then: the car's own in 119 of 122 snapshots, 3 to 7 km behind in three. What adds a record is not known.
+- **Ten-record log**: `40F0` is ten records of 28 bytes, newest first. `newest_record_time_40f0_1a01` (bytes 15-18, P) is the newest one's time on the car clock and `newest_record_odometer_40f0_1a01` (bytes 24-26, P) the odometer then: the car's own in 119 of 122 snapshots, 3 to 7 km behind in three. Probably a log of unlockings: 7 of 10 unlockings seen in the watches have a record within 5 s (1 of 10 lockings do), and its records take turns with those of `40EF`, the log of lockings. What the other three unlockings lack is not known.
 - **Leads**:
   - `EDC1` bytes 135-136: a count that rises by 0.46 for each parking brake operation (`1601:2B20`), r 0.9998 over 43 snapshots. Both only rise, so the link is not shown.
   - `7000` byte 0: `01` with the headlights on and `00` with them off in 122 of 122 snapshots.

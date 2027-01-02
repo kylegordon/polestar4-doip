@@ -184,7 +184,7 @@ def readings(lines, day: datetime.date, stats: dict | None = None, utc: bool = F
     line before it and "resume" at the first after it) and "passes" (a Pass per pass line; logs from before 2026-12-27 have none. They are in no
     other list, so everything else reads the same with or without them) and "paced" (only for a watch with --gap or
     --timeout, whose passes do not go at the gateway's usual rate: time of its `connected:` line -> its longest
-    pass in seconds, from its pass lines: a missed read makes its own pass longer. With none finished, as long as it ran). `utc`, `exact`: see Clock; without `exact`
+    pass in seconds, from its pass lines: a missed read makes its own pass longer. The one it was stopped in counts for as long as it ran). `utc`, `exact`: see Clock; without `exact`
     every time is a whole second."""
     clock = Clock(day, utc, exact)
     out: list[Reading] = []
@@ -247,7 +247,8 @@ def readings(lines, day: datetime.date, stats: dict | None = None, utc: bool = F
         out.append(Reading(t, m.group(1), privacy.screen_partly(m.group(1), value), kind))
     _stalls(seen, passes, st)
     end = {c: t for t, _, _, _, c in seen}
-    st["paced"] = {t: max(took[c]) if c in took else max(by_gap, (end[c] - t).total_seconds()) for c, (t, by_gap) in paced.items()}
+    st["paced"] = {t: max(*took[c], (end[c] - passes[c][-1]).total_seconds()) if c in took else max(by_gap, (end[c] - t).total_seconds())
+                   for c, (t, by_gap) in paced.items()}
     return out
 
 

@@ -196,7 +196,7 @@ def _bytes(p: bytes) -> bytes:
 
 def _age(w: loader.Watch) -> float:
     """Seconds two reads of one pass can be apart: a wide watch takes longer than DEFAULT_MAX_AGE to come round."""
-    return max(crosscheck.DEFAULT_MAX_AGE, w.per_pass / sources.READS_PER_S)
+    return max(crosscheck.DEFAULT_MAX_AGE, w.pass_s)
 
 
 def _changed(w: loader.Watch, ref: Ref) -> list[float]:

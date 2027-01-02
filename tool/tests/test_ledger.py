@@ -759,6 +759,10 @@ def test_the_pass_length_of_a_slowed_watch():
     assert list(st["paced"].values()) == [30.0]
     assert sources._timeline(rs, st["break_info"], {"1612:DD00"}, st["paced"])[0].settle == 30
     assert sources._timeline(rs, st["break_info"], {"1612:DD00"})[0].settle == sources.SETTLED
+    st = {}                                                            # stopped 50 s into its second pass, the module silent
+    analysis.readings([head, at(1) + " 1612:DD00 00", at(20) + " pass 1: 20.000s, 20 answered, 0 failed", at(30) + " 1612:DD01 no response",
+                       at(50) + " 1612:DD02 no response", at(70) + " 1612:DD03 no response"], day, st, utc=True)
+    assert list(st["paced"].values()) == [50.0]
     st = {}
     analysis.readings([at(0) + " connected: 20 reads per pass -> x", at(1) + " 1612:DD00 00"], day, st, utc=True)
     assert st["paced"] == {}

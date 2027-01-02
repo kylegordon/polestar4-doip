@@ -10,9 +10,9 @@ New Provisional, Stronger, still Provisional, Corrections, Leads, Not found). Wi
 heading per module from catalogue/modules.yaml (a short group name when one heading covers several modules), in address order. Each signal is one bullet, "`MODULE:DID` plain name", in DID order,
 with the evidence as plain sub-bullets that name other signals in words, not codes. -->
 
-## 2026.12.28.2 - Speed on three more modules; tyre sensor status bytes
+## 2027.01.02 - 12 V supply on 39 modules, gear stalk, park button, rear motor currents, cabin temperature and the lock log confirmed
 
-The car keeps a log of its last ten lockings and a counter of its charging hours. The time and odometer of each locking and the charging hours are now Confirmed; how it was locked is Provisional. The headlamps count how long each light has been lit, and ten modules share one outside temperature; both are Provisional. Two drives give six new Provisional speed readings: four wheel speeds on the brake system, one on the infotainment and one that shares a reply with the key system's lock state. Seventeen modules turn out to carry a 12 V supply reading of their own. One of the two unidentified modules beside the front radar runs through a state of about half a minute after every lock. The rear motor's three phase currents are found, two of them Confirmed, and so are the front motor's. Ten modules keep the date and time in one packed form, and the gateway, the doors, the seats and the airbag module give more readings of the 12 V supply, twelve of them Confirmed. More of the tyre sensors' own radio message is decoded, and some notes are corrected.
+The 12 V supply readings of 39 modules are now Confirmed, from two starts and two stops of the 12 V converter. So are the gear direction, two more channels of the gear stalk, the park button, the rear motor's three phase currents, the tailgate's movement, the cabin temperature, the power from the charger, the charging hours and a flag for the car being on in thirteen modules. The car keeps a log of its last ten lockings: the time and odometer of each are Confirmed, how it was locked is Provisional, and a second log is probably one of unlockings. The telematics module holds the car's position and height above sea level; the values are kept private. Provisional readings include vehicle speed on four more modules, torque and force at the wheels, front motor currents, body movement at each corner, a date and time in one packed form on ten modules, and how long each headlamp light has been lit. The Mobileye unit gives its clock, temperatures, voltages and hours of use. More of the tyre sensors' own radio message is decoded, 37 modules were read in the extended diagnostic session, and some notes are corrected.
 
 **Now Confirmed**
 
@@ -804,6 +804,7 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 - `1A01:40F0` bytes 15-18 and 24-26: time and odometer of the newest of ten records
   - The time was never later than the car clock in 122 snapshots.
   - The odometer equals the car's in 119 of 122 snapshots and is 3 to 7 km behind in three.
+  - Probably a log of unlockings: 7 of 10 unlockings seen in the watches have a record within 5 s (1 of 10 lockings do). Its 163 records take turns with the 159 of the log of lockings, in 279 runs of one kind.
   - Rest of the reply: the nine older records; the other bytes of each are not decoded.
 - `1A01:41A1`, `1A01:45A1`: car on
   - One value with the car on and another otherwise in 122 of 122 snapshots on 16 days.
@@ -1188,7 +1189,8 @@ The car keeps a log of its last ten lockings and a counter of its charging hours
 
 #### 1314 Dash camera recorder (DVR 12V)
 - `1314:D960`: a log of ten times on the car's clock
-  - 420 times read in 42 snapshots, none later than the clock. What the events are is not known.
+  - 420 times read in 42 snapshots, none later than the clock.
+  - 33 of the 86 times that could be compared are within 5 s of a record in the central electronics' log that is probably one of unlockings; less than one by chance. The other 53 are not explained.
 
 #### 1316, 1317 Perhaps cabin occupant detection (?)
 - What the pair is: perhaps in-cabin radars that detect people left in the car

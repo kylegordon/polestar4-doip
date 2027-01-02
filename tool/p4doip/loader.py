@@ -100,13 +100,19 @@ class Watch:
     def __init__(self, day: str, name: str, info: dict, reads: dict[str, list[Read]]):
         self.day, self.name, self.reads = day, "%s/%s" % (day, name), reads
         self.segments = [Segment(*s) for s in info["segments"]]
-        self.runs = Runs([(s.start, s.end) for s in self.segments], info["per_pass"])
+        self.runs = Runs([(s.start, s.end) for s in self.segments], info["per_pass"], info["slowed"])
         self._lost = info["lost"]          # per stretch: a lost connection ended it, which can be in the middle of a pass
         self.per_pass = info["per_pass"]   # DIDs read per pass, 0 when the log does not say
+        self._slowed = info["slowed"]      # the longest pass of a watch with --gap or --timeout (analysis.readings, "paced"), else 0
         self.passes: list[Any] = [analysis.Pass(*p) for p in info["passes"]]   # Pass.t is in seconds since 1970 here
         self.lines, self.unparsed, self.private = info["lines"], info["unparsed"], info["private"]
         self._starts = [s.first for s in self.segments]
         self._spans: dict[str, list[Span]] = {}
+
+    @property
+    def pass_s(self) -> float:
+        """Seconds one pass can take: at the gateway's usual rate, or as long as a watch with --gap or --timeout took. 0 when the log does not say."""
+        return max(self.per_pass / sources.READS_PER_S, self._slowed)
 
     def _segment(self, n: int) -> int:
         """The segment that reading line n belongs to. By line and not by time: two can share a second."""
@@ -206,7 +212,7 @@ class Watch:
             rs = part.readings()
             gap = self.apart(a, b, lo, hi)
             by_pass = any(lo < p.before <= hi for p in self.passes)
-            limit = max_age or (math.inf if by_pass else max(crosscheck.DEFAULT_MAX_AGE, self.per_pass / sources.READS_PER_S))
+            limit = max_age or (math.inf if by_pass else max(crosscheck.DEFAULT_MAX_AGE, self.pass_s))
             if gap is None or abs(gap) > limit:
                 continue
             if by_pass:
@@ -216,7 +222,7 @@ class Watch:
             for p in crosscheck.pair_reads(rs, a, b, ta, tb, limit):
                 t = epoch(p.t)
                 i = self.runs.at(t)
-                if i is not None and self._lost[i] and self.segments[i].end - t <= max(1.0, self.per_pass / sources.READS_PER_S) and not any(
+                if i is not None and self._lost[i] and self.segments[i].end - t <= max(1.0, self.pass_s) and not any(
                         t <= x <= self.segments[i].end for x in second):
                     continue
                 if i is None or self.segments[i].new or not self.runs.fresh(i, t):
@@ -309,7 +315,7 @@ def _watch(day: str, path: str) -> tuple[dict, dict[str, list]]:
     first = [[r.t.isoformat(), r.key, r.value] for r in itertools.islice((r for r in rs if not privacy.identifier_key(r.key)), HEAD)]
     reads_per_pass = st["break_info"][0][3] if st["break_info"] else None
     heads = [hashlib.sha256(json.dumps([reads_per_pass, first[:n + 1]]).encode()).hexdigest() for n in range(len(first))]
-    return {"heads": heads, "segments": segments, "lost": lost, "per_pass": max((b[3] or 0 for b in st["break_info"]), default=0), "lines": len(rs),
+    return {"heads": heads, "segments": segments, "lost": lost, "per_pass": max((b[3] or 0 for b in st["break_info"]), default=0), "slowed": max(st["paced"].values(), default=0), "lines": len(rs),
             "passes": [[epoch(p.t), *p[1:]] for p in st["passes"]], "unparsed": st["unparsed"], "private": len(private)}, reads
 
 

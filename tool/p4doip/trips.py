@@ -182,7 +182,7 @@ class Data:
         keys = sorted(sources_of)
         samples: list[tuple[float, float, float]] = []    # polling of the current: (start, end, seconds between reads)
         for w in archive.watches(keys=keys):
-            step = max(w.per_pass / READS_PER_S, 1 / READS_PER_S)
+            step = max(w.pass_s, 1 / READS_PER_S)
             if w.passes:
                 step = statistics.median(p.seconds for p in w.passes) or step
             if any(k in w.reads for k in keys if any(r == "current" for _, r, _ in sources_of[k])):
